@@ -6,6 +6,7 @@ import * as internalSteps from "./internal-step.js"
 import * as languageValues from "./language-values.js"
 import { createLeaseLedger, releaseDetached } from "./ownership.js"
 import { PathOperation } from "./path-operation.js"
+import { CHAIN_MODE } from "./chain.js"
 import { receiveValue } from "./input-preparations.js"
 
 // One preparation is shared by receiver discovery and selected dispatch. The
@@ -49,12 +50,16 @@ class ArgumentInput {
 
 class InvocationWork extends PathOperation {
     receiverReached = false
+    get receiverOwnsFailure() { return this.controlledArray && this.mode !== CHAIN_MODE.Complete }
     #inputs
     #receiverLeases
     #outputLeases
 
     constructor(chain, path, operationContext, facts, method, args) {
-        super(chain, path, operationContext, facts.mutationScopeDepth, facts.repair, facts.firstDynamicSegment ?? path.length)
+        super(chain, path, operationContext, facts.mutationScopeDepth, facts.repair, facts.firstDynamicSegment ?? path.length,
+            path.length, false, method === "push")
+        this.appendOnly = chain._appendOnly
+        this.missingOutput = facts.missingOutput
         this.method = method
         this.args = args
         args = undefined
@@ -109,6 +114,18 @@ class InvocationWork extends PathOperation {
 
     releaseArgument(index) {
         this.#inputs?.[index]?.release()
+    }
+
+    takeArgument(index, args) {
+        const value = this.prepareArgument(index, args)
+        this.argumentInput(index, true)?.release()
+        return value
+    }
+
+    argumentInput(index, transfer = false) {
+        const input = this.#inputs?.[index]
+        if (input && transfer) this.#inputs[index] = undefined
+        return input
     }
 
     preparationFailed() {

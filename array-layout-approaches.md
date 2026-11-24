@@ -6,7 +6,7 @@ Use **one queryable block layout integrated with the existing Array machinery**.
 
 Use **[Variant B: persistent sequence](docs/remap-structure-variant-B.md)** for retained block layouts: small flat leaves, a balanced tree of relative count measures when needed, exclusive-node reuse, and path copying for shared nodes. Variant A remains a comparison baseline, not a second implementation to deliver.
 
-The architecture and storage variant are selected; production implementation and work bounds are not yet validated. Balancing details, leaf capacity, cache policy, and materialization thresholds remain implementation choices. [iterate-plan.md](iterate-plan.md) owns the method contracts, iterator API, effect/failure rules, and rollout. [Data limitations](docs/data-limitations.md) remains authoritative for current production behavior. The [Chain modes and failure contract](poison-policy-plan.md) define complete, sequential-stream, and unordered-stream behavior, including fallback positions, missing-output markers, and [status-only repair](repair-simplification-plan.md). All modes order publication behind any earlier work that could poison the whole Array or its owning path. Complete consumption uses its strict captured-Array validity gate, and unordered mode avoids creating flags solely for positional uncertainty. Structural streaming requires the corresponding failure rules, not merely a new storage format.
+Balancing, leaf capacity and materialization thresholds are implementation choices. The kernel's [structural work tests](test/array-structural-work.test.js) cover ordinary, shared and partial layouts. [iterate-plan.md](iterate-plan.md) owns the method contracts, iterator API, effect/failure rules, and rollout. [Data limitations](docs/data-limitations.md) remains authoritative for current production behavior. The [Chain modes and failure contract](poison-policy-plan.md) define complete, sequential-stream, and unordered-stream behavior, including fallback positions, missing-output markers, and [status-only repair](repair-simplification-plan.md). All modes order publication behind any earlier work that could poison the whole Array or its owning path. Complete consumption uses its strict captured-Array validity gate, and unordered mode avoids creating flags solely for positional uncertainty.
 
 The design must preserve sequential equivalence, captured versions, ownership, and deterministic poisoning. The plan's supported dependency rules define which facts must be available and survive failure. Conservative internal bounds cannot override those rules. Representation choices change computation cost, not required dependencies, command effects, or poison presence.
 
@@ -49,17 +49,11 @@ The result's shape is ready; its first slot follows `pendingA`. If a later comma
 
 Finishing an unknown layout needs more than the payload Promise: it retains the required method arguments, captured source placements and shape, and a continuation. The [partial splice example](#35-partial-splice) shows these dependencies.
 
-### 2.2 Existing implementation and required changes
+### 2.2 Kernel representations
 
-The runtime already has captured length/`inRange(i)` questions, primarily for uncertain indexed growth; pending property versions; ArrayViews; point overrides; source captures; and ownership protection.
+Each method determines its selected source placements, destination positions and prescribed writes. A shared ArrayView can represent a contiguous capture. A determined dense copy can place each required slot directly in its final private Array. A retained block layout serves compressed runs or queries across unresolved regions. Each representation preserves captured versions, holes, failure scope and publication identity. [Array views](docs/array-view.md) and [work and release bounds](docs/array-method-specification.md#12-work-and-release-bounds)
 
-Current remaps are ordinary sparse Arrays of placement references or inserted values. They are built explicitly, not by Proxy tracing. Many methods apply native Array operations to those references and then publish through common placement machinery. Pending values and presence can survive this process; generic promised layout indexes/counts are not implemented.
-
-General partial publication through pending structural arguments and the public managed iterator are planned work. Many current methods still prepare required arguments and exact length before building their output.
-
-A compressed block list needs runtime range operations: native Array methods would treat a block as one element. No compiler range analysis is required. Adapted methods must use the same semantic mapping/write evaluator for ready and pending inputs; native assembly may materialize determined layouts.
-
-Relevant sources: [array-remap.js](src/array-remap.js), [array-invocation.js](src/array-invocation.js), [array-length.js](src/array-length.js), [array-view.js](src/array-view.js), and [property-versions.js](src/property-versions.js). See also [ArrayView documentation](docs/array-view.md).
+Point reads, searches and the public iterator consume the shape and placements determined by the capture. A prefix, suffix or independent occurrence can be available while another region's width is pending. [Partial sequences](src/array-sequence.js) and [iteration](src/iterate.js)
 
 ## 3. Blocks and partial mappings
 

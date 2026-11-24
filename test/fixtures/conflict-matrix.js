@@ -1,3 +1,4 @@
+import { concatFromInterior } from "../native-equivalence-support.js"
 import { readShard } from "../generated-settings.js"
 import assert from "node:assert/strict"
 import * as r from "../../src/index.js"
@@ -171,10 +172,12 @@ function display({ result, error, blocked }) {
     return typeof result === "object" ? `{x:${result.x}}` : String(result)
 }
 
-function observe(chain, ctx, keys, array) {
+function observe(chain, ctx, keys, array, captured = false) {
     // Issue every read synchronously at this program position.
-    const reads = keys.map(key => outcome(r.lookupPath(chain, ["a", key], ctx)))
-    if (array) reads.push(outcome(r.lookupPath(chain, ["a", "length"], ctx)))
+    const source = captured ? r.capturePath(chain, ["a"], ctx) : chain
+    const path = key => captured ? [key] : ["a", key]
+    const reads = keys.map(key => outcome(r.lookupPath(source, path(key), ctx)))
+    if (array) reads.push(outcome(r.lookupPath(source, path("length"), ctx)))
     return Promise.all(reads).then(results => {
         const values = results.slice(0, keys.length).map(display).join(" ")
         return array ? `${values} len=${display(results.at(-1))}` : values
@@ -190,7 +193,8 @@ async function runCase({ array, target, predecessor, first, second, sibling, rel
     const siblingKey = array ? "5" : "k3"
     const model = new Model(initial, array)
     const ctx = { execution: new r.Execution(), errorContext: {} }
-    const chain = new r.Chain({ a: structuredClone(initial) }, ctx)
+    const data = structuredClone(initial)
+    const chain = new r.Chain({ a: array && target === "1" && sibling === 1 ? concatFromInterior(data, ctx) : data }, ctx)
     if (instrumented) r.hasError(chain, [], ctx)
     const verify = () => { if (instrumented) verifyRefCounts(ctx, chain._state) }
     const holds = []
@@ -209,7 +213,7 @@ async function runCase({ array, target, predecessor, first, second, sibling, rel
             const key = role === "sibling" ? siblingKey : target
             model.apply(command.op, key, command.value)
             handled(issue(command, chain, ctx, hold, key))
-            if (observed && role === "first") intermediate.push({ want: expected(), got: observe(chain, ctx, keys, array) })
+            if (observed && role === "first") intermediate.push({ want: expected(), got: observe(chain, ctx, keys, array, true) })
             verify()
         }
         // Release the predecessor first or last; holds created by callbacks follow in FIFO order.

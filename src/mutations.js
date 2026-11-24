@@ -14,6 +14,16 @@ import { PlacementConstruction } from "./parent-placements.js"
 import { consumeSegment } from "./path-context.js"
 
 function shallowCopyPathContainer(source, operationContext) {
+    if (ArrayView.region(source, operationContext)) {
+        const copy = new ArrayView(source, operationContext)
+        inheritIdentity(source, copy, operationContext)
+        PlacementConstruction.initializeAndPublish(copy, operationContext, copy => {
+            propertyVersions.copyArrayOverlays(source, copy, operationContext, 0, Infinity)
+            ArrayView.prepareShapeCopy(source, copy, operationContext)()
+        })
+        refcounts.indexValueIfSourceIndexed(source, copy, operationContext)
+        return copy
+    }
     const destination = createEmptyContainer(source, operationContext)
     const { type, admittedPrototype } = metadata.requireMeta(source, operationContext)
     languageValues.admitReadyValue(destination, operationContext, type, admittedPrototype)
@@ -46,21 +56,22 @@ function createMutationOutcome(value, result, operationContext, published = true
     const publication = createLeaseLedger(operationContext)
     publication.acquire(value)
     return { placement: { value, present: true }, result, published,
-        failed: errorUtils.isPoisonError(value), releasePublication: publication.release }
+        failure: errorUtils.isPoisonError(value) ? value : undefined, releasePublication: publication.release }
 }
 
-function transformProperty(target, operationContext, transform, { replace = false, repair = false, consumeRestored = false, beforeWait } = {}) {
+function transformProperty(target, operationContext, transform, { replace = false, supersede = false, repair = false, consumeRestored = false, beforeWait } = {}) {
     let { parent, key } = target
     let baseline = replace || target.sourceVersion
         ? propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion)
         : languageProperties.readLanguagePlacement(parent, key, operationContext)
-    if ((!repair && languageValues.isPending(propertyVersions.placementValue(baseline), operationContext)) || baseline.sourceVersion?.transition) beforeWait?.()
+    if ((!repair && languageValues.isPending(propertyVersions.placementValue(baseline), operationContext)) || baseline.transition) beforeWait?.()
     let originalPlacement
     let leased
     let gate, releasePublication
     // Replacement waits for unfinished publication without consuming old data.
-    const readiness = replace || repair
-        ? propertyVersions.resolvePlacementTransition(baseline, operationContext, apply)
+    const readiness = supersede && !repair
+        ? propertyVersions.replacePlacementTransition(baseline, operationContext, apply)
+        : replace || repair ? propertyVersions.resolvePlacementTransition(baseline, operationContext, apply)
         : propertyVersions.resolveVisiblePlacement(baseline, operationContext, apply)
     function apply(placement) {
         originalPlacement = placement
@@ -106,7 +117,7 @@ function transformProperty(target, operationContext, transform, { replace = fals
     if (errorUtils.isPoisonError(failure)) {
         if (!repair) target.replaceReceiver(failure)
         return internalSteps.continueGraphTransition(readiness, operationContext, outcome => finish({
-            placement: { value: failure, present: true }, result: includePublicationFailure(outcome.result, failure, operationContext),
+            failure, result: includePublicationFailure(outcome.result, failure, operationContext),
         }))
     }
     // Publication finishes this transition. A restored or assigned Promise is
@@ -137,14 +148,13 @@ function transformProperty(target, operationContext, transform, { replace = fals
     function normalize(outcome) {
         releasePublication = outcome.releasePublication
         if (errorUtils.isPoisonError(outcome))
-            outcome = { placement: { value: outcome, present: true }, result: outcome, failed: true }
-        // Stored Error data is not path status. Failure of this operation
-        // marks its selected path while keeping the uncommitted work private.
-        if (outcome.failed) {
-            outcome.placement = { ...baseline, ownFailure: outcome.placement.value }
+            outcome = { failure: outcome, result: outcome }
+        // A private child and its selected owner publish over different baselines.
+        // Carry the cause until the owning transition has accepted it.
+        if (outcome.failure) {
+            outcome.placement = { ...baseline, ownFailure: outcome.failure }
             outcome.published = true
         }
-        delete outcome.failed
         if (outcome.published === false) outcome.placement = baseline
         return outcome
     }
@@ -164,14 +174,14 @@ function transformProperty(target, operationContext, transform, { replace = fals
                 if (gate || placement !== originalPlacement) {
                     const statusOnly = placement.ownFailure || repair && (placement === baseline || placement === originalPlacement)
                     const failure = propertyVersions.transferPlacement(publication, parent, key, operationContext, destinationVersion,
-                        errorUtils.ERROR_KIND.AssignmentValueFailed, !statusOnly, structure)
+                        errorUtils.ERROR_KIND.AssignmentValueFailed, !statusOnly && (target.operation.controlledArray ? propertyVersions.CACHE_WRITE : true), structure)
                     return failure
                 }
             }, operationContext, errorUtils.ERROR_KIND.PropertyMutationFailed)
             if (errorUtils.isPoisonError(failure)) {
                 const poison = propertyVersions.combinePublicationErrors(placement.value, failure)
                 const restoring = repair && (placement === baseline || placement === originalPlacement)
-                outcome = { placement: { value: poison, present: true }, result: includePublicationFailure(outcome.result, poison, operationContext) }
+                outcome = { failure: poison, result: includePublicationFailure(outcome.result, poison, operationContext) }
                 if (restoring) {
                     published = false
                     // A failed repair leaves the prior data and status intact.
@@ -237,12 +247,13 @@ function walkMutationPath(
         targetArrayStructure = false,
         preserveOnFailure = false,
         onExternal,
+        onTargetCaptured,
         publication: parentPublication,
     } = {},
 ) {
     const { operationContext } = operation
     const publication = new IdentityPublication(operationContext,
-        parentPublication ?? metadata.metaOf(rootState, operationContext)?.entryGate?.publication)
+        parentPublication ?? metadata.metaOf(rootState, operationContext)?.entryPublication)
     let preserveDescendants = false
     let pathSelectionComplete = false
     let operationResult
@@ -267,12 +278,12 @@ function walkMutationPath(
     function includePathFailure(failure) {
         return internalSteps.continueGraphTransition(operationResult, operationContext, outcome =>
             outcome && !errorUtils.isPoisonError(outcome)
-                ? { placement: { value: failure, present: true }, result: includePublicationFailure(outcome.result, failure, operationContext) }
+                ? { failure, result: includePublicationFailure(outcome.result, failure, operationContext) }
                 : includePublicationFailure(outcome, failure, operationContext))
     }
 
     function combinePathFailure(failure) {
-        return propertyVersions.combinePublicationErrors(publicationValue, operationResult?.placement?.value, failure)
+        return propertyVersions.combinePublicationErrors(publicationValue, operationResult?.failure, failure)
     }
 
     function fail(writeBack, failure) {
@@ -301,6 +312,7 @@ function walkMutationPath(
         let nextReceiver = target.receiver
         const result = onTarget({
             ...target,
+            operation,
             publication,
             replaceReceiver(next) { nextReceiver = next; publication.published = true },
             publishFailure(failure, baseline, outcome) {
@@ -317,7 +329,9 @@ function walkMutationPath(
         })
         // Reconstruct the path once. Pending work publishes through its captured
         // placement; replaying this writeback would restore obsolete COW parents.
-        return complete(writeBack, nextReceiver, result)
+        const outcome = complete(writeBack, nextReceiver, result)
+        onTargetCaptured?.()
+        return outcome
     }
 
     function walk(value, index, writeBack, placement = undefined) {
@@ -341,7 +355,7 @@ function walkMutationPath(
 
     function walkReady(value, index, writeBack, placement) {
         if (errorUtils.isPoisonError(value)) {
-            return complete(writeBack, value)
+            return complete(writeBack, value, { result: value })
         }
         // Strings may expose intrinsic length; all other terminal prefixes
         // fail before the next path segment is consumed.
@@ -484,7 +498,7 @@ function walkMutationPath(
                             const publicationFailure = errorUtils.catchExternalThrow(
                                 () => propertyVersions.transferPlacement(flagged ?? { value: next, present: true },
                                     parent, key, operationContext, promiseVersion,
-                                    errorUtils.ERROR_KIND.AssignmentValueFailed, !flagged, structure),
+                                    errorUtils.ERROR_KIND.AssignmentValueFailed, !flagged && (operation.controlledArray ? propertyVersions.CACHE_WRITE : true), structure),
                                 operationContext, errorUtils.ERROR_KIND.PropertyMutationFailed)
                             if (errorUtils.isPoisonError(publicationFailure)) {
                                 publication.published = true
@@ -531,8 +545,8 @@ function walkMutationPath(
                     parent = prepareParent(value, key, atTarget, preserveParent)
                     if (index > 0) publication.capture(parent)
                 }
-                if (flagged) propertyVersions.transferPlacement(flagged, parent, key, operationContext, undefined,
-                    errorUtils.ERROR_KIND.AssignmentValueFailed, false)
+                if (flagged || operation.controlledArray) propertyVersions.transferPlacement(flagged ?? { value: next, present: true },
+                    parent, key, operationContext, undefined, errorUtils.ERROR_KIND.AssignmentValueFailed, !flagged && propertyVersions.CACHE_WRITE)
                 else propertyVersions.assignProperty(parent, key, next, operationContext)
                 writeBack(parent)
             },

@@ -12,7 +12,7 @@ Both variants follow the shared [query and publication rules](../array-layout-ap
 
 ## One sequence, two directions
 
-Store remap entries in output order in a balanced tree. Small leaves hold short arrays of entries; internal nodes join consecutive pieces and summarize their lengths. This is a **rope**: a sequence represented by a tree of spans.
+A retained block layout stores entries in output order in a balanced tree. Leaves describe spans and internal nodes join consecutive pieces and summarize their lengths. This structure is a **rope**. Ordinary Array and ArrayView results follow the shared [materialization rules](../array-layout-approaches.md#91-retain-or-materialize).
 
 Each node groups consecutive entries. A node may have an uncertain total simply because some child widths are uncertain; that alone does not require a deferred entry. A deferred entry represents a region needing a method-specific selection or transformation. Sibling regions never compete for the same output positions.
 

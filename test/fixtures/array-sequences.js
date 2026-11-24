@@ -2,13 +2,13 @@ import { readIntegerSetting } from "../generated-settings.js"
 import assert from "node:assert/strict"
 import { reportGeneratedStage, runGeneratedCases } from "../generated-runner.js"
 import * as r from "../../src/index.js"
-import { createRandom, randomInteger } from "../native-equivalence-support.js"
+import { concatFromInterior, createRandom, randomInteger } from "../native-equivalence-support.js"
 import { OrderedThenable, ready } from "../ordered-thenable.js"
 import { verifyRefCounts } from "../verify-refcounts.js"
 
 // Seeded programs on one or two independently mutated Array owners: element entries, direct commands,
 // failure and repair, length assignment, structural methods, and observations
-// issued directly, inside delayed read-only entries, or later on lookup
+// issued directly, inside delayed read-only entries, or later on captured
 // snapshots. Holds are released between commands, so issuance happens before,
 // during, and after earlier settlement. The model is an Array of slots that the
 // native methods move; observations apply native semantics to the slot values.
@@ -131,7 +131,18 @@ function observation(random, pick) {
 
 function expectedObservation(slots, { method, args }) {
     try {
-        return display(values(slots)[method](...args))
+        const data = values(slots)
+        const answer = data[method](...args)
+        if (["includes", "indexOf", "lastIndexOf"].includes(method)) {
+            // Directional searches skip an absent placement, even if its
+            // own status is visible to includes or an ordinary indexed read.
+            const status = slots.map(slot => !!slot.poison && (method === "includes" || !slot.absent))
+            const backwards = method === "lastIndexOf"
+            const obstruction = status[backwards ? "lastIndexOf" : "indexOf"](true, ...args.slice(1))
+            if (obstruction >= 0 && (method === "includes" ? !answer :
+                answer === -1 || (backwards ? obstruction > answer : obstruction < answer))) return "ERR"
+        }
+        return display(answer)
     } catch {
         return "ERR" // with() outside the Array produces a validation Error.
     }
@@ -163,7 +174,9 @@ async function runProgram({ initial, delivery, ownerCount, steps }, seed, mode, 
     const slots = initial.map(value => ({ value }))
     for (let index = 0; index < initial.length; index++) if (!(index in initial)) delete slots[index]
     const ctx = { execution: new r.Execution(), errorContext: {} }
-    const chain = new r.Chain({ a: structuredClone(initial) }, ctx)
+    const data = structuredClone(initial), split = data.length > 1 && seed % 4 === 0
+    const chain = new r.Chain({ a: split ? concatFromInterior(data, ctx) : data }, ctx)
+    coverage.add(split ? "backing:borrowed-prefix" : "backing:native")
     const owners = [{ chain, slots }]
     if (ownerCount === 2) owners.push({
         chain: new r.Chain({ a: r.run(chain, ["a"], "slice", [], ctx, {}) }, ctx),
@@ -171,7 +184,7 @@ async function runProgram({ initial, delivery, ownerCount, steps }, seed, mode, 
     })
     coverage.add(`owners:${ownerCount}`)
     if (instrumented) r.hasError(chain, [], ctx)
-    const holds = [], checks = [], snapshots = [], roots = owners.map(owner => owner.chain)
+    const holds = [], checks = [], snapshots = [], cursors = [], roots = owners.map(owner => owner.chain)
     let phase = "before-release"
     const hold = owner => {
         const held = Promise.withResolvers()
@@ -278,7 +291,11 @@ async function runProgram({ initial, delivery, ownerCount, steps }, seed, mode, 
             const label = `${step.route} ${step.method}(${step.args.map(display)})`
             if (step.route === "direct") keep(r.run(chain, keys(["a"]), step.method, step.args, ctx, {}), expected, label)
             else if (step.route === "entry") keep(r.enter(chain, keys(["a"]), ctx, false, inside => hold(chain).then(() => r.run(inside, [], step.method, step.args, ctx, {}))), expected, label)
-            else snapshots.push({ snapshot: keep(r.lookupPath(chain, keys(["a"]), ctx)), step, expected, label })
+            else {
+                const snapshot = r.capturePath(chain, keys(["a"]), ctx)
+                roots.push(snapshot)
+                snapshots.push({ snapshot, step, expected, label })
+            }
         } else if (step.kind === "conflict") {
             coverage.add(`conflict:${step.predecessor}:${step.first}:${step.nested ? "nested" : "ready"}`)
             for (const effect of [step.predecessor, step.first]) applyElement(slots, step.index, effect, step.value)
@@ -295,6 +312,11 @@ async function runProgram({ initial, delivery, ownerCount, steps }, seed, mode, 
         } else if (observed) {
             coverage.add("read")
             const want = values(slots)
+            const cursor = r.iterate(chain, ["a"], ctx)
+            const expected = Array.from({ length: slots.length }, (_, i) => slots[i]?.poison ? null : display(want[i]))
+            const first = cursor.next()
+            first.catch(() => {})
+            cursors.push({ cursor, first, expected })
             for (let index = 0; index < want.length + 2; index++)
                 keep(r.lookupPath(chain, keys(["a", index]), ctx), index in want ? display(want[index]) : "u", `read a[${index}]`)
             keep(r.lookupPath(chain, keys(["a", "length"]), ctx), String(want.length), "read length")
@@ -308,17 +330,30 @@ async function runProgram({ initial, delivery, ownerCount, steps }, seed, mode, 
         }
     }
     // Snapshot observations run after every later command was issued; each still sees its fork.
-    for (const { snapshot, step, expected, label } of snapshots) {
-        const run = value => {
-            const fork = new r.Chain({ s: value }, ctx)
-            roots.push(fork)
-            return r.run(fork, ["s"], step.method, step.args, ctx, {})
-        }
-        keep(snapshot instanceof Promise ? snapshot.then(run) : run(snapshot), expected, label)
-    }
+    for (const { snapshot, step, expected, label } of snapshots)
+        keep(r.run(snapshot, [], step.method, step.args, ctx, {}), expected, label)
     coverage.add(`delivery:${delivery}`)
     await settle()
     const errors = []
+    for (const { cursor, first, expected } of cursors) {
+        const items = new Map()
+        let pull = await outcome(first)
+        while (pull.result && !pull.result.done) {
+            const step = pull.result
+            const index = (await outcome(step.index)).result
+            if (items.has(index) || !(index >= 0 && index < expected.length)) {
+                errors.push(`iterator repeated or invalid index ${index}`)
+                break
+            }
+            items.set(index, await describeOutcome(r.lookupPath(step.value, [], ctx), ctx))
+            pull = await outcome(cursor.next())
+        }
+        const actual = Array.from({ length: expected.length }, (_, i) => items.get(i) ?? null)
+        const ending = pull.result?.done ? "done" : r.isPoisonError(pull.error) ? "skipped" : "blocked"
+        if (ending !== (expected.includes(null) ? "skipped" : "done") || JSON.stringify(actual) !== JSON.stringify(expected))
+            errors.push(`iterator got ${JSON.stringify(actual)} with ${ending}, expected ${JSON.stringify(expected)}`)
+        coverage.add(`iterator:${ending}`)
+    }
     for (const { got, want, label } of checks) {
         const actual = await describeOutcome(got, ctx)
         if (actual !== want) errors.push(`${label}: got ${actual} want ${want}`)

@@ -32,8 +32,8 @@ async function execute(kind, mode, shape) {
     args[0]=deferred.promise??deferred;deferred.complete=()=>{deferred.resolve(value);deferred.flush?.()}
    }
  }
- let payload={tag:label}, source={array,payload}, chain=new r.Chain(shape==='view'?source:r.import(source,ctx),ctx), holder=chain, path=['array']
- if(shape==='view') {holder=new r.Chain(r.run(chain,path,'slice',[],ctx,{}),ctx);path=[];assert(r.lookupPath(holder,[],ctx) instanceof ArrayView,label)}
+ let payload={tag:label}, source={array,payload}, chain=new r.Chain(shape==='view'?source:r.import(source,ctx),ctx, r.CHAIN_MODE.Complete), holder=chain, path=['array']
+ if(shape==='view') {holder=new r.Chain(r.run(chain,path,'slice',[],ctx,{}),ctx, r.CHAIN_MODE.Complete);path=[];assert(r.lookupPath(holder,[],ctx) instanceof ArrayView,label)}
  const weak=[new WeakRef(source),new WeakRef(array),new WeakRef(payload)]
  let result=r.run(holder,path,method,args,ctx,{})
  deferred?.complete();result=await result

@@ -124,6 +124,7 @@ describe("generated operation sequences", () => {
             ...product(["observe"], ["direct", "entry", "snapshot"], ["before-release", "after-release", "after-settle"]),
             ...product(["delivery"], ["native", "ordered"]),
             "length", "read", "settle", "owners:1", "owners:2", "owner:0", "owner:1", "multi-owner:pending-mutation",
+            "iterator:skipped", "iterator:done",
             ...product(["keys"], ["ready", "synchronous", "native", "ordered"]),
         ]
         for (const combination of required) assert(coverage.includes(combination), `missing ${combination}`)

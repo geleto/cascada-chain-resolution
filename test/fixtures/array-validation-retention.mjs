@@ -11,7 +11,7 @@ async function issue(method, delivery, outcome = 'failure') {
     let payload = { selected: label }, source = new Array(outcome === 'failure' && method !== 'with' ? 0xffffffff : 2)
     source[0] = { sourceChild: label }
     let expected = outcome === 'failure' ? undefined : source.slice()
-    let chain = new r.Chain(source, ctx)
+    let chain = new r.Chain(source, ctx, r.CHAIN_MODE.Complete)
     let argument = payload, pending
     if (delivery === 'sync') argument = ready(payload)
     if (delivery === 'native' || delivery === 'ordered') {

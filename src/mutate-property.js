@@ -13,6 +13,11 @@ import { walkMutationPath } from "./mutations.js"
 import { exportValue } from "./export.js"
 import { receiveValue } from "./input-preparations.js"
 import { ArrayView } from "./array-view.js"
+import { IdentityPublication } from "./captured-identity.js"
+import { CHAIN_MODE } from "./chain.js"
+import { MAX_ARRAY_LENGTH, capacityError, captureLayout, structuralPlacement } from "./array-layout.js"
+import { publishLayout } from "./array-sequence.js"
+import { indexValueIfSourceIndexed } from "./refcounts.js"
 
 function prepareAssignment(placement, key, operationContext) {
     const validate = resolved => languageProperties.validatePropertyValue(key, resolved.value, operationContext) ?? resolved
@@ -21,6 +26,30 @@ function prepareAssignment(placement, key, operationContext) {
     return key === "then"
         ? propertyVersions.resolvePlacement(placement, operationContext, validate)
         : validate(placement)
+}
+
+function oversizedEdit(parent, key, deleting, operation, baseline) {
+    const ctx = operation.operationContext
+    if (!ArrayView.region(parent, ctx)?.layout || ArrayView.minimumLength(parent, ctx) <= MAX_ARRAY_LENGTH) return
+    if (operation.mode === CHAIN_MODE.Complete) {
+        if (!deleting) return capacityError(ctx)
+        baseline ??= propertyVersions.capturePlacement(parent, key, ctx)
+        return propertyVersions.resolvePlacementTransition(baseline, ctx, previous =>
+            propertyVersions.placementPresent(previous) ? capacityError(ctx) : { placement: previous, published: false })
+    }
+    if (ArrayView.virtualMember(parent, key, ctx)) {
+        const failure = capacityError(ctx)
+        return { placement: structuralPlacement(failure), result: failure, published: true }
+    }
+}
+
+function publishOversizedEdit(target, outcome, ctx) {
+    return internalSteps.continueGraphTransition(outcome, ctx, edit => {
+        if (errorUtils.isPoisonError(edit) || !edit.published) return edit
+        propertyVersions.transferPlacement(edit.placement, target.parent, target.key, ctx)
+        target.publication.published = true
+        return edit
+    })
 }
 
 // --- assignPath :  a.k.y = 1 -----------------------------------------------
@@ -42,9 +71,11 @@ function assignManagedPath(
                     target.propertyKind ===
                     languageProperties.ORDINARY_PROPERTY
                 ) {
+                    const edit = oversizedEdit(target.parent, target.key, false, operation)
+                    if (edit !== undefined) return publishOversizedEdit(target, edit, operationContext)
                     // Replacement needs the preceding structural outcome, not
                     // the old payload: deletion makes this a new insertion.
-                    return propertyVersions.resolvePlacementTransition(
+                    return propertyVersions.replacePlacementTransition(
                         propertyVersions.capturePlacement(target.parent, target.key, operationContext),
                         operationContext, before => {
                             const position = propertyVersions.placementPresent(before) ? before.position : Infinity
@@ -104,12 +135,14 @@ function assignManagedPath(
                 return languageProperties.propertyValidationError("Array length cannot remove a fixed external namespace", operationContext)
             return errorUtils.catchExternalThrow(
                 () => {
+                    const region = ArrayView.region(array, operationContext)
+                    if (region?.layout) return publishLayout(captureLayout(array, operationContext, length), operationContext)
                     // Scope rollback retains this Array or an ancestor. Build the
                     // final range directly, preserving retained children and leaving
                     // discarded placements on the baseline without consuming them.
-                    return arrayRemaps.createArrayFromRemap(
-                        arrayRemaps.createRemap(array, operationContext, 0, length),
-                        operationContext, array)
+                    const resized = arrayRemaps.createArrayFromRemap(arrayRemaps.createRemap(array, operationContext, 0, length), operationContext)
+                    indexValueIfSourceIndexed(array, resized, operationContext)
+                    return resized
                 },
                 operationContext,
                 errorUtils.ERROR_KIND.PropertyMutationFailed,
@@ -161,6 +194,8 @@ function deleteManagedPath(
 
                 // Absence is ready immediately. Only identity depends on whether
                 // the preceding transition left anything for this delete to write.
+                const edit = oversizedEdit(target.parent, target.key, true, operation)
+                if (edit !== undefined) return publishOversizedEdit(target, edit, operationContext)
                 const presence = propertyVersions.resolvePlacementTransition(
                     propertyVersions.capturePlacement(target.parent, target.key, operationContext),
                     operationContext, placement => propertyVersions.placementPresent(placement))
@@ -210,14 +245,26 @@ function mutatePath(chain, path, placement, operationContext, depth, dynamic, de
                     operationContext, value => access.write(value), undefined, operation)
             } finally { outward = undefined }
         }))
-        : operation.finishMutation(operation.mutate((scope, state, working, start) => {
+        : operation.finishMutation(operation.mutate((scope, state, working, start, parent) => {
             try {
                 if (operation.route.nodes[end]) return languageProperties.propertyValidationError(
                     "A mutable external namespace cannot be replaced or deleted", operationContext)
                 if (start === end) {
-                    if (deleting) return state.key !== undefined
-                        ? { placement: { value: undefined, present: false }, result: undefined, published: state.present }
-                        : { placement: { value: null, present: true }, result: undefined, published: true }
+                    const edit = oversizedEdit(parent, state.key, deleting, operation, state.baseline)
+                    if (edit !== undefined) return edit
+                    if (deleting) {
+                        if (state.key === undefined)
+                            return { placement: { value: null, present: true }, result: undefined, published: true }
+                        let published = propertyVersions.resolvePlacementTransition(state.baseline, operationContext,
+                            propertyVersions.placementPresent)
+                        if (languageValues.isPending(published, operationContext)) {
+                            const identity = new IdentityPublication(operationContext)
+                            identity.addPending(published)
+                            identity.finish()
+                            published = identity.outcome()
+                        }
+                        return { placement: { value: undefined, present: false }, result: undefined, published }
+                    }
                     return internalSteps.continueGraphTransition(prepareAssignment(placement, state.key, operationContext),
                         operationContext, assigned => errorUtils.isPoisonError(assigned) ? assigned :
                             { placement: assigned, result: undefined, published: true })

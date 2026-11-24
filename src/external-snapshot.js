@@ -78,7 +78,7 @@ class SnapshotCapture extends ManagedCapture {
 
     keys(source, facts) {
         try {
-            if (facts.managed) return properties.enumerableLanguageKeyCandidates(source, this.owner.operationContext)
+            if (facts.managed) return super.keys(source)
             return errors.runExternalAction(this.owner.operationContext, () => Reflect.ownKeys(source)).filter(
                 key => typeof key === "string" && (facts.type !== metadata.TYPE.Array || isArrayIndex(key)))
         } finally { source = facts = undefined }
@@ -97,6 +97,11 @@ class SnapshotCapture extends ManagedCapture {
     }
 
     consume(placement, visit) { return visit(placement.value) }
+
+    consumeRegion(range, visit) {
+        return range.region.pending ? this.invalid("External snapshots require settled Array structure") :
+            super.consumeRegion(range, visit)
+    }
 
     inspectPrototype(prototype) {
         const { operationContext } = this.owner
