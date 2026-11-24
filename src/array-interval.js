@@ -1,6 +1,6 @@
 import { capacityError, captureLayout, join, layoutAt, MAX_ARRAY_LENGTH, possibleWrites, projectCapacity, restrict, span, structuralPlacement } from "./array-layout.js"
-import { capacitySequence, captureSequence, fixed, inRange, obstructedSequence, publishSequence, refine, SelectionQuestions,
-    takeSequence, trimmedSequence, watch } from "./array-sequence.js"
+import { capacitySequence, captureOrder, captureSequence, fixed, inRange, obstructedSequence, publishSequence, refine, SelectionQuestions,
+    takeSequence, boundedSequence, trimmedSequence, watch } from "./array-sequence.js"
 import { ArrayView } from "./array-view.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, isPoisonError } from "./error.js"
@@ -287,6 +287,19 @@ class IntervalSelection extends SelectionQuestions {
             const head = slice ? empty : restrict(source.head, 0, Math.min(source.head.length, fill ? initial.s : initial.t))
             seq = { minimum: slice ? this.sliceMinimum : source.minimum,
                 maximum: slice ? this.sliceMaximum : source.maximum, length, head, tail: empty, ready, point }
+            if (!slice) {
+                const reach = (b, n) => fill ? b.E : b.T + Math.min(n - b.T, Math.max(0, b.E - b.s))
+                const samples = lengthSamples(this.values, source.minimum, source.maximum)
+                let last = 0, suffix = source.tail.length
+                for (const n of samples) {
+                    const end = reach(this.bounds(n), n)
+                    last = Math.max(last, end)
+                    suffix = Math.min(suffix, n - end)
+                }
+                seq.tail = restrict(source.tail, source.tail.length - suffix, source.tail.length)
+                if (last < source.maximum) seq.split = () =>
+                    [boundedSequence(seq, last, false, ctx), trimmedSequence(source, last, 0, ctx)]
+            }
             this.updateBounds = () => refine(seq, slice ? this.sliceMinimum : source.minimum, slice ? this.sliceMaximum : source.maximum)
         } else seq = fixed(ready)
         const selection = this
@@ -407,7 +420,7 @@ function prepareInterval(work) {
                 selection.maximum = hi
                 selection.consider()
             }
-            const sequence = ArrayView.order(work.receiver, ctx)
+            const sequence = captureOrder(work.receiver, ctx)
             if (sequence) {
                 const release = watch(sequence, update, ctx)
                 if (release) releaseOnClose(controls, release)

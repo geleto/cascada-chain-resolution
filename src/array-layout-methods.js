@@ -11,12 +11,6 @@ import { anyPresent, MAX_ARRAY_LENGTH, MAX_COUNT, capacityError, capacityFailure
     possibleWrites, projectCapacity, restrict, reverseLayout, span } from "./array-layout.js"
 import { arrayInput, copyPhysicalArray } from "./array-remap.js"
 
-function inputCapacity(method, count) {
-    if (method === "push" || method === "unshift") return MAX_ARRAY_LENGTH - count
-    if (method === "pop" || method === "shift") return MAX_ARRAY_LENGTH + 1
-    return MAX_ARRAY_LENGTH
-}
-
 function partialEndpoint(work) {
     const { receiver, operationContext: ctx } = work
     return work.missingOutput || !work.receiverCapture &&
@@ -185,4 +179,4 @@ function applyLayoutMethod(args, work, finish, reportWrites) {
     }
 }
 
-export { copyDense, applyLayoutMethod, applyEndpoint, partialEndpoint, inputCapacity }
+export { copyDense, applyLayoutMethod, applyEndpoint, partialEndpoint }

@@ -4,18 +4,13 @@ import * as errorUtils from "./error.js"
 import { isPending } from "./language-values.js"
 import { advanceEntryIdentity, inheritIdentity, IdentityPublication } from "./captured-identity.js"
 import { assembleExternalSnapshot } from "./external-snapshot.js"
-import { CHAIN_MODE } from "./chain.js"
-import { capacityError, MAX_ARRAY_LENGTH, span, structuralPlacement } from "./array-layout.js"
-import { inputCapacity, partialEndpoint } from "./array-layout-methods.js"
+import { span, structuralPlacement } from "./array-layout.js"
 import {
     ARRAY_METHODS,
     RETURN_RECEIVER,
     PASS_AS_PAYLOAD,
     runArrayStep,
-    endpointMethod,
-    resolveArrayLength,
     resolveArrayInRange,
-    checkArrayCapacity,
 } from "./array-methods.js"
 
 function selectArrayMethodDescription(invocationWork) {
@@ -49,8 +44,8 @@ function selectArrayMethodDescription(invocationWork) {
                 if (errorUtils.isPoisonError(args)) return args
                 const prepared = methodDefinition.prepare ? methodDefinition.prepare(args, invocationWork) : args
                 return internalSteps.continueGraphTransition(prepared, invocationWork.operationContext,
-                    args => errorUtils.isPoisonError(args) ? args :
-                        prepareArrayReceiver(methodDefinition, args, invocationWork),
+                    args => errorUtils.isPoisonError(args) || !invocationWork.receiverCapture ? args :
+                        prepareArrayReceiver(args, invocationWork),
                     undefined, invocationWork)
             },
             undefined, invocationWork)),
@@ -63,31 +58,16 @@ function selectArrayMethodDescription(invocationWork) {
     }
 }
 
-// Closed endpoints select their backing range using its exact extent.
-function prepareArrayReceiver(methodDefinition, args, work) {
-    return runArrayStep(work, () => {
-        if (methodDefinition.apply !== endpointMethod) return finish()
-        if (!partialEndpoint(work)) return resolveArrayLength(work, length => { work.arrayLength = length; return finish() })
-        return work.mode === CHAIN_MODE.Complete && !work.missingOutput
-            ? checkArrayCapacity(inputCapacity(work.method, args.length), work, finish) : finish()
-    })
-
-    function finish() {
-        const failure = validateArrayOperation(args, work)
-        if (failure || !work.receiverCapture) {
-            try { return failure ?? args }
-            finally { args = undefined }
-        }
-        return internalSteps.continueGraphTransition(assembleExternalSnapshot(work.receiverCapture),
-            work.operationContext, receiver => {
-                try {
-                    work.receiverCapture = undefined
-                    work.setReceiver(receiver, true)
-                    work.leaseReceiver(receiver)
-                    return args
-                } finally { args = undefined }
-            }, undefined, work)
-    }
+function prepareArrayReceiver(args, work) {
+    return runArrayStep(work, () => internalSteps.continueGraphTransition(assembleExternalSnapshot(work.receiverCapture),
+        work.operationContext, receiver => {
+            try {
+                work.receiverCapture = undefined
+                work.setReceiver(receiver, true)
+                work.leaseReceiver(receiver)
+                return args
+            } finally { args = undefined }
+        }, undefined, work))
 }
 
 function prepareArrayMethodArguments(methodDefinition, invocationWork) {
@@ -234,11 +214,6 @@ function invokeArrayMethod(methodDefinition, preparedArguments, invocationWork) 
             throw failure
         }
     }
-}
-
-function validateArrayOperation(args, { arrayLength: length, method, operationContext, mode }) {
-    if (mode === CHAIN_MODE.Complete && (method === "push" || method === "unshift") && args.length > MAX_ARRAY_LENGTH - length)
-        return capacityError(operationContext)
 }
 
 export { selectArrayMethodDescription }

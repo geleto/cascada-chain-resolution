@@ -189,7 +189,8 @@ export const SAFEGUARDS = [
     {
         id: "array-validation-releases-prepared-arguments",
         guards: "Completed Array growth validation does not retain prepared payloads through saved finish frames.",
-        faults: [edit("src/array-invocation.js", "            try { return failure ?? args }\n            finally { args = undefined }", "            return failure ?? args")],
+        faults: [edit("src/array-methods.js", "                args = undefined\n                return capacityError(work.operationContext)",
+            "                return capacityError(work.operationContext)")],
         witnesses: ["checks array-validation-retention at stack limit 1000"],
     },
     {
@@ -1054,13 +1055,13 @@ export const SAFEGUARDS = [
     {
         id: "flat-bounds-open-membership",
         guards: "Queries skip a shared contribution until a placement can be proved to lie in the capture.",
-        faults: [edit("src/array-region.js", "if (high >= limit) continue", "if (low >= limit) continue")],
-        witnesses: ["bounds capture and expansion with normal control"],
+        faults: [edit("src/array-region.js", "to = end - left.maximum", "to = end - left.minimum")],
+        witnesses: ["waits for an Error that can move behind an override", "bounds capture and expansion with normal control"],
     },
     {
         id: "query-recognizes-guaranteed-virtual-error",
         guards: "A guaranteed virtual slot answers hasError while getErrors awaits its actual cause.",
-        faults: [edit("src/array-region.js", "if (part.minimum > MAX_ARRAY_LENGTH) range.intervals", "if (false) range.intervals")],
+        faults: [edit("src/array-region.js", "if (part.minimum > Math.max(first, MAX_ARRAY_LENGTH)) fail()", "if (false) fail()")],
         witnesses: ["bounds capture and expansion with normal control"],
     },
     {
@@ -1110,8 +1111,8 @@ export const SAFEGUARDS = [
     {
         id: "joined-point-follows-membership",
         guards: "A requested index follows the first operand once its membership becomes certain.",
-        faults: [edit("src/array-sequence.js", "inRange(first, index, ctx), ctx, present => present ? first.point",
-            "continueGraphTransition(first.length, ctx, n => index < n), ctx, present => present ? first.point")],
+        faults: [edit("src/array-sequence.js", "inRange(first, index, ctx), ctx, () => sequencePoint",
+            "first.length, ctx, () => sequencePoint")],
         witnesses: ["resumes on the first relevant discovery in mode 1, reverse=false"],
     },
     {

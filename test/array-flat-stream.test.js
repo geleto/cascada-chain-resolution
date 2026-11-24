@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
 import { watch } from "../src/array-sequence.js"
-import { ArrayView } from "../src/array-view.js"
+import { captureOrder } from "../src/array-sequence.js"
 import { ready } from "./ordered-thenable.js"
 
 const context = () => ({ execution: new r.Execution(), errorContext: "stream flat" })
@@ -32,7 +32,7 @@ describe("streaming flat contributions", () => {
             const ctx = context(), edge = Promise.withResolvers(), other = Promise.withResolvers()
             const branch = [1, 2, 3, 4, 5, edge.promise, other.promise], parent = [branch]
             const result = flatten([branch, parent], Infinity, ctx, mode)
-            const order = ArrayView.order(r.lookupPath(result, [], ctx), ctx)
+            const order = captureOrder(r.lookupPath(result, [], ctx), ctx)
             let largestMinimum = order.minimum
             const stop = watch(order, minimum => { largestMinimum = Math.max(largestMinimum, minimum) }, ctx)
             edge.resolve(parent)

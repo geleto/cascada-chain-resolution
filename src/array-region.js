@@ -141,57 +141,83 @@ class ArrayRegion extends LayoutRegion {
     // inspect an occurrence if every possible coordinate is in this capture.
     observeMembership(range, work, visit, fail) {
         const sequence = this.sequence, ctx = work.operationContext
-        const seen = new WeakSet(), watched = new WeakSet(), releases = []
+        const seen = new WeakSet(), whole = new WeakSet(), releases = [], todo = []
         function inspect(node) {
             if (!work.open || seen.has(node) || !node.stored && !node.poison && !node.shared) return
             seen.add(node)
             if (node.left) { inspect(node.left); inspect(node.right) }
             else visit(node.placement)
         }
-        const scan = () => {
-            const todo = [[sequence, 0, 0, range.end]]
-            while (work.open && todo.length) {
-                const [part, low, high, limit] = todo.pop()
-                // A placement cannot be certain to fit if its latest possible
-                // starting point is outside the capture. Earlier width changes
-                // rescan newly eligible contributions.
-                if (high >= limit) continue
-                const consume = (node, start, last) => range.intervals((first, end) => {
-                    const from = Math.max(0, first - start), to = Math.min(node.length, Math.min(end, limit) - last)
-                    if (from < to) inspect(restrict(node, from, to))
-                })
-                if (part.node) consume(part.node, low, high)
-                else if (part.capacityInput) {
-                    // A guaranteed virtual slot proves poison even when its
-                    // original structural cause is still being discovered.
-                    if (part.minimum > MAX_ARRAY_LENGTH) range.intervals((first, end) => {
-                        if (Math.max(first, high + MAX_ARRAY_LENGTH) < Math.min(end, limit, low + part.minimum)) fail()
-                    })
-                    todo.push([part.capacityInput, low, high, Math.min(limit, low + MAX_ARRAY_LENGTH)])
-                }
-                else if (part.parts) {
-                    const [left, right] = part.parts
-                    todo.push([right, low + left.minimum, high + left.maximum, limit], [left, low, high, limit])
-                } else if (part.origins) {
-                    const { source, added } = part.origins
-                    consume(source, low, high + added.length)
-                    consume(added, low, high + source.length)
-                } else if (part.current) todo.push([part.current, low, high, limit])
-                else {
-                    consume(part.head, low, high)
-                    if (part.tail.length) consume(part.tail, low + part.minimum - part.tail.length, high + part.maximum - part.tail.length)
-                }
-                if (work.open && !watched.has(part) && part.minimum !== part.maximum) {
-                    watched.add(part)
-                    const release = watch(part, scan, ctx)
-                    if (release) releases.push(release)
-                }
-            }
+        const inspectRange = (node, first, end) => {
+            end = Math.min(end, node.length)
+            if (first < end) inspect(restrict(node, first, end))
         }
         if (this.placements) {
-            range.intervals((first, end) => inspect(restrict(this.placements, first, end)))
+            range.intervals((first, end) => inspectRange(this.placements, first, end))
             return true
         }
+        // Express each capture in its contribution's coordinates. A shared
+        // contribution fully covered once has no additional membership facts.
+        const enqueue = (part, first, end) => {
+            end = Math.min(end, part.maximum)
+            if (first >= end || whole.has(part)) return
+            if (!first && end === part.maximum) whole.add(part)
+            todo.push([part, first, end])
+        }
+        const follow = (part, update) => {
+            update()
+            if (!work.open) return
+            const release = watch(part, () => {
+                if (work.open) { update(); scan() }
+            }, ctx)
+            if (release) releases.push(release)
+        }
+        function scan() {
+            while (work.open && todo.length) {
+                const [part, first, end] = todo.pop()
+                let parts
+                if (part.node) inspectRange(part.node, first, end)
+                else if (part.capacityInput) {
+                    if (end > MAX_ARRAY_LENGTH) follow(part, () => {
+                        if (part.minimum > Math.max(first, MAX_ARRAY_LENGTH)) fail()
+                    })
+                    enqueue(part.capacityInput, first, Math.min(end, MAX_ARRAY_LENGTH))
+                } else if ((parts = part.parts ?? part.split?.())) {
+                    const [left, right] = parts
+                    if (first <= left.minimum && end - left.maximum >= right.maximum) enqueue(right, 0, right.maximum)
+                    else if (end > left.minimum) {
+                        // Only the right restriction moves with the left width.
+                        // Forward newly included pieces, never replay the root.
+                        let start, stop
+                        follow(left, () => {
+                            const from = Math.max(0, first - left.minimum), to = end - left.maximum
+                            if (from >= to) return
+                            if (start === undefined) enqueue(right, from, to)
+                            else {
+                                enqueue(right, from, start)
+                                enqueue(right, stop, to)
+                            }
+                            start = from; stop = to
+                        })
+                    }
+                    enqueue(left, first, end)
+                } else if (part.origins) {
+                    const { source, added } = part.origins
+                    inspectRange(source, first, end - added.length)
+                    inspectRange(added, first, end - source.length)
+                } else follow(part, () => {
+                    const child = part.current ?? part.prefix
+                    if (child) enqueue(child, first, end)
+                    else {
+                        inspectRange(part.head, first, end)
+                        const tail = part.tail
+                        if (tail.length) inspectRange(tail, Math.max(0, first - (part.minimum - tail.length)),
+                            end - (part.maximum - tail.length))
+                    }
+                })
+            }
+        }
+        range.intervals((first, end) => enqueue(sequence, first, end))
         scan()
         const complete = sequence.origins && range.first === 0 && range.count === sequence.maximum
         if (!work.open || complete) {

@@ -425,29 +425,24 @@ class ArrayView {
             } }
     }
 
-    static skippedRun(owner, index, operationContext) {
-        let region = ArrayView.region(owner, operationContext)
+    static captureSkippedRuns(owner, operationContext) {
         const offset = metadata.requireMeta(owner, operationContext).arrayRange?.start ?? 0
-        if (region?.prefix && index + offset < region.start) region = region.prefix
-        if (!region?.layout || getOwnPlacementVersion(owner, index, operationContext)) return
-        if (offset + index < region.start || offset + index >= region.end) return
-        let end = Math.min(region.end - offset, ArrayView.minimumLength(owner, operationContext))
-        for (const [key] of ownPlacementVersionEntries(owner, operationContext)) {
-            const next = Number(key)
-            if (next > index) { end = Math.min(end, next); break }
+        let overrides
+        return index => {
+            let region = ArrayView.region(owner, operationContext)
+            const at = offset + index
+            if (region?.prefix && at < region.start) region = region.prefix
+            if (!region?.layout || at < region.start || at >= region.end || getOwnPlacementVersion(owner, index, operationContext)) return
+            const end = Math.min(region.end, offset + ArrayView.minimumLength(owner, operationContext))
+            const run = region.skippedRun(at, end)
+            if (!run) return
+            // Linear pulls only move forward on this protected logical version.
+            // Retain coordinates, never the values of overwritten slots.
+            overrides ??= ownPlacementVersionEntries(owner, operationContext).map(([key]) => Number(key)).reverse()
+            while (overrides.length && overrides.at(-1) <= index) overrides.pop()
+            const next = overrides.at(-1)
+            return next < index + run.length ? region.skippedRun(at, offset + next) : run
         }
-        return region.skippedRun(index + offset, end + offset)
-    }
-
-    // The ordering sequence keeps the width of a borrowed physical prefix.
-    // Its data comes from the owner for point reads and structural captures.
-    static order(owner, operationContext) {
-        const region = ArrayView.region(owner, operationContext)
-        if (!region?.sequence) return
-        if (metadata.requireMeta(owner, operationContext).arrayRange?.start === 0 &&
-            ArrayView.maximumLength(owner, operationContext) === region.sequence.maximum &&
-            ownPlacementVersionEntries(owner, operationContext).every(([key]) => Number(key) < ArrayView.prefixLength(owner, operationContext)))
-            return region.sequence
     }
 
     // Logical version consumers need only the selected range's maintained

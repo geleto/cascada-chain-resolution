@@ -5,7 +5,7 @@ import { anyPresent, capacityPlacement, captureLayout, span, layoutAt, MAX_ARRAY
 import { isPoisonError } from "./error.js"
 import { isPending } from "./language-values.js"
 import { consumePlacementTransition, STRUCTURAL_ERROR } from "./property-versions.js"
-import { fixed, inRange, watch } from "./array-sequence.js"
+import { captureOrder, fixed, inRange, trimmedSequence, watch } from "./array-sequence.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 
 const add = (a, b) => a + Math.min(MAX_COUNT - a, b)
@@ -13,9 +13,10 @@ const add = (a, b) => a + Math.min(MAX_COUNT - a, b)
 const empty = span(0)
 
 function unorderedOccurrences(source, ctx, wake) {
-    const sequence = ArrayView.order(source, ctx)
+    const sequence = captureOrder(source, ctx)
     const part = currentPart(sequence)
-    if (part?.parts || part?.origins) return new JoinedOccurrences(sequence, ctx, wake, source)
+    if (part?.parts || part?.split || part?.origins || part && !part.node && part.tail.length)
+        return new JoinedOccurrences(sequence, ctx, wake, source)
 }
 
 // The old and inserted runs have independent membership. Only their numeric
@@ -114,6 +115,9 @@ class JoinedOccurrences {
         this.shared ??= sharedBranches(source)
         node.capacityCause = source.capacityCause
         node.width = source.length
+        // Cropped and padded siblings can have correlated widths. Keep an
+        // exact enclosing width even while its internal boundary is pending.
+        if (source.minimum === source.maximum) node.exactWidth = source.minimum
         const leaves = [], todo = [parts[1], parts[0]]
         while (todo.length) {
             const part = todo.pop()
@@ -142,7 +146,21 @@ class JoinedOccurrences {
                 }
                 continue
             }
-            if (current?.parts) this.expand(node, current.parts)
+            const parts = !node.used && (current?.parts ?? current?.split?.())
+            if (parts) this.expand(node, parts)
+            else if (current?.parts && node.used && !node.runs) {
+                // This leaf previously delivered a numeric prefix. Its newly
+                // available structure can expose only the remaining occurrences.
+                this.unwatch(node)
+                node.width = node.part.length
+                branch(node, contribution(fixed(span(node.used)), node.used),
+                    this.leaf(trimmedSequence(node.part, node.used, 0, ctx)))
+            } else if (!node.used && current && !current.node && !current.origins && !current.status &&
+                !node.part.capacityInput && current.tail.length) {
+                // These final occurrences survive even if their numeric indexes
+                // depend on an earlier contribution that never closes.
+                this.expand(node, [trimmedSequence(current, 0, current.tail.length, ctx), fixed(current.tail)])
+            }
             if (node.left) {
                 todo.push([node.right, add(low, node.left.minimum), add(high, node.left.maximum)], [node.left, low, high])
                 continue
@@ -163,12 +181,12 @@ class JoinedOccurrences {
                 return occurrence(node, part, low, high, item, root, ctx)
             }
             if (low + used < first || high + used >= end) continue
-            const physical = high === 0 && used < this.prefixLength
+            const absolute = low + used, physical = low === high && absolute < this.prefixLength
             // Compare the first physical slot directly. A sparse miss can
             // then skip whole hole runs without expanding the backing.
-            if (physical && search && used && !this.prefixLayout && ArrayView.hasSparsePrefix(this.source, this.prefixLength, ctx))
+            if (physical && search && absolute && !this.prefixLayout && ArrayView.hasSparsePrefix(this.source, this.prefixLength, ctx))
                 this.prefixLayout = captureLayout(this.source, ctx, this.prefixLength)
-            const layout = physical ? this.prefixLayout ?? empty : part.capacityInput ? part.head :
+            const layout = physical ? this.prefixLayout ? restrict(this.prefixLayout, low, this.prefixLength) : empty : part.capacityInput ? part.head :
                 current.node ?? current.head
             // Each contiguous skip earns the next position, including when
             // the whole run still has a pending numeric starting position.
@@ -207,7 +225,7 @@ class JoinedOccurrences {
             node.used += group?.length ?? markers?.length ?? 1
             refresh(node)
             const read = () => {
-                if (physical) return readLanguagePlacement(this.source, used, ctx)
+                if (physical) return readLanguagePlacement(this.source, absolute, ctx)
                 if (markers) return layoutAt(markers, 0)
                 const p = part.point(used, false)
                 return loss ? continueGraphTransition(p, ctx, selected => capacityPlacement(selected, loss, ctx)) : p
@@ -317,8 +335,8 @@ function branch(node, left, right) {
 }
 function summarize(node) {
     const { left, right } = node
-    node.minimum = add(left.minimum, right.minimum)
-    node.maximum = add(left.maximum, right.maximum)
+    node.minimum = node.exactWidth ?? add(left.minimum, right.minimum)
+    node.maximum = node.exactWidth ?? add(left.maximum, right.maximum)
     node.clips = left.clips || right.clips || right.maximum > MAX_COUNT - left.maximum
     node.available = left.available || right.available
     node.frontier = Math.min(left.frontier, add(left.minimum, right.frontier))

@@ -10,6 +10,7 @@ import { consumePlacementTransition, resolveVisiblePlacement, structuralFailure 
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { runArrayStep } from "./array-methods.js"
 import { unorderedOccurrences } from "./array-occurrences.js"
+import { captureOrder } from "./array-sequence.js"
 
 // Range and comparison are independent. Request each argument at most once,
 // and capture any still-possible input before a search suspends.
@@ -107,7 +108,7 @@ function search(inputs, work) {
         if (awaiting) { awaiting = false; scan() }
     })
     const region = ArrayView.region(source, ctx), length = ArrayView.readyLength(source, ctx)
-    let order = !any && region?.pending && ArrayView.order(source, ctx)
+    let order = !any && region?.pending && captureOrder(source, ctx)
     const prefix = ArrayView.prefixLength(source, ctx)
     // An ordinary Array and a sparse borrowed prefix share a stored-key scan.
     // When the prefix ends, resume at the first position in the suffix.

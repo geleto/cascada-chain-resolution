@@ -3,6 +3,7 @@ import { instrumentRuntime } from '../runtime-transform.js'
 
 let visits = 0
 let sortCopies
+globalThis.membershipVisits = globalThis.overlayVisits = 0
 globalThis.countRangePlacement = () => { visits++ }
 globalThis.countSortCopy = () => {
     if (sortCopies !== undefined) assert(++sortCopies < 100, "Sort expanded a counted undefined run")
@@ -13,6 +14,12 @@ const verifyInstrumentation = instrumentRuntime(new Map([['property-versions.js'
 ], [
     'if (index < sourceStart || index >= sourceEnd) continue',
     '$&\n        globalThis.countRangePlacement();',
+], [
+    'const entries = [...(meta?.outgoingPlacements ?? [])].filter',
+    'globalThis.overlayVisits += meta?.outgoingPlacements?.size ?? 0;\n    $&',
+]]], ['array-region.js', [[
+    'const [part, first, end] = todo.pop()',
+    '$&\n                globalThis.membershipVisits++;',
 ]]], ['array-methods.js', [[
     'entries.push(p)',
     '{ globalThis.countSortCopy(); entries.push(p) }',
@@ -21,6 +28,46 @@ const r = await import('../../src/index.js')
 const { verifyRefCounts } = await import('../verify-refcounts.js')
 verifyInstrumentation('Range work instrumentation must execute')
 const samples = []
+{
+    const ctx = { execution: new r.Execution(), errorContext: 'shared membership' }, hold = Promise.withResolvers()
+    const wrap = value => new r.Chain(value, ctx)
+    let source = wrap([])
+    const depth = 16, entry = r.enter(source, [], ctx, { maximumCount: 1, mayPoisonScope: false }, () => hold.promise)
+    for (let i = 0; i < depth; i++)
+        source = wrap(r.run(source, [], 'concat', [r.lookupPath(source, [], ctx)], ctx, {}))
+    const before = globalThis.membershipVisits
+    const query = r.hasError(source, [], ctx)
+    hold.resolve()
+    await entry
+    assert.equal(await query, false)
+    assert.equal(await r.lookupPath(source, ['length'], ctx), 0)
+    assert(globalThis.membershipVisits - before <= 4 * depth, 'membership work must follow shared structure')
+}
+{
+    const ctx = { execution: new r.Execution(), errorContext: 'skipped ranges' }
+    const wrap = value => new r.Chain(value, ctx), size = 1024
+    const cause = r.validationError('missing', ctx, r.ERROR_KIND.OperationInputFailed)
+    let source = wrap([])
+    r.appendMissingOutput(source, cause, ctx)
+    for (let n = 1; n < size; n *= 2)
+        source = wrap(r.run(source, [], 'concat', [r.lookupPath(source, [], ctx)], ctx, {}))
+    for (let i = 2; i < size; i += 3) r.assignPath(source, [i], 7, ctx)
+    const before = globalThis.overlayVisits
+    let items = 0, skipped = 0
+    const cursor = r.iterate(source, [], ctx, { onSkip(first, end, error, count) {
+        assert.equal(error, cause)
+        skipped += count
+    } })
+    await assert.rejects(async () => {
+        for await (const item of cursor) {
+            items++
+            assert.equal(r.lookupPath(item, [], ctx), 7)
+        }
+    }, error => error === cause)
+    assert.equal(items, Math.floor(size / 3))
+    assert.equal(items + skipped, size)
+    assert(globalThis.overlayVisits - before <= 2 * size, 'skip discovery must not rescan every override per run')
+}
 {
     const ctx = { execution: new r.Execution(), errorContext: 'compact sort' }
     const sparse = new Array(0xffffffff)

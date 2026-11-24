@@ -222,7 +222,7 @@ class ArrayCursor extends OperationOwner {
             }
             const linear = !use && !candidate
             const skipped = use?.skipCount > 1 ? span(use.skipCount, structuralPlacement(item)) :
-                candidate?.markers ?? (linear ? ArrayView.skippedRun(this.array, index, ctx) : undefined)
+                candidate?.markers ?? (linear ? (this.skippedRun ??= ArrayView.captureSkippedRuns(this.array, ctx))(index) : undefined)
             const count = skipped?.length ?? 1
             if (skipped) { item = layoutCause(skipped); if (linear) this.index = index + count }
             ;(this.skipped ??= new Set()).add(item)
@@ -249,7 +249,7 @@ class ArrayCursor extends OperationOwner {
         this.occurrences?.close()
         this.occurrences = undefined
         if (this.array) decrementReadLease(this.array, this.operationContext)
-        this.array = undefined
+        this.array = this.skippedRun = undefined
     }
 
     release() {

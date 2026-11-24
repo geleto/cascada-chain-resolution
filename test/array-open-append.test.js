@@ -1,16 +1,202 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
-import { ArrayView } from "../src/array-view.js"
+import { captureOrder } from "../src/array-sequence.js"
 
 const context = () => ({ execution: new r.Execution(), errorContext: "open append" })
 const access = { mayPoisonScope: false, maximumCount: 2 }
 const push = (chain, value, ctx) => r.run(chain, [], "push", [value], ctx, { mutationScopeDepth: 0 })
 
 describe("ordered open append contributions", () => {
+    for (const method of ["assign", "delete", "slice", "with", "toSpliced", "fill", "reverse"]) {
+        it(`discovers a surviving middle occurrence after ${method} with both ends open`, async () => {
+            const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+            const call = (a, name, args) => r.run(a, [], name, args, ctx, {})
+            const before = wrap([]), after = wrap([]), left = Promise.withResolvers(), right = Promise.withResolvers()
+            const bound = { ...access, maximumCount: 1 }
+            let prefix
+            const entries = [r.enter(before, [], ctx, bound, inner => { prefix = inner; return left.promise }),
+                r.enter(after, [], ctx, bound, () => right.promise)]
+            const source = wrap(call(before, "concat", [["B", "C"], r.lookupPath(after, [], ctx)]))
+            const args = { slice: [1, 3], with: [0, "W"], toSpliced: [0, 1, "W"], fill: ["W", 0, 1], reverse: [] }
+            if (method === "assign") r.assignPath(source, [0], "W", ctx)
+            else if (method === "delete") r.deletePath(source, [0], ctx)
+            const output = args[method] ? wrap(call(source, method, args[method])) : source
+            const cursor = r.iterate(output, [], ctx, { windowEnd: 4, metadata: ["index0", "last", "revindex0"] })
+            const steps = []
+            const drain = (async () => {
+                for (;;) {
+                    const step = await cursor.next()
+                    if (step.done) return
+                    steps.push({ value: r.lookupPath(step.value, [], ctx), fields: step.metadata })
+                }
+            })()
+            try {
+                assert.equal(call(output, "includes", ["C"]), true)
+                await new Promise(setImmediate)
+                assert.equal(steps.filter(s => s.value === "C").length, 1)
+                if (method !== "slice") assert(r.isPending(steps.find(s => s.value === "C").fields.index0, ctx))
+                // A later assignment changes only the successor. The search
+                // bound, cursor metadata and remaining items use their capture.
+                r.assignPath(output, [0], "later", ctx)
+                push(prefix, "A", ctx)
+            } finally { right.resolve(); left.resolve(); await Promise.all(entries) }
+            await drain
+            const expected = method === "slice" ? ["B", "C"] : method === "reverse" ? ["C", "B", "A"] :
+                [method === "delete" ? undefined : "W", "B", "C"]
+            const actual = []
+            for (const { value, fields } of steps) {
+                const at = await fields.index0
+                actual[at] = value
+                assert.equal(await fields.revindex0, expected.length - 1 - at)
+                assert.equal(await fields.last, at === expected.length - 1)
+            }
+            assert.equal(steps.length, expected.length)
+            assert.deepEqual(actual, expected)
+        })
+    }
+
+    for (const add of [false, true]) it(`waits only for occurrences a growing point write can replace, add=${add}`, async () => {
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered), hold = Promise.withResolvers()
+        let inner
+        const prefix = wrap([]), entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 },
+            ref => { inner = ref; return hold.promise })
+        const output = wrap(r.run(prefix, [], "concat", [["B", "C", "D"]], ctx, {}))
+        r.assignPath(output, [3], "W", ctx)
+        const has = (v, start) => r.run(output, [], "includes", [v, start], ctx, {})
+        const maybe = has("D", 1), after = has("C", 2)
+        assert.equal(has("C", 1), true)
+        assert.equal(has("W", 3), true)
+        assert(r.isPending(maybe, ctx))
+        assert(r.isPending(after, ctx))
+        if (add) push(inner, "A", ctx)
+        hold.resolve()
+        await entry
+        assert.equal(await maybe, !add)
+        assert.equal(await after, add)
+        assert.deepEqual(await r.export(output, [], ctx), add ? ["A", "B", "C", "W"] : ["B", "C", "D", "W"])
+    })
+
+    it("finds a surviving item and its Error before an unbounded tail reveals its width", async () => {
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+        const call = (a, method, args) => r.run(a, [], method, args, ctx, {})
+        const left = Promise.withResolvers(), tail = Promise.withResolvers(), prefix = wrap([])
+        const entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, () => left.promise)
+        const error = r.validationError("payload", ctx, r.ERROR_KIND.OperationInputFailed)
+        const source = wrap(call(prefix, "concat", [["B", "C", error], tail.promise]))
+        const output = wrap(call(source, "slice", [1]))
+        try {
+            assert.equal(call(output, "includes", ["C"]), true)
+            assert.equal(r.hasError(output, [], ctx), true)
+            const cursor = r.iterate(output, [], ctx, { windowEnd: 3 })
+            const step = await Promise.race([cursor.next(), new Promise(setImmediate)])
+            assert(step && !step.done)
+            assert.equal(r.lookupPath(step.value, [], ctx), "C")
+            await cursor.return()
+        } finally { left.resolve(); tail.resolve([]); await entry }
+    })
+
+    it("finds holes beyond the old maximum at their fixed coordinates", async () => {
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+        const prefix = wrap([]), hold = Promise.withResolvers()
+        const entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, () => hold.promise)
+        const output = wrap(r.run(prefix, [], "concat", [["B", "C"]], ctx, {}))
+        r.assignPath(output, [4], "W", ctx)
+        try { assert.equal(r.run(output, [], "includes", [undefined, 3], ctx, {}), true) }
+        finally { hold.resolve(); await entry }
+        const native = await r.export(output, [], ctx)
+        assert.equal(native.length, 5)
+        assert.equal(3 in native, false)
+        assert.equal(native[4], "W")
+    })
+
+    for (const present of [false, true]) it(`waits for an Error that can move behind an override, present=${present}`, async () => {
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered), prefix = wrap([])
+        const hold = Promise.withResolvers(), cause = r.validationError("B", ctx, r.ERROR_KIND.OperationInputFailed)
+        let inner
+        const entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, ref => { inner = ref; return hold.promise })
+        const output = wrap(r.run(prefix, [], "concat", [[cause]], ctx, {}))
+        r.assignPath(output, [1], "W", ctx)
+        const error = r.hasError(output, [], ctx)
+        assert(r.isPending(error, ctx))
+        if (present) push(inner, "A", ctx)
+        hold.resolve()
+        await entry
+        assert.equal(await error, !present)
+    })
+
+    for (const closeFirst of [false, true]) it(`keeps future appends in an open cursor and search, closeFirst=${closeFirst}`, async () => {
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+        const first = wrap([]), a = Promise.withResolvers(), b = Promise.withResolvers()
+        const limit = { ...access, maximumCount: 1 }
+        const earlier = r.enter(first, [], ctx, limit, () => a.promise)
+        const source = wrap(r.run(first, [], "concat", [["B", "C"]], ctx, {}))
+        let inner
+        const outer = r.enter(source, [], ctx, limit, ref => { inner = ref; return b.promise })
+        const cursor = r.iterate(source, [], ctx, { windowEnd: 4, metadata: ["last"] })
+        const order = captureOrder(r.lookupPath(source, [], ctx), ctx)
+        for (let i = 0; i < 32; i++) assert.equal(r.run(source, [], "includes", ["B"], ctx, {}), true)
+        assert(order.pending.size <= 1, "finished matches share the issuer's remaining contribution")
+        const search = r.run(source, [], "includes", ["X"], ctx, {})
+        assert.equal(r.lookupPath((await cursor.next()).value, [], ctx), "B")
+        const c = await cursor.next()
+        assert.equal(r.lookupPath(c.value, [], ctx), "C")
+        let answered = false
+        Promise.resolve(search).then(() => { answered = true })
+        const next = cursor.next()
+        if (closeFirst) { a.resolve(); await earlier }
+        await new Promise(setImmediate)
+        assert.equal(answered, false)
+        assert(r.isPending(c.metadata.last, ctx))
+        push(inner, "X", ctx)
+        const x = await Promise.race([next, new Promise(setImmediate)])
+        assert(x && !x.done)
+        assert.equal(r.lookupPath(x.value, [], ctx), "X")
+        assert.equal(await search, true)
+        assert.equal(await c.metadata.last, false)
+        assert.equal(await x.metadata.last, true)
+        a.resolve(); b.resolve()
+        await Promise.all([earlier, outer])
+        assert((await cursor.next()).done)
+        assert.deepEqual(await r.export(source, [], ctx), ["B", "C", "X"])
+    })
+
+    for (const mode of Object.values(r.CHAIN_MODE))
+        it(`publishes full contents while the push-only entry stays open in mode ${mode}`, async () => {
+            const ctx = context(), source = new r.Chain([], ctx, mode), hold = Promise.withResolvers()
+            let inner
+            const entry = r.enter(source, [], ctx, { ...access, maximumCount: 1 }, ref => { inner = ref; return hold.promise })
+            const before = r.export(source, [], ctx)
+            assert.equal(push(inner, 7, ctx), 1)
+            const reads = Promise.all([before, r.export(source, [], ctx), r.hasError(source, [], ctx)])
+            try {
+                assert.deepEqual(await Promise.race([reads, new Promise(setImmediate)]), [[7], [7], false])
+                assert.equal(r.lookupPath(inner, [0], ctx), 7)
+            } finally { hold.resolve(); await entry }
+            assert.deepEqual(await r.export(source, [], ctx), [7])
+        })
+
+    for (const unbounded of [false, true])
+        it(`reads points and bounded slices through tall concat histories, unbounded=${unbounded}`, async function () {
+            this.timeout(20000)
+            const ctx = context(), wrap = value => new r.Chain(value, ctx)
+            const concat = (owner, arg) => wrap(r.run(owner, [], "concat", [arg], ctx, {}))
+            const hold = Promise.withResolvers(), prefix = wrap([])
+            const entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, () => hold.promise)
+            const tail = Promise.withResolvers(), suffix = unbounded ? concat(wrap([]), tail.promise) : prefix
+            let result = concat(prefix, "X")
+            for (let i = 0; i < 6500; i++) result = concat(result, r.lookupPath(suffix, [], ctx))
+            const first = r.run(result, [], "at", [0], ctx, {})
+            const head = wrap(r.run(result, [], "slice", [0, 1], ctx, {}))
+            hold.resolve(); tail.resolve([])
+            await entry
+            assert.equal(await first, "X")
+            assert.deepEqual(await r.export(head, [], ctx), ["X"])
+        })
+
     for (const hasItem of [false, true]) it(`bounds discovery of a repeated open contribution, item=${hasItem}`, async () => {
         const ctx = context(), source = new r.Chain([], ctx), hold = Promise.withResolvers()
         const opened = r.enter(source, [], ctx, { ...access, maximumCount: 1 }, () => hold.promise)
-        const shared = ArrayView.order(r.lookupPath(source, [], ctx), ctx)
+        const shared = captureOrder(r.lookupPath(source, [], ctx), ctx)
         let result = hasItem ? new r.Chain(r.run(source, [], "concat", ["B"], ctx, {}), ctx) : source
         for (let i = 0; i < 12; i++)
             result = new r.Chain(r.run(result, [], "concat", [r.lookupPath(result, [], ctx)], ctx, {}), ctx)

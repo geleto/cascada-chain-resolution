@@ -20,6 +20,31 @@ function measured(size, mode, data = Array.from({ length: size }, (_, i) => i)) 
 }
 
 describe("Array structural work", () => {
+    for (const mode of Object.values(r.CHAIN_MODE))
+        it(`clips a captured range to the delivered length in mode ${mode}`, async () => {
+            const ctx = { execution: new r.Execution(), errorContext: "trim" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const cause = r.validationError("excluded", ctx, r.ERROR_KIND.OperationInputFailed)
+            for (const value of [7, cause]) for (const timing of ["ready", "sync", "deferred"]) {
+                const hold = Promise.withResolvers(), tail = [value]
+                const input = timing === "ready" ? tail : timing === "sync" ? ready(tail) : hold.promise
+                const source = wrap(r.run(wrap([]), [], "concat", [input], ctx, {}))
+                const cut = wrap(r.run(source, [], "slice", [3], ctx, {}))
+                const early = r.export(cut, [], ctx), errors = r.hasError(cut, [], ctx)
+                let calls = 0
+                const sorted = wrap(r.run(cut, [], "toSorted", [() => { calls++; return 0 }], ctx, {}))
+                r.run(source, [], "splice", [0, 3], ctx, mutate)
+                const remaining = r.export(source, [], ctx)
+                hold.resolve(tail)
+                assert.deepEqual(await early, [])
+                assert.equal(await errors, false)
+                assert.deepEqual(await r.export(sorted, [], ctx), [])
+                assert.equal(calls, 0)
+                assert.deepEqual(await remaining, [])
+                assert.deepEqual(await r.export(cut, [], ctx), [])
+            }
+        })
+
     it("reads each consumed slot at most once for at and join", () => {
         for (const mode of Object.values(r.CHAIN_MODE)) {
             const { source, ctx, count } = measured(4, mode)

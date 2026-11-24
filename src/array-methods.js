@@ -8,7 +8,7 @@ import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
-import { concatSequence, joinContributions, capacitySequence, captureSequence, fixed, inRange, publishLayout, publishSequence } from "./array-sequence.js"
+import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, fixed, inRange, publishLayout, publishSequence } from "./array-sequence.js"
 import { createLeaseLedger } from "./ownership.js"
 import { CHAIN_MODE } from "./chain.js"
 import { applyEndpoint, applyLayoutMethod, copyDense, partialEndpoint } from "./array-layout-methods.js"
@@ -39,10 +39,10 @@ const ARRAY_METHODS = {
     indexOf: { prepareArguments: prepareSearch, leaseInputsThroughResult: true, apply: search },
     join: { argumentIndex: 1, inputs: [stringInput], apply: join },
     lastIndexOf: { prepareArguments: prepareSearch, leaseInputsThroughResult: true, apply: search },
-    pop: { apply: endpointMethod, methodResult: RETURN_VALUE },
-    push: { restInput: PASS_AS_PAYLOAD, apply: endpointMethod, methodResult: RETURN_VALUE },
-    reverse: { apply: endpointMethod, methodResult: RETURN_RECEIVER },
-    shift: { apply: endpointMethod, methodResult: RETURN_VALUE },
+    pop: { prepare: prepareEndpoint, apply: endpointMethod, methodResult: RETURN_VALUE },
+    push: { restInput: PASS_AS_PAYLOAD, prepare: prepareEndpoint, apply: endpointMethod, methodResult: RETURN_VALUE },
+    reverse: { prepare: prepareEndpoint, apply: endpointMethod, methodResult: RETURN_RECEIVER },
+    shift: { prepare: prepareEndpoint, apply: endpointMethod, methodResult: RETURN_VALUE },
     slice: { prepareArguments: prepareInterval, apply: intervalMethod },
     sort: {
         leaseInputsThroughResult: true,
@@ -68,7 +68,7 @@ const ARRAY_METHODS = {
     },
     // No prepared arguments makes join use its default separator.
     toString: { apply: join },
-    unshift: { restInput: PASS_AS_PAYLOAD, apply: endpointMethod, methodResult: RETURN_VALUE },
+    unshift: { restInput: PASS_AS_PAYLOAD, prepare: prepareEndpoint, apply: endpointMethod, methodResult: RETURN_VALUE },
     with: {
         argumentIndex: 0,
         inputs: [numericInput, PASS_AS_PAYLOAD],
@@ -94,10 +94,27 @@ function checkArrayCapacity(limit, work, onFit) {
     return resolveArrayInRange(limit, work, over => over ? capacityError(work.operationContext) : runArrayStep(work, onFit))
 }
 
+function prepareEndpoint(args, work) {
+    return runArrayStep(work, () => {
+        const grows = work.method === "push" || work.method === "unshift"
+        if (!partialEndpoint(work)) return resolveArrayLength(work, length => {
+            work.arrayLength = length
+            if (grows && work.mode === CHAIN_MODE.Complete && args.length > MAX_ARRAY_LENGTH - length) {
+                args = undefined
+                return capacityError(work.operationContext)
+            }
+            return args
+        })
+        if (work.mode !== CHAIN_MODE.Complete || work.missingOutput) return args
+        const limit = grows ? MAX_ARRAY_LENGTH - args.length : work.method === "reverse" ? MAX_ARRAY_LENGTH : MAX_ARRAY_LENGTH + 1
+        return checkArrayCapacity(limit, work, () => args)
+    })
+}
+
 function prepareAtIndex([index = 0], work) {
     if (index < 0) {
         const ctx = work.operationContext
-        const sequence = ArrayView.order(work.receiver, ctx)
+        const sequence = captureOrder(work.receiver, ctx)
         const prefixLength = ArrayView.prefixLength(work.receiver, ctx)
         if (sequence && (!prefixLength || -index <= sequence.minimum - prefixLength))
             return { placement: sequence.point(-1 - index, true) }
@@ -742,5 +759,5 @@ function compareExported(comparator, left, right, operationContext) {
     } finally { comparator = left = right = result = undefined }
 }
 
-export { ARRAY_METHODS, RETURN_RECEIVER, PASS_AS_PAYLOAD, numericInput, runArrayStep, endpointMethod, retainElement,
+export { ARRAY_METHODS, RETURN_RECEIVER, PASS_AS_PAYLOAD, numericInput, runArrayStep, retainElement,
     resolveArrayLength, resolveArrayInRange, checkArrayCapacity }
