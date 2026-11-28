@@ -104,8 +104,15 @@ export const SAFEGUARDS = [
     {
         id: "array-cut-keeps-possible-removals",
         guards: "A growing predecessor can contribute every slot up to the deletion limit.",
-        faults: [edit("src/array-splice.js", "Math.min(amount, rest.maximum)", "Math.min(amount, rest.minimum)")],
+        faults: [edit("src/array-splice.js", "Math.min(value, maximum)", "Math.min(value, rest.minimum)")],
         witnesses: ["clips a splice against an open concat while its prefix and removed head are observed"],
+    },
+    {
+        id: "array-removal-captures-at-count",
+        guards: "A removed slot can capture the clipped count before newer successor layouts are selected.",
+        faults: [edit("src/array-splice.js", "choice.removal, ctx, value =>\n            narrow(takeSequence(candidate, deleteLimit(value)",
+            "choice.cutResult, ctx, cut =>\n            narrow(takeSequence(candidate, cut.limit")],
+        witnesses: ["bounds live reader work and releases completed readers behind a held control"],
     },
     {
         id: "array-failed-count-orders-occurrences",

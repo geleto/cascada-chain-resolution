@@ -5,6 +5,7 @@ import { instrumentRuntime } from "../runtime-transform.js"
 let measuring, operations = 0, retirement
 let historyWork, activeReaders = 0, peakReaders = 0
 const spaced = process.argv.includes("--spaced")
+const schedule = process.argv.includes("--forward") ? "forward" : process.argv.includes("--interleaved") ? "interleaved" : "reverse"
 const muted = process.argv.find(arg => arg.startsWith("--mute-lookup="))?.slice("--mute-lookup=".length)
 globalThis.__liveHistoryReader = change => {
     if (!historyWork) return
@@ -373,7 +374,7 @@ for (const rear of [false, true]) {
     assert(long <= short + 2, `same-end slice point revisited prior cuts (rear=${rear}): ${short}, ${long}`)
 }
 
-async function measureSpliceHistory(n, count, retainPoints, { prependAndTrim, readLengths }) {
+async function measureSpliceHistory(n, count, retainPoints, { prependAndTrim, readLengths, delivery = schedule }) {
     const ctx = context(), model = ["A", "B", "C"], counts = [], reads = [], expected = []
     const chain = new r.Chain(model.slice(), ctx, r.CHAIN_MODE.Sequential)
     activeReaders = peakReaders = 0
@@ -405,7 +406,7 @@ async function measureSpliceHistory(n, count, retainPoints, { prependAndTrim, re
         }
     }
     const settled = startHistoryPhase()
-    const order = process.argv.includes("--forward") ? counts : process.argv.includes("--interleaved") ?
+    const order = delivery === "forward" ? counts : delivery === "interleaved" ?
         [...counts.filter((_, i) => i % 2), ...counts.filter((_, i) => !(i % 2)).reverse()] : counts.reverse()
     for (const control of order) {
         control.resolve(count)
@@ -425,6 +426,16 @@ async function measureSpliceHistory(n, count, retainPoints, { prependAndTrim, re
 
 const lookupGrowth = []
 const checkLookupBound = process.argv.includes("--check-lookup-bound")
+
+// A removed Array captures its slot as soon as the count selects it. Waiting
+// for the successor's cut can make each capture rebuild newer decided joins.
+if (!checkLookupBound) {
+    const options = { readLengths: true, delivery: "interleaved" }
+    const small = await measureSpliceHistory(80, 1, false, options)
+    const large = await measureSpliceHistory(160, 1, false, options)
+    assert(large.settled.width < 2.6 * small.settled.width,
+        `interleaved removed-slot capture revisited splice history: ${small.settled.width}, ${large.settled.width}`)
+}
 
 async function measureLookupPair(n, count, options) {
     const control = await measureSpliceHistory(n, count, false, options)

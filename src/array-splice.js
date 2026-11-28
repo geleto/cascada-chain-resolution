@@ -234,8 +234,8 @@ function captureRemoved(candidate, first, work, cause, ctx) {
     const ready = continueGraphTransition(first, ctx, choice => {
         if (removesNothing(choice) || isPoisonError(choice.start)) return narrow(fixed(span(0)))
         narrow(fromStart(candidate, choice.start, ctx))
-        return continueGraphTransition(choice.cutResult, ctx, cut =>
-            narrow(takeSequence(candidate, cut.limit, false, ctx)), undefined, work)
+        return continueGraphTransition(choice.removal, ctx, value =>
+            narrow(takeSequence(candidate, deleteLimit(value), false, ctx)), undefined, work)
     }, undefined, work)
     releaseOnClose(work, () => { release(); held = candidate = undefined })
     return () => continueGraphTransition(ready, ctx, publish)
@@ -379,16 +379,16 @@ function spliceCut(size, start, count, width, sequential, ctx) {
         const failed = isPoisonError(at)
         const prefix = failed ? size : at < 0 ? projectedCount(size, at, ctx) : projectedCount(size, 0, ctx, 0, at)
         const rest = failed ? size : at < 0 ? projectedCount(size, 0, ctx, 0, -at) : projectedCount(size, -at, ctx)
-        const cutResult = continueGraphTransition(countForSuffix(rest, count, ctx), ctx, value => {
+        const maximum = rest.maximum
+        const removal = removalForSuffix(rest, maximum, count, ctx)
+        const cutResult = continueGraphTransition(removal, ctx, value => {
             const rejected = isPoisonError(value)
             const amount = deleteLimit(value)
             const cause = failed && rejected ? combineErrors([at, value]) : failed ? at : rejected ? value : undefined
             const relevant = rejected || failed && (width || amount)
             const failure = relevant && cause ? continueGraphTransition(inRange(rest, 0), ctx,
                 present => present ? cause : undefined) : undefined
-            // At any remaining length the deletion is min(rest.length, limit).
-            // Capping at the largest possible rest preserves every partition.
-            return { limit: failed || rejected ? 0 : Math.min(amount, rest.maximum),
+            return { limit: failed ? 0 : amount,
                 error: !failed && rejected ? value : undefined, failure,
                 obstruction: failed && (amount || rejected) ? cause : undefined }
         })
@@ -399,11 +399,11 @@ function spliceCut(size, start, count, width, sequential, ctx) {
             const surviving = cut => projectedCount(rest, -cut.limit, ctx)
             if (!deletion.pending) after = surviving(deletion.value)
             else {
-                after = LinkedWidth.pending(0, rest.maximum, ctx)
+                after = LinkedWidth.pending(0, maximum, ctx)
                 markPromiseHandled(continueGraphTransition(cutResult, ctx, cut => after.select(surviving(cut))), ctx)
             }
         }
-        return { start: at, prefix, rest, after, deletion, cutResult, blocksOld: failed && sequential && width > 0,
+        return { start: at, prefix, rest, after, removal, deletion, cutResult, blocksOld: failed && sequential && width > 0,
             insertFailure: failed && sequential && continueGraphTransition(cutResult, ctx, failureOf) }
     })
 }
@@ -541,11 +541,14 @@ function spliceOrder(source, added, selected, bounds, coordinates, history, ctx)
 }
 
 // A count is unused at the end, including an end proved after issuance.
-function countForSuffix(rest, count, ctx) {
-    if (!rest.maximum) return 0
-    if (rest.minimum || !isPending(count, ctx)) return count
+// At every possible suffix length R, taking or dropping this limit removes
+// min(R, count). Removed data can capture it before successor layouts settle.
+function removalForSuffix(rest, maximum, count, ctx) {
+    if (!maximum) return 0
+    const clip = value => isPoisonError(value) ? value : Math.min(value, maximum)
+    if (rest.minimum || !isPending(count, ctx)) return continueGraphTransition(count, ctx, clip)
     return decideInputs([count, inRange(rest, 0)], ctx, ([n, present]) =>
-        present === false ? 0 : isPending(n, ctx) ? undefined : n)
+        present === false ? 0 : isPending(n, ctx) ? undefined : clip(n))
 }
 
 export { prepareSpliceArguments, spliceArray }
