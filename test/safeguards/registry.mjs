@@ -26,10 +26,11 @@ export const SAFEGUARDS = [
     },
     {
         id: "array-cut-flags-only-surviving-slots",
-        guards: "An out-of-bounds historical point stays absent after the old suffix shrinks.",
+        guards: "A positional failure covers only old slots present inside its final width.",
         faults: [edit("src/array-sequence.js", "present => present ? pointAt(sequence, index, back, p => flag(span(1, p)).placement) : hole",
             "() => pointAt(sequence, index, back, p => flag(span(1, p)).placement)")],
-        witnesses: ["publishes a positional failure only inside the final splice width"],
+        witnesses: ["publishes a positional failure only inside the final splice width",
+            "keeps a failed concat operand within its selected width after indexed growth"],
     },
     {
         id: "array-cut-preserves-common-width",

@@ -324,6 +324,23 @@ describe("independent splice reference", () => {
         }
     })
 
+    it("keeps a failed concat operand within its selected width after indexed growth", async () => {
+        for (const tail of [[], ["B"]]) {
+            const ctx = context(), first = Promise.withResolvers(), last = Promise.withResolvers()
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const cause = r.validationError("first operand", ctx, r.ERROR_KIND.OperationInputFailed)
+            const output = wrap(r.run(wrap([]), [], "concat", [first.promise, last.promise], ctx, {}))
+            r.assignPath(output, [2], "padding", ctx)
+            const point = r.lookupPath(output, [1], ctx)
+            first.reject(cause)
+            await tick()
+            last.resolve(tail)
+            assert.equal(await point, tail.length ? cause : undefined)
+            assert.equal(await r.lookupPath(output, [0], ctx), cause)
+            assert.equal(r.lookupPath(output, [2], ctx), "padding")
+        }
+    })
+
     it("keeps the common occurrence of opposing slice bounds in either delivery order", async () => {
         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const first of [0, 1]) {
             const ctx = context(), tail = Promise.withResolvers(), bounds = [Promise.withResolvers(), Promise.withResolvers()]
