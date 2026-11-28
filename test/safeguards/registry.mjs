@@ -89,6 +89,13 @@ export const SAFEGUARDS = [
         witnesses: ["releases data held only for a numeric shape and protects outstanding data captures"],
     },
     {
+        id: "array-empty-removal-releases-source",
+        guards: "An empty removed result releases its source while capacity and start still gate publication.",
+        faults: [edit("src/array-splice.js", "candidate = fixed(span(0))\n        return publish",
+            "return () => publishRemoved(fixed(span(0)), work, cause, ctx)")],
+        witnesses: ["releases data held only for a numeric shape and protects outstanding data captures"],
+    },
+    {
         id: "array-cut-keeps-possible-removals",
         guards: "A growing predecessor can contribute every slot up to the deletion limit.",
         faults: [edit("src/array-splice.js", "Math.min(amount, rest.maximum)", "Math.min(amount, rest.minimum)")],

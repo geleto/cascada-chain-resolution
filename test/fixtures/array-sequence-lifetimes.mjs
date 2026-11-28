@@ -253,33 +253,40 @@ for (const back of [false, true]) for (const unbounded of [false, true])
 
 // A still-unclassified concat argument could make a later insertion
 // overflow. Its direct result never needs the receiver's first payload.
-async function possibleSpliceOverflow(insert) {
+async function possibleSpliceOverflow(insert, delivery = "pending", keep = false) {
     const ctx = { execution: new r.Execution(), errorContext: "splice capacity" }
     const part = Promise.withResolvers(), at = Promise.withResolvers(), count = Promise.withResolvers()
+    const cause = r.validationError("count", ctx, r.ERROR_KIND.OperationInputFailed)
     const wrap = value => new r.Chain(value, ctx)
     function issue() {
         const owner = wrap({ n: 1 }), child = r.lookupPath(owner, [], ctx), base = wrap([child])
         const array = wrap(r.run(base, [], "concat", [part.promise], ctx, {}))
-        const args = [at.promise, count.promise]
+        const snapshot = keep && r.capturePath(array, [], ctx)
+        const args = [at.promise, delivery === "ready" ? 0 : delivery === "failed" ? cause : count.promise]
         if (insert) args.push("X")
         const removed = wrap(r.run(array, [], "splice", args, ctx, mutate))
         const length = r.lookupPath(array, ["length"], ctx)
         for (const h of [owner, base, array]) r.assignPath(h, [], undefined, ctx)
-        return { ref: new WeakRef(child), length, removed }
+        return { ref: new WeakRef(child), length, removed, snapshot }
     }
-    const { ref, length, removed } = issue()
-    count.resolve(0)
-    if (insert) at.resolve(1)
+    const { ref, length, removed, snapshot } = issue()
+    if (delivery === "pending") {
+        count.resolve(0)
+        if (insert) at.resolve(1)
+    }
     await collect()
-    assert.equal(ref.deref(), undefined)
+    assert.equal(Boolean(ref.deref()), keep, `empty removed result: ${delivery}, snapshot=${keep}`)
     if (insert) assert(r.lookupPath(removed, [], ctx) instanceof Promise)
     else assert.deepEqual(r.export(removed, [], ctx), [])
+    if (insert) at.resolve(1)
     part.resolve(["end"])
     assert.equal(await length, insert ? 3 : 2)
-    assert.deepEqual(await r.export(removed, [], ctx), [])
+    assert.deepEqual(await r.export(removed, [], ctx), delivery === "failed" ? cause : [])
+    if (keep) assert.deepEqual(await r.export(snapshot, [], ctx), [{ n: 1 }, "end"])
     at.resolve(1)
 }
 for (const insert of [false, true]) await possibleSpliceOverflow(insert)
+for (const delivery of ["ready", "failed"]) for (const keep of [false, true]) await possibleSpliceOverflow(true, delivery, keep)
 
 // Pushing and prepending can owe a numeric result or a new capacity Error.
 // Reversing the same Array owes the receiver itself on success.

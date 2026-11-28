@@ -220,7 +220,11 @@ function captureSuffixPoint(candidates, decision, extent, index, back, ctx) {
 // Only mutating splice owes removed data. A known start drops the prefix
 // immediately and a zero or failed count drops every remaining candidate.
 function captureRemoved(candidate, first, work, cause, ctx) {
-    if (removesNothing(first)) return () => publishRemoved(fixed(span(0)), work, cause, ctx)
+    const publish = () => publishRemoved(candidate, work, cause, ctx)
+    if (removesNothing(first)) {
+        candidate = fixed(span(0))
+        return publish
+    }
     let held = new SelectedOperands(candidate.operands)
     const release = retainOperands(held, ctx)
     function narrow(next) {
@@ -234,7 +238,7 @@ function captureRemoved(candidate, first, work, cause, ctx) {
             narrow(takeSequence(candidate, cut.limit, false, ctx)), undefined, work)
     }, undefined, work)
     releaseOnClose(work, () => { release(); held = candidate = undefined })
-    return () => continueGraphTransition(ready, ctx, () => publishRemoved(candidate, work, cause, ctx))
+    return () => continueGraphTransition(ready, ctx, publish)
 }
 
 function streamingSpliceResult(failure, capacity, removed, ctx) {
