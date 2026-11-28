@@ -3,6 +3,33 @@ import * as r from "../src/index.js"
 import { ready } from "./ordered-thenable.js"
 
 describe("captured Array interval selection", () => {
+    it("keeps a single possible copy destination pending until its selector or repair", async () => {
+        const held = Symbol("held")
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const reject of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "one destination" }
+            const reason = r.validationError("start", ctx, r.ERROR_KIND.OperationInputFailed)
+            const old = r.validationError("old child", ctx, r.ERROR_KIND.OperationInputFailed)
+            const target = Promise.withResolvers(), start = Promise.withResolvers()
+            const source = new r.Chain(["A", { nested: old }], ctx, mode), before = r.capturePath(source, [], ctx)
+            const direct = r.run(source, [], "copyWithin", [target.promise, start.promise, 1], ctx, { mutationScopeDepth: 0 })
+            const query = r.hasError(source, [], ctx)
+            target.resolve(1)
+            await new Promise(setImmediate)
+            assert.equal(await Promise.race([query, Promise.resolve(held)]), held, "a one-slot copy may remove the sole Error")
+            if (mode !== r.CHAIN_MODE.Complete) assert.equal(r.lookupPath(source, [0], ctx), "A")
+            if (reject) start.reject(reason)
+            else start.resolve(0)
+            assert.equal(await query, reject)
+            if (reject) {
+                assert.equal(await direct, reason)
+                const complete = mode === r.CHAIN_MODE.Complete
+                assert.equal(await r.lookupPath(source, [1], ctx), reason)
+                await r.repairPath(source, complete ? [] : [1], ctx)
+                assert.equal(await r.lookupPath(source, complete ? [1, "nested"] : [1], ctx), complete ? old : reason)
+            } else assert.deepEqual(await r.export(source, [], ctx), ["A", "A"])
+            assert.equal(r.lookupPath(before, [1, "nested"], ctx), old)
+        }
+    })
     it("matches native copyWithin on both sides of mixed-sign coordinate crossings", async () => {
         const facts = { mutationScopeDepth: 0 }
         for (const mode of Object.values(r.CHAIN_MODE)) for (const count of [0, 1, 2])

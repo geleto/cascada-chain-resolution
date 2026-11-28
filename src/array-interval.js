@@ -38,19 +38,22 @@ function overwriteLayout(read, length, { at, first, count, payload }, writes, ct
         writes: writes && (payload ? count > 0 : possibleWrites([replacement, read(at, at + count)], ctx)) }
 }
 
-function rangeBounds(values, length) {
+function rangeBounds(values, length, copying) {
     const low = n => typeof n === "number" ? n : 0
     const high = n => typeof n === "number" ? n : length
-    return { t: low(values[0]), T: high(values[0]), s: low(values[1]), S: high(values[1]),
-        e: low(values[2]), E: high(values[2]) }
+    const t = low(values[0]), T = high(values[0]), s = low(values[1]), S = high(values[1])
+    const e = low(values[2]), E = high(values[2])
+    let from = s, stop = E
+    if (copying) {
+        from = t
+        const lastStart = Math.min(S, E - 1), lastTarget = Math.min(T, length - 1)
+        const selfOnly = t === lastTarget && s === lastStart && s === t
+        stop = s >= E || t > lastTarget || selfOnly ? t : T + Math.min(length - T, E - s)
+    }
+    return { t, T, s, S, e, E, from, stop }
 }
 
-function canSelect({ t, T, s, S, E }, length, copying) {
-    if (s >= E) return false
-    if (!copying) return true
-    const lastStart = Math.min(S, E - 1), lastTarget = Math.min(T, length - 1)
-    return t <= lastTarget && !(t === lastTarget && s === lastStart && s === t)
-}
+const canSelect = bounds => bounds.from < bounds.stop
 
 function normalizeIndex(value, length) {
     return typeof value !== "number" ? value : value < 0 ? Math.max(0, length + value) : Math.min(length, value)
@@ -183,19 +186,20 @@ function copiedIndexes(i, { t, T, s, S, E }) {
     return [s + (i - nearest), base + Math.min(i - t, cap - base)]
 }
 
-function copyReach(bounds, length) {
-    return bounds.T + Math.min(length - bounds.T, Math.max(0, bounds.E - bounds.s))
+// At this predecessor length, which requested destinations could change?
+// A point needs its possible source indexes as well, including self-copy.
+function destinationWindow(bounds, first, end) {
+    const from = Math.max(first, bounds.from), stop = Math.min(end, bounds.stop)
+    if (from < stop) return [from, stop]
 }
 
 // Source bounds for consecutive destinations are monotone. Stop before the
 // first destination which could select a body from outside the skipped run.
 function copySkipEnd(node, bounds, first, limit) {
     const end = first + skippedLength(node, first, limit)
-    if (!canSelect(bounds, node.length, true)) return end
-    const start = Math.max(first, bounds.t)
-    const reach = copyReach(bounds, node.length)
-    const stop = Math.min(end, reach)
-    if (start >= stop) return end
+    const window = destinationWindow(bounds, first, end)
+    if (!window) return end
+    const [start, stop] = window
     const low = copiedIndexes(start, bounds)[0], last = copiedIndexes(stop - 1, bounds)[1]
     const boundary = low + skippedLength(node, low, last + 1)
     if (boundary > last) return end
@@ -236,7 +240,7 @@ function hasCopyFailure(node, bounds, first, end) {
 // source matters if either position is occupied. Clean holes need no selector.
 function uncertainCopy(source, bounds, marker, ctx) {
     const length = source.length
-    const last = copyReach(bounds, length)
+    const last = bounds.stop
     if (last <= bounds.t) return source
     const visit = (node, first) => {
         const end = first + node.length
@@ -274,7 +278,7 @@ class IntervalSelection extends SelectionQuestions {
     }
 
     bounds(length) {
-        return rangeBounds(this.values.map(value => normalizeIndex(value, length)), length)
+        return rangeBounds(this.values.map(value => normalizeIndex(value, length)), length, this.method === "copyWithin")
     }
 
     extent(minimum, maximum, active) {
@@ -294,14 +298,13 @@ class IntervalSelection extends SelectionQuestions {
             const minimum = this.minimum
             if (minimum > MAX_ARRAY_LENGTH) return query.found()
             let first = minimum, end = 0
-            const copy = this.method === "copyWithin"
             for (const n of lengthSamples(this.values, minimum, this.maximum)) {
-                const b = this.bounds(n)
-                if (!canSelect(b, n, copy)) continue
-                first = Math.min(first, copy ? b.t : b.s)
-                end = Math.max(end, copy ? copyReach(b, n) : b.E)
+                const window = destinationWindow(this.bounds(n), 0, minimum)
+                if (!window) continue
+                first = Math.min(first, window[0])
+                end = Math.max(end, window[1])
             }
-            end = Math.max(first, Math.min(end, minimum))
+            end = Math.max(first, end)
             // Range exclusion grows as controls and length become known.
             const visitNew = (lo, hi) => {
                 query.inspectArrayRange(work.receiver, Math.max(lo, prefix), Math.min(hi, suffix, seenLength))
@@ -331,8 +334,7 @@ class IntervalSelection extends SelectionQuestions {
         let low = Infinity, high = 0, fallback = Infinity, guaranteed = true
         for (const length of lengthSamples(this.values, this.minimum, this.maximum)) {
             const b = this.bounds(length)
-            const possible = canSelect(b, length, this.method === "copyWithin")
-            if (possible) this.empty = false
+            if (canSelect(b)) this.empty = false
             if (b.e <= b.S) guaranteed = false
             low = Math.min(low, Math.max(0, b.e - b.S))
             const width = Math.max(0, b.E - b.s)
@@ -390,7 +392,7 @@ class IntervalSelection extends SelectionQuestions {
             if (release) releaseOnClose(this.controls, release)
             const done = this.read(() => this.done || undefined)
             return continueGraphTransition(done, ctx, () => this.failure ? continueGraphTransition(source.length, ctx, n =>
-                canSelect(this.bounds(n), n, method === "copyWithin") ? this.failure : finishEmpty()) :
+                canSelect(this.bounds(n)) ? this.failure : finishEmpty()) :
                 this.publishSelected(source, work, finish, reportWrites))
         }
         return this.publishSelected(source, work, finish, reportWrites)
@@ -437,12 +439,11 @@ class IntervalSelection extends SelectionQuestions {
         const cause = capacityCause(ctx)
         const project = node => {
             const extent = node.length, b = this.bounds(extent), marker = this.failure && structuralPlacement(this.failure)
-            if (!canSelect(b, extent, !fill)) return node
+            if (!canSelect(b)) return node
             let mapped
             if (marker && !fill) {
                 mapped = uncertainCopy(node, b, marker, ctx)
-                const reach = copyReach(b, extent)
-                wrote = possibleWrites([restrict(node, b.t, reach), restrict(node, b.s, b.E)], ctx)
+                wrote = possibleWrites([restrict(node, b.from, b.stop), restrict(node, b.s, b.E)], ctx)
             } else {
                 const range = intervalRange(method, extent, b.t, b.s, b.E, marker ?? this.payload)
                 const edit = overwriteLayout((lo, hi) => restrict(node, lo, hi), extent, range, true, ctx)
@@ -517,7 +518,7 @@ class IntervalSelection extends SelectionQuestions {
         }
         let seq
         if (isPending(ready, ctx)) {
-            const head = restrict(source.head, 0, Math.min(source.head.length, fill ? initial.s : initial.t))
+            const head = restrict(source.head, 0, Math.min(source.head.length, initial.from))
             seq = useExtent({ head, tail: empty, ready }, sequenceExtent(source))
             pointSelection(seq, point, ctx)
             if (!fill) {
@@ -528,11 +529,12 @@ class IntervalSelection extends SelectionQuestions {
                 facts.range = (first, end) => this.read(() => {
                     if (settled) return restrict(settled, first, end)
                     if (!captured) return
-                    const n = captured.length, b = this.bounds(n), from = Math.max(first, b.t)
-                    const stop = Math.min(end, copyReach(b, n))
-                    if (from >= stop || !canSelect(b, n, true) ||
-                        copiedIndexes(from, b)[1] === from && copiedIndexes(stop - 1, b)[0] === stop - 1)
-                        return restrict(captured, first, end)
+                    const b = this.bounds(captured.length), window = destinationWindow(b, first, end)
+                    if (window) {
+                        const [from, stop] = window
+                        if (copiedIndexes(from, b)[1] !== from || copiedIndexes(stop - 1, b)[0] !== stop - 1) return
+                    }
+                    return restrict(captured, first, end)
                 })
                 // Numeric controls can expose unchanged data without changing
                 // the width. Wake an earlier graph query at the same transition.
@@ -540,8 +542,9 @@ class IntervalSelection extends SelectionQuestions {
                     const check = () => {
                         if (!work.open || !captured || settled) return
                         const b = this.bounds(captured.length)
-                        const from = Math.max(first, b.t), stop = Math.min(end, copyReach(b, captured.length))
-                        if (from >= stop || !canSelect(b, captured.length, true)) { inspect(captured, first, end); return }
+                        const window = destinationWindow(b, first, end)
+                        if (!window) { inspect(captured, first, end); return }
+                        const [from, stop] = window
                         inspect(captured, first, from)
                         if (work.open) inspect(captured, stop, end)
                         if (!work.open) return
@@ -604,13 +607,12 @@ class IntervalSelection extends SelectionQuestions {
                     return partition = split(layout, 0)
                 } })
             }
-            const reach = (b, n) => fill ? b.E : copyReach(b, n)
             const samples = lengthSamples(this.values, source.minimum, source.maximum)
             let last = 0, suffix = source.tail.length, fillFirst = 0, fillEnd = source.minimum
             for (const n of samples) {
-                const bounds = this.bounds(n), end = reach(bounds, n)
-                last = Math.max(last, end)
-                suffix = Math.min(suffix, n - end)
+                const bounds = this.bounds(n)
+                last = Math.max(last, bounds.stop)
+                suffix = Math.min(suffix, n - bounds.stop)
                 fillFirst = Math.max(fillFirst, bounds.S)
                 fillEnd = Math.min(fillEnd, bounds.e)
             }
@@ -643,7 +645,7 @@ class IntervalSelection extends SelectionQuestions {
         return completeOutput()
         function requiredWrites() {
             return fill && (safe || complete) ? selection.read(() => selection.empty ? false : selection.guaranteed ? true :
-                selection.done ? continueGraphTransition(source.length, ctx, n => canSelect(selection.bounds(n), n, false)) : undefined) :
+                selection.done ? continueGraphTransition(source.length, ctx, n => canSelect(selection.bounds(n))) : undefined) :
                 continueGraphTransition(ready, ctx, () => wrote)
         }
         function completeOutput() {

@@ -674,10 +674,10 @@ function sequenceExtent(source) { return source.widths ?? fixedWidth(source.leng
 
 // The selected slots are a subset of the source. Their numeric bounds can
 // narrow before the choice, independently of any retained data.
-function selectedExtent(input, select, source, ctx, minimum = 0) {
+function selectedExtent(input, select, source, ctx, minimum = () => 0) {
     if (!isPending(input, ctx)) return select(input, ctx)
-    const size = LinkedWidth.pending(minimum, source.maximum, ctx)
-    const release = watch(source, (_, hi, active) => size.narrow(minimum, hi, active))
+    const size = LinkedWidth.pending(minimum(source.minimum), source.maximum, ctx)
+    const release = watch(source, (lo, hi, active) => size.narrow(minimum(lo), hi, active))
     markPromiseHandled(continueGraphTransition(input, ctx, choice => {
         release?.()
         size.select(projectedCount(select(choice, ctx), 0, ctx, size.minimum, size.maximum))

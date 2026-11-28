@@ -8,6 +8,22 @@ const cases = [
     ['copyWithin', [1, 0, 1], true], ['copyWithin', [0, 0, 1], false], ['copyWithin', [0, 1, 1], false],
 ]
 describe('localized Array write identity', () => {
+    it('distinguishes a prescribed copy between equal aliases from a self-copy', async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const self of [false, true])
+        for (const deferred of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: 'equal aliases' }, child = { n: 1 }
+            const source = new r.Chain([child, child], ctx, mode), end = Promise.withResolvers(), later = Promise.withResolvers()
+            const search = r.run(new r.Chain([later.promise], ctx, mode), [], 'includes', [r.lookupPath(source, [], ctx)], ctx, {})
+            const last = self ? 1 : 2
+            const result = r.run(source, [], 'copyWithin', [0, self ? 0 : 1, deferred ? end.promise : last], ctx, { mutationScopeDepth: 0 })
+            if (self) assert.equal(r.isPending(result, ctx), false)
+            end.resolve(last)
+            await result
+            later.resolve(r.lookupPath(source, [], ctx))
+            assert.equal(await search, self, 'Array identity follows the prescribed write')
+            assert.equal(r.lookupPath(source, [0], ctx), r.lookupPath(source, [1], ctx))
+        }
+    })
     for (const [method, args, writes] of cases) for (const view of [false, true])
     for (const delivery of ['native', 'ordered']) for (const searchMethod of ['includes', 'indexOf', 'lastIndexOf']) {
         it(`publishes ${method}(${args}) identity to a pending ${searchMethod}, view=${view}, ${delivery}`, async () => {

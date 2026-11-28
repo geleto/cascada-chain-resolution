@@ -30,7 +30,7 @@ function replacesPrefixRange(start, count, width, work) {
 function cannotFitInsertion(length, start, count, width, maximum) {
     const at = typeof start === "number" ? normalizeIndex(start, length) : 0
     const cut = isPoisonError(start) || isPoisonError(count) ? 0 :
-        Math.min(length - at, typeof count === "number" ? Math.max(0, count) : length)
+        Math.min(length - at, typeof count === "number" ? count : length)
     return width > maximum - (length - cut)
 }
 
@@ -47,7 +47,8 @@ function prepareSpliceArguments(work) {
     const start = !maximum || !width && zero ? 0 : continueGraphTransition(read(0), ctx,
         at => length === undefined ? at : normalizeIndex(at, length), undefined, controls)
     const count = zero || !maximum || typeof start === "number" && start >= maximum ? 0 :
-        args.length === 1 ? Infinity : immediate ?? read(1)
+        args.length === 1 ? Infinity : immediate ?? continueGraphTransition(read(1), ctx,
+            n => typeof n === "number" ? Math.max(0, n) : n, undefined, controls)
     const complete = work.mode === CHAIN_MODE.Complete
     const needsStart = complete && width && isPending(count, ctx) && isPending(start, ctx)
     const nonempty = length === undefined && needsStart ? ArrayView.captureInRange(work.receiver, 0, ctx, controls) : undefined
@@ -55,7 +56,6 @@ function prepareSpliceArguments(work) {
     const select = ([at, cut, present]) => {
         if (present === false) at = cut = 0
         if (typeof at === "number" && at >= maximum) cut = 0
-        if (typeof cut === "number") cut = Math.max(0, cut)
         if (!width && cut === 0) at = 0
         const command = { start: at, count: cut, width, inserted, length, controls }
         if (!complete) return command
@@ -97,16 +97,30 @@ function controlFailure(cut, controls, ctx) {
     return failure
 }
 
-const KEEP_ALL_SLOTS = 1
+const KEEP_ALL_SLOTS = 0
+const deleteLimit = count => isPoisonError(count) ? 0 : count
+const removesNothing = count => deleteLimit(count) === KEEP_ALL_SLOTS
 
-function survivingExtent(source, selected, count, ctx) {
-    if (typeof count === "number" && count <= 0) return { extent: source }
-    const minimum = typeof count === "number" ? Math.max(0, source.minimum - count) : 0
-    const decision = isPending(count, ctx) ? decideInputs([selected, count], ctx, ([s, c]) =>
-        typeof c === "number" && c <= 0 ? KEEP_ALL_SLOTS : isPending(s, ctx) ? undefined : s) : selected
-    const extent = selectedExtent(decision, choice => choice === KEEP_ALL_SLOTS ? source :
-        sumExtent(choice.prefix, choice.after, ctx), source, ctx, minimum)
-    return { decision, extent }
+// Before start, a zero or failed count already rules out removing any data.
+// A failed count can still obstruct old occurrences once their side is known.
+// These shared numeric receipts can outlive every use of the source data.
+function spliceBounds(size, selected, count, movable, ctx) {
+    const start = valueSignal(selected, ctx)
+    if (!start.pending) return { first: removesNothing(count) ? count : selected, start }
+    const raw = valueSignal(count, ctx)
+    const minimum = n => raw.pending ? 0 : Math.max(0, n - deleteLimit(raw.value))
+    let kept, first = selected
+    if (removesNothing(raw.value)) first = raw.value
+    else if (raw.pending) first = decideInputs([selected, raw.pending], ctx, ([s]) => {
+        if (removesNothing(raw.value)) return raw.value
+        if (!isPending(s, ctx)) return s
+        if (!raw.pending) kept?.narrow(minimum(size.minimum), size.maximum)
+    })
+    kept = selectedExtent(first, choice => removesNothing(choice) ? size : sumExtent(choice.prefix, choice.after, ctx),
+        size, ctx, minimum)
+    const old = movable && (first === selected ? start : valueSignal(continueGraphTransition(first, ctx,
+        choice => isPoisonError(choice) ? selected : choice), ctx))
+    return { first, start, count: raw, kept, old }
 }
 
 // A pending delete count only selects from the suffix. The established
@@ -132,10 +146,6 @@ function publishRemoved(sequence, work, cause, ctx) {
     return work.retainOutput(publishSequence(sequence, ctx))
 }
 
-function emptyRemoved(work, cause, ctx) {
-    return () => publishRemoved(fixed(span(0)), work, cause, ctx)
-}
-
 function beforeStart(source, at, ctx) {
     return at < 0 ? dropSequence(source, -at, true, ctx) : takeSequence(source, at, false, ctx)
 }
@@ -155,7 +165,7 @@ function selectedSuffix(rest, choice, history, ctx) {
     let after
     after = selectedSequence(rest.operands, extent, decision, cut => {
         if (after) after.capturePoint = undefined
-        return isPoisonError(cut.count) ? obstructedSequence(extent, cut.count, ctx) : dropSequence(rest, cut.count, false, ctx)
+        return cut.error ? obstructedSequence(extent, cut.error, ctx) : dropSequence(rest, cut.limit, false, ctx)
     }, ctx)
     if (decision.pending) {
         after.decisions = history
@@ -177,7 +187,7 @@ function selectedSuffix(rest, choice, history, ctx) {
 }
 
 function suffixFailures(previous, decision, ctx) {
-    const failed = continueGraphTransition(decision.pending, ctx, () => isPoisonError(decision.value.count))
+    const failed = continueGraphTransition(decision.pending, ctx, () => Boolean(decision.value.error))
     const prior = previous && continueGraphTransition(previous.pending, ctx, () => previous.value)
     return valueSignal(anyPresent([prior, failed], ctx), ctx)
 }
@@ -199,37 +209,32 @@ function captureSuffixPoint(candidates, decision, extent, index, back, ctx) {
     const release = retainOperands(candidates.operands, ctx)
     const placement = continueGraphTransition(decision.pending, ctx, () => {
         const cut = decision.value
-        if (isPoisonError(cut.count)) return continueGraphTransition(inRange(extent, index), ctx, present =>
-            present ? structuralPlacement(cut.count) : hole)
+        if (cut.error) return continueGraphTransition(inRange(extent, index), ctx, present =>
+            present ? structuralPlacement(cut.error) : hole)
         return back ? continueGraphTransition(inRange(extent, index), ctx, present =>
-            present ? candidates.point(0, true) : hole) : candidates.point(cut.count, false)
+            present ? candidates.point(0, true) : hole) : candidates.point(cut.limit, false)
     })
     return { placement, release }
 }
 
 // Only mutating splice owes removed data. A known start drops the prefix
 // immediately and a zero or failed count drops every remaining candidate.
-function captureRemoved(candidate, start, count, cut, work, cause, ctx) {
-    if (typeof count === "number" && count <= 0) return emptyRemoved(work, cause, ctx)
-    let started = false, width, release = retainOperands(candidate.operands, ctx)
+function captureRemoved(candidate, first, work, cause, ctx) {
+    if (removesNothing(first)) return () => publishRemoved(fixed(span(0)), work, cause, ctx)
+    let held = new SelectedOperands(candidate.operands)
+    const release = retainOperands(held, ctx)
     function narrow(next) {
-        if (next === candidate) return
-        const previous = release
         candidate = next
-        release = retainOperands(candidate.operands, ctx)
-        previous?.()
+        held.select(next.operands, ctx)
     }
-    markPromiseHandled(continueGraphTransition(start, ctx, at => {
-        started = true
-        const rest = isPoisonError(at) ? fixed(span(0)) : fromStart(candidate, at, ctx)
-        narrow(width === undefined ? rest : takeSequence(rest, width, false, ctx))
-    }, undefined, work), ctx)
-    markPromiseHandled(continueGraphTransition(count, ctx, value => {
-        width = isPoisonError(value) ? 0 : Math.max(0, value)
-        if (!width || started) narrow(takeSequence(candidate, width, false, ctx))
-    }, undefined, work), ctx)
-    releaseOnClose(work, () => { release?.(); candidate = undefined })
-    return () => continueGraphTransition(cut, ctx, () => publishRemoved(candidate, work, cause, ctx))
+    const ready = continueGraphTransition(first, ctx, choice => {
+        if (removesNothing(choice) || isPoisonError(choice.start)) return narrow(fixed(span(0)))
+        narrow(fromStart(candidate, choice.start, ctx))
+        return continueGraphTransition(choice.cutResult, ctx, cut =>
+            narrow(takeSequence(candidate, cut.limit, false, ctx)), undefined, work)
+    }, undefined, work)
+    releaseOnClose(work, () => { release(); held = candidate = undefined })
+    return () => continueGraphTransition(ready, ctx, () => publishRemoved(candidate, work, cause, ctx))
 }
 
 function streamingSpliceResult(failure, capacity, removed, ctx) {
@@ -245,12 +250,12 @@ function spliceCapacity(source, selected, cut, count, width, cause, ctx) {
     const lost = [continueGraphTransition(selected, ctx, s => inRange(s.prefix, boundary))]
     if (!isPoisonError(count) && !(typeof count === "number" && count >= width)) {
         const fringe = displacedRange(source, width, ctx)
-        lost.push(continueGraphTransition(cut, ctx, c => typeof c.count === "number" && c.count < width &&
-            hasUnmarkedRange(dropSequence(fringe, c.count, false, ctx), ctx)))
+        lost.push(continueGraphTransition(cut, ctx, c => !c.error && c.limit < width &&
+            hasUnmarkedRange(dropSequence(fringe, c.limit, false, ctx), ctx)))
     }
     if (width > MAX_COUNT - source.maximum) {
         const at = continueGraphTransition(selected, ctx, choice => choice.start)
-        const amount = continueGraphTransition(cut, ctx, choice => choice.count)
+        const amount = continueGraphTransition(cut, ctx, choice => choice.limit)
         lost.push(collectInputs([source.length, at, amount], ctx, ([n, start, count]) =>
             cannotFitInsertion(n, start, count, width, MAX_COUNT)))
     }
@@ -314,9 +319,10 @@ function spliceSequence(start, count, values, controls, work, finish) {
             nonempty === false ? 0 : isPending(at, ctx) ? undefined : at)
     const selected = spliceCut(coordinates, start, count, width, sequential, ctx)
     const movable = width && !complete && !sequential && isPending(start, ctx) && width <= MAX_COUNT - source.maximum
+    const bounds = spliceBounds(coordinates, selected, count, movable, ctx)
     const cut = continueGraphTransition(selected, ctx, cutOf)
     const history = (source.node || source.decisions) && captureCutHistory(source.decisions, cut, ctx)
-    const order = spliceOrder(source, added, selected, coordinates, count, movable, history, ctx)
+    const order = spliceOrder(source, added, selected, bounds, coordinates, history, ctx)
     if (history && !order.node) order.decisions = history
     if (typeof start === "number" && start >= 0 && typeof count === "number" && count >= 0 &&
         start + count <= source.head.length && order.head.length === source.head.length - count + width)
@@ -324,7 +330,7 @@ function spliceSequence(start, count, values, controls, work, finish) {
     const output = dense ? denseSequence(order, ctx) : order
     const failure = controlFailure(cut, controls, ctx)
     const cause = capacityCause(ctx)
-    const removed = work.mutation && captureRemoved(source, start, count, cut, work, cause, ctx)
+    const removed = work.mutation && captureRemoved(source, bounds.first, work, cause, ctx)
     if (complete) {
         // Until whole-Array validation succeeds there is no public destination
         // for these operands. The removed result has its own restricted use.
@@ -371,26 +377,29 @@ function spliceCut(size, start, count, width, sequential, ctx) {
         const rest = failed ? size : at < 0 ? projectedCount(size, 0, ctx, 0, -at) : projectedCount(size, -at, ctx)
         const cutResult = continueGraphTransition(countForSuffix(rest, count, ctx), ctx, value => {
             const rejected = isPoisonError(value)
-            const amount = rejected ? 0 : Math.max(0, value ?? 0)
+            const amount = deleteLimit(value)
             const cause = failed && rejected ? combineErrors([at, value]) : failed ? at : rejected ? value : undefined
             const relevant = rejected || failed && (width || amount)
             const failure = relevant && cause ? continueGraphTransition(inRange(rest, 0), ctx,
                 present => present ? cause : undefined) : undefined
-            return { count: failed ? 0 : rejected ? value : amount, failure,
+            // At any remaining length the deletion is min(rest.length, limit).
+            // Capping at the largest possible rest preserves every partition.
+            return { limit: failed || rejected ? 0 : Math.min(amount, rest.maximum),
+                error: !failed && rejected ? value : undefined, failure,
                 obstruction: failed && (amount || rejected) ? cause : undefined }
         })
         const deletion = valueSignal(cutResult, ctx)
         let after
         if (failed) after = fixedWidth(0)
         else {
-            const surviving = cut => isPoisonError(cut.count) ? rest : projectedCount(rest, -cut.count, ctx)
+            const surviving = cut => projectedCount(rest, -cut.limit, ctx)
             if (!deletion.pending) after = surviving(deletion.value)
             else {
                 after = LinkedWidth.pending(0, rest.maximum, ctx)
                 markPromiseHandled(continueGraphTransition(cutResult, ctx, cut => after.select(surviving(cut))), ctx)
             }
         }
-        return { start: at, prefix, after, deletion, cutResult, blocksOld: failed && sequential && width > 0,
+        return { start: at, prefix, rest, after, deletion, cutResult, blocksOld: failed && sequential && width > 0,
             insertFailure: failed && sequential && continueGraphTransition(cutResult, ctx, failureOf) }
     })
 }
@@ -448,7 +457,7 @@ function captureSplicePoint(source, added, start, count, index, back, ctx) {
     function narrow() {
         const value = count.value
         if (!far || offset < 0 || count.pending) return
-        const deleted = isPoisonError(value) ? 0 : Math.max(0, value ?? 0)
+        const deleted = deleteLimit(value)
         if (back) {
             const limit = deleted + 1
             if (limit < far.maximum && limit <= far.tail.length) {
@@ -472,7 +481,7 @@ function captureSplicePoint(source, added, start, count, index, back, ctx) {
                 if (isPoisonError(choice.start)) return failedPrefix(data, choice, ctx).point(0, back)
                 if (!back) return data.point(0, false)
                 return continueGraphTransition(choice.cutResult, ctx, cut =>
-                    isPoisonError(cut.count) ? structuralPlacement(cut.count) : data.point(0, true))
+                    cut.error ? structuralPlacement(cut.error) : data.point(0, true))
             }
             return continueGraphTransition(width && widthInRange(nearWidth, offset), ctx, inserted => {
                 if (!inserted) return across(choice)
@@ -489,12 +498,11 @@ function captureSplicePoint(source, added, start, count, index, back, ctx) {
         if (isPoisonError(choice.start)) return back ? failedPrefix(choose(far), choice, ctx).point(0, true) : choose(far).point(0, false)
         return continueGraphTransition(choice.cutResult, ctx, cut => {
             const data = choose(far)
-            if (!back && isPoisonError(cut.count)) return continueGraphTransition(widthInRange(size, offset), ctx,
-                present => present ? structuralPlacement(cut.count) : hole)
+            if (!back && cut.error) return continueGraphTransition(widthInRange(size, offset), ctx,
+                present => present ? structuralPlacement(cut.error) : hole)
             if (!back) return data.point(0, false)
-            const amount = isPoisonError(cut.count) ? 0 : cut.count
-            if (choice.start < 0) return data.point(Math.min(amount, -choice.start), true)
-            if (!amount || amount <= size.minimum - choice.start) return data.point(amount, true)
+            const amount = cut.limit
+            if (choice.start < 0 || amount <= choice.rest.minimum) return data.point(amount, true)
             // A surviving suffix uses the full delete count. Otherwise its
             // boundary is the end of the old prefix, min(start, N).
             return continueGraphTransition(widthInRange(choice.after, 0), ctx, suffix => suffix ? data.point(amount, true) :
@@ -512,19 +520,16 @@ function captureSplicePoint(source, added, start, count, index, back, ctx) {
 
 // The start chooses both sides at once. A count can still narrow the suffix
 // after the prefix and insertion have become available.
-function spliceOrder(source, added, selected, coordinates, count, movable, history, ctx) {
+function spliceOrder(source, added, selected, bounds, coordinates, history, ctx) {
     const ranges = new SpliceRanges(source, ctx, history)
-    if (!isPending(selected, ctx)) return ranges.read(selected, added)
-    const start = valueSignal(selected, ctx)
-    const { decision, extent } = survivingExtent(coordinates, selected, count, ctx)
-    const size = projectedCount(extent, added.node.length, ctx)
+    const { start, count, kept, old } = bounds
+    if (!start.pending) return ranges.read(start.value, added)
+    const size = projectedCount(kept, added.node.length, ctx)
     const order = ranges.order = selectedSequence(combineOperands(source.operands, added.operands), size, start, choice => ranges.read(choice, added), ctx)
-    ranges.pointInputs = { added: added.node, start, count: valueSignal(count, ctx) }
+    ranges.pointInputs = { added: added.node, start, count }
     order.capturePoint = ranges.capturePoint
-    if (movable) {
-        const survival = decision && (decision === selected ? start : valueSignal(decision, ctx))
-        const old = survival ? selectedSequence(ranges, extent, survival, ranges.read, ctx) : source
-        order.origins = { source: old, added: added.node,
+    if (old) {
+        order.origins = { source: selectedSequence(ranges, kept, old, ranges.read, ctx), added: added.node,
             cut: selectedExtent(selected, prefixExtent, coordinates, ctx),
             backCut: selectedExtent(selected, suffixExtent, coordinates, ctx), context: ctx }
     }

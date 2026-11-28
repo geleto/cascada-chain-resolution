@@ -385,6 +385,7 @@ async function pendingSplicePoint(beforeRead, keep, chooseInsertion) {
     assert.deepEqual(refs.map(ref => Boolean(ref.deref())), [keep, true])
     start.resolve(chooseInsertion ? 1 : 0)
     assert.deepEqual(await r.export(point, [], ctx), chooseInsertion ? "X" : { n: 1 })
+    if (keep) assert.deepEqual(await r.export(view, [], ctx), chooseInsertion ? [{ n: 0 }, "X"] : ["X", { n: 1 }])
 }
 for (const beforeRead of [false, true]) for (const keep of [false, true])
     await pendingSplicePoint(beforeRead, keep, beforeRead !== keep)

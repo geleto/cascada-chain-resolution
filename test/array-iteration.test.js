@@ -219,7 +219,11 @@ describe("captured Array iteration", () => {
             assert.equal(seen, true)
             if (!issueCursorFirst) open()
             assert.equal(r.lookupPath(output, ["length"], ctx), 2)
-            assert.deepEqual(new Set((await r.getErrors(output, [], ctx)).errors), new Set([e, f]))
+            const errors = r.getErrors(output, [], ctx)
+            await new Promise(setImmediate)
+            const held = Symbol("held"), report = await Promise.race([errors, Promise.resolve(held)])
+            assert.notEqual(report, held, "the excluded marker range owes both causes before start settles")
+            assert.deepEqual(new Set(report.errors), new Set([e, f]))
             await cursor.return()
             start.resolve(2)
             await copy

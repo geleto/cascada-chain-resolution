@@ -171,6 +171,57 @@ describe("independent splice reference", () => {
         }
     })
 
+    it("separates a failed count's zero removal from the status of old occurrences", async () => {
+        const held = Symbol("held"), checkpoint = value => Promise.race([value, Promise.resolve(held)])
+        for (const mode of modes) for (const at of [1, 2]) {
+            const ctx = context(), start = Promise.withResolvers(), count = Promise.withResolvers()
+            const input = new r.Chain(["A", "B"], ctx, mode), complete = mode === r.CHAIN_MODE.Complete
+            const cause = r.validationError("count", ctx, r.ERROR_KIND.OperationInputFailed)
+            const direct = r.run(input, [], "splice", [start.promise, count.promise, "X"], ctx, mutation)
+            const length = r.lookupPath(input, ["length"], ctx), hasB = r.run(input, [], "includes", ["B"], ctx, {})
+            count.reject(cause)
+            await tick()
+            assert.equal(await checkpoint(length), complete ? held : 3)
+            assert.equal(await checkpoint(hasB), held, "the failed count can still obstruct B")
+            start.resolve(at)
+            if (at === 2) {
+                assert.deepEqual(await r.export(new r.Chain(direct, ctx, mode), [], ctx), [])
+                assert.deepEqual(await r.export(input, [], ctx), ["A", "B", "X"])
+                assert.equal(await hasB, true)
+            } else {
+                assert.equal(await direct, cause)
+                assert.equal(await hasB, cause)
+                await r.repairPath(input, complete ? [] : [2], ctx)
+                if (complete) assert.deepEqual(await r.export(input, [], ctx), ["A", "B"])
+                else assert.equal(r.lookupPath(input, [2], ctx), cause)
+            }
+        }
+    })
+
+    it("publishes the guaranteed surviving width when a positive count arrives before start", async () => {
+        for (const mode of modes) for (const issuerFirst of [true, false]) {
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
+            const earlier = Promise.withResolvers(), start = Promise.withResolvers(), count = Promise.withResolvers()
+            const source = wrap(["A", "B", "C"])
+            r.run(source, [], "splice", [0, earlier.promise], ctx, mutation)
+            const kept = wrap(r.run(source, [], "toSpliced", [start.promise, count.promise], ctx, {}))
+            const prefix = wrap(r.run(kept, [], "slice", [0, 2], ctx, {}))
+            const length = r.lookupPath(prefix, ["length"], ctx), first = r.lookupPath(prefix, [0], ctx)
+            const held = Symbol("held"), checkpoint = v => Promise.race([v, Promise.resolve(held)])
+            if (issuerFirst) earlier.resolve(0)
+            else count.resolve(1)
+            await tick()
+            assert.equal(await checkpoint(length), held)
+            if (issuerFirst) count.resolve(1)
+            else earlier.resolve(0)
+            await tick()
+            assert.equal(await checkpoint(length), mode === r.CHAIN_MODE.Complete ? held : 2, "at most one of three slots can be removed")
+            assert.equal(await checkpoint(first), held)
+            start.resolve(0)
+            assert.deepEqual(await r.export(prefix, [], ctx), ["B", "C"])
+        }
+    })
+
     it("wakes an earlier rear read when the selected width excludes it", async () => {
         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
         for (const method of ["slice", "toSpliced"]) for (const first of [0, 1]) {
