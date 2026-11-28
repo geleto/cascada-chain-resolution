@@ -142,6 +142,40 @@ describe("Array structural work", () => {
         }
     })
 
+    it("keeps a selected splice hole ready for both backing owners during publication", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "shared splice hole" }
+        const source = new r.Chain([, undefined], ctx, r.CHAIN_MODE.Sequential)
+        const start = Promise.withResolvers(), count = Promise.withResolvers()
+        const removed = r.run(source, [], "splice", [start.promise, count.promise, "added"], ctx, mutate)
+        const early = r.lookupPath(source, [1], ctx)
+        const snapshot = r.capturePath(source, [], ctx)
+        r.assignPath(source, [2], "new", ctx)
+        const indexed = r.hasError(source, [], ctx)
+        const verify = () => verifyRefCounts(ctx, source._state, snapshot._state)
+        verify()
+
+        start.resolve(0)
+        count.resolve(0)
+        const exports = Promise.all([r.export(source, [], ctx), r.export(snapshot, [], ctx)])
+        let known = false
+        for (let turn = 0; turn < 24; turn++) {
+            await Promise.resolve()
+            for (const owner of [source, snapshot]) {
+                const fresh = r.lookupPath(owner, [1], ctx)
+                if (known || !r.isPending(fresh, ctx)) {
+                    assert.equal(fresh, undefined, "a settled hole became pending again")
+                    known = true
+                }
+            }
+            verify()
+        }
+        assert.equal(await early, undefined)
+        assert.deepEqual(await removed, [])
+        assert.deepEqual(await exports, [["added", , "new"], ["added", , undefined]])
+        assert.equal(await indexed, false)
+        assert.equal(r.lookupPath(snapshot, [1], ctx), undefined)
+    })
+
     it("indexes a rejected shared placement for every newly indexed backing owner", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "late shared Error index" }
         const width = Promise.withResolvers(), payload = Promise.withResolvers()

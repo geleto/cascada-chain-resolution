@@ -21,9 +21,12 @@ function finishPoint(gate, placement, ctx) {
     gate.unwatchWidth?.()
     gate.unwatchWidth = undefined
     const result = completePlacementGate(gate, placement, ctx)
-    // A shrinking range may already hide this version from an indexed owner.
-    if (!placementPresent(gate.version)) for (const owner of gate.version.counterProjections?.keys() ?? [])
-        releaseBackingCounter(gate.version, owner, ctx)
+    if (!placementPresent(gate.version)) {
+        // An interior hole has no backing producer. Keep its settled presence
+        // until the final layout can answer fresh reads for every owner.
+        if (region.pending && Number(gate.key) < region.end) (region.holes ??= new Set()).add(gate.key)
+        for (const owner of gate.version.counterProjections?.keys() ?? []) releaseBackingCounter(gate.version, owner, ctx)
+    }
     if (region.gates?.delete(Number(gate.key)) && !region.gates.size) region.suspendPublication()
     return result
 }
@@ -68,7 +71,7 @@ class ArrayRegion extends LayoutRegion {
 
     versionAt(index, delivered) {
         if (index < this.start) return this.prefix?.versionAt(index)
-        if (index >= this.end) return
+        if (index >= this.end || this.holes?.has(String(index))) return
         if (!this.pending) return super.versionAt(index)
         const ctx = this.operationContext
         // Counter publication can consult a just-removed backing hole inside
@@ -112,28 +115,28 @@ class ArrayRegion extends LayoutRegion {
                 })
             }, undefined, blockedPlacement)
         }), ctx)
-        // A completed hole has no backing producer. Existing captures keep
-        // the settled version until their own last use.
         if (placementPresent(gate.version)) return gate.version
     }
 
     // An independently retained point can outlive this backing without
     // making the rest of the publication a prerequisite for its reader.
     capturePoint(index) {
-        if (!this.pending || index < this.start || index >= this.end ||
+        if (!this.pending || index < this.start || index >= this.end || this.holes?.has(String(index)) ||
             getOwnPlacementVersion(this.producers, index, this.operationContext)) return
         return this.sequence?.capturePoint?.(index, false)
     }
 
-    // Materialized points, including open gates, have one authoritative backing
-    // record. Prefix storage precedes the range counted by this region.
+    // Exclude materialized points and settled holes from the implicit range.
     *pointKeys(first = this.start, end = this.end) {
-        const slots = requireMeta(this.producers, this.operationContext).outgoingPlacements
-        if (end - first < slots.size) {
-            for (let i = first; i < end; i++) if (slots.has(String(i))) yield i
-        } else for (const key of slots.keys()) {
-            const i = Number(key)
-            if (i >= first && i < end) yield i
+        yield* within(requireMeta(this.producers, this.operationContext).outgoingPlacements)
+        if (this.holes) yield* within(this.holes)
+        function* within(keys) {
+            if (end - first < keys.size) {
+                for (let i = first; i < end; i++) if (keys.has(String(i))) yield i
+            } else for (const key of keys.keys()) {
+                const i = Number(key)
+                if (i >= first && i < end) yield i
+            }
         }
     }
 
@@ -458,7 +461,7 @@ class ArrayRegion extends LayoutRegion {
             for (const read of this.readers ?? []) read(node, terminal)
         } finally {
             this.finishPreservation()
-            this.sequence = this.placements = this.gates = this.producers = this.readers = this.widths = this.settlement = undefined
+            this.sequence = this.placements = this.gates = this.holes = this.producers = this.readers = this.widths = this.settlement = undefined
         }
     }
 }

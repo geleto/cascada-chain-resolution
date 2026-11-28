@@ -78,6 +78,12 @@ export const SAFEGUARDS = [
         witnesses: ["releases excluded concat and splice children on every point route"],
     },
     {
+        id: "array-settled-hole-stays-absent",
+        guards: "A settled interior hole stays ready for every owner while its final layout is pending.",
+        faults: [edit("src/array-region.js", "if (region.pending && Number(gate.key) < region.end) (region.holes ??= new Set()).add(gate.key)")],
+        witnesses: ["keeps a selected splice hole ready for both backing owners during publication"],
+    },
+    {
         id: "array-count-refines-surviving-width",
         guards: "A positive count bounds surviving width while the splice start remains open.",
         faults: [edit("src/array-splice.js", "if (!raw.pending) kept?.narrow(minimum(size.minimum), size.maximum)")],
