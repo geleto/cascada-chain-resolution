@@ -8,7 +8,7 @@ import { capacitySequence, captureSequence, concatSequence, denseSequence, displ
     hasUnmarkedRange, takeSequence, trimmedSequence } from "./array-sequence.js"
 import { continueGraphTransition } from "./internal-step.js"
 import { anyPresent, MAX_ARRAY_LENGTH, MAX_COUNT, capacityCause, capacityError, captureLayout, denseLayout, individualFixedSlots, layoutFromRemap, join,
-    possibleWrites, projectCapacity, reportCapacityLoss, restrict, reverseLayout, span } from "./array-layout.js"
+    possibleWrites, copyWithinRange, replaceLayoutRange, projectCapacity, reportCapacityLoss, restrict, reverseLayout, span } from "./array-layout.js"
 import { arrayInput, copyPhysicalArray, createRangeOutput } from "./array-remap.js"
 
 function partialEndpoint(work) {
@@ -35,7 +35,7 @@ function copyFixedRanges(work, length, at, cut, inserted) {
     const read = (first, end) => captureLayout(receiver, ctx, length, first, end)
     let node
     if (method === "toReversed") node = reverseLayout(read(0, length))
-    else node = join(join(read(0, at), layoutFromRemap(inserted)), read(at + cut, length))
+    else node = replaceLayoutRange(read, length, at, cut, layoutFromRemap(inserted))
     if (method === "toReversed" || method === "toSpliced" || method === "with") node = denseLayout(node, ctx)
     return publishFixedCopy(node, ctx)
 }
@@ -182,16 +182,16 @@ function applyLayoutMethod(args, work, finish, reportWrites) {
         const [placement, first, end] = args
         if (first === end && mutation) { reportWrites(false); return finish() }
         const replacement = span(end - first, placement)
-        node = join(join(capture(0, first), replacement), capture(end, length))
+        node = replaceLayoutRange(capture, length, first, end - first, replacement)
         if (mutation) return writeLayout(node, true)
         break
     }
     case "copyWithin": {
-        const [target, start, end] = args, count = Math.min(end - start, length - target)
-        if (!count && mutation) { reportWrites(false); return finish() }
-        const source = capture(0, length), replacement = restrict(source, start, start + count)
-        node = join(join(restrict(source, 0, target), replacement), restrict(source, target + count, length))
-        if (mutation) return writeLayout(node, possibleWrites([replacement, restrict(source, target, target + count)], ctx))
+        const [target, first, end] = args
+        if ((first === end || target === length) && mutation) { reportWrites(false); return finish() }
+        const copy = copyWithinRange(capture(0, length), target, first, end, ctx, mutation)
+        if (mutation) return writeLayout(copy.node, copy.writes)
+        node = copy.node
         break
     }
     }

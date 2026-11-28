@@ -11,7 +11,7 @@ import { markPromiseHandled } from "./thenable-subscription.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
 import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
-import { beforeInsertion, splitSequence, watch } from "./array-sequence.js"
+import { guaranteedOldWindow, splitSequence, watch } from "./array-sequence.js"
 import { retainOperands } from "./array-sequence-layout.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
@@ -284,7 +284,7 @@ class ArrayRegion extends LayoutRegion {
                     const oldSlots = extend((from, to) => enqueue(source, from, to))
                     const newSlots = extend((from, to) => inspectRange(added, from, to))
                     follow(cut, () => {
-                        oldSlots(beforeInsertion(first, cut.maximum, added.length), beforeInsertion(end, cut.minimum, added.length))
+                        oldSlots(...guaranteedOldWindow(first, end, cut, added.length))
                         newSlots(Math.max(0, first - cut.minimum), end - cut.maximum)
                     })
                 } else follow(part, () => {

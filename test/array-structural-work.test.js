@@ -66,6 +66,11 @@ describe("Array structural work", () => {
         verifyRefCounts(ctx, copy._state)
     })
 
+    it("releases excluded concat and splice children on every point route", function () {
+        const result = execFileSync(process.execPath, [...process.execArgv, "--expose-gc",
+            "test/fixtures/array-excluded-point.mjs"], { encoding: "utf8" })
+        assert.match(result, /36 excluded-child and live-snapshot cases/)
+    })
     it("releases data held only for a numeric shape and protects outstanding data captures", function () {
         this.timeout(30000)
         const result = execFileSync(process.execPath, [...process.execArgv, "--expose-gc", "--unhandled-rejections=strict",

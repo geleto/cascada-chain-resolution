@@ -2,7 +2,7 @@ import { continueGraphTransition, decideInputs } from "./internal-step.js"
 import { ArrayView } from "./array-view.js"
 import { readLanguagePlacement } from "./language-properties.js"
 import { anyPresent, capacityPlacement, captureLayout, span, layoutAt, MAX_ARRAY_LENGTH, MAX_COUNT, projectLoss, restrict, searchRuns, skippedRun } from "./array-layout.js"
-import { beforeInsertion, captureOrder, fixed, inRange, markerSequence, refine, sequenceExtent, splitSequence, trimmedSequence, watch } from "./array-sequence.js"
+import { guaranteedOldWindow, captureOrder, fixed, inRange, markerSequence, refine, sequenceExtent, splitSequence, trimmedSequence, watch } from "./array-sequence.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { insertionRun, InsertionThreshold } from "./array-insertion-ranks.js"
@@ -256,7 +256,7 @@ class JoinedOccurrences {
                 if (node.cut) {
                     const { minimum, maximum } = node.cut, width = node.right.maximum
                     todo.push([node.right, from - minimum, to - maximum, low, high, origin ?? node],
-                        [node.left, beforeInsertion(from, maximum, width), beforeInsertion(to, minimum, width), low, high, origin ?? node])
+                        [node.left, ...guaranteedOldWindow(from, to, node.cut, width), low, high, origin ?? node])
                 } else {
                     todo.push([node.right, from - node.left.minimum, to - node.left.maximum,
                         origin ? low : add(low, node.left.minimum), origin ? high : add(high, node.left.maximum), origin],

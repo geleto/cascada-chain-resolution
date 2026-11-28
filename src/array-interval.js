@@ -1,4 +1,4 @@
-import { capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement } from "./array-layout.js"
+import { capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement, copyWithinRange, replaceLayoutRange } from "./array-layout.js"
 import { capacitySequence, concatSequence, captureOrder, captureSequence, fixed, forwardSkipRange, holesWithExtent, inRange, obstructedSequence, pointAt, pointSelection, publishSequence, refine,
     selectedSequence, SelectionQuestions, sequenceExtent, takeSequence, boundedSequence, pendingSequence, trimmedSequence, valueSignal, watch, watchBounds } from "./array-sequence.js"
 import { ArrayView } from "./array-view.js"
@@ -422,18 +422,17 @@ class IntervalSelection extends SelectionQuestions {
             if (!canSelect(b, extent, !fill)) return node
             let mapped
             if (fill) {
-                mapped = join(join(restrict(node, 0, b.s), span(b.E - b.s, marker ?? this.payload)),
-                    restrict(node, b.E, extent))
+                mapped = replaceLayoutRange((lo, hi) => restrict(node, lo, hi), extent, b.s, b.E - b.s,
+                    span(b.E - b.s, marker ?? this.payload))
                 wrote = true
             } else if (marker) {
                 mapped = uncertainCopy(node, b, marker, ctx)
                 const reach = copyReach(b, extent)
                 wrote = possibleWrites([restrict(node, b.t, reach), restrict(node, b.s, b.E)], ctx)
             } else {
-                const count = Math.min(b.E - b.s, extent - b.t)
-                const replacement = restrict(node, b.s, b.s + count)
-                wrote = possibleWrites([replacement, restrict(node, b.t, b.t + count)], ctx)
-                mapped = join(join(restrict(node, 0, b.t), replacement), restrict(node, b.t + count, extent))
+                const copy = copyWithinRange(node, b.t, b.s, b.E, ctx, true)
+                mapped = copy.node
+                wrote = copy.writes
             }
             const projected = projectCapacity(mapped, ctx, false, cause)
             lost = projected.failure

@@ -12,6 +12,40 @@ const edit = (file, find, replace = "") => ({ file, find, replace })
 
 export const SAFEGUARDS = [
     {
+        id: "array-point-releases-other-join-side",
+        guards: "A retained point drops an excluded concat operand while the selected operand stays open.",
+        faults: [edit("src/array-sequence.js", "if (!narrowed) return", "return")],
+        witnesses: ["releases excluded concat and splice children on every point route"],
+    },
+    {
+        id: "array-point-restricts-splice-suffix",
+        guards: "A known splice start restricts the data held by a front point before its count settles.",
+        faults: [edit("src/array-splice.js", "return captureSuffixPoint(candidates, decision, extent, index, back, ctx)",
+            "return undefined")],
+        witnesses: ["releases excluded concat and splice children on every point route"],
+    },
+    {
+        id: "array-copy-within-reads-predecessor",
+        guards: "An overlapping copy selects each source occurrence from the captured predecessor.",
+        faults: [edit("src/array-layout.js", "const replacement = read(first, first + count)",
+            "const replacement = read(target, target + count)")],
+        witnesses: ["matches native copyWithin on both sides of mixed-sign coordinate crossings"],
+    },
+    {
+        id: "array-insertion-preserves-possible-rank",
+        guards: "An uncertain insertion preserves both extremes of a predecessor boundary's possible rank.",
+        faults: [edit("src/array-sequence.js", "beforeInsertion(high, cut.maximum, width)",
+            "beforeInsertion(high, cut.minimum, width)")],
+        witnesses: ["keeps issued ranks and independent endpoint proofs", "settles a range-filtered match"],
+    },
+    {
+        id: "array-insertion-preserves-guaranteed-window",
+        guards: "A bounded reader includes an old occurrence only when every insertion position keeps it in range.",
+        faults: [edit("src/array-sequence.js", "beforeInsertion(end, cut.minimum, width)",
+            "beforeInsertion(end, cut.maximum, width)")],
+        witnesses: ["waits for membership of an old Error when only the first slot survives overwrites"],
+    },
+    {
         id: "entry-preserves-ancestor-provenance",
         guards: "Nested entry cannot turn a computed ancestor into static native authority.",
         faults: [edit("src/enter.js", "entered._firstDynamicSegment = route.dynamicDepth - route.origin - depth",

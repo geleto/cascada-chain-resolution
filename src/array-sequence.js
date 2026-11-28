@@ -32,16 +32,57 @@ function pointSelection(sequence, selectPoint, ctx) {
     sequence.point = (index, back) => read(pointAt(sequence, index, back))
     return sequence
 
-    function read(value, projections) {
+    function read(value) {
+        let projections
         while (value instanceof PointReference) {
             const { source, index, back, project } = value
             if (project) (projections ??= []).push(project)
+            const layout = source.layoutSource?.node
+            if (!layout && source.decisions && !undecidedCut(source.decisions)) {
+                value = continueGraphTransition(source.ready, ctx, node => layoutPoint(node, index, back))
+                break
+            }
+            if (layout) { value = layoutPoint(layout, index, back); break }
+            if (source.restrictChoice) {
+                const key = back ? -1 - index : index
+                const waiting = source.waitingPoints?.get(key)
+                if (waiting) { value = waiting; break }
+                ;(projections ??= []).push({ source, key })
+            }
             value = source.selectPoint ? source.selectPoint(index, back) : source.point(index, back)
         }
-        if (isPending(value, ctx)) return continueGraphTransition(value, ctx, p => read(p, projections))
-        while (projections?.length) value = projections.pop()(value)
+        if (isPending(value, ctx)) value = continueGraphTransition(value, ctx, next => read(next))
+        while (projections?.length) {
+            const next = projections.pop()
+            if (typeof next === "function") value = continueGraphTransition(value, ctx, next)
+            else if (isPending(value, ctx)) sharePoint(next.source, next.key, value, ctx)
+        }
         return value
     }
+}
+
+// Only unanswered coordinates are shared. Rear coordinates use negative keys.
+function sharePoint(source, key, value, ctx) {
+    const waiting = source.waitingPoints ??= new Map()
+    waiting.set(key, value)
+    markPromiseHandled(continueGraphTransition(value, ctx, () => {
+        waiting.delete(key)
+        if (!waiting.size) source.waitingPoints = undefined
+    }), ctx)
+}
+
+// A fixed operand and a chain of resolved structural cuts have a determined
+// layout even while the publication callbacks are still draining. Skip spent
+// controls when another capture tests the same historical prefix.
+function undecidedCut(cut) {
+    let pending = cut
+    while (pending && !pending.open) pending = pending.previous
+    while (cut !== pending) {
+        const previous = cut.previous
+        cut.previous = pending
+        cut = previous
+    }
+    return pending
 }
 
 // A selection may become provable before all of its controls settle.
@@ -108,11 +149,13 @@ function inRange(sequence, index, ctx) {
     }, ctx)
     return promise
 }
+function layoutPoint(node, index, back) {
+    return index >= node.length ? hole : layoutAt(node, back ? node.length - 1 - index : index) ?? hole
+}
+
 function fixed(node) {
     return { node, operands: layoutOperands(node), dense: node.dense, minimum: node.length, maximum: node.length, length: node.length, ready: node,
-        head: node, tail: node, point(index, back) {
-            return index >= node.length ? hole : layoutAt(node, back ? node.length - 1 - index : index) ?? hole
-        } }
+        head: node, tail: node, point: (index, back) => layoutPoint(node, index, back) }
 }
 
 function captureSkippedRange(source, first, end, ctx) {
@@ -192,6 +235,14 @@ function forwardSkipRange(output, source, offset, reversed, ctx) {
 
 // Number of old slots before an output boundary after inserting at cut.
 function beforeInsertion(bound, cut, width) { return Math.max(bound - width, Math.min(bound, cut)) }
+
+function guaranteedOldWindow(first, end, cut, width) {
+    return [beforeInsertion(first, cut.maximum, width), beforeInsertion(end, cut.minimum, width)]
+}
+
+function possibleOldBounds(low, high, cut, width) {
+    return [beforeInsertion(low, cut.minimum, width), beforeInsertion(high, cut.maximum, width)]
+}
 
 // Borrowed prefix data stays in storage. Point writes in the open region
 // replace numeric slots without changing disjoint occurrence identities.
@@ -352,7 +403,7 @@ function captureOpenSequence(array, ctx, extent, region, capture, read) {
     const sequence = { length, ready, head, tail: empty, point(index, back) {
         if (!back && index < head.length) return layoutAt(head, index) ?? hole
         if (array && !back && index < minimum) return read(array, index)
-        return continueGraphTransition(ready, ctx, node => fixed(node).point(index, back))
+        return continueGraphTransition(ready, ctx, node => layoutPoint(node, index, back))
     } }
     useExtent(sequence, extent)
     return sequence
@@ -389,6 +440,10 @@ function concatSequence(left, right, ctx, trackPrefix) {
         tail: clips ? empty : right.node ? join(left.tail, right.node) : right.tail }
     deriveSequenceLayout(output, left, right, undefined, ctx)
     pointSelection(output, (index, back) => sequencePoint(output, index, back, ctx), ctx)
+    if (right.node) output.decisions = left.decisions
+    else if (left.node) output.decisions = right.decisions
+    if (right.node && !clips) output.trailing = left.trailing
+    output.capturePoint = (index, back) => captureJoinedPoint(output, index, back, ctx)
     if (clips) output.cappedEnd = () => {
         const known = endAtCap()
         if (known !== undefined) return known
@@ -409,6 +464,30 @@ function concatSequence(left, right, ctx, trackPrefix) {
     }
     useExtent(output, widths)
     return output
+}
+
+// Follow established join boundaries before giving an independent point
+// ownership. The discarded side can retire while the selected side is open.
+function captureJoinedPoint(part, index, back, ctx) {
+    let narrowed = false
+    while (part.parts || part.capacityInput) {
+        if (part.capacityInput) {
+            if (back || index >= MAX_ARRAY_LENGTH) break
+            part = part.capacityInput
+            continue
+        }
+        if (back && part.cappedEnd) break
+        const near = part.parts[back ? 1 : 0], far = part.parts[back ? 0 : 1]
+        if (index < near.minimum) part = near
+        else if (near.minimum === near.maximum) { index -= near.minimum; part = far }
+        else break
+        narrowed = true
+    }
+    if (!narrowed) return
+    const captured = !part.parts && !part.capacityInput && part.capturePoint?.(index, back)
+    if (captured) return captured
+    const release = retainOperands(part.operands, ctx)
+    return { placement: part.point(index, back), release }
 }
 
 // A chain of concat commands can be deep even when its final Array has one
@@ -530,6 +609,7 @@ function mappedSequence(source, reversed, dense, ctx) {
 }
 
 function trimmedSequence(source, first, last, ctx) {
+    const decisions = source.decisions
     if (!first && !last) return source
     if (first && last) return trimmedSequence(trimmedSequence(source, first, 0, ctx), 0, last, ctx)
     const back = Boolean(last)
@@ -543,6 +623,11 @@ function trimmedSequence(source, first, last, ctx) {
         // choice needs a new projection to follow its eventual child.
         const current = source.restrictChoice && source.current
         if (current) { source = current; continue }
+        if (source.crop && source.crop.back === back) {
+            count = sumWidths(count, source.crop.count)
+            source = source.crop.source
+            continue
+        }
         if (!source.parts || source.cappedEnd) {
             if (source.capacityInput || source.cappedEnd) source = omitClippedEdge(source, count, back, ctx)
             result = cropWithSplit(source, count, back, ctx)
@@ -568,6 +653,7 @@ function trimmedSequence(source, first, last, ctx) {
         break
     }
     while (rest?.length) result = pair(result, rest.pop())
+    if (decisions && !result.node && !result.decisions) result.decisions = decisions
     return result
 }
 
@@ -720,7 +806,7 @@ function cropSequence(source, first, last, ctx) {
     const extent = projectedCount(sequenceExtent(source, ctx), -(first + last), ctx)
     const selected = source.restrictChoice?.(extent, child => trimmedSequence(child, first, last, ctx))
     if (selected) return selected
-    const output = { minimum, maximum, length: extent.length }
+    const output = { minimum, maximum, length: extent.length, crop: { source, count: first || last, back: Boolean(last) } }
     output.head = restrict(source.head, Math.min(first, source.head.length), Math.min(source.head.length, first + minimum))
     output.tail = restrict(source.tail, Math.max(0, source.tail.length - last - minimum), Math.max(0, source.tail.length - last))
     deriveSequenceLayout(output, source, undefined, crop, ctx)
@@ -1117,5 +1203,5 @@ function capacitySequence(input, ctx, cause) {
     return output
 }
 
-export { pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, trimmedSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, refine, watch, watchBounds, sequenceExtent, holesWithExtent, valueSignal, SelectionQuestions, beforeInsertion,
+export { layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, trimmedSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, refine, watch, watchBounds, sequenceExtent, holesWithExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds,
     takeSequence, boundedSequence, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent }

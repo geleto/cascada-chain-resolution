@@ -29,9 +29,9 @@ const loaded = instrumentRuntime([
     ["property-versions.js", [count("function createCopiedVersion(placement, owner, key, operationContext) {", "copy"),
         count("function retainPlacement(placement, operationContext, retentionParent) {", "lease")]],
     ["array-sequence.js", [count("function refine(sequence, minimum, maximum, active) {", "bound"),
-        ["function read(value, projections) {", "$&\n        globalThis.__arrayPointDepth(1); try {"],
-        ["while (projections?.length) value = projections.pop()(value)\n        return value",
-            "$&\n        } finally { globalThis.__arrayPointDepth(-1) }"],
+        ["function read(value) {", "$&\n        globalThis.__arrayPointDepth(1); try {"],
+        ["        return value\n    }\n}",
+            "        return value\n        } finally { globalThis.__arrayPointDepth(-1) }\n    }\n}"],
         ["() => project(current()), ctx, blocked)", "() => { globalThis.__arrayRangeDepth(1); " +
             "try { return project(current()) } finally { globalThis.__arrayRangeDepth(-1) } }, ctx, blocked)"],
         count("function pointAt(source, index, back, project) {", "point")]],

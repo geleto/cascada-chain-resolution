@@ -1,9 +1,9 @@
 import { MAX_ARRAY_LENGTH, MAX_COUNT, anyPresent, capacityCause, capacityError, captureLayout, denseLayout, inheritSpliceSlots, join,
-    layoutFromRemap, materializeIndividualSlots, projectCapacity, reportCapacityLoss, restrict, span } from "./array-layout.js"
+    layoutFromRemap, replaceLayoutRange, materializeIndividualSlots, projectCapacity, reportCapacityLoss, restrict, span } from "./array-layout.js"
 import { combineOperands, retainOperands, SelectedOperands, selectionReceipt } from "./array-sequence-layout.js"
 import { afterFailedWidth, capacitySequence, captureSequence, concatSequence, denseSequence, displacedRange, fixed, holesWithExtent, inRange,
-    obstructedSequence, pendingSequence, publishLayout, publishSequence, valueSignal,
-    hasUnmarkedRange, selectedExtent, selectedSequence, sequenceExtent, takeSequence, trimmedSequence } from "./array-sequence.js"
+    obstructedSequence, pendingSequence, publishFixedCopy, publishLayout, publishSequence, valueSignal, layoutPoint,
+    hasUnmarkedRange, selectedExtent, selectedSequence, sequenceExtent, takeSequence, trimmedSequence, undecidedCut } from "./array-sequence.js"
 import { projectedCount, sumExtent } from "./array-width.js"
 import { appendView, arrayInput, createRangeOutput, createRemap, createArrayFromRemap, copyPhysicalArray, sliceOutput } from "./array-remap.js"
 import { copyFixedRanges } from "./array-layout-methods.js"
@@ -210,11 +210,60 @@ function oldPrefix(source, choice, ctx) {
         cut.obstructed ? cut.prefix : afterFailedWidth(source, choice.insertFailure && cut.failure, ctx), ctx, choice.blocksOld)
 }
 
-function oldSuffix(source, choice, ctx) {
-    if (isPoisonError(choice.start)) return fixed(span(0))
-    const rest = fromStart(source, choice.start, ctx)
-    return selectedSequence(rest.operands, sequenceExtent(choice.after, ctx), valueSignal(choice.cutResult, ctx), cut =>
-        isPoisonError(cut.count) ? cut.after : trimmedSequence(rest, cut.count, 0, ctx), ctx)
+function selectedSuffix(rest, choice, history, ctx) {
+    const decision = choice.deletion, extent = sequenceExtent(choice.after, ctx)
+    let after
+    after = selectedSequence(rest.operands, extent, decision, cut => {
+        if (after) after.capturePoint = undefined
+        return isPoisonError(cut.count) ? cut.after : trimmedSequence(rest, cut.count, 0, ctx)
+    }, ctx)
+    if (decision.pending) {
+        after.decisions = history
+        // For a contiguous suffix, its exclusive source end stays fixed. A
+        // front position names no single old occurrence until the width is
+        // exact. A failed cut can establish a structural marker earlier.
+        const anchored = rest.node || rest.trailing
+        if (anchored) after.trailing = suffixFailures(rest.trailing, decision, ctx)
+        after.capturePoint = (index, back) => {
+            const ownsHead = rest.head.stored || rest.head.shared
+            if (!back && after.trailing && !ownsHead) return captureTrailingPoint(after, index, ctx)
+            if (!rest.operands || !back && !ownsHead) return
+            const candidates = back ? trimmedSequence(takeSequence(rest, index + 1, true, ctx), 0, index, ctx) :
+                trimmedSequence(rest, index, 0, ctx)
+            return captureSuffixPoint(candidates, decision, extent, index, back, ctx)
+        }
+    }
+    return after
+}
+
+function suffixFailures(previous, decision, ctx) {
+    const failed = continueGraphTransition(decision.pending, ctx, () => isPoisonError(decision.value.count))
+    const prior = previous && continueGraphTransition(previous.pending, ctx, () => previous.value)
+    return valueSignal(anyPresent([prior, failed], ctx), ctx)
+}
+
+function captureTrailingPoint(source, index, ctx) {
+    const release = retainOperands(source.operands, ctx), failed = source.trailing
+    const placement = decideInputs([source.length, failed.pending, inRange(source, index, ctx)], ctx, ([n, _, present]) => {
+        if (present === false) return { present: false, value: undefined }
+        if (failed.value) return source.point(index, false)
+        if (typeof n !== "number") return
+        if (index >= n) return { present: false, value: undefined }
+        if (failed.value === false) return continueGraphTransition(source.ready, ctx, node => layoutPoint(node, index, false))
+        return source.point(n - index - 1, true)
+    })
+    return { placement, release }
+}
+
+function captureSuffixPoint(candidates, decision, extent, index, back, ctx) {
+    const release = retainOperands(candidates.operands, ctx)
+    const placement = continueGraphTransition(decision.pending, ctx, () => {
+        const cut = decision.value
+        if (isPoisonError(cut.count)) return cut.after.point(index, back)
+        return back ? continueGraphTransition(inRange(extent, index, ctx), ctx, present =>
+            present ? candidates.point(0, true) : { present: false, value: undefined }) : candidates.point(cut.count, false)
+    })
+    return { placement, release }
 }
 
 // Only mutating splice owes removed data. A known start drops the prefix
@@ -292,8 +341,8 @@ function spliceArray({ start, count, inserted, width, length, controls }, work, 
             inserted.length = 0
             return capacityError(ctx)
         }
+        const region = ArrayView.region(work.receiver, ctx)
         if (!dense && length <= MAX_ARRAY_LENGTH) {
-            const region = ArrayView.region(work.receiver, ctx)
             const slice = (first, end) => sliceOutput(work.receiver, first, end, ctx)
             if (!width && (!at || at + cut === length) && (prefix || !region?.pending) && ArrayView.tryShareStorage(work.receiver, ctx))
                 return finish(at ? slice(0, at) : slice(cut, length), () => work.retainOutput(cut && cut <= kept ?
@@ -310,13 +359,23 @@ function spliceArray({ start, count, inserted, width, length, controls }, work, 
             const shared = copyFixedRanges(work, length, at, cut, inserted)
             if (shared) return finish(shared, work.mutation && (() => work.retainOutput(createArrayFromRemap([], ctx))))
         }
-        const copy = copyPhysicalArray(work, length, finish, at, cut, inserted)
-        if (copy !== undefined) return copy
-        // Mutation also needs the removed result. An observation consumes
-        // only the retained ranges, so discarded descriptors cannot fail it.
+        const interior = region?.fixedCoordinates &&
+            at > 0 && at + cut < length && cut > 0 && width !== cut &&
+            length <= MAX_ARRAY_LENGTH && kept + width <= MAX_ARRAY_LENGTH
+        if (!interior) {
+            const copy = copyPhysicalArray(work, length, finish, at, cut, inserted)
+            if (copy !== undefined) return copy
+        }
+        // Capture a mutator's full predecessor in descriptor order. Both
+        // results reuse those same spans. A copy never inspects the deletion.
         const source = work.mutation || !cut ? captureLayout(work.receiver, ctx, length) : undefined
         const read = (first, end) => source ? restrict(source, first, end) : captureLayout(work.receiver, ctx, length, first, end)
-        const mapped = join(join(read(0, at), layoutFromRemap(inserted)), read(at + cut, length))
+        const mapped = replaceLayoutRange(read, length, at, cut, layoutFromRemap(inserted))
+        if (interior) {
+            const removed = work.mutation && read(at, at + cut)
+            return finish(publishFixedCopy(dense ? denseLayout(mapped, ctx) : mapped, ctx),
+                removed && (() => work.retainOutput(publishLayout(removed, ctx))))
+        }
         const projected = projectCapacity(dense ? denseLayout(mapped, ctx) : mapped, ctx, width > MAX_COUNT - kept)
         return finish(publishLayout(projected.node, ctx), () => complete && cut > MAX_ARRAY_LENGTH ?
             capacityError(ctx) : work.retainOutput(publishLayout(read(at, at + cut), ctx)), projected.failure)
@@ -350,8 +409,8 @@ function spliceSequence(start, count, values, controls, work, finish) {
         { omitStart, omitEnd, limit, keepExtent: limit !== undefined }, ctx)
     const added = fixed(layoutFromRemap(values))
     const width = values.length
-    const pendingControls = isPending(start, ctx) || isPending(count, ctx)
-    const coordinates = pendingControls ? holesWithExtent(source, ctx) : source
+    const awaitingStart = isPending(start, ctx) || isPoisonError(start) && isPending(count, ctx)
+    const coordinates = awaitingStart ? holesWithExtent(source, ctx) : source
     values.length = 0
     values = undefined
     // A zero-width, zero-deletion splice still prescribes its length write.
@@ -362,15 +421,20 @@ function spliceSequence(start, count, values, controls, work, finish) {
     if (!source.minimum && isPending(start, ctx))
         start = decideInputs([start, inRange(source, 0, ctx)], ctx, ([at, nonempty]) =>
             nonempty === false ? 0 : isPending(at, ctx) ? undefined : at)
-    const selected = spliceSides(coordinates, start, count, width, sequential, ctx)
+    const selected = spliceSides(coordinates, start, count, width, sequential, ctx, !awaitingStart)
     const movable = width && !complete && !sequential && isPending(start, ctx) && width <= MAX_COUNT - source.maximum
-    const order = pendingControls ? spliceOrder(source, added, selected, coordinates, count, movable, ctx) :
+    const cut = continueGraphTransition(selected, ctx, cutOf)
+    const history = (source.node || source.decisions) && captureCutHistory(source.decisions, cut, ctx)
+    const order = awaitingStart ? spliceOrder(source, added, selected, coordinates, count, movable, history, ctx) :
         joinSplice(selected.prefix, added, selected.after, selected.insertFailure, ctx)
+    if (history && !order.node) {
+        order.decisions = history
+        if (!awaitingStart && !selected.after.node) selected.after.decisions = history
+    }
     if (typeof start === "number" && start >= 0 && typeof count === "number" && count >= 0 &&
         start + count <= source.head.length && order.head.length === source.head.length - count + width)
         inheritSpliceSlots(order.head, source.head, added.node, ctx)
     const output = dense ? denseSequence(order, ctx) : order
-    const cut = continueGraphTransition(selected, ctx, cutOf)
     const failure = controlFailure(cut, controls, ctx)
     const cause = capacityCause(ctx)
     const removed = work.mutation && captureRemoved(source, start, count, cut, work, cause, ctx)
@@ -400,15 +464,32 @@ function spliceSequence(start, count, values, controls, work, finish) {
     return finish(view, streamingSpliceResult(failure, capacity, removed, ctx))
 }
 
+function captureCutHistory(previous, cut, ctx) {
+    if (!isPending(cut, ctx)) return previous
+    const entry = { open: true, previous: undecidedCut(previous) }
+    markPromiseHandled(continueGraphTransition(cut, ctx, () => {
+        entry.open = false
+        entry.previous = undecidedCut(entry.previous)
+    }), ctx)
+    return entry
+}
+
 // Control settlement selects old occurrences and the possible failure of the
 // insertion. Only a consumer of the output needs the inserted values.
-function spliceSides(source, start, count, width, sequential, ctx) {
+function spliceSides(source, start, count, width, sequential, ctx, ownsData = false) {
     return continueGraphTransition(start, ctx, s => {
         s ??= 0
         if (!isPoisonError(s)) {
             const left = beforeStart(source, s, ctx), rest = fromStart(source, s, ctx)
-            const cutResult = selectCut(rest, countForSuffix(rest, count, ctx), ctx)
-            return { start: s, prefix: left, after: pendingSequence(cutResult, keptAfter, ctx, 0, rest.maximum), cutResult }
+            // The public cut owns only the extent. Split a known start on the
+            // actual source once, then hand the same suffix decision to storage
+            // and its point readers. A held start first splits geometry alone.
+            const shape = ownsData && isPending(count, ctx) ? holesWithExtent(rest, ctx) : rest
+            const cutResult = selectCut(shape, countForSuffix(shape, count, ctx), ctx)
+            const choice = { start: s, prefix: left, after: pendingSequence(cutResult, keptAfter, ctx, 0, rest.maximum),
+                cutResult, deletion: valueSignal(cutResult, ctx) }
+            if (shape !== rest) choice.after = selectedSuffix(rest, choice, undefined, ctx)
+            return choice
         }
         const cutResult = continueGraphTransition(countForSuffix(source, count, ctx), ctx, c => {
             c ??= 0
@@ -433,8 +514,9 @@ function joinSplice(prefix, added, after, failure, ctx, blocked = false) {
 // Both readers share the cut. An Unordered reader of only old occurrences
 // retains these operands. The positional result transfers its own inputs.
 class SpliceRanges extends SelectedOperands {
-    constructor(source, ctx) {
+    constructor(source, ctx, history) {
         super(source.operands)
+        this.history = history
         this.source = source
         this.ctx = ctx
     }
@@ -442,7 +524,8 @@ class SpliceRanges extends SelectedOperands {
         if (this.source) {
             if (choice === KEEP_ALL_SLOTS) return this.source
             this.prefix = oldPrefix(this.source, choice, this.ctx)
-            this.after = oldSuffix(this.source, choice, this.ctx)
+            this.after = isPoisonError(choice.start) ? fixed(span(0)) :
+                selectedSuffix(fromStart(this.source, choice.start, this.ctx), choice, this.history, this.ctx)
             this.source = undefined
             this.pointInputs = undefined
             this.select(combineOperands(this.prefix.operands, this.after.operands), this.ctx)
@@ -521,8 +604,8 @@ function retainSplicePoint(old, additions, start, count, index, back, ctx) {
 
 // The start chooses both sides at once. A count can still narrow the suffix
 // after the prefix and insertion have become available.
-function spliceOrder(source, added, selected, coordinates, count, movable, ctx) {
-    const ranges = new SpliceRanges(source, ctx)
+function spliceOrder(source, added, selected, coordinates, count, movable, history, ctx) {
+    const ranges = new SpliceRanges(source, ctx, history)
     if (!isPending(selected, ctx)) return ranges.read(selected, added)
     const start = valueSignal(selected, ctx)
     const { decision, extent } = survivingExtent(coordinates, selected, count, ctx)
