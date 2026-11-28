@@ -1,5 +1,7 @@
 # Finish the Array structural simplification
 
+The verified candidate, before-and-after measurements and reproduction commands are in the [implementation handoff](array-structural-follow-up-handoff.md).
+
 The executable baseline is `dc515ee`. It contains the rewrite at `30cdca5` and the subsequent fixes for forward point reads and repeated same-end crops. Confirm those witnesses on the actual starting revision. This plan covers two remaining places where callers interpret the same pending edit. Work through both. The standalone kernel, its three modes, and the existing overflow policy supply the contract. [First rewrite and review corrections](array-structural-rewrite.md#divergent-checkpoints) · [Method specification](array-method-specification.md) · [Runtime contracts](../AGENTS.md#core-contracts)
 
 ## What the first rewrite bought
