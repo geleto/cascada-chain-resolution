@@ -11,44 +11,92 @@ const previous = process.argv.find(arg => arg.startsWith("--baseline="))?.slice(
 const baseline = previous && await import(pathToFileURL(resolve(previous, "src/index.js")))
 const mutation = { mutationScopeDepth: 0 }
 
-async function observations(r, mode, method, args, early, first, predecessor) {
+// Complete each possible predecessor with native Arrays. splice on a sparse
+// predecessor preserves its holes, while the copying methods can densify them.
+function predecessorFor({ values, at, tail }, delivered) {
+    if (tail) return values.concat(delivered)
+    const source = values.slice()
+    source.splice(at, delivered)
+    return source
+}
+
+function nativeOutput(source, method, args, outer) {
+    let result = source[method](...args)
+    if (outer === "reverse" || outer === "grow") result = result.toReversed()
+    if (outer === "grow") result[6] = "pad"
+    return result
+}
+
+async function observations(r, program) {
+    const { mode, method, args, readers, first, predecessor, route = "at", outer } = program
     const ctx = { execution: new r.Execution(), errorContext: "held structural point" }
     const tail = Promise.withResolvers(), start = Promise.withResolvers(), end = Promise.withResolvers()
-    const { values, at, delivered, indexes } = predecessor
-    const source = new r.Chain(values.slice(), ctx, mode)
-    r.run(source, [], "splice", [at, tail.promise], ctx, mutation)
+    const { values, at, delivered } = predecessor
+    const indexes = predecessor.indexes.filter(i => route === "at" || i >= 0)
+    const wrap = value => new r.Chain(value, ctx, mode)
+    let source = wrap(values.slice())
+    if (predecessor.tail) source = wrap(r.run(source, [], "concat", [tail.promise], ctx, {}))
+    else r.run(source, [], "splice", [at, tail.promise], ctx, mutation)
     const controls = [start.promise, end.promise, ...args.slice(2)]
-    const output = new r.Chain(r.run(source, [], method, controls, ctx, {}), ctx, mode)
-    const read = () => indexes.map(i => r.run(output, [], "at", [i], ctx, {}))
-    let points = early && read()
+    let output = wrap(r.run(source, [], method, controls, ctx, {}))
+    if (outer === "reverse" || outer === "grow") output = wrap(r.run(output, [], "toReversed", [], ctx, {}))
+    if (outer === "grow") r.assignPath(output, [6], "pad", ctx)
+    const read = () => indexes.map(i => route === "at" ? r.run(output, [], "at", [i], ctx, {}) : r.lookupPath(output, [i], ctx))
+    const points = readers === "fresh" ? [] : read(), seen = []
+    const possibilities = predecessor.tail ?? Array.from({ length: values.length + 1 }, (_, count) => count)
+    async function checkpoint(bounds) {
+        const layouts = possibilities.flatMap(input => bounds.map(pair =>
+            nativeOutput(predecessorFor(predecessor, input), method, pair, outer)))
+        for (const [j, point] of points.entries()) {
+            const value = await Promise.race([point, Promise.resolve(pending)]), i = indexes[j % indexes.length]
+            if (predecessor.tail && method === "slice" && args[0] === -1 && args[1] === 1 && i >= 0 && i <= 1) {
+                // Either bound alone excludes slot one. Slot zero can still
+                // contain the tail's item. A failed concat blocks Complete.
+                const expected = mode === r.CHAIN_MODE.Complete || i === 0 ? pending : undefined
+                assert.equal(value, expected, JSON.stringify({ ...program, i, phase: "first sufficient bound" }))
+            }
+            if (value !== pending) for (const layout of layouts) assert.equal(value, layout.at(i),
+                JSON.stringify({ ...program, i, phase: "held" }))
+            seen.push(value)
+        }
+    }
     const deliveries = [start, end]
     deliveries[first].resolve(args[first])
     await tick()
+    if (outer && points.length) await checkpoint([args, ...[-Infinity, -1, 0, 1, Infinity].map(v =>
+        args.with(1 - first, v))])
     deliveries[1 - first].resolve(args[1 - first])
     await tick()
-    points ||= read()
-    await tick()
-    const observed = await Promise.all(points.map(point => Promise.race([point, Promise.resolve(pending)])))
-    const normalized = Math.min(values.length, at < 0 ? Math.max(0, values.length + at) : at)
-    const completions = Array.from({ length: values.length - normalized + 1 }, (_, count) =>
-        values.toSpliced(at, count)[method](...args))
-    for (const [i, value] of observed.entries()) if (value !== pending)
-        for (const native of completions) assert.equal(value, native.at(indexes[i]))
+    // Observe outstanding readers before a fresh reader can wake them.
+    if (points.length) await checkpoint([args])
+    if (readers !== "early") {
+        points.push(...read())
+        await tick()
+        await checkpoint([args])
+    }
     tail.resolve(delivered)
-    const final = completions[Math.min(delivered, completions.length - 1)]
-    assert.deepEqual(await Promise.all(points), indexes.map(i => final.at(i)))
-    return observed
+    const final = nativeOutput(predecessorFor(predecessor, delivered), method, args, outer)
+    for (const [j, point] of points.entries()) assert.equal(await point, final.at(indexes[j % indexes.length]),
+        JSON.stringify({ ...program, phase: "settled", index: indexes[j % indexes.length] }))
+    if (outer) {
+        const actual = await r.export(output, [], ctx)
+        assert.deepEqual(actual, final) // Includes sparse own presence.
+        const shared = final.findIndex(v => v && typeof v === "object")
+        if (shared >= 0) for (let i = shared + 1; i < final.length; ++i)
+            if (final[i] === final[shared]) assert.equal(actual[i], actual[shared])
+    }
+    return seen
 }
 
-async function compare(mode, method, args, early, first, predecessor, totals) {
-    const result = await observations(candidate, mode, method, args, early, first, predecessor)
+async function compare(program, totals) {
+    const result = await observations(candidate, program)
     totals.points += result.length
     totals.ready += result.filter(value => value !== pending).length
     if (!baseline) return
-    const prior = await observations(baseline, mode, method, args, early, first, predecessor)
+    const prior = await observations(baseline, program)
     for (const [i, value] of prior.entries()) {
         if (value !== pending) assert.equal(result[i], value,
-            JSON.stringify({ method, mode, args, early, first, predecessor, index: predecessor.indexes[i] }))
+            JSON.stringify({ ...program, observation: i }))
         else if (result[i] !== pending) totals.gained++
     }
 }
@@ -58,9 +106,9 @@ for (const method of ["toSpliced", "slice"]) {
     for (const mode of [candidate.CHAIN_MODE.Sequential, candidate.CHAIN_MODE.Unordered])
         for (const start of [-4, -2, -1, 0, 1, 2, 3, 5]) for (const end of ends)
             for (const added of method === "slice" ? [[]] : [[], ["I", "J"]])
-                for (const early of [true, false]) for (const first of [0, 1]) {
+                for (const readers of ["early", "fresh"]) for (const first of [0, 1]) {
                     const args = [start, end, ...added]
-                    await compare(mode, method, args, early, first, initial, totals)
+                    await compare({ mode, method, args, readers, first, predecessor: initial }, totals)
                 }
     console.log(JSON.stringify({ method, ...totals }))
 }
@@ -82,9 +130,29 @@ for (const method of ["toSpliced", "slice"]) {
         const first = random(13) % 2, early = Boolean(random(11) % 2)
         const predecessor = { values, at, delivered: random(n + 1),
             indexes: Array.from({ length: 2 * (n + 3) }, (_, j) => j - n - 3) }
-        await compare(mode, method, [start, end, ...insert], early, first, predecessor, totals)
+        await compare({ mode, method, args: [start, end, ...insert], readers: early ? "early" : "fresh", first, predecessor }, totals)
     }
     console.log(JSON.stringify({ seed, cases, ...totals }))
+}
+
+// Complete owes a possible whole failure. The streams can use a bound
+// before the remaining selector, including through reversal and growth.
+{
+    const alias = { child: true }, sparse = [alias, , undefined, alias]
+    const tails = [[], [, alias], [alias, alias], sparse]
+    const indexes = [-5, -3, -2, -1, 0, 1, 2, 3, 4, 6, 7]
+    const totals = { points: 0, ready: 0, gained: baseline ? 0 : undefined }
+    let programs = 0
+    for (const predecessor of [{ values: sparse, at: -2, indexes }, { values: [], tail: tails, indexes }])
+    for (const [method, args] of [["slice", [-1, 1]], ["slice", [-3, 3]], ["slice", [0, 4]],
+        ["toSpliced", [1, 3]], ["toSpliced", [-2, 0, alias]]])
+    for (const mode of Object.values(candidate.CHAIN_MODE)) for (const outer of ["plain", "reverse", "grow"])
+    for (const route of ["at", "lookup"]) for (const readers of ["early", "fresh", "both"]) for (const first of [0, 1]) {
+        const delivered = predecessor.tail ? tails[programs % tails.length] : programs % 3
+        await compare({ mode, method, args, readers, first, route, outer, predecessor: { ...predecessor, delivered } }, totals)
+        ++programs
+    }
+    console.log(JSON.stringify({ wrappedPrograms: programs, ...totals }))
 }
 
 // A failed count obstructs the old suffix. A failed start with positive

@@ -197,11 +197,14 @@ describe("independent splice reference", () => {
         const held = Symbol("held")
         const checkpoint = point => Promise.race([point, Promise.resolve(held)])
         for (const mode of modes) for (const first of [0, 1]) for (const method of ["at", "lookup"])
-        for (const readers of ["early", "fresh", "both"]) for (const reject of [false, true]) {
+        for (const readers of ["early", "fresh", "both"]) for (const reject of [false, true])
+        for (const outer of ["plain", "reverse", "grow"]) {
             const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
             const gap = Promise.withResolvers(), bounds = [Promise.withResolvers(), Promise.withResolvers()]
             const joined = wrap(r.run(wrap([]), [], "concat", [gap.promise], ctx, {}))
-            const sliced = wrap(r.run(joined, [], "slice", bounds.map(b => b.promise), ctx, {}))
+            let sliced = wrap(r.run(joined, [], "slice", bounds.map(b => b.promise), ctx, {}))
+            if (outer !== "plain") sliced = wrap(r.run(sliced, [], "toReversed", [], ctx, {}))
+            if (outer === "grow") r.assignPath(sliced, [4], "pad", ctx)
             const read = index => method === "at" ? r.run(sliced, [], "at", [index], ctx, {}) : r.lookupPath(sliced, [index], ctx)
             const points = readers === "fresh" ? [] : [read(1)]
             for (const point of points) assert.equal(await checkpoint(point), held)
@@ -210,7 +213,12 @@ describe("independent splice reference", () => {
             bounds[first].resolve(values[first])
             await tick()
             // Either bound alone limits the result to at most one slot.
-            for (const point of points) assert.equal(await checkpoint(point), expected)
+            for (const point of points) assert.equal(await checkpoint(point), expected,
+                `first bound excludes index 1: ${mode}/${outer}/${method}/${first}`)
+            if (readers !== "early") {
+                points.push(read(1))
+                assert.equal(await checkpoint(points.at(-1)), expected)
+            }
             bounds[1 - first].resolve(values[1 - first])
             await tick()
             if (readers !== "early") points.push(read(1))
@@ -222,6 +230,7 @@ describe("independent splice reference", () => {
             else gap.resolve(["X"])
             for (const point of points) assert.equal(await point, reject && complete ? cause : undefined)
             assert.equal(await possible, reject ? cause : "X")
+            if (outer === "grow") assert.equal(await read(4), reject && complete ? cause : "pad")
         }
     })
 
