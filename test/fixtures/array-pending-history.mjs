@@ -325,6 +325,29 @@ function startHistoryPhase() {
     return historyWork
 }
 
+// The only reader needs the final length. A count can narrow its own cut
+// while every start stays open, without walking the newer cuts again.
+for (const n of [12, 24, 48]) {
+    const ctx = context(), starts = [], counts = []
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    let current = wrap(["A", "B", "C"])
+    for (let i = 0; i < n; i++) {
+        const start = Promise.withResolvers(), count = Promise.withResolvers()
+        starts.push(start)
+        counts.push(count)
+        const next = wrap(r.run(current, [], "toSpliced", [start.promise, count.promise, i, i], ctx, {}))
+        r.assignPath(current, [], undefined, ctx)
+        current = next
+    }
+    const length = r.lookupPath(current, ["length"], ctx)
+    const work = startHistoryPhase()
+    for (const count of counts.reverse()) { count.resolve(1); await tick() }
+    historyWork = undefined
+    assert(work.narrowed <= 4 * n, `count-first width updates for ${n} open splices: ${work.narrowed}`)
+    for (const start of starts) start.resolve(0)
+    assert.equal(await length, 3 + n)
+}
+
 async function sameEndCropVisits(n, rear) {
     const ctx = context(), gap = Promise.withResolvers()
     const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)

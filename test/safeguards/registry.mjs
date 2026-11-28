@@ -83,6 +83,12 @@ export const SAFEGUARDS = [
         witnesses: ["publishes the guaranteed surviving width when a positive count arrives before start"],
     },
     {
+        id: "array-count-bounds-width-notifications",
+        guards: "A count can refine its open splice without revisiting a whole history of undecided starts.",
+        faults: [edit("src/array-sequence.js", "if (hi < size.maximum || lo === hi) size.narrow", "size.narrow")],
+        witnesses: ["bounds live reader work and releases completed readers behind a held control"],
+    },
+    {
         id: "array-count-releases-excluded-point",
         guards: "A count delivered after a point capture releases the excluded old child before start.",
         faults: [edit("src/array-splice.js", "(() => { narrow(); retain() })", "(() => {})")],

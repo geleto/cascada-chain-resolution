@@ -677,7 +677,12 @@ function sequenceExtent(source) { return source.widths ?? fixedWidth(source.leng
 function selectedExtent(input, select, source, ctx, minimum = () => 0) {
     if (!isPending(input, ctx)) return select(input, ctx)
     const size = LinkedWidth.pending(minimum(source.minimum), source.maximum, ctx)
-    const release = watch(source, (lo, hi, active) => size.narrow(minimum(lo), hi, active))
+    // An unselected cut is a subset of its predecessor. Forward a tighter
+    // ceiling or a determined predecessor. Relaying speculative floors
+    // through every still-open cut repeatedly walks the same history.
+    const release = watch(source, (lo, hi, active) => {
+        if (hi < size.maximum || lo === hi) size.narrow(minimum(lo), hi, active)
+    })
     markPromiseHandled(continueGraphTransition(input, ctx, choice => {
         release?.()
         size.select(projectedCount(select(choice, ctx), 0, ctx, size.minimum, size.maximum))
