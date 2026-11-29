@@ -104,10 +104,9 @@ const removesNothing = count => deleteLimit(count) === KEEP_ALL_SLOTS
 // Before start, a zero or failed count already rules out removing any data.
 // A failed count can still obstruct old occurrences once their side is known.
 // These shared numeric receipts can outlive every use of the source data.
-function spliceBounds(size, selected, count, movable, ctx) {
+function spliceBounds(size, selected, raw, movable, ctx) {
     const start = valueSignal(selected, ctx)
-    if (!start.pending) return { first: removesNothing(count) ? count : selected, start }
-    const raw = valueSignal(count, ctx)
+    if (!start.pending) return { first: removesNothing(raw.value) ? raw.value : selected, start }
     const minimum = n => raw.pending ? 0 : Math.max(0, n - deleteLimit(raw.value))
     let kept, first = selected
     if (removesNothing(raw.value)) first = raw.value
@@ -321,9 +320,10 @@ function spliceSequence(start, count, values, controls, work, finish) {
     if (!source.minimum && isPending(start, ctx))
         start = decideInputs([start, inRange(source, 0)], ctx, ([at, nonempty]) =>
             nonempty === false ? 0 : isPending(at, ctx) ? undefined : at)
-    const selected = spliceCut(coordinates, start, count, width, sequential, ctx)
+    const raw = valueSignal(count, ctx)
+    const selected = spliceCut(coordinates, start, count, width, sequential, ctx, raw)
     const movable = width && !complete && !sequential && isPending(start, ctx) && width <= MAX_COUNT - source.maximum
-    const bounds = spliceBounds(coordinates, selected, count, movable, ctx)
+    const bounds = spliceBounds(coordinates, selected, raw, movable, ctx)
     const cut = continueGraphTransition(selected, ctx, cutOf)
     const history = (source.node || source.decisions) && captureCutHistory(source.decisions, cut, ctx)
     const order = spliceOrder(source, added, selected, bounds, coordinates, history, ctx)
@@ -373,14 +373,15 @@ function captureCutHistory(previous, cut, ctx) {
 
 // The cut contains widths and control outcomes only. Old data, insertions,
 // and the removed result can each release their own range independently.
-function spliceCut(size, start, count, width, sequential, ctx) {
+function spliceCut(size, start, count, width, sequential, ctx, raw) {
     return continueGraphTransition(start, ctx, at => {
         at ??= 0
         const failed = isPoisonError(at)
         const prefix = failed ? size : at < 0 ? projectedCount(size, at, ctx) : projectedCount(size, 0, ctx, 0, at)
         const rest = failed ? size : at < 0 ? projectedCount(size, 0, ctx, 0, -at) : projectedCount(size, -at, ctx)
         const maximum = rest.maximum
-        const removal = removalForSuffix(rest, maximum, count, ctx)
+        // A count delivered before start already selects a concrete cut.
+        const removal = removalForSuffix(rest, maximum, raw && !raw.pending ? raw.value : count, ctx)
         const cutResult = continueGraphTransition(removal, ctx, value => {
             const rejected = isPoisonError(value)
             const amount = deleteLimit(value)

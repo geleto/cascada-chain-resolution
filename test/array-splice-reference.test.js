@@ -283,6 +283,43 @@ describe("independent splice reference", () => {
         }
     })
 
+    it("delivers a requested ceiling through undecided splices while their predecessor stays open", async () => {
+        const pending = Symbol("held"), checkpoint = p => Promise.race([p, tick().then(() => pending)])
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const early of [false, true]) {
+            const ctx = context(), wrap = v => new r.Chain(v, ctx, mode)
+            const tail = Promise.withResolvers(), end = Promise.withResolvers()
+            const a = wrap(r.run(wrap([]), [], "concat", [tail.promise], ctx, {}))
+            const b = wrap(r.run(a, [], "slice", [0, end.promise], ctx, {}))
+            const starts = [Promise.withResolvers(), Promise.withResolvers()]
+            for (const start of starts) r.run(b, [], "splice", [start.promise, 1], ctx, mutation)
+            const point = () => r.lookupPath(b, [3], ctx)
+            const first = early && point()
+            if (early) assert.equal(await checkpoint(first), pending)
+            end.resolve(2)
+            await tick()
+            if (early) assert.equal(await checkpoint(first), undefined)
+            assert.equal(await checkpoint(point()), undefined)
+            assert.equal(await checkpoint(r.lookupPath(b, [0], ctx)), pending)
+            tail.resolve(["A", "B", "C"])
+            for (const start of starts) start.resolve(2)
+            assert.deepEqual(await r.export(b, [], ctx), ["A", "B"])
+        }
+    })
+
+    it("uses the current splice ceiling for a fresh backwards search with no earlier reader", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = context(), a = new r.Chain([0, 1, 2, 3, 4, 5], ctx, mode)
+            const first = Promise.withResolvers(), starts = [Promise.withResolvers(), Promise.withResolvers()]
+            r.run(a, [], "splice", [3, first.promise], ctx, mutation)
+            for (const start of starts) r.run(a, [], "splice", [start.promise, 1], ctx, mutation)
+            first.resolve(3)
+            await tick()
+            assert.equal(r.run(a, [], "lastIndexOf", ["x", -5], ctx, {}), -1)
+            for (const start of starts) start.resolve(1)
+            assert.deepEqual(await r.export(a, [], ctx), [0])
+        }
+    })
+
     it("wakes a captured forward point when slice excludes it before concat settles", async () => {
         const held = Symbol("held")
         const checkpoint = point => Promise.race([point, Promise.resolve(held)])

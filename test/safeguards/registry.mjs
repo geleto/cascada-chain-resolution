@@ -12,6 +12,24 @@ const edit = (file, find, replace = "") => ({ file, find, replace })
 
 export const SAFEGUARDS = [
     {
+        id: "array-membership-wakes-on-selection",
+        guards: "A data choice can expose an Error to a captured query at an unchanged width.",
+        faults: [edit("src/array-region.js", "}, part.awaitSelection)", "})")],
+        witnesses: ["wakes an earlier Error query when data selection settles at the same width"],
+    },
+    {
+        id: "array-capture-follows-masked-spans",
+        guards: "A sparse capture can finish when all selected spans are ready and an excluded suffix stays open.",
+        faults: [edit("src/array-region.js", "if (selected !== sequence) stopRange = observeSequenceLayout(selected, ctx, read)")],
+        witnesses: ["finishes captured sparse spans while the unmasked snapshot still depends on the count"],
+    },
+    {
+        id: "array-splice-reuses-delivered-count",
+        guards: "An already delivered count selects its concrete splice suffix during start settlement.",
+        faults: [edit("src/array-splice.js", "raw && !raw.pending ? raw.value : count", "count")],
+        witnesses: ["bounds crop assembly when splice starts settle after their counts"],
+    },
+    {
         id: "array-crop-preserves-anchored-end",
         guards: "Successive crops from opposite ends preserve their separate source coordinates.",
         faults: [edit("src/array-sequence.js", "crop && crop.back === back && crop.take === take", "crop && crop.take === take")],

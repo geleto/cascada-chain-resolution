@@ -6,6 +6,7 @@ let measuring, operations = 0, retirement
 let issuanceLimit = Infinity
 let historyWork, activeReaders = 0, peakReaders = 0
 const spaced = process.argv.includes("--spaced")
+const startHistories = process.argv.includes("--starts")
 const schedule = process.argv.includes("--forward") ? "forward" : process.argv.includes("--interleaved") ? "interleaved" : "reverse"
 const muted = process.argv.find(arg => arg.startsWith("--mute-lookup="))?.slice("--mute-lookup=".length)
 globalThis.__liveHistoryReader = change => {
@@ -25,6 +26,8 @@ const loaded = instrumentRuntime([
     ["array-occurrences.js", [count("const [node, from, to, low, high, origin] = todo.pop()")]],
     ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx, fold = false) {"),
         count("function watch(sequence, update) {"),
+        ...(startHistories ? [countRecord("function useExtent(output, widths) {", "extents"),
+            countRecord("const [part, width] = pieces.pop()", "pieces")] : []),
         countRecord("while (value instanceof PointReference) {", "points"),
         countRecord("while (part.parts || part.capacityInput) {", "points"),
         ["while (pending && !pending.open) pending = pending.previous",
@@ -70,6 +73,67 @@ const r = await import("../../src/index.js")
 const tick = () => new Promise(setImmediate)
 const mutation = { mutationScopeDepth: 0 }
 const context = () => ({ execution: new r.Execution(), errorContext: "pending history" })
+
+if (startHistories) {
+    const sizes = process.argv.includes("--large") ? [250, 500] : [64, 128]
+    if (process.argv.includes("--check-start-bound")) {
+        const failures = []
+        for (const point of [false, true]) {
+            const visits = []
+            for (const n of sizes) {
+                const work = await startSettlement(n, r.CHAIN_MODE.Sequential, false, false, point)
+                visits.push(work.notifications)
+                console.log(JSON.stringify({ n, pointReaders: Number(point), notifications: work.notifications }))
+            }
+            if (visits[1] > 2.6 * visits[0] + sizes[1]) failures.push(visits)
+        }
+        assert.deepEqual(failures, [], "shrinking ceilings woke every downstream undecided splice")
+    }
+    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const lengths of [false, true]) {
+            const small = await startSettlement(sizes[0], mode, true, lengths)
+            const large = await startSettlement(sizes[1], mode, true, lengths)
+            assert(large.width > 0 && large.width <= 2.6 * small.width)
+            assert(small.pieces > 0 && large.pieces <= 2.6 * small.pieces)
+            assert(small.extents > 0 && large.extents <= 2.6 * small.extents)
+            console.log(JSON.stringify({ mode, lengths, n: sizes[1], width: large.width, pieces: large.pieces, extents: large.extents }))
+        }
+    }
+    loaded("splice start history")
+    stopCounting()
+    process.exit(0)
+}
+
+async function startSettlement(n, mode, late, lengths, readPoint = false) {
+    const ctx = context(), model = ["A", "B", "C", "D"], a = new r.Chain(model.slice(), ctx, mode)
+    const starts = [], counts = [], reads = [], expected = []
+    for (let i = 0; i < n; i++) {
+        const start = Promise.withResolvers(), count = late && Promise.withResolvers()
+        starts.push(start)
+        if (count) counts.push(count)
+        r.run(a, [], "push", [i, i], ctx, mutation)
+        r.run(a, [], "splice", [start.promise, count ? count.promise : 1], ctx, mutation)
+        model.push(i, i)
+        model.splice(i % 3, 1)
+        if (lengths) { reads.push(r.lookupPath(a, ["length"], ctx)); expected.push(model.length) }
+    }
+    for (const count of counts.reverse()) count.resolve(1)
+    await tick()
+    const index = 4 + Math.floor(1.5 * n)
+    const point = readPoint && r.lookupPath(a, [index], ctx)
+    const work = startHistoryPhase()
+    work.extents = work.pieces = 0
+    for (let i = 0; i < n; i++) {
+        const j = late ? n - 1 - i : i
+        starts[j].resolve(j % 3)
+    }
+    await tick()
+    historyWork = undefined
+    if (readPoint) assert.equal(await point, model[index])
+    assert.deepEqual(await Promise.all(reads), expected)
+    assert.deepEqual(await r.export(a, [], ctx), model)
+    return work
+}
 
 async function measure(read) {
     operations = 0
@@ -336,6 +400,26 @@ function issueOverCrop(read) {
     issuanceLimit = 512
     measuring = true
     try { return read() } finally { measuring = false; issuanceLimit = Infinity }
+}
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const method of ["fill", "copyWithin"]) for (const query of ["hasError", "getErrors", "includes", "next"]) {
+        const ctx = context(), count = Promise.withResolvers()
+        const wrap = value => new r.Chain(value, ctx, mode)
+        const a = wrap(["A", "B", "C"])
+        r.run(a, [], "splice", [1, count.promise], ctx, mutation)
+        const args = method === "fill" ? ["Y", -3, -1] : [-3, 1, 2]
+        r.run(a, [], method, args, ctx, mutation)
+        const b = wrap(r.run(a, [], "slice", [0, 1], ctx, {}))
+        const read = () => query === "next" ? r.iterate(b, [], ctx).next() :
+            query === "includes" ? r.run(b, [], query, ["Q"], ctx, {}) : r[query](b, [], ctx)
+        const answer = issueOverCrop(read)
+        count.resolve(0)
+        if (query === "next") {
+            const item = await answer
+            assert.equal(item.done, false)
+            assert.equal(await r.lookupPath(item.value, [], ctx), method === "fill" ? "Y" : "B")
+        } else assert.equal(await answer, query === "getErrors" ? null : false)
+    }
 }
 for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
     const ctx = context(), q = Promise.withResolvers(), s = Promise.withResolvers()

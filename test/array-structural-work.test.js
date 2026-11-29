@@ -73,6 +73,13 @@ describe("Array structural work", () => {
         assert.deepEqual(result.trim().split(/\r?\n/).map(line => JSON.parse(line).n), [120, 240, 480])
     })
 
+    it("bounds crop assembly when splice starts settle after their counts", function () {
+        this.timeout(30000)
+        const output = execFileSync(process.execPath, [...process.execArgv, "--unhandled-rejections=strict",
+            "test/fixtures/array-pending-history.mjs", "--starts"], { encoding: "utf8" })
+        assert.equal(output.trim().split(/\r?\n/).length, 4)
+    })
+
     it("releases excluded concat and splice children on every point route", function () {
         this.timeout(30000)
         const result = execFileSync(process.execPath, [...process.execArgv, "--expose-gc",
@@ -139,6 +146,69 @@ describe("Array structural work", () => {
             assert.equal(await all, cause)
             assert.deepEqual(await r.export(source, [], ctx), ["replacement", "A"])
             verifyRefCounts(ctx, source._state, held._state)
+        }
+    })
+
+    it("wakes an earlier Error query when data selection settles at the same width", async () => {
+        const cases = [["splice", "splice"], ["splice", "toSpliced"], ["concat", "splice"],
+            ["concat", "toSpliced"], ["copyWithin", "fill"]]
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const [predecessor, method] of cases) {
+            const ctx = { execution: new r.Execution(), errorContext: "open selection" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const held = Promise.withResolvers(), start = Promise.withResolvers(), count = Promise.withResolvers()
+            const cause = r.validationError("control", ctx, r.ERROR_KIND.OperationInputFailed)
+            let source = wrap(predecessor === "copyWithin" ? ["B", "A", , "B"] : ["A", "B", "C"])
+            if (predecessor === "copyWithin") {
+                r.run(source, [], "copyWithin", [count.promise, 0], ctx, mutate)
+                r.deletePath(source, [2], ctx, 0)
+                r.run(source, [], "fill", ["A", held.promise, 1], ctx, mutate)
+            } else {
+                if (predecessor === "splice") r.run(source, [], "splice", [2, held.promise], ctx, mutate)
+                else source = wrap(r.run(source, [], "concat", [held.promise], ctx, {}))
+                const result = r.run(source, [], method, [start.promise, count.promise], ctx, method === "splice" ? mutate : {})
+                if (method === "toSpliced") source = wrap(result)
+            }
+            const early = r.hasError(source, [], ctx), errors = r.getErrors(source, [], ctx)
+            const pending = Symbol("pending"), checkpoint = p => Promise.race([p, Promise.resolve(pending)])
+            assert.equal(await checkpoint(early), pending)
+            count.reject(cause)
+            await new Promise(setImmediate)
+            start.resolve(1)
+            await new Promise(setImmediate)
+            assert.equal(await checkpoint(early), true)
+            assert.equal(await checkpoint(r.hasError(source, [], ctx)), true)
+            held.resolve(predecessor === "concat" ? [] : 0)
+            assert.equal(await errors, cause)
+        }
+    })
+
+    it("finishes captured sparse spans while the unmasked snapshot still depends on the count", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const withSearch of [false, true]) for (const outcome of [0, 1, "reject"]) {
+            const ctx = { execution: new r.Execution(), errorContext: "masked splice suffix" }
+            const start = Promise.withResolvers(), count = Promise.withResolvers()
+            const source = new r.Chain([, undefined], ctx, mode)
+            r.run(source, [], "splice", [start.promise, count.promise, "added"], ctx, mutate)
+            const snapshot = r.capturePath(source, [], ctx, mode)
+            r.assignPath(source, [2], "new", ctx)
+            const earlier = r.export(source, [], ctx), old = r.export(snapshot, [], ctx)
+            const search = withSearch && r.run(source, [], "indexOf", [undefined], ctx, {})
+            const has = r.hasError(source, [], ctx), errors = r.getErrors(source, [], ctx)
+            start.resolve(1)
+            await new Promise(setImmediate)
+            const pending = Symbol("pending"), checkpoint = p => Promise.race([p, Promise.resolve(pending)])
+            assert.deepEqual(await checkpoint(earlier), [, "added", "new"])
+            assert.deepEqual(await checkpoint(r.export(source, [], ctx)), [, "added", "new"])
+            assert.equal(await checkpoint(has), false)
+            assert.equal(await checkpoint(errors), null)
+            if (withSearch) assert.equal(await checkpoint(search), -1)
+            assert.equal(await checkpoint(old), pending)
+            const cause = r.validationError("count", ctx, r.ERROR_KIND.OperationInputFailed)
+            if (outcome === "reject") count.reject(cause)
+            else count.resolve(outcome)
+            if (outcome === "reject") assert.equal(await old, cause)
+            else assert.deepEqual(await old, outcome ? [, "added"] : [, "added", undefined])
         }
     })
 

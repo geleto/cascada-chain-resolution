@@ -11,8 +11,8 @@ import { markPromiseHandled } from "./thenable-subscription.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
 import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
-import { guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
-import { retainOperands } from "./array-sequence-layout.js"
+import { concatSequence, edgeWindow, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
+import { observeSequenceLayout, retainOperands } from "./array-sequence-layout.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
 
@@ -163,27 +163,44 @@ class ArrayRegion extends LayoutRegion {
         if (this.fixedHead && range.end <= this.fixedHead.length) return readSelected(this.fixedHead)
         const current = this.sequence.current?.node
         if (current) return readSelected(current)
-        const { promise, resolve } = Promise.withResolvers()
         const readers = this.readers ??= new Set()
-        let unwatch
+        let unwatch, stopRange, waiting, answer
         const read = (node, terminal) => {
+            if (!readers.delete(read)) return
+            answer = continueGraphTransition(undefined, ctx, () => terminal ? deliver(node, terminal) : readSelected(node), undefined, work)
+            waiting?.resolve(answer)
             release?.()
-            unwatch?.()
-            if (terminal) stopObserving?.()
-            resolve(continueGraphTransition(undefined, ctx, () => terminal ? deliver(node, terminal) : readSelected(node), undefined, work))
+            remove()
         }
-        const remove = () => { stopObserving?.(); readers.delete(read); this.suspendPublication() }
-        const release = releaseOnClose(work, () => { unwatch?.(); remove() })
+        const remove = () => {
+            stopObserving?.(); unwatch?.(); stopRange?.()
+            readers.delete(read)
+            this.suspendPublication()
+        }
+        const release = releaseOnClose(work, remove)
         readers.add(read)
         // The first unmasked coordinate decides whether any of this producer
         // can still contribute to the captured span, including a padded view.
         // At zero the sequence's own empty-layout decision already wakes us.
         if (widths && first > 0 && first >= widths.minimum) unwatch = watchWidthIndex(widths, first, present => {
             unwatch = undefined
-            if (!present) { release?.(); remove(); resolve() }
+            if (!present) { release?.(); remove(); waiting?.resolve() }
         })
         this.updatePreservationReaders()
-        return promise
+        // A masked suffix or interior interval can stay open after every
+        // captured slot is determined. Follow just those spans, preserving
+        // their original offsets and any holes between them.
+        const sequence = this.sequence
+        if (readers.has(read) && range.count < sequence.maximum) {
+            let selected = fixed(span(0)), offset = 0
+            range.intervals((from, end) => {
+                if (from > offset) selected = concatSequence(selected, fixed(span(from - offset)), ctx)
+                selected = concatSequence(selected, edgeWindow(sequence, from, end, false, ctx), ctx)
+                offset = end
+            })
+            if (selected !== sequence) stopRange = observeSequenceLayout(selected, ctx, read)
+        }
+        return readers.has(read) ? (waiting = Promise.withResolvers()).promise : answer
 
         function readSelected(node) {
             stopObserving?.()
@@ -239,13 +256,16 @@ class ArrayRegion extends LayoutRegion {
             if (!first && end === part.maximum) whole.add(part)
             todo.push([part, first, end])
         }
-        const follow = (part, update) => {
+        const follow = (part, update, selection) => {
             update()
             if (!work.open) return
-            const release = watch(part, () => {
+            const resume = () => {
                 if (work.open) { update(); scan() }
-            })
+            }
+            const release = watch(part, resume)
             if (release) releases.push(release)
+            const unselect = selection?.(resume)
+            if (unselect) releases.push(unselect)
         }
         // Bounds tighten monotonically. Forward only the two newly included
         // edges of a moving restriction, even when its source stays open.
@@ -310,7 +330,7 @@ class ArrayRegion extends LayoutRegion {
                         if (tail.length) inspectRange(tail, Math.max(0, first - (part.minimum - tail.length)),
                             end - (part.maximum - tail.length))
                     }
-                })
+                }, part.awaitSelection)
             }
         }
         range.intervals((first, end) => enqueue(sequence, first, end))

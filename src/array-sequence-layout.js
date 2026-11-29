@@ -210,6 +210,20 @@ function capture(sequence, ctx) {
     return source
 }
 
+// An operation can stop reading a restricted layout while another selection
+// in its source remains open. The structural receipt owns no data after release.
+export function observeSequenceLayout(sequence, ctx, receive) {
+    const source = capture(sequence, ctx)
+    if (!source.signal?.pending) { receive(readSequenceLayout(source)); return }
+    const release = retainOperands(sequence.operands, ctx)
+    const ready = () => {
+        try { receive(readSequenceLayout(source)) } finally { release?.() }
+    }
+    if (!source.signal?.pending) { ready(); return }
+    const remove = watchSignal(source.signal, ready, ctx)
+    return () => { remove?.(); release?.() }
+}
+
 function joinedSignal(left, right, leftLength, canSaturate, ctx) {
     const a = left?.pending, b = right?.pending
     if (!b || left === right) return left
