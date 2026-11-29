@@ -9,6 +9,38 @@ const context = () => ({ execution: new r.Execution(), errorContext: {} })
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 describe("Array searches with unfinished growth", () => {
+    it("excludes all correlated data and padding before a known search bound", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const bound of [-1, 3]) {
+            const ctx = context(), count = Promise.withResolvers(), a = new r.Chain(["A", "B"], ctx, mode)
+            r.run(a, [], "splice", [0, count.promise], ctx, { mutationScopeDepth: 0 })
+            r.assignPath(a, [3], "PAD", ctx)
+            const miss = r.run(a, [], "includes", [undefined, bound], ctx, {})
+            await tick()
+            assert.equal(await Promise.race([miss, Promise.resolve("held")]), false)
+            count.resolve(2)
+            assert.deepEqual(await r.export(a, [], ctx), [, , , "PAD"])
+        }
+    })
+
+    it("finishes includes when a delivered lower bound excludes the last undecided occurrence", async () => {
+        const held = Symbol("held")
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const from of [0, 1]) for (const timing of ["ready", "sync", "deferred"]) {
+            const ctx = context(), p = Promise.withResolvers(), q = Promise.withResolvers()
+            const a = new r.Chain(["A"], ctx, mode), mutation = { mutationScopeDepth: 0 }
+            r.run(a, [], "fill", ["X", p.promise, 1], ctx, mutation)
+            r.run(a, [], "push", ["I"], ctx, mutation)
+            const bound = timing === "ready" ? from : timing === "sync" ? ready(from) : q.promise
+            const result = r.run(a, [], "includes", ["Z", bound], ctx, {})
+            q.resolve(from)
+            await tick()
+            assert.equal(await Promise.race([result, Promise.resolve(held)]), from ? false : held)
+            const cause = r.validationError("fill start", ctx, r.ERROR_KIND.OperationInputFailed)
+            p.reject(cause)
+            assert.equal(await result, from ? false : cause)
+        }
+    })
+
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
         it(`uses the eligible occurrence of a shared run after a deferred search bound in mode ${mode}`, async () => {
             const ctx = context(), gate = Promise.withResolvers(), start = Promise.withResolvers()

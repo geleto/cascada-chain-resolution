@@ -546,6 +546,9 @@ function summarize(node) {
         node.frontier = Math.min(left.frontier, add(left.minimum, right.frontier))
         node.remainingEnd = right.remainingEnd ? add(left.maximum, right.remainingEnd) : left.remainingEnd
     }
+    // Correlated pieces, such as data and its padding, cannot leave an
+    // unread occurrence beyond the enclosing sequence's known end.
+    node.remainingEnd = Math.min(node.remainingEnd, maximum)
 }
 function refresh(leaf) {
     leaf.available = leaf.used < leaf.minimum

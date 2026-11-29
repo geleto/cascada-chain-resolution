@@ -132,12 +132,20 @@ function search(inputs, work) {
     scan()
     if (result !== undefined) return result
     bound = inputs.bound()
-    if (excludesAll(bound)) { releaseSource(); return miss }
-    deferred = Promise.withResolvers()
-    if (isPending(bound, ctx)) markPromiseHandled(transition(bound, start => {
+    const applyBound = start => {
         bound = start
         if (excludesAll(start)) finish(miss)
-    }), ctx)
+        else if (awaiting && typeof start === "number" && occurrences?.done(start)) {
+            awaiting = false
+            exhausted()
+        }
+    }
+    if (!isPending(bound, ctx)) {
+        applyBound(bound)
+        if (result !== undefined) return result
+    }
+    deferred = Promise.withResolvers()
+    if (isPending(bound, ctx)) markPromiseHandled(transition(bound, applyBound), ctx)
     inputs.needle()
     return deferred.promise
 
