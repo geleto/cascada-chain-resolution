@@ -11,7 +11,7 @@ import { requireMeta } from "./meta.js"
 import { createLeaseLedger } from "./ownership.js"
 import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { combineOperands, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, SelectedOperands, selectionReceipt, selectSequenceLayout } from "./array-sequence-layout.js"
+import { combineOperands, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, SelectedOperands, selectionReceipt, selectNonemptyLayout, selectSequenceLayout } from "./array-sequence-layout.js"
 
 const empty = span(0)
 
@@ -597,7 +597,7 @@ function selectEdge(source, count, back, take, ctx) {
             continue
         }
         if (!take && (source.capacityInput || source.cappedEnd)) source = omitClippedEdge(source, count, back, ctx)
-        result = projectEdge(source, count, back, take, ctx)
+        result = projectEdge(source, count, back, take, ctx, true)
         if (!result.node && (source.parts || source.split))
             result.split = () => splitEdge(take && !back && source.parts || splitSequence(source, ctx), count, back, take, ctx)
         break
@@ -736,7 +736,7 @@ function layoutWindow(node, first, end, back) {
 
 // Project a single end of an indivisible sequence. Layout, point reads,
 // and obstruction ranges consume the same anchored displacement and extent.
-function projectEdge(source, count, back, take, ctx) {
+function projectEdge(source, count, back, take, ctx, fold = false) {
     const offset = take ? 0 : count, limit = take ? count : MAX_COUNT
     const project = node => layoutWindow(node, offset, limit, back)
     const near = back ? source.tail : source.head, far = back ? source.head : source.tail
@@ -746,12 +746,23 @@ function projectEdge(source, count, back, take, ctx) {
         return mappedSequence(transform(source.mappedInput, count, back !== source.reversed, ctx), source.reversed, source.dense, ctx)
     const extent = projectedCount(sequenceExtent(source), -offset, ctx, 0, limit)
     if (!extent.maximum) return fixed(empty)
-    const selected = source.restrictChoice?.(extent, child => transform(child, count, back, ctx))
+    const selected = source.restrictChoice?.(extent, count, back, take)
     if (selected) return selected
     const edge = layoutWindow(near, offset, sumWidths(offset, extent.minimum), back)
     const other = take ? empty : layoutWindow(far, 0, extent.minimum, !back)
-    const output = { head: back ? other : edge, tail: back ? edge : other, crop: { source, count, back, take } }
-    deriveSequenceLayout(output, source, undefined, project, ctx)
+    const output = { head: back ? other : edge, tail: back ? edge : other }
+    // A partition can describe its own prefix through this primitive. Fold
+    // ordinary crops only: returning through that prefix would split it forever.
+    if (fold) output.crop = { source, count, back, take }
+    if (take && source.parts && (!back || !source.cappedEnd)) {
+        const first = source.parts[back ? 1 : 0], last = source.parts[back ? 0 : 1]
+        const used = projectedCount(sequenceExtent(first), 0, ctx, 0, count)
+        selectSequenceLayout(output, source.operands, valueSignal(used.length, ctx), n => {
+            if (n === count) return takeSequence(first, count, back, ctx)
+            const rest = takeSequence(last, count - n, back, ctx)
+            return back ? concatSequence(rest, first, ctx) : concatSequence(first, rest, ctx)
+        }, ctx)
+    } else deriveSequenceLayout(output, source, undefined, project, ctx)
     pointSelection(output, (index, fromEnd) => {
         if (index >= extent.maximum) return hole
         if (fromEnd === back) return pointAt(source, index + offset, back)
@@ -785,18 +796,17 @@ function splitEdge(parts, count, back, take, ctx) {
     if (count <= near.minimum) return pair(project(near, count, back, ctx), take ? fixed(empty) : far)
     const spill = count - near.minimum
     if (near.minimum === near.maximum) return pair(take ? near : fixed(empty), project(far, spill, back, ctx))
-    if (!take) {
-        if (spill >= far.maximum) return
-        const fringe = takeSequence(far, spill, back, ctx)
-        const crossing = back ? concatSequence(fringe, near, ctx) : concatSequence(near, fringe, ctx)
-        return pair(dropSequence(crossing, count, back, ctx), dropSequence(far, spill, back, ctx))
-    }
-    const kept = takeSequence(near, count, back, ctx), room = Math.max(0, count - near.maximum)
-    if (far.maximum <= room) return pair(kept, far)
-    const common = takeSequence(far, room, back, ctx), fringe = dropSequence(far, room, back, ctx)
-    const rest = pendingSequence(near.length, n => takeSequence(fringe, Math.max(0, count - n - room), back, ctx),
-        ctx, 0, Math.min(fringe.maximum, spill - room))
-    return pair(kept, back ? concatSequence(rest, common, ctx) : concatSequence(common, rest, ctx))
+    const kept = project(near, count, back, ctx), room = Math.max(0, count - near.maximum)
+    if (far.maximum <= room) return pair(kept, take ? far : fixed(empty))
+    const high = Math.min(spill, far.maximum)
+    const common = project(far, take ? room : high, back, ctx)
+    const fringe = edgeWindow(far, room, high, back, ctx)
+    // The crossing stays within the far operand. Rejoining it to near and
+    // cropping again would recreate the same undecided split during traversal.
+    const used = projectedCount(sequenceExtent(near), 0, ctx, count - high, count - room)
+    const rest = pendingSequence(used.length, n => project(fringe, count - n - room, back, ctx),
+        ctx, 0, high - room, undefined, new SelectedOperands(fringe.operands))
+    return pair(kept, take === back ? concatSequence(rest, common, ctx) : concatSequence(common, rest, ctx))
 }
 
 function publishLayout(node, ctx) { return publishSequence(fixed(node), ctx) }
@@ -863,6 +873,8 @@ class SequencePublication {
 
 function publishSequence(sequence, ctx, releaseInputs, borrowed) {
     let compact
+    if (!sequence.minimum && sequence.maximum && !sequence.layoutSource?.checksEmpty)
+        selectNonemptyLayout(sequence, valueSignal(inRange(sequence, 0), ctx), fixed(empty), ctx)
     if (sequence.node && !borrowed) {
         compact = compactLayout(sequence.node, ctx)
         if (!isPending(compact, ctx)) {
@@ -909,8 +921,20 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
     const current = selectSequenceLayout(output, operands, choice, select, ctx)
     // A cropped consumer depends on the chosen child's cropped layout. Its
     // excluded suffix need never settle, even if selection follows issuance.
-    output.restrictChoice = (extent, project) => selectedSequence(output.operands, extent, choice,
-        () => project(current()), ctx, blocked)
+    let takes, drops
+    output.restrictChoice = (extent, count, back, take) => {
+        if (!choice.pending) return selectEdge(current(), count, back, take, ctx)
+        // Readers of the same live crop share its coordinate questions across
+        // successor captures. The last reader releases its cache entry.
+        const cache = take ? takes ??= new Map() : drops ??= new Map()
+        const key = back ? -count : count
+        const existing = cache.get(key)
+        if (existing) return existing
+        const next = selectedSequence(output.operands, extent, choice,
+            () => selectEdge(current(), count, back, take, ctx), ctx, blocked)
+        next.operands.share = { cache, key, sequence: next }
+        return next
+    }
     pointSelection(output, (index, back) => {
         const child = current()
         return child ? pointAt(child, index, back) : continueGraphTransition(choice.pending, ctx, () => pointAt(current(), index, back))

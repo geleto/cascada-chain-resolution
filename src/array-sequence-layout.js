@@ -142,6 +142,8 @@ class SelectedLayout extends SelectedOperands {
     }
     build(initial) {
         const child = this.child = this.selectChild(this.choice.value)
+        this.unshare()
+        this.share = undefined
         this.choice = this.selectChild = undefined
         if (initial) this.input = child.operands
         else this.select(child.operands, this.ctx)
@@ -149,6 +151,7 @@ class SelectedLayout extends SelectedOperands {
     }
     activate(initial = true) {
         if (!this.resolve) return
+        if (this.share) this.share.cache.set(this.share.key, this.share.sequence)
         const child = this.current(initial)
         // A re-entered publication may already have assembled this node.
         const signal = child ? this.forward.left?.signal : this.choice
@@ -161,7 +164,11 @@ class SelectedLayout extends SelectedOperands {
         }
     }
     wake = () => { this.unwatch = undefined; this.activate(false) }
-    suspend() { this.unwatch?.(); this.unwatch = undefined }
+    unshare() {
+        const share = this.share
+        if (share && share.cache.get(share.key) === share.sequence) share.cache.delete(share.key)
+    }
+    suspend() { this.unshare(); this.unwatch?.(); this.unwatch = undefined }
 }
 
 export function selectSequenceLayout(output, operands, choice, select, ctx) {
@@ -169,6 +176,14 @@ export function selectSequenceLayout(output, operands, choice, select, ctx) {
     output.operands = use
     defineReady(output, use.forward, ctx)
     return () => use.current()
+}
+
+// A zero width completes every layout consumer, even if data selection
+// stays pending. Reuse the same selection when a sequence is published again.
+export function selectNonemptyLayout(output, present, empty, ctx) {
+    const data = { operands: output.operands, layoutSource: capture(output, ctx) }
+    selectSequenceLayout(output, data.operands, present, yes => yes ? data : empty, ctx)
+    output.layoutSource.checksEmpty = true
 }
 
 export function retainOperands(root, ctx, parent) {

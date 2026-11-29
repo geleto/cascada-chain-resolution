@@ -199,6 +199,10 @@ class ArrayView {
     static selectPoint(array, index, selected, ctx, owner) {
         if (!languageValues.isPending(selected, ctx)) return selected
         const member = ArrayView.#captureMembership(array, index, ctx, owner)
+        return ArrayView.selectPresentPoint(selected, member, ctx, owner)
+    }
+
+    static selectPresentPoint(selected, member, ctx, owner) {
         if (member === true) return selected
         const membership = member === false ? false : member.read()
         return decideInputs([selected, membership], ctx, ([placement, present]) => {
@@ -409,7 +413,8 @@ class ArrayView {
             Number(key) >= retainedLength(range, ArrayView.maximumLength(owner, operationContext)) || getOwnPlacementVersion(owner, key, operationContext)) return
         const index = range.start + Number(key)
         if (range.borrowed && index < range.borrowed.length) return
-        return ArrayView.region(owner, operationContext)?.capturePoint?.(index)
+        const region = ArrayView.region(owner, operationContext)
+        return region?.capturePoint?.(index, !range.start && ArrayView.#stateOf(owner, operationContext).widths)
     }
 
     // An unfinished region uses the existing shared backing producer for

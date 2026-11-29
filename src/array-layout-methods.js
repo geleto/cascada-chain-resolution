@@ -197,8 +197,8 @@ function copyDense(args, work, finish) {
     }
 }
 
-function reverseFixed(work, finish, reportWrites) {
-    const { receiver, arrayLength: length, operationContext: ctx } = work
+function reverseFixed(work, length, finish, reportWrites) {
+    const { receiver, operationContext: ctx } = work
     const physical = copyPhysicalArray(work, length, finish)
     if (physical !== undefined) return physical
     const node = reverseLayout(captureLayout(receiver, ctx, length))

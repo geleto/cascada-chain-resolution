@@ -3,6 +3,7 @@ import { promiseHooks } from "node:v8"
 import { instrumentRuntime } from "../runtime-transform.js"
 
 let measuring, operations = 0, retirement
+let issuanceLimit = Infinity
 let historyWork, activeReaders = 0, peakReaders = 0
 const spaced = process.argv.includes("--spaced")
 const schedule = process.argv.includes("--forward") ? "forward" : process.argv.includes("--interleaved") ? "interleaved" : "reverse"
@@ -13,14 +14,16 @@ globalThis.__liveHistoryReader = change => {
     peakReaders = Math.max(peakReaders, activeReaders)
 }
 
-globalThis.__historyVisit = () => { if (measuring) operations++ }
+globalThis.__historyVisit = () => {
+    if (measuring && ++operations > issuanceLimit) throw new Error("An unchanged crop expanded repeatedly during issuance")
+}
 globalThis.__historyRetirement = execution => { if (retirement?.execution === execution) retirement.visits++ }
 globalThis.__historyRecord = key => { if (historyWork && key !== muted) historyWork[key]++ }
 const count = text => [text, text + "\n        globalThis.__historyVisit()"]
 const countRecord = (anchor, key) => [anchor, anchor + "\n        globalThis.__historyRecord(" + JSON.stringify(key) + ")"]
 const loaded = instrumentRuntime([
     ["array-occurrences.js", [count("const [node, from, to, low, high, origin] = todo.pop()")]],
-    ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx) {"),
+    ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx, fold = false) {"),
         count("function watch(sequence, update) {"),
         countRecord("while (value instanceof PointReference) {", "points"),
         countRecord("while (part.parts || part.capacityInput) {", "points"),
@@ -324,6 +327,75 @@ for (const n of [64, 128, 256]) for (const search of [false, true]) {
 function startHistoryPhase() {
     historyWork = { points: 0, width: 0, narrowed: 0, notifications: 0, dispatches: 0, branches: 0, ranges: 0, slots: 0, assembly: 0, choices: 0, uses: 0, cuts: 0, questions: 0, indexed: 0, trailing: 0, cutRecords: 0 }
     return historyWork
+}
+
+// A crossing can wait on one operand. Neither a search nor an Unordered
+// pull may enter it again synchronously before a structural fact changes.
+function issueOverCrop(read) {
+    operations = 0
+    issuanceLimit = 512
+    measuring = true
+    try { return read() } finally { measuring = false; issuanceLimit = Infinity }
+}
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    const ctx = context(), q = Promise.withResolvers(), s = Promise.withResolvers()
+    const wrap = value => new r.Chain(value, ctx, mode)
+    const a = wrap(r.run(wrap([0]), [], "concat", [q.promise], ctx, {}))
+    r.run(a, [], "fill", ["X", s.promise, -1], ctx, mutation)
+    r.assignPath(a, [2], "P", ctx)
+    const answer = issueOverCrop(() => r.run(a, [], "includes", ["P"], ctx, {}))
+    assert(operations > 0)
+    await tick()
+    assert.equal(await Promise.race([answer, Promise.resolve("held")]), true)
+    q.resolve([]); s.resolve(0)
+    assert.deepEqual(await r.export(a, [], ctx), [0, , "P"])
+}
+{
+    const ctx = context(), q = Promise.withResolvers(), s = Promise.withResolvers()
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const a = wrap(r.run(wrap([0, 1, 2, 3, 4, 5]), [], "concat", [q.promise], ctx, {}))
+    r.run(a, [], "fill", ["X", s.promise, -5], ctx, mutation)
+    const cropped = wrap(r.run(a, [], "slice", [0, -3], ctx, {}))
+    const cursor = r.iterate(cropped, [], ctx)
+    const first = issueOverCrop(() => cursor.next())
+    s.resolve(0); q.resolve([])
+    const results = []
+    for (let step = await first; !step.done; step = await cursor.next())
+        results[await step.index] = await r.lookupPath(step.value, [], ctx)
+    assert.deepEqual(results, ["X", 1, 2])
+}
+
+// Every historical Array on this two-slot graph ultimately keeps the same
+// second item. Each zero count settles on its own turn while all starts wait.
+async function zeroDeletionWork(n, method, mode, readers) {
+    const ctx = context(), starts = [], counts = [], answers = []
+    const wrap = value => new r.Chain(value, ctx, mode)
+    let a = wrap(["A", "B"])
+    for (let i = 0; i < n; i++) {
+        const s = Promise.withResolvers(), k = Promise.withResolvers()
+        starts.push(s); counts.push(k)
+        if (method === "splice!") r.run(a, [], "splice", [s.promise, k.promise], ctx, mutation)
+        else a = wrap(r.run(a, [], method, [s.promise, k.promise], ctx, {}))
+        if (readers === "all" || readers === "last" && i === n - 1) answers.push(r.lookupPath(a, [1], ctx))
+    }
+    const length = r.lookupPath(a, ["length"], ctx)
+    const work = startHistoryPhase()
+    for (const k of counts.reverse()) { k.resolve(0); await tick() }
+    historyWork = undefined
+    const early = await Promise.race([Promise.all(answers), tick().then(() => null)])
+    assert.deepEqual(early, Array(answers.length).fill("B"))
+    assert.equal(await Promise.race([length, Promise.resolve("held")]), 2)
+    for (const s of starts) s.resolve(0)
+    assert.deepEqual(await r.export(a, [], ctx), ["A", "B"])
+    return work.width + work.points
+}
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const method of ["splice!", "splice", "toSpliced"]) {
+    const small = await zeroDeletionWork(24, method, mode, "all")
+    const large = await zeroDeletionWork(48, method, mode, "all")
+    const last = await zeroDeletionWork(48, method, mode, "last")
+    const none = await zeroDeletionWork(48, method, mode, "none")
+    assert(small > 0 && large < 3 * small, `zero deletions ${method}/${mode}: ${small} -> ${large}`)
+    assert(none > 0 && last >= none && large >= last)
 }
 
 // The only reader needs the final length. A count can narrow its own cut

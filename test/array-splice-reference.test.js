@@ -77,6 +77,45 @@ function sortWitness(broad, repaired) {
 }
 
 describe("independent splice reference", () => {
+    it("reverses the complete received concat and preserves its earlier snapshot", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const write of [false, true])
+        for (const timing of ["ready", "sync", "deferred"]) {
+            const ctx = context(), q = Promise.withResolvers(), tail = [, "D"]
+            const head = new r.Chain(["A", "B"], ctx, mode)
+            const input = timing === "ready" ? tail : timing === "sync" ? ready(tail) : q.promise
+            const complete = value => new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
+            const a = complete(r.run(head, [], "concat", [input], ctx, {}))
+            const before = r.capturePath(a, [], ctx, r.CHAIN_MODE.Complete)
+            const output = complete(r.run(a, [], "reverse", [], ctx, write ? mutation : {}))
+            const result = r.export(output, [], ctx)
+            q.resolve(tail)
+            const original = ["A", "B"].concat(tail), reversed = original.slice().reverse()
+            sameSlots(await result, reversed)
+            sameSlots(await r.export(a, [], ctx), write ? reversed : original)
+            sameSlots(await r.export(before, [], ctx), original)
+        }
+    })
+
+    it("settles an isolated padded point when its producer shrinks past it", async () => {
+        const held = Symbol("held")
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const n of [1, 2]) {
+            const ctx = context(), width = Promise.withResolvers(), start = Promise.withResolvers()
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const prefix = wrap(r.run(wrap(["A", "B"]), [], "slice", [0, width.promise], ctx, {}))
+            const a = wrap(r.run(prefix, [], "toSpliced", [start.promise, 0, "X"], ctx, {}))
+            r.assignPath(a, [3], "pad", ctx)
+            const point = r.lookupPath(a, [2], ctx)
+            width.resolve(n)
+            await tick()
+            assert.equal(await Promise.race([point, Promise.resolve(held)]), n === 1 ? undefined : held)
+            start.resolve(0)
+            const expected = ["A", "B"].slice(0, n).toSpliced(0, 0, "X")
+            expected[3] = "pad"
+            assert.equal(await point, expected[2])
+            sameSlots(await r.export(a, [], ctx), expected)
+        }
+    })
+
     it("agrees with native sparse partitions in both coordinate directions", async function () {
         this.timeout(60000)
         let partitions = 0, replays = 0

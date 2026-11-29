@@ -1,6 +1,6 @@
 ﻿import { ArrayView } from "./array-view.js"
 import { createArrayFromRemap } from "./array-remap.js"
-import { watchWidthIndex } from "./array-width.js"
+import { captureWidth, watchWidthIndex } from "./array-width.js"
 import { compactLayout, fixedPayloadError, fixedPayloads, followFixedChildren, individualFixedSlots, join, layoutAt, LayoutRegion, implicitLayout, MAX_ARRAY_LENGTH,
     resolvedFixedLayout, restrict, span, storedPlacements, visibleLayout } from "./array-layout.js"
 import { PlacementConstruction } from "./parent-placements.js"
@@ -120,10 +120,16 @@ class ArrayRegion extends LayoutRegion {
 
     // An independently retained point can outlive this backing without
     // making the rest of the publication a prerequisite for its reader.
-    capturePoint(index) {
+    capturePoint(index, viewWidths) {
         if (!this.pending || index < this.start || index >= this.end || this.holes?.has(String(index)) ||
             getOwnPlacementVersion(this.producers, index, this.operationContext)) return
-        return this.sequence?.capturePoint?.(index, false)
+        const point = this.sequence?.capturePoint?.(index, false)
+        const widths = this.widths, ctx = this.operationContext
+        if (!point || !widths || widths === viewWidths || index < widths.minimum || !isPending(point.placement, ctx)) return point
+        // Growth in an owning view can pad an independently shrinking producer.
+        const member = captureWidth(widths, index)
+        return { placement: ArrayView.selectPresentPoint(point.placement, member, ctx),
+            release() { member.release(); point.release?.() } }
     }
 
     // Exclude materialized points and settled holes from the implicit range.
@@ -144,7 +150,14 @@ class ArrayRegion extends LayoutRegion {
     // possible index. Later point overrides cannot affect this question.
     visit(range, work, visit, fail, needsOutput) {
         if (!this.pending) return super.visit(range, work, visit, fail, needsOutput)
-        if (!needsOutput && this.observeMembership(range, work, visit, fail)) return
+        const widths = this.widths
+        let first = range.first
+        if (widths) {
+            while (first < range.end && !range.contains(first)) first++
+            if (first >= widths.maximum) return
+        }
+        const stopObserving = needsOutput ? undefined : this.observeMembership(range, work, visit, fail)
+        if (stopObserving === true) return
         const ctx = work.operationContext
         if (this.placements) return readSelected(this.placements)
         if (this.fixedHead && range.end <= this.fixedHead.length) return readSelected(this.fixedHead)
@@ -152,16 +165,28 @@ class ArrayRegion extends LayoutRegion {
         if (current) return readSelected(current)
         const { promise, resolve } = Promise.withResolvers()
         const readers = this.readers ??= new Set()
-        const release = releaseOnClose(work, () => { readers.delete(read); this.suspendPublication() })
+        let unwatch
         const read = (node, terminal) => {
             release?.()
+            unwatch?.()
+            if (terminal) stopObserving?.()
             resolve(continueGraphTransition(undefined, ctx, () => terminal ? deliver(node, terminal) : readSelected(node), undefined, work))
         }
+        const remove = () => { stopObserving?.(); readers.delete(read); this.suspendPublication() }
+        const release = releaseOnClose(work, () => { unwatch?.(); remove() })
         readers.add(read)
+        // The first unmasked coordinate decides whether any of this producer
+        // can still contribute to the captured span, including a padded view.
+        // At zero the sequence's own empty-layout decision already wakes us.
+        if (widths && first > 0 && first >= widths.minimum) unwatch = watchWidthIndex(widths, first, present => {
+            unwatch = undefined
+            if (!present) { release?.(); remove(); resolve() }
+        })
         this.updatePreservationReaders()
         return promise
 
         function readSelected(node) {
+            stopObserving?.()
             let selected = span(0)
             range.intervals((first, end) => {
                 if (first < node.length) selected = join(join(selected, span(first - selected.length)),
@@ -295,8 +320,7 @@ class ArrayRegion extends LayoutRegion {
             for (const release of releases) release()
             return true
         }
-        if (releases.length) releaseOnClose(work, () => { for (const release of releases) release() })
-        return false
+        if (releases.length) return () => { for (const release of releases) release(); releases.length = 0 }
     }
 
     restrictRange(range, limit = this.end) {

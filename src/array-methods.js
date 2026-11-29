@@ -272,11 +272,12 @@ function stringInput(value, invocationWork) {
 }
 
 function endpointMethod(args, work, finish, reportWrites) {
-    const { method, operationContext: ctx, arrayLength: length } = work
+    const { method, operationContext: ctx } = work
     if (!work.missingOutput) for (let i = 0; i < args.length; i++) args[i] = arrayRemaps.arrayInput(args[i], ctx)
     if (partialEndpoint(work)) return applyEndpoint(args, work, finish, reportWrites)
+    const length = work.arrayLength ?? ArrayView.readyLength(work.receiver, ctx)
     if (method === "reverse")
-        return reverseFixed(work, finish, reportWrites)
+        return reverseFixed(work, length, finish, reportWrites)
     const removes = method === "shift" || method === "pop"
     const cut = removes && length ? 1 : 0
     const at = method === "push" || method === "pop" ? length - cut : 0

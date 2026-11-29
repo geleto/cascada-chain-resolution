@@ -19,6 +19,57 @@ const noopCases = [
 ]
 
 describe("Array range argument relevance", () => {
+    it("releases a captured subrange when only the owner's padding reaches it", async () => {
+        const held = Symbol("held")
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const removed of [0, 1]) {
+            const ctx = context(), p = Promise.withResolvers(), k = Promise.withResolvers(), wrap = x => new r.Chain(x, ctx, mode)
+            const prefix = wrap(r.run(wrap(["A", "B"]), [], "slice", [0, p.promise], ctx, {}))
+            const a = wrap(r.run(prefix, [], "toSpliced", [0, k.promise], ctx, {}))
+            r.assignPath(a, [2], "PAD", ctx)
+            const slice = wrap(r.run(a, [], "slice", [1, 2], ctx, {}))
+            const result = r.export(slice, [], ctx)
+            k.resolve(removed)
+            await turn()
+            assert.deepEqual(await Promise.race([result, Promise.resolve(held)]), removed ? new Array(1) : held)
+            p.resolve(2)
+            assert.deepEqual(await result, removed ? new Array(1) : ["B"])
+        }
+    })
+
+    it("visits only the captured span once its width excludes the remaining data", async () => {
+        const held = Symbol("held")
+        const readers = [
+            [(a, ctx) => r.export(a, [], ctx), value => value],
+            [(a, ctx) => r.run(a, [], "join", [], ctx, {}), value => Array.isArray(value) ? value.join() : value],
+            [(a, ctx) => r.hasError(a, [], ctx), value => r.isPoisonError(value)],
+            [(a, ctx) => r.getErrors(a, [], ctx), value => r.isPoisonError(value) ? value : null],
+        ]
+        const check = (actual, expected) => Array.isArray(expected) ? assert.deepEqual(actual, expected) : assert.equal(actual, expected)
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const shape of ["prefix", "suffix", "empty", "tail", "hole", "poison"])
+        for (const [read, expected] of readers) {
+            const ctx = context(), p = Promise.withResolvers(), q = Promise.withResolvers(), cause = poison("span", ctx)
+            const wrap = x => new r.Chain(x, ctx, mode)
+            const copy = (a, method, args) => wrap(r.run(a, [], method, args, ctx, {}))
+            const data = shape === "hole" ? new Array(1) : shape === "empty" ? ["A", "B"] : [shape === "poison" ? cause : "A"]
+            let a = copy(wrap(data), "slice", [0, p.promise])
+            if (shape === "empty") {
+                r.run(a, [], "fill", ["F", q.promise, 2], ctx, { mutationScopeDepth: 0 })
+                a = copy(a, "slice", [1, 2])
+            } else if (shape === "suffix") {
+                const left = copy(wrap(["Z"]), "slice", [0, q.promise])
+                a = copy(copy(left, "concat", [r.lookupPath(a, [], ctx)]), "slice", [-1])
+            } else a = copy(copy(a, "concat", [q.promise]), "slice", [0, 1])
+            const result = read(a, ctx)
+            p.resolve(shape === "tail" ? 0 : 1)
+            await turn()
+            const outcome = shape === "poison" || shape === "tail" ? cause : shape === "empty" ? [] : data
+            check(await Promise.race([result, Promise.resolve(held)]), shape === "tail" ? held : expected(outcome))
+            q.reject(cause)
+            check(await result, expected(outcome))
+        }
+    })
+
     for (const method of ["fill", "copyWithin"]) for (const length of [0, 1, 2, 3])
     it(`matches all normalized ${method} control completions at length ${length}`, function () {
         this.timeout(10000)
