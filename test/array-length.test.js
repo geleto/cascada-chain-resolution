@@ -29,6 +29,29 @@ function countLinkReads(state) {
 }
 
 describe("captured Array length knowledge", () => {
+    it("retains the Array for exact repair when a computed length write fails after key selection", async () => {
+        for (const mode of Object.values(runtime.CHAIN_MODE)) for (const path of [[], ["a"]])
+        for (const reject of [false, true]) {
+            const ctx = { execution: new Execution(), errorContext: "computed length" }
+            const original = ["A", , "C"], source = new runtime.Chain(path.length ? { a: original } : original, ctx, mode)
+            const before = runtime.capturePath(source, path, ctx, mode)
+            const key = Promise.withResolvers(), value = Promise.withResolvers()
+            const cause = runtime.validationError("length input", ctx, runtime.ERROR_KIND.OperationInputFailed)
+            const write = runtime.assignPath(source, [...path, key.promise], value.promise, ctx, path.length + 1, path.length)
+            key.resolve("length")
+            await new Promise(setImmediate)
+            if (reject) value.reject(cause)
+            else value.resolve(-1)
+            await write
+            const failure = await runtime.lookupPath(source, path, ctx)
+            if (reject) assert.equal(failure, cause)
+            else assert.equal(failure.kind, runtime.ERROR_KIND.InvalidArrayLength)
+            assert.deepEqual(await runtime.export(before, [], ctx), original)
+            await runtime.repairPath(source, path, ctx)
+            assert.deepEqual(await runtime.export(source, path, ctx), original)
+        }
+    })
+
     it("preserves clipped historical thresholds across selections near the safe-integer limit", async () => {
         const ctx = { execution: new Execution(), errorContext: "clipped widths" }
         const k = Number.MAX_SAFE_INTEGER, source = LinkedWidth.pending(0, 12, ctx)

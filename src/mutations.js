@@ -443,7 +443,7 @@ function walkMutationPath(
                 propertyKind: languageProperties.ORDINARY_PROPERTY, pathDepth: start + index - 1 }, parent => {
                     // Failed publication may have copied the parent to hold poison.
                     const current = propertyVersions.capturePlacement(parent, placement.key, operationContext, placement.sourceVersion)
-                    writeBack(propertyVersions.placementValue(current), current.ownFailure ? current : undefined)
+                    writeBack(propertyVersions.placementValue(current), current.transition || current.ownFailure ? current : undefined)
                 })
         }
         if (propertyKind === languageProperties.INVALID_ARRAY_KEY) {
