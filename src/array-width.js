@@ -19,6 +19,7 @@ class WidthQuestions {
         run.owner = this
         run.rank = rank
         this.runs[rank] = run
+        this.changed?.()
     }
     trim(run) {
         if (!run.live) {
@@ -52,6 +53,7 @@ class WidthQuestions {
             this.trim(run)
         }
         // A completed projected length can release its other threshold.
+        this.changed?.()
         for (const [deliver, answer] of ready ?? []) deliver(answer)
         function take(q, answer) {
             ;(ready ??= []).push([q.deliver, answer])
@@ -80,7 +82,8 @@ function questionsAt(root) {
     if (root.questions) return root.questions
     const questions = root.questions = new WidthQuestions()
     const remove = !(root instanceof LinkedWidth) && root.watch((lo, hi) => questions.answer(lo, hi))
-    questions.onEmpty = () => { root.questions = undefined; if (remove) remove() }
+    questions.release = root.cuts?.observeQuestions(root, questions)
+    questions.onEmpty = () => { root.questions = undefined; if (remove) remove(); questions.release?.() }
     return questions
 }
 
@@ -88,15 +91,20 @@ function questionsAt(root) {
 export function watchWidthIndex(width, index, deliver) {
     const root = width instanceof LinkedWidth ? width.root() : width
     if (root !== width) index -= width.offset
+    return registerQuestion(questionsAt(root), index, deliver)
+}
+
+function registerQuestion(questions, index, deliver) {
     const q = { index, deliver }
     const run = q.run = { entries: [q], first: 0, end: 1, live: 1, offset: 0 }
-    questionsAt(root).insert(run, 0)
+    questions.insert(run, 0)
     return () => {
         if (!q.run) return
         const run = q.run
         q.run = q.deliver = undefined
         run.live--
         run.owner.trim(run)
+        run.owner.changed?.()
     }
 }
 
@@ -109,6 +117,7 @@ export function widthInRange(width, index) {
 }
 
 function forwardQuestions(questions, width) {
+    questions.release?.()
     questions.onEmpty = undefined
     questions.answer(width.minimum, width.maximum)
     if (!questions.runs.length) return
@@ -119,6 +128,244 @@ function forwardQuestions(questions, width) {
         target.insert(run, run.rank)
     }
     questions.runs.length = 0
+}
+
+// In coordinates relative to fixed appends/drops, a cut with deletion
+// range [d,k] maps incoming bounds [l,h] to [max(floor,l-k), min(cap,h-d)].
+// These maps compose. A prefix has at most one block of each binary size.
+// Blocks contain only numeric facts and their readers.
+class BlockQuestions extends WidthQuestions {
+    byIndex = new Map()
+    watch(index, read) {
+        let waiting = this.byIndex.get(index)
+        if (!waiting) {
+            waiting = new Set()
+            this.byIndex.set(index, waiting)
+            const remove = registerQuestion(this, index, answer => {
+                this.byIndex.delete(index)
+                waiting.stop = undefined
+                for (const ticket of waiting) {
+                    const deliver = ticket.read
+                    ticket.read = ticket.waiting = undefined
+                    deliver(answer)
+                }
+                waiting.clear()
+            })
+            waiting.stop = () => { this.byIndex.delete(index); remove() }
+        }
+        const ticket = { read, waiting }
+        waiting.add(ticket)
+        return releaseBlockQuestion.bind(undefined, ticket)
+    }
+}
+
+function releaseBlockQuestion(ticket) {
+    const waiting = ticket.waiting
+    if (!waiting) return
+    ticket.read = ticket.waiting = undefined
+    waiting.delete(ticket)
+    if (!waiting.size) waiting.stop?.()
+}
+
+class CutBlock {
+    constructor(low, high, loss) {
+        this.low = low; this.high = high; this.loss = loss
+        this.removed = 0
+        this.uses = 0
+    }
+    static join(left, right) {
+        const block = new CutBlock()
+        block.left = left; block.right = right
+        block.compose()
+        return block
+    }
+    compose(pending) {
+        const { left, right } = this
+        this.update(Math.max(right.low, left.low - right.loss), Math.min(left.high - right.removed, right.high),
+            sumWidths(left.loss, right.loss), pending, sumWidths(left.removed, right.removed))
+    }
+    // Reverse links exist only while an undecided capture uses the block.
+    // A held early cut cannot keep obsolete branches or later readers alive.
+    retain(parent) {
+        if (parent) (this.parents ??= new Set()).add(parent)
+        if (!this.uses++ && this.left) { this.left.retain(this); this.right.retain(this) }
+    }
+    release(parent) {
+        if (parent) this.parents.delete(parent)
+        if (--this.uses) return
+        if (this.left) { this.left.release(this); this.right.release(this) }
+        this.stop?.()
+        this.stop = undefined
+    }
+    seal() {
+        if (this.fixed) return
+        this.fixed = true
+        this.stop?.()
+        this.stop = undefined
+        if (this.left) {
+            if (this.uses) { this.left.release(this); this.right.release(this) }
+            this.left = this.right = undefined
+        }
+        for (const parent of this.parents ?? [])
+            if (parent.left.fixed && parent.right.fixed) parent.seal()
+    }
+    update(low, high, loss, pending, removed = this.removed) {
+        if (low === this.low && high === this.high && loss === this.loss && removed === this.removed) return
+        this.low = low; this.high = high; this.loss = loss; this.removed = removed
+        for (const parent of this.parents ?? []) parent.compose(pending)
+        if (this.rangeQuestions?.runs.length || this.lossQuestions?.runs.length || this.readers?.size)
+            pending.push([() => {
+                this.rangeQuestions?.answer(this.low, this.high)
+                this.lossQuestions?.answer(this.removed, this.loss)
+                for (const read of this.readers ?? []) read(this.low, this.high, pending)
+            }])
+    }
+    watch(read) {
+        const readers = this.readers ??= new Set()
+        readers.add(read)
+        return () => readers.delete(read)
+    }
+}
+
+class CutBounds {
+    constructor(low, high, loss, previous, shift, source) {
+        this.source = previous && source
+        this.shift = shift
+        this.leaf = new CutBlock(low - shift, high - shift, loss)
+        let rest = previous?.blocks, bound = this.leaf, count = 1
+        while (rest?.count === count) {
+            bound = CutBlock.join(rest.bound, bound)
+            count *= 2
+            rest = rest.rest
+        }
+        this.blocks = { bound, count, rest }
+        for (let b = this.blocks; b; b = b.rest) b.bound.retain()
+    }
+    get maximum() {
+        let high = Infinity, removed = 0
+        for (let block = this.blocks; block; block = block.rest) {
+            high = Math.min(high, block.bound.high - removed)
+            removed = sumWidths(removed, block.bound.removed)
+        }
+        return high + this.shift
+    }
+    get minimum() {
+        let low = -Infinity, loss = 0
+        for (let block = this.blocks; block; block = block.rest) {
+            low = Math.max(low, block.bound.low - loss)
+            loss = sumWidths(loss, block.bound.loss)
+        }
+        return low + this.shift
+    }
+    record(low, high, active, loss = this.leaf.loss, removed = this.leaf.removed) {
+        const pending = active ?? []
+        this.leaf.update(low - this.shift, high - this.shift, loss, pending, removed)
+        if (!active) drainWidthUpdates(pending)
+    }
+    select(width, active) {
+        const source = this.source
+        this.source = undefined
+        for (let b = this.blocks; b; b = b.rest) b.bound.release()
+        this.blocks = undefined
+        if (!this.leaf.uses) return
+        const lo = width.minimum, hi = width.maximum
+        const fixedLoss = source && lo !== hi ? affineDeletion(source, width, lo, hi) : undefined
+        this.record(lo, hi, active, fixedLoss ?? this.leaf.loss, fixedLoss ?? 0)
+        if (lo === hi || fixedLoss !== undefined) this.leaf.seal()
+        else this.leaf.stop = width.watch((lo, hi, queue) => {
+            this.record(lo, hi, queue)
+            if (lo === hi) this.leaf.seal()
+        })
+    }
+    watch(update) {
+        const removes = []
+        for (let block = this.blocks; block; block = block.rest)
+            if (!block.bound.fixed) removes.push(block.bound.watch(update))
+        return () => { while (removes.length) removes.pop()() }
+    }
+    thresholds(update, first, last) {
+        const removes = [], growth = [], terms = []
+        const above = present => { if (present) update() }
+        const below = present => { if (!present) update() }
+        let laterLoss = 0, removed = 0
+        for (let block = this.blocks; block; block = block.rest) {
+            const bound = block.bound
+            const floor = first - this.shift + laterLoss
+            const capRoom = bound.fixed ? 0 : bound.high - bound.low
+            const gap = bound.high - removed - (last - this.shift)
+            const allowance = thresholdAllowance(gap, [...growth, capRoom])
+            const ceiling = bound.high - allowance - 1
+            const range = (index, read) => (bound.rangeQuestions ??= new BlockQuestions()).watch(index, read)
+            if (capRoom > allowance)
+                removes.push(range(ceiling, floor === ceiling && laterLoss < MAX_COUNT ? update : below))
+            if (!bound.fixed && laterLoss < MAX_COUNT && bound.low <= floor && floor < bound.high && (capRoom <= allowance || floor !== ceiling))
+                removes.push(range(floor, above))
+            // Below the cap every deletion budget in the block is known.
+            // An earlier floor then has a fixed translation through it.
+            if (block.rest && !bound.fixed && laterLoss < MAX_COUNT && bound.loss === MAX_COUNT)
+                removes.push((bound.lossQuestions ??= new BlockQuestions()).watch(MAX_COUNT - 1, below))
+            // Before any affine deletion in this block, cap questions are
+            // exact in their original coordinates. Wake once to rebase them.
+            if (block.rest && !bound.fixed && !bound.removed && bound.loss)
+                removes.push((bound.lossQuestions ??= new BlockQuestions()).watch(0, above))
+            growth.push(bound.fixed || !bound.removed ? 0 : bound.loss - bound.removed)
+            terms.push({ bound, allowance })
+            laterLoss = sumWidths(laterLoss, bound.loss)
+            removed = sumWidths(removed, bound.removed)
+        }
+        let allowance = Infinity
+        while (terms.length) {
+            const term = terms.pop(), { bound } = term
+            if (growth.pop() > allowance)
+                removes.push((bound.lossQuestions ??= new BlockQuestions()).watch(bound.removed + allowance, above))
+            allowance = Math.min(allowance, term.allowance)
+        }
+        return () => { while (removes.length) removes.pop()() }
+    }
+    observeQuestions(width, questions) {
+        let release, first, last
+        const stop = () => { release?.(); release = first = last = undefined }
+        const check = () => { stop(); questions.answer(width.minimum, width.maximum) }
+        questions.changed = () => {
+            let lo = Infinity, hi = -Infinity
+            for (const run of questions.runs) {
+                if (!run) continue
+                lo = Math.min(lo, run.entries[run.first].index + run.offset)
+                hi = Math.max(hi, run.entries[run.end - 1].index + run.offset)
+            }
+            if (lo === first && hi === last) return
+            stop()
+            if (lo === Infinity) return
+            first = lo; last = hi
+            release = this.thresholds(check, lo, hi)
+        }
+        return () => { stop(); questions.changed = undefined }
+    }
+}
+
+// To cross a gap, a cap must fall or later guaranteed deletions must grow.
+// Divide the available slack among changes that can still contribute. A
+// smaller finite contribution can be ignored in full before redistributing
+// its unused share. Only a crossed threshold needs another look at the prefix.
+function thresholdAllowance(gap, rooms) {
+    rooms.sort((a, b) => a - b)
+    let slack = Math.max(0, gap - 1)
+    for (let i = 0; i < rooms.length; i++) {
+        const share = Math.floor(slack / (rooms.length - i))
+        if (rooms[i] > share) return share
+        slack -= rooms[i]
+    }
+    return Infinity
+}
+
+// Over the whole still-possible domain, two unsaturated offsets of the
+// same producer differ by a constant. The selected cut can publish that
+// deletion once even if its predecessor never becomes exact.
+function affineDeletion(source, width, low, high) {
+    const root = source instanceof LinkedWidth ? source.root() : source
+    const target = width instanceof LinkedWidth ? width.root() : width
+    if (root === target && high - low === root.maximum - root.minimum &&
+        high - low === source.maximum - source.minimum) return source.minimum - low
 }
 
 // A selected width and a clamped offset share one numeric source. Compose
@@ -161,11 +408,32 @@ export class LinkedWidth {
     }
     get minimum() {
         const root = this.root()
-        return root === this ? this.low : this.project(root.minimum)
+        return root === this ? this.cuts?.minimum ?? this.low : this.project(root.minimum)
     }
     get maximum() {
         const root = this.root()
-        return root === this ? this.high : this.project(root.maximum)
+        return root === this ? this.cuts?.maximum ?? this.high : this.project(root.maximum)
+    }
+    inheritBounds(source, deletion) {
+        const root = source instanceof LinkedWidth ? source.root() : source
+        const previous = root.cuts
+        const low = source.minimum, high = source.maximum
+        const shift = previous && previous.shift + (root === source ? 0 : high - root.maximum)
+        // Keep translated endpoints, differences and threshold gaps exact.
+        // A saturated or very large projection starts in its own coordinates.
+        if (low === high || !previous || Math.abs(shift) > MAX_COUNT / 4 || high > MAX_COUNT / 4 ||
+            high - low !== root.maximum - root.minimum) {
+            this.cuts = new CutBounds(this.low, this.high, deletion(), undefined, 0, source)
+            if (low === high) return
+            return source.watch((lo, hi, active) => {
+                this.narrow(Math.max(0, lo - deletion()), hi, active)
+            })
+        }
+        this.cuts = new CutBounds(this.low, this.high, deletion(), previous, shift, source)
+        return watchExactWidth(source, n => this.narrow(Math.max(0, n - deletion()), n))
+    }
+    refineDeletion(source, loss) {
+        this.narrow(Math.max(0, source.minimum - loss), source.maximum, undefined, loss)
     }
     watch(update) {
         const reader = { width: this, update, low: this.minimum, high: this.maximum }
@@ -175,6 +443,11 @@ export class LinkedWidth {
     select(width, active) {
         const pending = active ?? []
         const low = width.minimum, high = width.maximum
+        if (this.cuts) {
+            const cuts = this.cuts
+            this.cuts = undefined
+            cuts.select(width, pending)
+        }
         this.low = low
         this.high = high
         if (low !== high) this.source = width
@@ -186,6 +459,7 @@ export class LinkedWidth {
         const waiting = this.waiting
         this.waiting = undefined
         for (const reader of waiting ?? []) {
+            reader.remove?.()
             reader.remove = undefined
             if (!reader.update) continue
             attachReader(reader)
@@ -195,13 +469,16 @@ export class LinkedWidth {
         this.resolve = undefined
         if (!active) drainWidthUpdates(pending)
     }
-    narrow(low, high, active) {
-        if (low === this.low && high === this.high) return
+    narrow(low, high, active, loss = this.cuts?.leaf.loss) {
+        if (low === this.low && high === this.high && loss === this.cuts?.leaf.loss) return
         this.low = low
         this.high = high
-        this.questions?.answer(low, high)
         const pending = active ?? []
-        for (const reader of this.waiting ?? []) notifyReader(reader, pending)
+        if (this.cuts) this.cuts.record(low, high, pending, loss)
+        else {
+            this.questions?.answer(low, high)
+            for (const reader of this.waiting ?? []) notifyReader(reader, pending)
+        }
         if (low === high) { this.resolve?.(low); this.resolve = this.waiting = undefined }
         if (!active) drainWidthUpdates(pending)
     }
@@ -213,7 +490,8 @@ function attachReader(reader) {
     if (root instanceof LinkedWidth) {
         const waiting = root.waiting ??= new Set()
         waiting.add(reader)
-        reader.remove = () => waiting.delete(reader)
+        const stop = root.cuts?.watch((_lo, _hi, active) => notifyReader(reader, active))
+        reader.remove = () => { waiting.delete(reader); stop?.() }
     } else reader.remove = root.watch((_lo, _hi, active) => notifyReader(reader, active))
 }
 

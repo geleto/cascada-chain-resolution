@@ -5,6 +5,7 @@ import { instrumentRuntime } from "../runtime-transform.js"
 let measuring, operations = 0, retirement
 let issuanceLimit = Infinity
 let historyWork, activeReaders = 0, peakReaders = 0
+let cutUses = 0
 const spaced = process.argv.includes("--spaced")
 const startHistories = process.argv.includes("--starts")
 const schedule = process.argv.includes("--forward") ? "forward" : process.argv.includes("--interleaved") ? "interleaved" : "reverse"
@@ -20,6 +21,7 @@ globalThis.__historyVisit = () => {
 }
 globalThis.__historyRetirement = execution => { if (retirement?.execution === execution) retirement.visits++ }
 globalThis.__historyRecord = key => { if (historyWork && key !== muted) historyWork[key]++ }
+globalThis.__cutUse = delta => { cutUses += delta }
 const count = text => [text, text + "\n        globalThis.__historyVisit()"]
 const countRecord = (anchor, key) => [anchor, anchor + "\n        globalThis.__historyRecord(" + JSON.stringify(key) + ")"]
 const loaded = instrumentRuntime([
@@ -38,7 +40,17 @@ const loaded = instrumentRuntime([
         ["waiting.delete(key)", "$&\n        globalThis.__liveHistoryReader(-1)"],
     ]],
     ["array-width.js", [
-        countRecord("narrow(low, high, active) {", "narrowed"),
+        countRecord("narrow(low, high, active, loss = this.cuts?.leaf.loss) {", "narrowed"),
+        ...(startHistories ? [
+            ["retain(parent) {", "$&\n        globalThis.__cutUse(1); globalThis.__historyRecord('blocks')"],
+            ["release(parent) {", "$&\n        globalThis.__cutUse(-1); globalThis.__historyRecord('blocks')"],
+            ...["update(low, high, loss, pending, removed = this.removed) {", "seal() {",
+                "const bound = block.bound", "low = Math.max(low, block.bound.low - loss)",
+                "const term = terms.pop(), { bound } = term", "const share = Math.floor(slack / (rooms.length - i))",
+                "for (const run of questions.runs) {"].map(anchor => countRecord(anchor, "blocks")),
+            ["rooms.sort((a, b) => a - b)", "rooms.sort((a, b) => { globalThis.__historyRecord('blocks'); return a - b })"],
+            countRecord("high = Math.min(high, block.bound.high - removed)", "blocks"),
+        ] : []),
         countRecord("function notifyReader(reader, active) {", "notifications"),
         countRecord("const [update, lo, hi] = pending[i]", "dispatches"),
         countRecord("root() {", "width"),
@@ -50,6 +62,7 @@ const loaded = instrumentRuntime([
         countRecord("const q = entries[run.end - 1]", "width"),
     ]],
     ["array-splice.js", [
+        ...(startHistories ? [countRecord("after = LinkedWidth.pending(0, maximum, ctx)", "pendingSuffixes")] : []),
         countRecord("function captureTrailingPoint(source, index, ctx) {", "trailing"),
         countRecord("const entry = { open: true, previous: undecidedCut(previous) }", "cutRecords"),
     ]],
@@ -76,27 +89,29 @@ const context = () => ({ execution: new r.Execution(), errorContext: "pending hi
 
 if (startHistories) {
     const sizes = process.argv.includes("--large") ? [250, 500] : [64, 128]
-    if (process.argv.includes("--check-start-bound")) {
-        const failures = []
-        for (const point of [false, true]) {
-            const visits = []
-            for (const n of sizes) {
-                const work = await startSettlement(n, r.CHAIN_MODE.Sequential, false, false, point)
-                visits.push(work.notifications)
-                console.log(JSON.stringify({ n, pointReaders: Number(point), notifications: work.notifications }))
-            }
-            if (visits[1] > 2.6 * visits[0] + sizes[1]) failures.push(visits)
-        }
-        assert.deepEqual(failures, [], "shrinking ceilings woke every downstream undecided splice")
-    }
+    const ctx = context(), count = Promise.withResolvers(), control = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Sequential)
+    startHistoryPhase().pendingSuffixes = 0
+    const removal = r.run(control, [], "splice", [1, count.promise], ctx, mutation)
+    assert(historyWork.pendingSuffixes > 0, "an open suffix must exercise the pending-width counter")
+    historyWork = undefined
+    count.resolve(1)
+    assert.deepEqual(await removal, ["B"])
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
-        for (const lengths of [false, true]) {
-            const small = await startSettlement(sizes[0], mode, true, lengths)
-            const large = await startSettlement(sizes[1], mode, true, lengths)
-            assert(large.width > 0 && large.width <= 2.6 * small.width)
-            assert(small.pieces > 0 && large.pieces <= 2.6 * small.pieces)
-            assert(small.extents > 0 && large.extents <= 2.6 * small.extents)
-            console.log(JSON.stringify({ mode, lengths, n: sizes[1], width: large.width, pieces: large.pieces, extents: large.extents }))
+        for (const [order, captures] of [["oldest", ["none", "tail", "points", "mixed"]],
+            ["alternating", ["none", "points"]], ["newest", ["none", "lengths"]]]) for (const readers of captures) {
+            const small = await startSettlement(sizes[0], mode, order, readers)
+            const large = await startSettlement(sizes[1], mode, order, readers)
+            for (const phase of ["issued", "counts", "settled"]) {
+                const visits = p => p.width + p.blocks + p.notifications + p.dispatches
+                assert(visits(large[phase]) <= 2.8 * visits(small[phase]) + sizes[1],
+                    `splice width work ${mode}/${order}/${readers}/${phase}: ${visits(small[phase])} -> ${visits(large[phase])}`)
+            }
+            assert(small.issued.extents > 0 && small.settled.pieces > 0 && small.settled.blocks > 0)
+            assert(large.settled.pieces <= 2.6 * small.settled.pieces)
+            assert(large.settled.extents <= 2.6 * small.settled.extents + sizes[1])
+            assert.equal(large.settled.pendingSuffixes, 0, "a delivered count rebuilt a pending suffix")
+            const { notifications, blocks, width, pieces, extents } = large.settled
+            console.log(JSON.stringify({ mode, order, readers, n: sizes[1], notifications, blocks, width, pieces, extents }))
         }
     }
     loaded("splice start history")
@@ -104,35 +119,48 @@ if (startHistories) {
     process.exit(0)
 }
 
-async function startSettlement(n, mode, late, lengths, readPoint = false) {
+async function startSettlement(n, mode, order, readers) {
     const ctx = context(), model = ["A", "B", "C", "D"], a = new r.Chain(model.slice(), ctx, mode)
-    const starts = [], counts = [], reads = [], expected = []
+    const starts = [], counts = [], reads = [], expected = [], positions = []
+    const phase = () => Object.assign(startHistoryPhase(), { blocks: 0, pieces: 0, extents: 0, pendingSuffixes: 0 })
+    const issued = phase()
     for (let i = 0; i < n; i++) {
-        const start = Promise.withResolvers(), count = late && Promise.withResolvers()
+        const start = Promise.withResolvers(), count = order === "newest" && Promise.withResolvers()
         starts.push(start)
         if (count) counts.push(count)
         r.run(a, [], "push", [i, i], ctx, mutation)
         r.run(a, [], "splice", [start.promise, count ? count.promise : 1], ctx, mutation)
         model.push(i, i)
-        model.splice(i % 3, 1)
-        if (lengths) { reads.push(r.lookupPath(a, ["length"], ctx)); expected.push(model.length) }
+        const at = readers === "mixed" && i % 2 ? Infinity : i % 3
+        positions.push(at)
+        model.splice(at, 1)
+        if (readers === "lengths") { reads.push(r.lookupPath(a, ["length"], ctx)); expected.push(model.length) }
+        if (readers === "points" || readers === "mixed" || readers === "tail" && i === n - 1) {
+            const index = 4 + Math.floor(1.5 * (i + 1))
+            reads.push(r.lookupPath(a, [index], ctx))
+            expected.push(model[index])
+        }
     }
+    const countPhase = phase()
     for (const count of counts.reverse()) count.resolve(1)
     await tick()
-    const index = 4 + Math.floor(1.5 * n)
-    const point = readPoint && r.lookupPath(a, [index], ctx)
-    const work = startHistoryPhase()
-    work.extents = work.pieces = 0
+    const settled = phase()
     for (let i = 0; i < n; i++) {
-        const j = late ? n - 1 - i : i
-        starts[j].resolve(j % 3)
+        if (readers === "mixed" && i === n - 1) {
+            await tick()
+            assert(cutUses > 0 && cutUses <= 4 * Math.ceil(Math.log2(n + 1)), `spent cut links: ${cutUses}`)
+        }
+        let j = i
+        if (order === "newest") j = n - 1 - i
+        if (order === "alternating") j = i < n / 2 ? 2 * i + 1 : 2 * (i - n / 2)
+        starts[j].resolve(positions[j])
     }
     await tick()
     historyWork = undefined
-    if (readPoint) assert.equal(await point, model[index])
     assert.deepEqual(await Promise.all(reads), expected)
     assert.deepEqual(await r.export(a, [], ctx), model)
-    return work
+    assert.equal(cutUses, 0, "a settled history retained numeric block links")
+    return { issued, counts: countPhase, settled }
 }
 
 async function measure(read) {

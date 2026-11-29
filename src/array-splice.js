@@ -107,16 +107,16 @@ const removesNothing = count => deleteLimit(count) === KEEP_ALL_SLOTS
 function spliceBounds(size, selected, raw, movable, ctx) {
     const start = valueSignal(selected, ctx)
     if (!start.pending) return { first: removesNothing(raw.value) ? raw.value : selected, start }
-    const minimum = n => raw.pending ? 0 : Math.max(0, n - deleteLimit(raw.value))
+    const deletion = () => raw.pending ? MAX_COUNT : Math.min(MAX_COUNT, deleteLimit(raw.value))
     let kept, first = selected
     if (removesNothing(raw.value)) first = raw.value
     else if (raw.pending) first = decideInputs([selected, raw.pending], ctx, ([s]) => {
         if (removesNothing(raw.value)) return raw.value
         if (!isPending(s, ctx)) return s
-        if (!raw.pending) kept?.narrow(minimum(size.minimum), size.maximum)
+        if (!raw.pending) kept?.refineDeletion(size, deletion())
     })
     kept = selectedExtent(first, choice => removesNothing(choice) ? size : sumExtent(choice.prefix, choice.after, ctx),
-        size, ctx, minimum)
+        size, ctx, deletion)
     const old = movable && (first === selected ? start : valueSignal(continueGraphTransition(first, ctx,
         choice => isPoisonError(choice) ? selected : choice), ctx))
     return { first, start, count: raw, kept, old }

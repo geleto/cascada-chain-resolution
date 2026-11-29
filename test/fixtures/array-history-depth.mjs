@@ -24,7 +24,7 @@ const loaded = instrumentRuntime([
         "globalThis.__arrayMaterializedSlots(entries.length)\n    $&"],
         count("const placement = readArrayPlacement(array, key, ctx, inspect)", "slot")]],
     ["array-remap.js", [count("const i = Number(key), segment = i < storage.prefix ? storage : storage.tail", "slot")]],
-    ["array-width.js", [count("narrow(low, high, active) {", "bound"), count("function notifyReader(reader, active) {", "bound"),
+    ["array-width.js", [count("narrow(low, high, active, loss = this.cuts?.leaf.loss) {", "bound"), count("function notifyReader(reader, active) {", "bound"),
         count("const [update, lo, hi] = pending[i]", "bound")]],
     ["property-versions.js", [count("function createCopiedVersion(placement, owner, key, operationContext) {", "copy"),
         count("function retainPlacement(placement, operationContext, retentionParent) {", "lease")]],

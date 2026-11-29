@@ -104,14 +104,27 @@ export const SAFEGUARDS = [
     {
         id: "array-count-refines-surviving-width",
         guards: "A positive count bounds surviving width while the splice start remains open.",
-        faults: [edit("src/array-splice.js", "if (!raw.pending) kept?.narrow(minimum(size.minimum), size.maximum)")],
+        faults: [edit("src/array-splice.js", "if (!raw.pending) kept?.refineDeletion(size, deletion())")],
         witnesses: ["publishes the guaranteed surviving width when a positive count arrives before start"],
     },
     {
         id: "array-count-bounds-width-notifications",
         guards: "A count can refine its open splice without revisiting a whole history of undecided starts.",
-        faults: [edit("src/array-sequence.js", "if (hi < size.maximum || lo === hi) size.narrow", "size.narrow")],
-        witnesses: ["bounds live reader work and releases completed readers behind a held control"],
+        faults: [edit("src/array-width.js", "const previous = root.cuts", "const previous = undefined")],
+        witnesses: ["bounds crop assembly when splice starts settle after their counts",
+            "bounds live reader work and releases completed readers behind a held control"],
+    },
+    {
+        id: "array-undecided-cut-current-ceiling",
+        guards: "A fresh search uses its tightened ceiling even when no earlier reader subscribed.",
+        faults: [edit("src/array-width.js", "this.cuts?.maximum ?? this.high", "this.high")],
+        witnesses: ["uses the current splice ceiling for a fresh backwards search with no earlier reader"],
+    },
+    {
+        id: "array-affine-cut-deletion",
+        guards: "A known deletion contributes once while earlier and later splice starts remain open.",
+        faults: [edit("src/array-width.js", "source && lo !== hi ? affineDeletion(source, width, lo, hi) : undefined", "undefined")],
+        witnesses: ["bounds crop assembly when splice starts settle after their counts"],
     },
     {
         id: "array-count-releases-excluded-point",

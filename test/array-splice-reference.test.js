@@ -320,6 +320,62 @@ describe("independent splice reference", () => {
         }
     })
 
+    it("delivers the surviving prefix across undecided cuts on independent branches", async () => {
+        const held = Symbol("held"), check = p => Promise.race([p, tick().then(() => held)])
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const countFirst of [false, true]) {
+            const ctx = context(), wrap = v => new r.Chain(v, ctx, mode)
+            const a = wrap([0, 1, 2, 3, 4, 5, 6, 7]), start = Promise.withResolvers(), count = Promise.withResolvers()
+            r.run(a, [], "splice", [start.promise, count.promise], ctx, mutation)
+            const b = r.capturePath(a, [], ctx, mode), starts = [], lengths = []
+            const prefix = (chain, n) => r.lookupPath(wrap(r.run(chain, [], "slice", [0, n], ctx, {})), ["length"], ctx)
+            for (const [chain, loss] of [[a, 1], [b, 2]]) {
+                for (let i = 0; i < 2; i++) {
+                    const s = Promise.withResolvers()
+                    starts.push(s)
+                    r.run(chain, [], "splice", [s.promise, loss], ctx, mutation)
+                }
+                lengths.push(prefix(chain, 7 - 2 * loss))
+            }
+            for (const length of lengths) assert.equal(await check(length), held)
+            if (countFirst) count.resolve(1)
+            else start.resolve(0)
+            await tick()
+            if (countFirst) start.resolve(0)
+            else count.resolve(1)
+            await tick()
+            assert.deepEqual(await Promise.all(lengths.map(check)), [5, 3])
+            assert.deepEqual([prefix(a, 5), prefix(b, 3)], [5, 3])
+            for (const s of starts) s.resolve(0)
+            assert.deepEqual(await r.export(a, [], ctx), [3, 4, 5, 6, 7])
+            assert.deepEqual(await r.export(b, [], ctx), [5, 6, 7])
+        }
+    })
+
+    it("combines known deletions to exclude a captured point with alternate starts still held", async () => {
+        const held = Symbol("held"), check = p => Promise.race([p, tick().then(() => held)])
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const order of [[1, 3, 5], [5, 1, 3]]) {
+            const ctx = context(), native = [0, 1, 2, 3], a = new r.Chain(native.slice(), ctx, mode), starts = []
+            for (let i = 0; i < 7; i++) {
+                const start = Promise.withResolvers()
+                starts.push(start)
+                r.run(a, [], "push", [i, i], ctx, mutation)
+                r.run(a, [], "splice", [start.promise, 1], ctx, mutation)
+                native.push(i, i)
+                native.splice(i % 2 ? 0 : Infinity, 1)
+            }
+            const point = r.lookupPath(a, [15], ctx)
+            for (const i of order) {
+                assert.equal(await check(point), held)
+                starts[i].resolve(0)
+                await tick()
+            }
+            assert.equal(await check(point), undefined)
+            assert.equal(r.run(a, [], "lastIndexOf", ["x", -16], ctx, {}), -1)
+            for (let i = 0; i < 7; i += 2) starts[i].resolve(Infinity)
+            assert.deepEqual(await r.export(a, [], ctx), native)
+        }
+    })
+
     it("wakes a captured forward point when slice excludes it before concat settles", async () => {
         const held = Symbol("held")
         const checkpoint = point => Promise.race([point, Promise.resolve(held)])

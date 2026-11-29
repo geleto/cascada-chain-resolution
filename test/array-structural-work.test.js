@@ -77,7 +77,7 @@ describe("Array structural work", () => {
         this.timeout(30000)
         const output = execFileSync(process.execPath, [...process.execArgv, "--unhandled-rejections=strict",
             "test/fixtures/array-pending-history.mjs", "--starts"], { encoding: "utf8" })
-        assert.equal(output.trim().split(/\r?\n/).length, 4)
+        assert.equal(output.trim().split(/\r?\n/).length, 16)
     })
 
     it("releases excluded concat and splice children on every point route", function () {

@@ -674,15 +674,10 @@ function sequenceExtent(source) { return source.widths ?? fixedWidth(source.leng
 
 // The selected slots are a subset of the source. Their numeric bounds can
 // narrow before the choice, independently of any retained data.
-function selectedExtent(input, select, source, ctx, minimum = () => 0) {
+function selectedExtent(input, select, source, ctx, deletion = () => MAX_COUNT) {
     if (!isPending(input, ctx)) return select(input, ctx)
-    const size = LinkedWidth.pending(minimum(source.minimum), source.maximum, ctx)
-    // An unselected cut is a subset of its predecessor. Forward a tighter
-    // ceiling or a determined predecessor. Relaying speculative floors
-    // through every still-open cut repeatedly walks the same history.
-    const release = watch(source, (lo, hi, active) => {
-        if (hi < size.maximum || lo === hi) size.narrow(minimum(lo), hi, active)
-    })
+    const size = LinkedWidth.pending(Math.max(0, source.minimum - deletion()), source.maximum, ctx)
+    const release = size.inheritBounds(source, deletion)
     markPromiseHandled(continueGraphTransition(input, ctx, choice => {
         release?.()
         size.select(projectedCount(select(choice, ctx), 0, ctx, size.minimum, size.maximum))
