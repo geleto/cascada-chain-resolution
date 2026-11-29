@@ -364,13 +364,16 @@ describe("independent splice reference", () => {
     })
 
     it("keeps a failed concat operand within its selected width after indexed growth", async () => {
-        for (const tail of [[], ["B"]]) {
+        for (const tail of [[], ["B"]]) for (const copy of [false, true]) {
             const ctx = context(), first = Promise.withResolvers(), last = Promise.withResolvers()
             const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
             const cause = r.validationError("first operand", ctx, r.ERROR_KIND.OperationInputFailed)
             const output = wrap(r.run(wrap([]), [], "concat", [first.promise, last.promise], ctx, {}))
             r.assignPath(output, [2], "padding", ctx)
-            const point = r.lookupPath(output, [1], ctx)
+            // The outer copy has a fixed width. Its internal operand still
+            // has to limit the positional failure to the surviving slots.
+            const captured = copy ? wrap(r.run(output, [], "concat", ["Q"], ctx, {})) : output
+            const point = r.lookupPath(captured, [1], ctx)
             first.reject(cause)
             await tick()
             last.resolve(tail)
