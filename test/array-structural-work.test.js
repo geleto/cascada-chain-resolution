@@ -6,7 +6,8 @@ import { concatSequence, fixed, obstructedSequence, pendingSequence, valueSignal
 import { readSequenceLayout, selectSequenceLayout } from "../src/array-sequence-layout.js"
 import { ArrayView } from "../src/array-view.js"
 import { LinkedWidth } from "../src/array-width.js"
-import { requireMeta } from "../src/meta.js"
+import { OperandRetentionPath } from "../src/operand-retention-path.js"
+import { requireMeta, requiresCopyOnWrite } from "../src/meta.js"
 import { getParentPlacements } from "../src/parent-placements.js"
 import { buildRefIndex } from "../src/refcounts.js"
 import { OrderedThenable, ready, rejected } from "./ordered-thenable.js"
@@ -119,6 +120,106 @@ describe("Array structural work", () => {
         const output = execFileSync(process.execPath, [...process.execArgv, "--unhandled-rejections=strict",
             "test/fixtures/array-pending-history.mjs", "--starts"], { encoding: "utf8" })
         assert.equal(output.trim().split(/\r?\n/).length, 16)
+    })
+
+    it("bounds retirement work across separately settled reversed splices", function () {
+        this.timeout(15000)
+        const output = execFileSync(process.execPath, [...process.execArgv, "--unhandled-rejections=strict",
+            "test/fixtures/array-pending-history.mjs", "--retirement"], { encoding: "utf8" })
+        assert.match(output, /splice retirement work verified/)
+    })
+
+    it("bounds retirement, layout assembly and historical point work on mixed edits", function () {
+        this.timeout(20000)
+        const output = execFileSync(process.execPath, [...process.execArgv, "--unhandled-rejections=strict",
+            "test/fixtures/array-pending-history.mjs", "--mixed-history"], { encoding: "utf8" })
+        assert.match(output, /mixed edit histories verified/)
+    })
+
+    it("follows only connected operand ancestors across links and cuts", () => {
+        const nodes = Array.from({ length: 37 }, (_, i) => new OperandRetentionPath(i)), parents = new Map()
+        let seed = 173
+        const draw = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0)
+        function root(node) {
+            while (parents.has(node)) node = parents.get(node)
+            return node
+        }
+        for (let step = 0; step < 4000; step++) {
+            const node = nodes[draw() % nodes.length], parent = nodes[draw() % nodes.length]
+            if (!parents.has(node)) {
+                if (root(parent) !== node) parents.set(node, parent)
+                node.link(parent)
+            } else if (draw() % 3 === 0) {
+                parents.delete(node)
+                node.cut()
+            }
+            assert.equal(node.root(), root(node))
+            assert.equal(parent.root(), root(parent))
+        }
+        for (const node of parents.keys()) node.cut()
+        for (const node of nodes) assert.equal(node.root(), node)
+    })
+
+    it("retires a shared operand cycle when its last holder or independent reader leaves", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const read of [false, true])
+        for (const nested of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "shared operand cycle" }
+            const wrap = x => new r.Chain(x, ctx, mode), item = Promise.withResolvers(), end = Promise.withResolvers()
+            const source = wrap([item.promise]), cycle = wrap(r.run(source, [], "slice", [0, end.promise], ctx, {}))
+            const root = r.lookupPath(cycle, [], ctx), meta = requireMeta(root, ctx), length = r.lookupPath(cycle, ["length"], ctx)
+            const reversed = wrap(r.run(cycle, [], "toReversed", [], ctx, {}))
+            const limit = Promise.withResolvers()
+            let exported
+            if (read) {
+                const crop = wrap(r.run(reversed, [], "slice", [0, limit.promise], ctx, {}))
+                exported = r.export(crop, [], ctx)
+                r.deletePath(crop, [], ctx)
+            }
+            if (nested) {
+                const child = Promise.withResolvers()
+                item.resolve({ children: [child.promise] })
+                await new Promise(setImmediate)
+                child.resolve(root)
+            } else item.resolve(root)
+            await new Promise(setImmediate)
+            r.deletePath(source, [], ctx)
+            r.deletePath(cycle, [], ctx)
+            assert.equal(meta.relationshipsActive, true, "the reversed holder can still return the cycle")
+            r.deletePath(reversed, [], ctx)
+            assert.equal(meta.relationshipsActive, read, "only the independent read can keep the cycle active")
+            if (read) {
+                limit.resolve(0)
+                assert.deepEqual(await exported, [])
+                assert.equal(meta.relationshipsActive, false, "an empty capture releases the cycle")
+            }
+            assert(r.isPending(length, ctx))
+            end.resolve(1)
+            assert.equal(await length, 1)
+        }
+    })
+
+    it("releases a restored backing once when a contained alias re-enters it", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = { execution: new r.Execution(), errorContext: "backing re-entry" }
+            const wrap = x => new r.Chain(x, ctx, mode), item = Promise.withResolvers(), end = Promise.withResolvers()
+            const source = wrap([item.promise, 2]), x = wrap(r.run(source, [], "slice", [0, end.promise], ctx, {}))
+            const saved = r.lookupPath(x, [], ctx), y = r.capturePath(x, [], ctx, mode)
+            r.assignPath(y, [3], 3, ctx)
+            const alias = r.lookupPath(y, [], ctx)
+            item.resolve(alias)
+            await new Promise(setImmediate)
+            for (const holder of [source, x, y]) r.deletePath(holder, [], ctx)
+            const active = () => requireMeta(alias, ctx).relationshipsActive
+            assert.equal(active(), false)
+            const restored = wrap(saved)
+            assert.equal(active(), true)
+            r.deletePath(restored, [], ctx)
+            assert.equal(active(), false)
+            assert.equal(requiresCopyOnWrite(alias, ctx), false, "the backing's last use released its alias")
+            end.resolve(2)
+            await new Promise(setImmediate)
+            assert.equal(requiresCopyOnWrite(alias, ctx), false)
+        }
     })
 
     it("releases excluded concat and splice children on every point route and cropped full reads", function () {

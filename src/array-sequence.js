@@ -27,6 +27,9 @@ class PointReference {
     }
 }
 function pointAt(source, index, back, project) { return new PointReference(source, index, back, project) }
+function pointWithCapacityLoss(source, index, back, loss, ctx) {
+    return pointAt(source, index, back, loss && (p => capacityPlacement(p, loss, ctx)))
+}
 function pointSelection(sequence, selectPoint, ctx) {
     sequence.selectPoint = selectPoint
     sequence.point = (index, back) => read(pointAt(sequence, index, back))
@@ -401,7 +404,7 @@ function concatSequence(left, right, ctx, options) {
     }
     const widths = options?.extent ?? (minimum === maximum ? fixedWidth(minimum) :
         sumExtent(sequenceExtent(left), sequenceExtent(right), ctx, options?.trackPrefix))
-    const output = { parts: [left, right], operands: combineOperands(left.operands, right.operands), dense: left.dense && right.dense,
+    const output = { parts: [left, right], operands: options?.operands ?? combineOperands(left.operands, right.operands), dense: left.dense && right.dense,
         head: left.node ? join(left.node, right.head) : left.head,
         tail: clips ? empty : right.node ? join(left.tail, right.node) : right.tail }
     deriveSequenceLayout(output, left, right, undefined, ctx)
@@ -465,11 +468,13 @@ function sequencePoint(part, index, back, ctx, capture, loss) {
             part = first
         } else if (index >= first.maximum) {
             if (first.minimum !== first.maximum)
-                return continueGraphTransition(first.length, ctx, n => sequencePoint(next, index - n, back, ctx, false, loss))
+                return continueGraphTransition(first.length, ctx, n => pointWithCapacityLoss(next, index - n, back, loss, ctx))
             index -= first.minimum
             part = next
         } else {
-            return continueGraphTransition(inRange(first, index), ctx, () => sequencePoint(part, index, back, ctx, false, loss))
+            return continueGraphTransition(inRange(first, index), ctx, inside => inside ? pointWithCapacityLoss(first, index, back, loss, ctx) :
+                continueGraphTransition(first.minimum === first.maximum ? first.minimum : first.length, ctx,
+                    n => pointWithCapacityLoss(next, index - n, back, loss, ctx)))
         }
     }
     if (capture) {
@@ -479,7 +484,7 @@ function sequencePoint(part, index, back, ctx, capture, loss) {
         const release = retainOperands(part.operands, ctx)
         return { placement: part.point(index, back), release }
     }
-    return pointAt(part, index, back, loss && (p => capacityPlacement(p, loss, ctx)))
+    return pointWithCapacityLoss(part, index, back, loss, ctx)
 }
 
 function reversedSequence(source, ctx, dense = false) { return mappedSequence(source, true, dense, ctx) }
@@ -507,20 +512,20 @@ function mappedSequence(source, reversed, dense, ctx) {
     }
     if (source.node) return fixed(map(source.node))
     if (reversed && source.parts && !source.cappedEnd && !source.capacityInput) {
-        const key = dense ? "denseMirror" : "mirror"
-        if (source[key]) return source[key]
-        const todo = [source]
+        const todo = source.mirror ? [] : [source]
         while (todo.length) {
             const part = todo[todo.length - 1]
             const [left, right] = part.parts
-            const pending = [left, right].find(p => p.parts && !p.cappedEnd && !p.capacityInput && !p[key])
+            const pending = [left, right].find(p => p.parts && !p.cappedEnd && !p.capacityInput && !p.mirror)
             if (pending) { todo.push(pending); continue }
-            const mirror = p => p[key] ?? mappedSequence(p, true, dense, ctx)
-            const result = part[key] = concatSequence(mirror(right), mirror(left), ctx)
-            if (!dense) result.mirror = part
+            const mirror = p => p.mirror ?? reversedSequence(p, ctx)
+            // Reversing a whole join preserves its width and retained data.
+            const result = part.mirror = concatSequence(mirror(right), mirror(left), ctx,
+                { operands: part.operands, extent: sequenceExtent(part) })
+            result.mirror = part
             todo.pop()
         }
-        return source[key]
+        return dense ? denseSequence(source.mirror, ctx) : source.mirror
     }
     const output = { mappedInput: source, reversed, dense, head: map(reversed ? source.tail : source.head),
         tail: map(reversed ? source.head : source.tail), awaitSelection: source.awaitSelection }
