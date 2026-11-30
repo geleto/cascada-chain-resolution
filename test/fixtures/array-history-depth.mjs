@@ -141,9 +141,10 @@ async function history(method, mode) {
     if (method === "concat") assert(bounds < bound, method + " bound updates=" + bounds)
 }
 
-async function heldIntervalHistory(method, mode) {
+async function heldIntervalHistory(method, mode, mapping) {
     const ctx = { execution: new r.Execution(), errorContext: method }
-    const initial = ["A", "B", "C", "D"], array = new r.Chain(initial.slice(), ctx, mode)
+    const initial = ["A", "B", "C", "D"]
+    let array = new r.Chain(initial.slice(), ctx, mode)
     const cut = Promise.withResolvers(), end = Promise.withResolvers()
     const write = (name, args) => r.run(array, [], name, args, ctx, mutation)
     write("splice", [3, cut.promise])
@@ -156,8 +157,13 @@ async function heldIntervalHistory(method, mode) {
         const args = method === "fill" ? [i, -1] : [-2, 0]
         write(method, [...args, end.promise])
         initial[method](...args, Infinity)
+        if (mapping) {
+            if (mapping === "reverse") write(mapping, [])
+            else array = new r.Chain(r.run(array, [], mapping, [], ctx, {}), ctx, mode)
+            initial.reverse()
+        }
     }
-    assert.equal(r.lookupPath(array, [0], ctx), "A")
+    if (!mapping) assert.equal(r.lookupPath(array, [0], ctx), "A")
     const output = r.export(array, [], ctx)
     assert(r.isPending(output, ctx))
     end.resolve(Infinity)
@@ -307,7 +313,10 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
 const methods = process.argv.slice(3)
 if (!methods.length || methods.includes("interval-bounds"))
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
-        for (const method of ["fill", "copyWithin"]) await heldIntervalHistory(method, mode)
+        for (const method of ["fill", "copyWithin"]) {
+            await heldIntervalHistory(method, mode)
+            await heldIntervalHistory(method, mode, mode === r.CHAIN_MODE.Sequential ? "reverse" : "toReversed")
+        }
 if (!methods.length || methods.includes("out-of-order"))
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
         for (const method of ["splice", "toSpliced", "push-delete"])

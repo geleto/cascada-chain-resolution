@@ -1,6 +1,6 @@
 import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement, replaceLayoutRange } from "./array-layout.js"
 import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
-    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates } from "./array-sequence.js"
+    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates } from "./array-sequence.js"
 import { ArrayView } from "./array-view.js"
 import { fixedWidth, LinkedWidth } from "./array-width.js"
 import { combineOperands, deriveSequenceLayout, layoutOperands, observeSequenceLayout, retainOperands, selectSequenceLayout } from "./array-sequence-layout.js"
@@ -449,11 +449,10 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
         }
         return split(layout, 0)
     }
-    sequence.partitionSteps = function* () {
+    definePartition(sequence, function* () {
         if (selection.done && source.minimum === source.maximum) return selected()
         return partition ??= yield* partitionNow()
-    }
-    Object.defineProperty(sequence, "current", { get: () => finishRange(sequence.partitionSteps()) })
+    })
     sequence.restrictChoice = (_extent, count, back, take) =>
         (take ? takeSequence : dropSequence)(sequence.current, count, back, ctx)
 }

@@ -556,10 +556,10 @@ function mappedSequence(source, reversed, dense, ctx) {
     }
     if ("current" in source) {
         let mapped
-        Object.defineProperty(output, "current", { get() {
-            const child = source.current
+        definePartition(output, function* () {
+            const child = yield* currentPartition(source)
             return child && (mapped ??= mappedSequence(child, reversed, dense, ctx))
-        } })
+        })
     }
     return useExtent(output, sequenceExtent(source))
 }
@@ -639,6 +639,16 @@ export function finishRange(work) {
     }
 }
 
+export function definePartition(sequence, steps) {
+    sequence.partitionSteps = steps
+    Object.defineProperty(sequence, "current", { get: () => finishRange(steps()) })
+}
+
+function* currentPartition(source) {
+    if (source.partitionSteps) return yield source.partitionSteps()
+    return source.current
+}
+
 // Follow the cut through established joins. Taking saves the nearer pieces,
 // dropping saves the farther ones. Unwind those pieces in Array order.
 export function* rangeSteps(source, count, back, take, ctx) {
@@ -679,7 +689,7 @@ export function* rangeSteps(source, count, back, take, ctx) {
             continue
         }
         const follow = source.restrictChoice || take && (!back || source.mappedInput && source.minimum === source.maximum)
-        const current = follow && (source.partitionSteps ? yield source.partitionSteps() : source.current)
+        const current = follow && (yield* currentPartition(source))
         if (current && (source.restrictChoice || (back ? current.minimum === source.maximum && current.maximum === current.minimum :
             count <= current.minimum))) {
             if (take && source.mappedInput) {
