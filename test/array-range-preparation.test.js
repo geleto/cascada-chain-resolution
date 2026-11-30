@@ -97,6 +97,45 @@ describe("Array range argument relevance", () => {
         }
     })
 
+    it("keeps an issued pull across a Complete interval handoff and cursor close", async () => {
+        for (const method of ["fill", "copyWithin"]) for (const [modeName, receiver] of Object.entries(r.CHAIN_MODE))
+        for (const suffix of [[], [4]]) for (const delivery of ["ready", "sync", "native", "ordered"]) {
+            const ctx = context(), cause = poison("bound", ctx)
+            const scenario = `${method} into ${modeName}, ${delivery}, tail length ${suffix.length}`
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const owner = wrap({ tag: "initial" })
+            r.assignPath(owner, ["tag"], "old", ctx)
+            const prefix = wrap([r.lookupPath(owner, [], ctx), 1, 2, 3])
+            const pending = delivery === "ordered" ? new OrderedThenable() :
+                delivery === "native" ? Promise.withResolvers() : undefined
+            const tail = pending ? pending.promise ?? pending : delivery === "sync" ? ready(suffix) : suffix
+            const open = wrap(r.run(prefix, [], "concat", [tail], ctx, {}))
+            const complete = r.capturePath(open, [], ctx, r.CHAIN_MODE.Complete)
+            const args = method === "fill" ? ["X", 4, cause] : [4, cause]
+            const received = new r.Chain(r.run(complete, [], method, args, ctx, {}), ctx, receiver)
+            const cursor = r.iterate(received, [], ctx, { windowEnd: 1 })
+            const first = cursor.next().then(step => ({ step }), error => ({ error }))
+            const closed = cursor.return(), afterClose = cursor.next()
+            for (const holder of [prefix, open, complete, received]) r.deletePath(holder, [], ctx)
+            r.assignPath(owner, ["tag"], "later", ctx)
+            assert.equal((await closed).done, true, scenario)
+            assert.equal((await afterClose).done, true, scenario)
+            assert.equal(r.lookupPath(owner, ["tag"], ctx), "later", scenario)
+            if (pending) {
+                const held = Symbol("held")
+                assert.equal(await Promise.race([first, turn().then(() => held)]), held,
+                    `the possible whole-result failure must block delivery of the step itself (${scenario})`)
+                pending.resolve(suffix)
+            }
+            const outcome = await first
+            if (suffix.length) assert.equal(outcome.error, cause, scenario)
+            else {
+                assert.equal(outcome.step?.done, false, `close must preserve the already issued pull (${scenario})`)
+                assert.equal(await r.lookupPath(outcome.step.value, ["tag"], ctx), "old", scenario)
+            }
+        }
+    })
+
     it("delivers each whole observation independently when a later range masks its only unknowns", async () => {
         const readers = [(a, ctx) => r.export(a, [], ctx), (a, ctx) => r.hasError(a, [], ctx),
             (a, ctx) => r.getErrors(a, [], ctx), (a, ctx) => r.run(a, [], "join", [], ctx, {})]
