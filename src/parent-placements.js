@@ -1,5 +1,6 @@
 import { refreshCopiedDelivery, retainCopiedDelivery, releaseCopiedDelivery, getOwnPlacementVersion } from "./property-versions.js"
 import { reconsider } from "./ownership.js"
+import { OperandRetentionPath } from "./operand-retention-path.js"
 import { retireRefIndex } from "./refcounts.js"
 import * as metadata from "./meta.js"
 import { ArrayView, isArrayView, isArrayIndex } from "./array-view.js"
@@ -198,10 +199,11 @@ function updateBackingOwners(owner, meta, operationContext) {
     if (meta.arrayRange?.borrowed) update(meta.arrayRange.borrowed.record)
     function update(record) {
         if (meta.relationshipsActive) {
+            const firstOwner = record.owners.size === 0
             record.owners.add(owner)
             activateRelationships(record, operationContext)
             activateRelationships(record.producers, operationContext)
-            record.region?.resumeLayout?.()
+            if (firstOwner) record.region?.resumeLayout?.()
         } else {
             record.owners.delete(owner)
             if (!record.owners.size) record.region?.releaseLayout?.()
@@ -239,22 +241,42 @@ function retireRelationships(owner, operationContext) {
 
 // Unselected Array operands protect a possible value, but have no logical
 // placement key. Keep them in the same retention graph outside enumeration.
-function linkRetentionParent(value, parent, operationContext) {
+function linkRetentionParent(value, parent, operationContext, structural = false) {
     const meta = metadata.requireMeta(value, operationContext)
     ;(meta.retentionParents ??= new Set()).add(parent)
+    if (structural) {
+        const path = meta.operandPath ??= new OperandRetentionPath(value)
+        if (!path.owner) path.link(operandPath(parent, operationContext))
+    }
 }
 
-function unlinkRetentionParent(value, parent, operationContext, retainedByReplacement = false) {
+function operandPath(value, ctx) {
+    const meta = metadata.requireMeta(value, ctx)
+    return meta.operandPath ??= new OperandRetentionPath(value)
+}
+
+function unlinkRetentionParent(value, parent, operationContext, stillRetained = false) {
     const meta = metadata.requireMeta(value, operationContext)
     const parents = meta.retentionParents
     if (parents?.delete(parent)) {
+        const path = meta.operandPath
+        if (path?.owner?.value === parent) {
+            path.cut()
+            for (const other of parents) {
+                path.link(operandPath(other, operationContext))
+                if (path.owner) break
+            }
+        }
         if (!parents.size) delete meta.retentionParents
-        if (!retainedByReplacement) reconsider(value, operationContext)
+        if (!stillRetained) reconsider(value, operationContext)
     }
 }
 
 function* retentionParentsOf(value, operationContext) {
     const meta = metadata.metaOf(value, operationContext)
+    // The shortcut names an actual ancestor. An unrooted path still needs
+    // all the ordinary parents, including edges outside the selected forest.
+    if (meta?.operandPath?.owner) yield meta.operandPath.root().value
     if (meta?.retentionParents) yield* meta.retentionParents
     if (meta?.backingOwners) yield* meta.backingOwners
     const incoming = meta?.incomingParents

@@ -49,12 +49,14 @@ function updateOperands(root, ctx, retain, parent, retained) {
             const meta = getOrCreateMeta(part, ctx, TYPE.Primitive)
             if (retain) {
                 retained?.add(part)
-                linkRetentionParent(part, source, ctx)
+                linkRetentionParent(part, source, ctx, !part.height)
                 part.uses = (part.uses ?? 0) + 1
                 if (part.uses > 1) continue
             }
             else {
-                unlinkRetentionParent(part, source, ctx, retained?.has(part))
+                // An independent reader leases the managed values below this operand.
+                // Its last release reconsiders them even if the graph owners form a cycle.
+                unlinkRetentionParent(part, source, ctx, part.readUses > 0 || retained?.has(part))
                 if (--part.uses) continue
             }
             meta.relationshipsActive = retain
@@ -156,7 +158,8 @@ class SelectedLayout extends SelectedOperands {
         this.share = undefined
         this.choice = this.selectChild = undefined
         this.forward.left = capture(child, this.ctx)
-        const node = readSequenceLayout(this.forward.left, true)
+        const source = this.forward.left
+        const node = source.node ?? (!source.signal?.pending && readSequenceLayout(source))
         if (node) { this.forward.node = node; this.forward.left = undefined }
         const operands = node ? layoutOperands(node) : child.operands
         if (initial) this.input = operands

@@ -82,12 +82,165 @@ const loaded = instrumentRuntime([
     ["array-region.js", [count("const [part, first, end] = todo.pop()")]],
     ["ownership.js", [["const discover = (node, dependent) => {",
         "$&\n        globalThis.__historyRetirement(operationContext.execution)"]]],
+    ["operand-retention-path.js", [countRecord("for (let node = this; node; node = node.up) {", "pathWork"),
+        countRecord("rotate() {", "pathWork"),
+        ["while (root.left) root = root.left", "while (root.left) { globalThis.__historyRecord('pathWork'); root = root.left }"]]],
 ])
-const stopCounting = promiseHooks.createHook({ init() { if (measuring) operations++ } })
+const stopCounting = promiseHooks.createHook({ init() {
+    if (measuring) operations++
+    if (historyWork?.promises !== undefined) historyWork.promises++
+} })
 const r = await import("../../src/index.js")
 const tick = () => new Promise(setImmediate)
 const mutation = { mutationScopeDepth: 0 }
 const context = () => ({ execution: new r.Execution(), errorContext: "pending history" })
+
+if (process.argv.includes("--mixed-history")) {
+    for (const mode of Object.values(r.CHAIN_MODE)) {
+        const cases = [["two cuts", "none", false], ["two cuts", "none", true], ["reverse", "none", false],
+            ["reverse", "lookup", true], ["reverse", "at", true], ["reverse", "indexOf", true]]
+        if (mode === r.CHAIN_MODE.Sequential) cases.push(["reverse", "cursor", true], ["dense reverse", "lookup", true],
+            ["open child", "none", false], ["settled child", "none", false])
+        for (const [shape, reader, spaced] of cases) {
+            const small = await mixedHistory(48, mode, shape, reader, spaced)
+            const large = await mixedHistory(96, mode, shape, reader, spaced)
+            for (const phase of Object.keys(small)) for (const key of Object.keys(small[phase]))
+                assert(large[phase][key] <= 2.8 * small[phase][key] + 16,
+                    `${shape}/${reader}/${mode}/${spaced} ${phase} ${key}: ${small[phase][key]} -> ${large[phase][key]}`)
+        }
+    }
+    loaded("mixed histories")
+    stopCounting()
+    console.log("mixed edit histories verified")
+    process.exit(0)
+}
+
+async function mixedHistory(n, mode, shape, reader, spaced) {
+    const ctx = context()
+    let expected = ["A", , "C", undefined]
+    const input = expected.slice(), twoCuts = shape === "two cuts" || shape.endsWith("child")
+    let childEnd
+    if (shape.endsWith("child")) {
+        childEnd = Promise.withResolvers()
+        const prefix = new r.Chain([1], ctx, mode)
+        const child = new r.Chain(r.run(prefix, [], "concat", [childEnd.promise], ctx, {}), ctx, mode)
+        if (shape === "settled child") { childEnd.resolve([2]); await tick() }
+        input[0] = { child: r.lookupPath(child, [], ctx) }
+        expected[0] = { child: [1, 2] }
+    }
+    const a = new r.Chain(input, ctx, mode)
+    const counts = [], reads = [], values = []
+    function pending() {
+        const control = Promise.withResolvers()
+        counts.push(control)
+        return control.promise
+    }
+    function reset() {
+        retirement = { execution: ctx.execution, visits: 0 }
+        return Object.assign(startHistoryPhase(), { pathWork: 0, promises: 0 })
+    }
+    function measured(phase) {
+        const { uses, points, assembly, pathWork, promises } = phase
+        return { uses, points, assembly, pathWork, promises, retirement: retirement.visits }
+    }
+    let phase = reset()
+    for (let i = 0; i < n; i++) {
+        if (twoCuts) {
+            for (const at of [1, -1]) r.run(a, [], "splice", [at, pending()], ctx, mutation)
+            continue
+        }
+        r.run(a, [], "unshift", [i], ctx, mutation); expected.unshift(i)
+        if (shape === "dense reverse") {
+            r.assignPath(a, [], r.run(a, [], "toReversed", [], ctx, {}), ctx)
+            expected = expected.toReversed()
+        } else {
+            r.run(a, [], "reverse", [], ctx, mutation)
+            expected.reverse()
+        }
+        r.run(a, [], "splice", [-1, pending()], ctx, mutation); expected.splice(-1, 1)
+        if (reader === "none") continue
+        if (reader === "cursor") {
+            const cursor = r.iterate(a, [], ctx)
+            reads.push(Promise.resolve(cursor.next()).then(step => r.lookupPath(step.value, [], ctx)))
+            cursor.return()
+            values.push(expected[0])
+        } else {
+            reads.push(reader === "lookup" ? r.lookupPath(a, [1], ctx) :
+                r.run(a, [], reader, [reader === "at" ? 1 : "C"], ctx, {}))
+            values.push(reader === "indexOf" ? expected.indexOf("C") : expected[1])
+        }
+    }
+    const issue = measured(phase)
+    phase = reset()
+    for (const c of counts.reverse()) {
+        c.resolve(twoCuts ? 0 : 1)
+        if (spaced) await null
+    }
+    await tick()
+    const settlement = measured(phase)
+    phase = reset()
+    assert.deepEqual(await Promise.all(reads), values)
+    const output = r.export(a, [], ctx)
+    if (shape === "open child") {
+        assert(r.isPending(output, ctx))
+        childEnd.resolve([2])
+    }
+    assert.deepEqual(await output, expected)
+    r.deletePath(a, [], ctx)
+    await tick()
+    const finish = measured(phase)
+    historyWork = retirement = undefined
+    if (mode !== r.CHAIN_MODE.Complete) assert(issue.uses && settlement.assembly && settlement.retirement)
+    return { issue, settlement, finish }
+}
+
+if (process.argv.includes("--retirement")) {
+    for (const mode of Object.values(r.CHAIN_MODE))
+        for (const [reverse, spaced, fork] of [[true, true, false], [true, false, false], [false, true, false], [true, true, true]]) {
+            const small = await spliceRetirement(40, mode, reverse, spaced, fork)
+            const large = await spliceRetirement(80, mode, reverse, spaced, fork)
+            for (const phase of Object.keys(small)) assert(large[phase] <= 2.8 * small[phase] + 8,
+                `retirement visits during ${phase} (mode=${mode}, reverse=${reverse}, spaced=${spaced}, fork=${fork}): ${small[phase]} -> ${large[phase]}`)
+        }
+    loaded("splice retirement")
+    stopCounting()
+    console.log("splice retirement work verified")
+    process.exit(0)
+}
+
+async function spliceRetirement(n, mode, reverse, spaced, fork) {
+    const ctx = context(), expected = [0, 1], array = new r.Chain(expected.slice(), ctx, mode), counts = []
+    let snapshot, before
+    retirement = { execution: ctx.execution, visits: 0 }
+    for (let i = 0; i < n; i++) {
+        const count = Promise.withResolvers()
+        counts.push(count)
+        r.run(array, [], "splice", [1, count.promise, i + 2], ctx, mutation)
+        expected.splice(1, 1, i + 2)
+        if (reverse) { r.run(array, [], "reverse", [], ctx, mutation); expected.reverse() }
+        if (fork && i === n / 2) {
+            snapshot = r.capturePath(array, [], ctx, mode)
+            before = expected.slice()
+        }
+    }
+    const issue = retirement.visits
+    for (const count of counts.reverse()) {
+        count.resolve(1)
+        if (spaced) await tick()
+    }
+    await tick()
+    const settled = retirement.visits
+    assert.deepEqual(await r.export(array, [], ctx), expected)
+    if (snapshot) assert.deepEqual(await r.export(snapshot, [], ctx), before)
+    const observed = retirement.visits
+    r.deletePath(array, [], ctx)
+    if (snapshot) r.deletePath(snapshot, [], ctx)
+    await tick()
+    const release = retirement.visits - observed
+    retirement = undefined
+    assert(release > 0, "dropping the last Array holder must exercise the retirement counter")
+    return { issue, settlement: settled - issue, observation: observed - settled, release }
+}
 
 if (startHistories) {
     const sizes = process.argv.includes("--large") ? [250, 500] : [64, 128]

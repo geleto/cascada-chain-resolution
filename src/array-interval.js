@@ -1,6 +1,6 @@
 import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement, replaceLayoutRange } from "./array-layout.js"
 import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
-    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates } from "./array-sequence.js"
+    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates } from "./array-sequence.js"
 import { ArrayView } from "./array-view.js"
 import { fixedWidth, LinkedWidth } from "./array-width.js"
 import { combineOperands, deriveSequenceLayout, layoutOperands, observeSequenceLayout, retainOperands, selectSequenceLayout } from "./array-sequence-layout.js"
@@ -175,25 +175,27 @@ function intervalLimits(selection, source) {
 
 // A symbolic predecessor still has known coordinates. Copy unchanged
 // windows from it directly and follow the next decision only in the gaps.
-function partitionInterval(source, undecided, selection, payload, ctx) {
+function* partitionInterval(source, undecided, selection, payload, ctx) {
     const { first, last, suffix, fillFirst, fillEnd } = intervalLimits(selection, source)
     const size = sequenceExtent(source)
     const options = { extent: size }
+    const take = (part, n, back = false) => rangeSteps(part, n, back, true, ctx)
+    const drop = (part, n, back = false) => rangeSteps(part, n, back, false, ctx)
     let output = undecided
-    if (first) output = concatSequence(takeSequence(source, first, false, ctx), dropSequence(output, first, false, ctx), ctx, options)
-    if (last < source.maximum) output = concatSequence(takeSequence(output, last, false, ctx), dropSequence(source, last, false, ctx), ctx, options)
+    if (first) output = concatSequence(yield take(source, first), yield drop(output, first), ctx, options)
+    if (last < source.maximum) output = concatSequence(yield take(output, last), yield drop(source, last), ctx, options)
     if (suffix && last > source.minimum - suffix)
-        output = concatSequence(dropSequence(output, suffix, true, ctx), takeSequence(source, suffix, true, ctx), ctx, options)
+        output = concatSequence(yield drop(output, suffix, true), yield take(source, suffix, true), ctx, options)
     let from = fillFirst, end = fillEnd, middle
     if (selection.method === "fill") {
         if (from < end && payload.placement && !selection.values.some(isPoisonError)) middle = fixed(span(end - from, payload.placement))
     } else if (size.minimum === size.maximum && first < last) {
         const b = selection.bounds(size.minimum)
         ;[from, end] = selfCopyRange(b, first, last)
-        if (from < end) middle = edgeWindow(source, from, end, false, ctx)
+        if (from < end) middle = yield windowSteps(source, from, end, false, ctx)
     }
-    if (middle) output = concatSequence(concatSequence(takeSequence(output, from, false, ctx), middle, ctx),
-        dropSequence(output, end, false, ctx), ctx, options)
+    if (middle) output = concatSequence(concatSequence(yield take(output, from), middle, ctx),
+        yield drop(output, end), ctx, options)
     return output
 }
 
@@ -400,20 +402,20 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
     // Each bound can expose another run of original positions.
     // Only a still-affected range follows the next control.
     let partition
-    const partitionNow = () => {
+    function* partitionNow() {
         const size = sequenceExtent(source), exact = size.minimum === size.maximum
         if (selection.done && (exact || selection.empty)) return selected()
         const remaining = pendingBounds(selection)
         const change = selection.done ? valueSignal(size.length, ctx) : exact && remaining === 1 ? choice :
             nextIntervalBound(selection, remaining, exact ? undefined : size, ctx)
         let refined
-        const next = () => refined ??= partitionNow()
+        const next = () => refined ??= finishRange(partitionNow())
         if (selection.method === "fill" || !source.node?.fixedPresence) {
             const undecided = selectedSequence(sequence.operands, size, change, next, ctx)
             delete undecided.awaitSelection
             pointSelection(undecided, sequence.selectPoint, ctx)
             forwardSkipRange(undecided, sequence, 0, false, ctx)
-            return partitionInterval(source, undecided, selection, payload, ctx)
+            return yield* partitionInterval(source, undecided, selection, payload, ctx)
         }
         const unknown = { value: undefined, present: true }, input = source.node, b = selection.bounds(input.length)
         const layout = uncertainCopy(input, b, unknown, ctx)
@@ -447,8 +449,10 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
         }
         return split(layout, 0)
     }
-    Object.defineProperty(sequence, "current", { get: () =>
-        selection.done && source.minimum === source.maximum ? selected() : partition ??= partitionNow() })
+    definePartition(sequence, function* () {
+        if (selection.done && source.minimum === source.maximum) return selected()
+        return partition ??= yield* partitionNow()
+    })
     sequence.restrictChoice = (_extent, count, back, take) =>
         (take ? takeSequence : dropSequence)(sequence.current, count, back, ctx)
 }

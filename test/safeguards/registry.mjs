@@ -12,6 +12,57 @@ const edit = (file, find, replace = "") => ({ file, find, replace })
 
 export const SAFEGUARDS = [
     {
+        id: "array-interval-range-depth",
+        guards: "Constructing an interval partition can request an older interval without nesting its native call stack.",
+        faults: [edit("src/array-sequence.js", "if (source.partitionSteps) return yield source.partitionSteps()")],
+        witnesses: ["bounds copied producers, leases and notifications through mixed Array histories"],
+    },
+    {
+        id: "array-operand-reader-proves-retention",
+        guards: "A released backing can establish the operand's surviving protection without walking its history.",
+        faults: [edit("src/array-sequence-layout.js", "part.readUses > 0 || retained?.has(part)", "retained?.has(part)"),
+            edit("src/parent-placements.js", "if (meta?.operandPath?.owner) yield meta.operandPath.root().value")],
+        witnesses: ["bounds retirement work across separately settled reversed splices"],
+    },
+    {
+        id: "array-retirement-ancestor-shortcut",
+        guards: "Retirement can reach a surviving owner across an unresolved operand history.",
+        faults: [edit("src/parent-placements.js", "if (meta?.operandPath?.owner) yield meta.operandPath.root().value")],
+        witnesses: ["bounds retirement, layout assembly and historical point work on mixed edits"],
+    },
+    {
+        id: "array-mirror-shares-operands",
+        guards: "A mirror retains the same operands as the original join.",
+        faults: [edit("src/array-sequence.js", "operands: options?.operands ?? combineOperands", "operands: combineOperands")],
+        witnesses: ["bounds retirement, layout assembly and historical point work on mixed edits"],
+    },
+    {
+        id: "array-point-resumes-through-shared-coordinate",
+        guards: "A determined concat offset forwards historical readers through the shared point dispatcher.",
+        faults: [edit("src/array-sequence.js", "function pointWithCapacityLoss(source, index, back, loss, ctx) {",
+            "function pointWithCapacityLoss(source, index, back, loss, ctx) {\n    if (source.parts) return sequencePoint(source, index, back, ctx, false, loss)")],
+        witnesses: ["bounds retirement, layout assembly and historical point work on mixed edits"],
+    },
+    {
+        id: "array-selected-layout-awaits-signal",
+        guards: "Building a selected layout avoids rescanning an undecided child.",
+        faults: [edit("src/array-sequence-layout.js", "source.node ?? (!source.signal?.pending && readSequenceLayout(source))",
+            "readSequenceLayout(source, true)")],
+        witnesses: ["bounds retirement, layout assembly and historical point work on mixed edits"],
+    },
+    {
+        id: "array-backing-first-owner-resumes",
+        guards: "A backing resumes one preservation claim when restoring multiple owners.",
+        faults: [edit("src/parent-placements.js", "if (firstOwner) record.region?.resumeLayout?.()", "record.region?.resumeLayout?.()")],
+        witnesses: ["releases a restored backing once when a contained alias re-enters it"],
+    },
+    {
+        id: "array-shared-operand-cycle-retires",
+        guards: "An orphan cycle retires when the remaining operand uses all come from the graph itself.",
+        faults: [edit("src/array-sequence-layout.js", "part.readUses > 0 || retained?.has(part)", "part.uses > 1 || retained?.has(part)")],
+        witnesses: ["retires a shared operand cycle when its last holder or independent reader leaves"],
+    },
+    {
         id: "complete-interval-handoff-waits-for-validation",
         guards: "An unresolved whole-result failure blocks the receiving cursor's step.",
         faults: [edit("src/array-interval.js", "return publishAfterValidation(source, valid, ctx, failure => failure ??",
