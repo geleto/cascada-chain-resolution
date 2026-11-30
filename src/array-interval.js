@@ -503,12 +503,10 @@ class IntervalSelection extends SelectionQuestions {
             suffix = end
             seenLength = minimum
         }
-        check()
-        if (!query.open || this.done) return
-        const questions = this.pending ??= new Set()
-        const update = () => { check(); if (this.done) questions.delete(update) }
-        questions.add(update)
-        releaseOnClose(query, () => questions.delete(update))
+        this.observeUntil(() => {
+            check()
+            return !query.open || this.done
+        }, query)
     }
 
     arguments(length, payload) {
@@ -767,30 +765,20 @@ class IntervalSelection extends SelectionQuestions {
                         if (work.open && hasCopyFailure(captured, b, from, stop)) fail()
                     }
                     observeSource()
-                    check()
-                    if (!work.open || settled) return
-                    const questions = this.pending ??= new Set()
-                    const update = () => { if (settled) questions.delete(update); else check() }
-                    questions.add(update)
-                    return () => questions.delete(update)
+                    return this.observeUntil(() => {
+                        check()
+                        return !work.open || settled
+                    })
                 }
             }
             const selectionSequence = seq
             attachIntervalPartition(seq, source, this, payload, choice, selected)
-            const { last, fillFirst, fillEnd, suffix } = intervalLimits(this, source)
+            const { last, suffix } = intervalLimits(this, source)
             seq.tail = restrict(source.tail, Math.max(0, source.tail.length - suffix), source.tail.length)
             if (last < source.maximum) {
                 const split = () => [projectEdge(selectionSequence, last, false, true, ctx), dropSequence(source, last, false, ctx)]
                 if (last <= source.minimum) seq = concatSequence(...split(), ctx)
                 else seq.split = split
-            }
-            // The proved fill interval has one captured placement regardless
-            // of the unresolved source layout. A slice can take any subrange
-            // of this run without inspecting or waiting on either neighbour.
-            if (fill && payload.placement && !this.values.some(isPoisonError) && fillFirst < fillEnd) {
-                const before = takeSequence(seq, fillFirst, false, ctx)
-                const after = dropSequence(seq, fillEnd, false, ctx)
-                seq = concatSequence(concatSequence(before, fixed(span(fillEnd - fillFirst, payload.placement)), ctx), after, ctx)
             }
         } else seq = selected()
         const selection = this

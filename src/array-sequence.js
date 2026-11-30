@@ -8,6 +8,7 @@ import { collectInputs, continueGraphTransition } from "./internal-step.js"
 import { readArrayPlacement } from "./array-remap.js"
 import { isPending } from "./language-values.js"
 import { requireMeta } from "./meta.js"
+import { releaseOnClose } from "./operation-lifecycle.js"
 import { createLeaseLedger } from "./ownership.js"
 import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
@@ -97,6 +98,22 @@ class SelectionQuestions {
         }
         pending.add(decide)
         return promise
+    }
+    // A live observer can inspect several refinements before it is finished.
+    // Its caller may keep the remover after the selection has finished.
+    observeUntil(inspect, owner) {
+        if (inspect()) return
+        let pending = this.pending ??= new Set(), unregister
+        const update = () => { if (inspect()) release() }
+        function release() {
+            pending?.delete(update)
+            pending = inspect = undefined
+            unregister?.()
+            unregister = undefined
+        }
+        pending.add(update)
+        if (owner) unregister = releaseOnClose(owner, release)
+        return release
     }
     changed() { for (const decide of this.pending ?? []) decide() }
 }
@@ -830,9 +847,10 @@ function edgeWindow(source, first, end, back, ctx) {
     const kept = takeSequence(source, end, back, ctx)
     const part = dropSequence(kept, first, back, ctx)
     const { head, tail, minimum, maximum } = part
+    if (part.node || part.layoutSource?.checksEdges || !head.length && !tail.length) return part
+    if (minimum === maximum) return joinedEdges(head, tail, minimum) ?? part
     const covered = sumWidths(head.length, tail.length)
-    if (part.node || !covered || covered < minimum || part.layoutSource?.checksEdges) return part
-    if (minimum === maximum) return joinedEdges(head, tail, minimum)
+    if (covered < minimum) return part
     const decision = coveredWidth(sequenceExtent(part), covered, ctx)
     // The same sequence can have a previous publication listening to its
     // original layout. This window inherits its point and range projections.
@@ -843,6 +861,7 @@ function edgeWindow(source, first, end, back, ctx) {
 }
 
 function joinedEdges(head, tail, n) {
+    if (head.length < n - tail.length) return
     if (head.length >= n) return fixed(restrict(head, 0, n))
     return fixed(join(head, restrict(tail, tail.length - (n - head.length), tail.length)))
 }
@@ -850,8 +869,7 @@ function joinedEdges(head, tail, n) {
 function completedEdges(sequence) {
     if (sequence.node) return sequence
     const n = sequence.minimum
-    if (n === sequence.maximum && sequence.head.length >= n - sequence.tail.length)
-        return joinedEdges(sequence.head, sequence.tail, n)
+    if (n === sequence.maximum) return joinedEdges(sequence.head, sequence.tail, n)
 }
 
 // The count can outlive the data owner of either edge.

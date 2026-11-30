@@ -408,7 +408,7 @@ A standalone probe at that checkpoint created a receiving Chain from the direct 
 
 ### Guaranteed fill at issuance and after delivery
 
-Both `IntervalSelection.publishSelected` and `partitionInterval` turn a guaranteed nonempty fill range into a span of one captured placement. Both check that the placement is available and that no numeric control has failed. A read-only loader experiment suppressed each construction separately and then both together. It used two public programs in each streaming mode. [Initial publication](../src/array-interval.js#L790) · [Refined partition](../src/array-interval.js#L178)
+At `43d3365`, both `IntervalSelection.publishSelected` and `partitionInterval` turned a guaranteed nonempty fill range into a span of one captured placement. Both checked that the placement was available and that no numeric control had failed. A read-only loader experiment suppressed each construction separately and then both together. It used two public programs in each streaming mode. [Surviving partition](../src/array-interval.js#L178)
 
 - **Known at issuance.** Start with `["A", , "C"]`, issue `splice!(1,p)`, `splice!(-3,0,"X","Y")`, then `fill!("Z",2)`. A slice of slots `[2,3)` owes `["Z"]` while `p` is held. The wider slice `[2,5)` still needs the count. [Existing public witness](../test/array-partial-splice.test.js#L119)
 - **Known after delivery.** Start with `["C","A","B","D"].concat(t)`. Issue `copyWithin!(1,p)`, `fill!("X",s,4)`, then export slots `[0,4)`. The export waits before `s` settles. Once `s=1`, slot zero is unchanged and the fill owns the other three. The export owes `["C","X","X","X"]` with both `p` and `t` still held. [Related whole-reader regressions](../test/array-range-preparation.test.js#L100)
@@ -420,13 +420,13 @@ Both `IntervalSelection.publishSelected` and `partitionInterval` turn a guarante
 | Refinement only | Delivered | Waited |
 | Both | Waited | Waited |
 
-Both modes gave the same checkpoints and all variants eventually gave the same final values. Observing the export while unrelated inputs were held exposed the lost progress. These two programs establish a reason to keep refinement. Removing the initial construction still needs checks on other readers, sparse status, earlier snapshots, release and work. [Immediate fill change](array-structural-follow-up.md#publish-a-guaranteed-fill-range-from-one-decision)
+Both modes gave the same checkpoints and all variants eventually gave the same final values. Observing the export while unrelated inputs were held exposed the lost progress. The integrated change keeps the refinement and removes the initial construction. The follow-up records the additional reader, lifetime and work checks. [Implementation results](array-structural-follow-up.md#implementation-results)
 
 ### Completed interval observation in a pending query
 
 This additional lifetime finding came from planning the pre-audit changes. In Complete mode, call `fill(4,p)` or `copyWithin(0,p)` on `[0,1]`. Put the direct result and an independent pending sibling into a record and issue `hasError` on the record. With both inputs held, the query has a legitimate subscription to interval changes. Deliver `p=1`. The interval succeeds and its listener leaves the selection, while the query still waits for its sibling. A loader observed that the cleanup callback remained in the query's release set in all four method and mutation/observation combinations. Delivering a healthy sibling completed the query with `false`.
 
-The opposite schedule delivers an Error at the sibling while `p` stays held. The query returns `true` and removes its listener immediately. A scratch change used the same release on selection completion and query closure, including the unregister function returned by `releaseOnClose`. It reduced the four spent registrations to zero and preserved all four query-first outcomes. The measurement counts callbacks registered with the owner. [Interval observation](../src/array-interval.js#L481) · [Owner release](../src/operation-lifecycle.js#L30) · [Implementation and acceptance](array-structural-follow-up.md#release-completed-interval-observations)
+The opposite schedule delivers an Error at the sibling while `p` stays held. The query returns `true` and removes its listener immediately. The integrated change uses the same release on selection completion and query closure, including the unregister function returned by `releaseOnClose`. It reduced the four spent registrations to zero and preserved all four query-first outcomes. The regression counts the specific listener and cleanup belonging to the observation. [Interval observation](../src/array-interval.js#L481) · [Registration fixture](../test/fixtures/array-range-work.js) · [Implementation results](array-structural-follow-up.md#implementation-results)
 
 ## Planning and verification corrections
 

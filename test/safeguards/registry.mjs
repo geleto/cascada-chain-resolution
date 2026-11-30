@@ -1560,8 +1560,7 @@ export const SAFEGUARDS = [
     {
         id: "copy-bounds-wake-earlier-failure-queries",
         guards: "A prior graph query sees a proved failure while another copy control is still pending.",
-        faults: [edit("src/array-interval.js", "questions.add(update)\n                    return () => questions.delete(update)",
-            "return () => questions.delete(update)")],
+        faults: [edit("src/array-interval.js", "return !work.open || settled", "return true")],
         witnesses: ["releases an earlier failure query and a captured marker prefix"],
     },
     {
