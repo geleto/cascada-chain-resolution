@@ -30,7 +30,7 @@ const loaded = instrumentRuntime([
     ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx, fold = false) {"),
         count("function watch(sequence, update) {"),
         ...(startHistories ? [countRecord("function useExtent(output, widths) {", "extents"),
-            countRecord("const [part, width] = pieces.pop()", "pieces"),
+            countRecord("const [part, width, rightAt] = pieces.pop()", "pieces"),
             countRecord("const crop = source.crop", "cropSteps"),
             countRecord("source = source.rearSource", "cropSteps")] : []),
         countRecord("while (value instanceof PointReference) {", "points"),
@@ -247,6 +247,16 @@ async function spliceRetirement(n, mode, reverse, spaced, fork) {
 
 if (startHistories) {
     const sizes = process.argv.includes("--large") ? [250, 500] : [64, 128]
+    for (const openTail of [false, true]) {
+        const shortRun = await indexedRun(4, 32, openTail)
+        for (const first of [4, 1_000_000]) {
+            const longRun = await indexedRun(first, 128, openTail)
+            for (const [key, factor] of [["branches", 6], ["slots", 3], ["ranges", 3]]) {
+                assert(shortRun[key] > 0 && longRun[key] > 0 && longRun[key] <= factor * shortRun[key],
+                    `indexed run at ${first}, open tail=${openTail}, ${key}: ${shortRun[key]} -> ${longRun[key]}`)
+            }
+        }
+    }
     for (const removed of [1, 2]) {
         const small = await growingPadding(24, removed), large = await growingPadding(48, removed)
         for (const key of ["cursorBranches", "matchedRuns"]) assert(small[key] > 0 && large[key] <= 2.7 * small[key],
@@ -304,6 +314,32 @@ if (startHistories) {
     loaded("splice start history")
     stopCounting()
     process.exit(0)
+}
+
+// Capture pays for the explicit entries. Reading one middle slot and its
+// one-slot crop follows the balanced run even after a large sparse prefix.
+async function indexedRun(first, n, openTail) {
+    const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const tail = Promise.withResolvers(), source = wrap(r.run(wrap(["A"]), [], "concat", [openTail ? tail.promise : []], ctx, {}))
+    const middle = n / 2, index = first + middle
+    const gates = Array.from({ length: n }, () => Promise.withResolvers())
+    const entries = gates.map((gate, i) => r.enter(source, [first + i], ctx, true, child => gate.promise.then(() => {
+        if (i === middle) return r.assignPath(child, [], "middle", ctx)
+    })))
+    const work = startHistoryPhase(), held = Symbol("held")
+    const copy = wrap(r.run(source, [], "concat", [], ctx, {})), point = r.run(copy, [], "at", [index], ctx, {})
+    const crop = wrap(r.run(copy, [], "slice", [index, index + 1], ctx, {})), output = r.export(crop, [], ctx)
+    tail.resolve([])
+    gates[middle].resolve()
+    await entries[middle]
+    await tick()
+    assert.equal(await Promise.race([point, Promise.resolve(held)]), "middle")
+    assert.deepEqual(await Promise.race([output, Promise.resolve(held)]), ["middle"])
+    historyWork = undefined
+    for (const gate of gates) gate.resolve()
+    await Promise.all(entries)
+    assert.equal(await r.lookupPath(copy, ["length"], ctx), index + 1)
+    return work
 }
 
 // Pull once per refinement. Two newly proved holes per turn leave a gap

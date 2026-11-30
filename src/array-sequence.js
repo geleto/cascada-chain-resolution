@@ -5,12 +5,10 @@ import { capacityCause, capacityPlacement, captureLayout, compactLayout, denseLa
     fixedPayloads, individualFixedSlots, missingOutputMarker, missingOutputMarkers, projectCapacity, closedLayout, resolvedFixedLayout, restrict, reverseLayout, span, structuralPlacement } from "./array-layout.js"
 import { combineErrors, isPoisonError } from "./error.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
-import { readArrayPlacement } from "./array-remap.js"
 import { isPending } from "./language-values.js"
 import { requireMeta } from "./meta.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
-import { createLeaseLedger } from "./ownership.js"
-import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
+import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, placementPresent, resolvePlacementTransition, retainPlacement, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { combineOperands, deferCoveredCrop, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, retainPublishedOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
 
@@ -244,15 +242,8 @@ function captureOrder(owner, ctx) {
         return projectedCount(ownerWidth, -first, ctx, 0, end - first)
     }
     let output = fixed(empty), first = 0
-    const append = (part, at) => {
-        const prefix = output
-        output = concatSequence(prefix, part, ctx)
-        // These pieces describe neighboring windows of the same Array.
-        // If the right piece exists, its original start is exact even
-        // while the prefix may still end before that position.
-        if (prefix.minimum < at && output.parts?.[0] === prefix && output.parts[1] === part)
-            output.rightAt = at
-    }
+    // Each piece starts at its original index whenever it exists.
+    const append = (part, at) => { output = concatSequence(output, part, ctx, { rightAt: at }) }
     function gap(end) {
         if (end <= first) return
         const part = edgeWindow(source, first, end, false, ctx)
@@ -269,12 +260,9 @@ function captureOrder(owner, ctx) {
             run.append(span(1, capturePlacementFromVersion(entries[i++][1])))
             first++
         } while (i < entries.length && Number(entries[i][0]) === first)
-        const node = run.finish(), low = width(minimum, index, first), high = width(maximum, index, first)
-        if (low === high) append(fixed(restrict(node, 0, low)), index)
-        else {
-            append(fixed(restrict(node, 0, low)), index)
-            append(pendingSequence(extent(index, first).length, n => fixed(restrict(node, low, n)), ctx, 0, node.length - low), index + low)
-        }
+        const low = width(minimum, index, first), high = width(maximum, index, first)
+        const node = restrict(run.finish(), 0, high)
+        append(low === high ? fixed(node) : growingRange(node, true, extent(index, first), ctx), index)
     }
     gap(maximum)
     owner = undefined
@@ -289,11 +277,9 @@ function padSequence(source, extent, ctx) {
     source = source.padded ?? source
     if (source.node) return concatSequence(source, extentHoles(projectedCount(extent, -source.maximum, ctx), ctx), ctx, { extent })
     const { length } = extent
-    const used = sequenceExtent(source)
-    let padding
-    const suffix = () => padding ??= paddingHoles(used, extent, ctx)
-    const output = useExtent({ padded: source, head: source.head,
-        get tail() { return span(Math.max(0, extent.minimum - used.maximum)) },
+    const used = sequenceExtent(source), padding = paddingRange(used, extent, ctx)
+    const output = useExtent({ padded: source, padding, head: source.head,
+        get tail() { return span(padding.minimum) },
         point(index, back) {
             const read = i => {
                 if (i < 0 || i >= source.maximum) return hole
@@ -302,20 +288,19 @@ function padSequence(source, extent, ctx) {
                     ArrayView.selectPresentPoint(point, captureWidth(used, i), ctx)
             }
             if (!back) return read(index)
-            if (index < extent.minimum - used.maximum) return hole
+            if (index < padding.minimum) return hole
             if (extent.minimum === extent.maximum) return read(extent.minimum - index - 1)
-            const gap = sequenceExtent(suffix())
-            if (index >= gap.maximum) return continueGraphTransition(length, ctx, n => read(n - index - 1))
+            if (index >= padding.maximum) return continueGraphTransition(length, ctx, n => read(n - index - 1))
             // Either a proved trailing hole or an exact new end locates the
             // point. Neither question needs to retain the old placements.
-            const member = captureWidth(gap, index)
+            const member = captureWidth(sequenceExtent(padding.holes()), index)
             const position = decideInputs([length, member.read()], ctx, ([n, inPadding]) => {
                 if (inPadding === true) return -1
                 if (typeof n === "number") { member.release(); return n - index - 1 }
             })
             return continueGraphTransition(position, ctx, read)
         },
-        split: () => [source, suffix()] }, extent)
+        split: () => [source, padding.holes()] }, extent)
     const size = valueSignal(length, ctx)
     deriveSequenceLayout(output, source, undefined, node => join(node, span(size.value - node.length)), ctx, size)
     if (!source.minimum) selectKnownLayout(output, output, valueSignal(inRange(source, 0), ctx),
@@ -323,21 +308,31 @@ function padSequence(source, extent, ctx) {
     return output
 }
 
-// Only numeric captures contribute to the gap. The old layout may stay open
-// after their bounds prove a whole run of padding.
-function paddingHoles(used, extent, ctx) {
-    const minimum = () => Math.max(0, extent.minimum - used.maximum)
-    const maximum = () => extent.maximum - used.minimum
-    const size = LinkedWidth.pending(minimum(), maximum(), ctx)
-    if (size.minimum !== size.maximum) {
-        const a = used.watch(update), b = extent.watch(update)
-        function update(_lo, _hi, active) {
-            const low = minimum(), high = maximum()
-            if (low === high) { a?.(); b?.() }
-            size.narrow(low, high, active)
+// [first, end) is guaranteed padding in the enclosing Array's coordinates.
+// Reading the bounds needs only numbers. Splitting off the holes needs a live width.
+function paddingRange(used, extent, ctx) {
+    let suffix
+    const range = { extent,
+        get earliest() { return used.minimum },
+        get first() { return used.maximum },
+        get end() { return extent.minimum },
+        get minimum() { return Math.max(0, range.end - range.first) },
+        get maximum() { return extent.maximum - range.earliest },
+        holes() {
+            if (suffix) return suffix
+            const size = LinkedWidth.pending(range.minimum, range.maximum, ctx)
+            if (size.minimum !== size.maximum) {
+                const a = used.watch(update), b = extent.watch(update)
+                function update(_lo, _hi, active) {
+                    const low = range.minimum, high = range.maximum
+                    if (low === high) { a?.(); b?.() }
+                    size.narrow(low, high, active)
+                }
+            }
+            return suffix = extentHoles(size, ctx)
         }
     }
-    return extentHoles(size, ctx)
+    return range
 }
 
 // A sequence has two independent questions: its extent and a selected
@@ -372,9 +367,10 @@ function captureSequence(array, ctx, { limit = MAX_COUNT, keepExtent = false, om
     }
     const low = Math.min(limit, minimum), high = Math.min(limit, maximum)
     const extent = preserve || low !== high ? ArrayView.captureExtent(array, ctx, preserve ? MAX_COUNT : limit) : undefined
-    const kept = low === high && (!limit || !region?.pending) ? fixed(capture(array, 0, low)) :
-        captureOpenSequence(array, ctx, extent ? projectedCount(extent, 0, ctx, 0, limit) : fixedWidth(low), region, capture, (array, index) =>
-            index >= omitStart && index < omitEnd ? hole : readArrayPlacement(array, index, ctx, inspect))
+    // An open structural producer supplied its order above. Otherwise all
+    // candidate slots are already captured placements, including open entries.
+    const node = capture(array, 0, high)
+    const kept = low === high ? fixed(node) : growingRange(node, true, extent, ctx)
     return preserve ? padToExtent(kept, limit, extent, ctx) : kept
 }
 
@@ -398,26 +394,9 @@ function replacePrefix(order, node, ctx) {
     while (path.length) {
         const parent = path.pop()
         output = parent.capacityInput ? capacitySequence(output, ctx, parent.capacityCause) :
-            concatSequence(output, parent.parts[1], ctx)
+            concatSequence(output, parent.parts[1], ctx, { rightAt: parent.rightAt })
     }
     return output
-}
-
-function captureOpenSequence(array, ctx, extent, region, capture, read) {
-    const { length, minimum } = extent, end = Math.min(minimum, region?.start ?? minimum)
-    const head = capture(array, 0, end)
-    const lease = createLeaseLedger(ctx)
-    lease.acquire(array)
-    const ready = collectInputs([length, region?.settlement], ctx, ([count]) => {
-        try { return join(head, capture(array, head.length, count)) }
-        finally { lease.release(); array = undefined }
-    })
-    const sequence = { ready, head, tail: empty, point(index, back) {
-        if (!back && index < head.length) return layoutAt(head, index) ?? hole
-        if (array && !back && index < minimum) return read(array, index)
-        return continueGraphTransition(ready, ctx, node => layoutPoint(node, index, back))
-    } }
-    return useExtent(sequence, extent)
 }
 
 function useExtent(output, widths) {
@@ -437,8 +416,13 @@ function concatSequence(left, right, ctx, options) {
     if (left.node && right.node) return fixed(join(left.node, right.node))
     if (!left.maximum) return right
     if (!right.maximum) return left
-    if (left.parts?.[1].node && right.node)
-        return concatSequence(left.parts[0], fixed(join(left.parts[1].node, right.node)), ctx, options)
+    if (left.parts?.[1].node && right.node) {
+        const tail = left.parts[1].node
+        // Regrouping (a + b) + c moves the split to the start of fixed b.
+        if (left.rightAt !== undefined || options?.rightAt !== undefined)
+            options = { ...options, rightAt: left.rightAt ?? options.rightAt - tail.length }
+        return concatSequence(left.parts[0], fixed(join(tail, right.node)), ctx, options)
+    }
     if (left.node && right.parts?.[0].node && !right.cappedEnd)
         return concatSequence(fixed(join(left.node, right.parts[0].node)), right.parts[1], ctx, options)
     const minimum = sumWidths(left.minimum, right.minimum), maximum = sumWidths(left.maximum, right.maximum)
@@ -453,6 +437,7 @@ function concatSequence(left, right, ctx, options) {
     const output = { parts: [left, right], operands: options?.operands ?? combineOperands(left.operands, right.operands), dense: left.dense && right.dense,
         head: left.node ? join(left.node, right.head) : left.head,
         tail: clips ? empty : right.node ? join(left.tail, right.node) : right.tail }
+    if (left.minimum !== left.maximum && options?.rightAt !== undefined) output.rightAt = options.rightAt
     deriveSequenceLayout(output, left, right, undefined, ctx)
     if (left.node && !clips && hasRearCandidates(right)) output.rearSource = right
     if (left.node && right.prefixData) output.prefixData = true
@@ -477,6 +462,13 @@ function concatSequence(left, right, ctx, options) {
         if (end !== undefined) { endQuestion.release(); endQuestion.resolve(end); endQuestion = undefined }
     }
     return useExtent(output, widths)
+}
+
+// Adjacent Array windows share a cut. The left one ends at or before
+// rightAt and reaches it whenever the right window exists.
+function joinBoundary(part, near, back) {
+    if (!back && part.rightAt !== undefined) return part.rightAt
+    if (near.minimum === near.maximum) return near.minimum
 }
 
 // A chain of concat commands can be deep even when its final Array has one
@@ -509,15 +501,16 @@ function sequencePoint(part, index, back, ctx, capture, loss) {
             if (capped) { index = MAX_COUNT - 1 - index; back = false }
         }
         const first = part.parts[back ? 1 : 0], next = part.parts[back ? 0 : 1]
-        if (capture && index >= first.minimum && first.minimum !== first.maximum) break
-        if (index < first.minimum) {
+        const boundary = joinBoundary(part, first, back)
+        if (index < (boundary ?? first.minimum)) {
             part = first
-        } else if (index >= first.maximum) {
-            if (first.minimum !== first.maximum)
-                return continueGraphTransition(first.length, ctx, n => pointWithCapacityLoss(next, index - n, back, loss, ctx))
-            index -= first.minimum
+        } else if (boundary !== undefined) {
+            index -= boundary
             part = next
         } else {
+            if (capture) break
+            if (index >= first.maximum)
+                return continueGraphTransition(first.length, ctx, n => pointWithCapacityLoss(next, index - n, back, loss, ctx))
             return continueGraphTransition(inRange(first, index), ctx, inside => inside ? pointWithCapacityLoss(first, index, back, loss, ctx) :
                 continueGraphTransition(first.minimum === first.maximum ? first.minimum : first.length, ctx,
                     n => pointWithCapacityLoss(next, index - n, back, loss, ctx)))
@@ -576,6 +569,7 @@ function mappedSequence(source, reversed, dense, ctx) {
     }
     const output = { mappedInput: source, reversed, dense, head: map(reversed ? source.tail : source.head),
         tail: map(reversed ? source.head : source.tail), awaitSelection: source.awaitSelection }
+    if (!reversed && source.padding) output.padding = source.padding
     deriveSequenceLayout(output, source, undefined, map, ctx)
     if (!reversed && hasRearCandidates(source)) output.rearSource = source
     if (!reversed && source.prefixData) output.prefixData = true
@@ -653,7 +647,7 @@ function narrowRearCandidates(source, count, ctx) {
         if (parent.parts) {
             const [left, right] = parent.parts
             const prefix = maskStoredPrefix(left, left.maximum - Math.max(0, count - right.minimum), ctx)
-            if (data || prefix) data = concatSequence(prefix ?? left, data ?? right, ctx, { extent: sequenceExtent(parent) })
+            if (data || prefix) data = concatSequence(prefix ?? left, data ?? right, ctx, { extent: sequenceExtent(parent), rightAt: parent.rightAt })
         } else if (parent.rearCandidates) data = parent.rearCandidates(count, data)
         else if (data) {
             if (parent.capacityInput) data = capacitySequence(data, ctx, parent.capacityCause)
@@ -704,7 +698,7 @@ export function* rangeSteps(source, count, back, take, ctx) {
     const decisions = !take && source.decisions
     const side = back ? 1 : 0
     let pieces, result
-    function save(part, width) { (pieces ??= []).push([part, width]) }
+    function save(part, width, rightAt) { (pieces ??= []).push([part, width, rightAt]) }
     for (;;) {
         if (!count) { result = take ? fixed(empty) : source; break }
         if (count >= source.maximum) { result = take ? source : fixed(empty); break }
@@ -770,23 +764,25 @@ export function* rangeSteps(source, count, back, take, ctx) {
         }
         if (source.parts && (!source.cappedEnd || take && !back)) {
             const near = source.parts[side], far = source.parts[1 - side]
-            const boundary = !back ? source.rightAt : undefined
+            const boundary = joinBoundary(source, near, back)
             if (count <= (boundary ?? near.minimum)) {
                 if (!take) save(far, near.minimum !== near.maximum && far.minimum !== far.maximum ?
-                    projectedCount(sequenceExtent(source), -count, ctx) : undefined)
+                    projectedCount(sequenceExtent(source), -count, ctx) : undefined,
+                    back || source.rightAt === undefined ? source.rightAt : source.rightAt - count)
                 source = near
                 continue
             }
-            if (boundary !== undefined || near.minimum === near.maximum) {
-                if (take) save(near)
-                count -= boundary ?? near.minimum
+            if (boundary !== undefined) {
+                if (take) save(near, undefined, back && source.rightAt !== undefined ?
+                    Math.min(source.rightAt, count - boundary) : source.rightAt)
+                count -= boundary
                 source = far
                 continue
             }
             if (!take && count >= near.maximum && !far.node && (layoutOperands(near.head) || layoutOperands(near.tail))) {
                 // Omit stored placements from a wholly excluded side. Its
                 // width still locates the boundary in the far operand.
-                const gap = holesWithExtent(near, ctx), options = { extent: sequenceExtent(source) }
+                const gap = holesWithExtent(near, ctx), options = { extent: sequenceExtent(source), rightAt: source.rightAt }
                 const masked = back ? concatSequence(far, gap, ctx, options) : concatSequence(gap, far, ctx, options)
                 result = projectEdge(masked, count, back, false, ctx, true)
                 break
@@ -800,7 +796,7 @@ export function* rangeSteps(source, count, back, take, ctx) {
                     // The two pieces share a cut. Their sum is one projection
                     // of the near width, including when both pieces are open.
                     const total = projectedCount(sequenceExtent(near), high - count, ctx)
-                    save(growingRange(fringe, back, total, 0, ctx), total)
+                    save(growingRange(fringe, back, total, ctx), total)
                 }
                 source = near
                 continue
@@ -826,9 +822,9 @@ export function* rangeSteps(source, count, back, take, ctx) {
         break
     }
     while (pieces?.length) {
-        const [part, width] = pieces.pop()
+        const [part, width, rightAt] = pieces.pop()
         if (!part) { result = width(result); continue }
-        const options = width && { extent: width }
+        const options = (width || rightAt !== undefined) ? { extent: width, rightAt } : undefined
         result = take !== back ? concatSequence(part, result, ctx, options) : concatSequence(result, part, ctx, options)
     }
     if (decisions && !result.node && !result.decisions) result.decisions = decisions
@@ -887,7 +883,7 @@ function omitClippedEdge(source, count, back, ctx) {
             result = result === parent.capacityInput ? parent : capacitySequence(result, ctx, parent.capacityCause)
         } else if (parent.mappedInput) result = mappedSequence(result, parent.reversed, parent.dense, ctx)
         else if (result === parent.parts[side] && other === parent.parts[1 - side]) result = parent
-        else result = side ? concatSequence(other, result, ctx) : concatSequence(result, other, ctx)
+        else result = concatSequence(side ? other : result, side ? result : other, ctx, { rightAt: parent.rightAt })
     }
     return result
 }
@@ -926,10 +922,11 @@ function selectedExtent(input, select, source, ctx, deletion = () => MAX_COUNT) 
 // A cut across a fixed run exposes its slots progressively from one edge.
 // Split the retained coordinates in halves so each completed portion can
 // settle, including for a reader issued before the first slot was proved.
-function growingRange(node, fromHead, extent, offset, ctx) {
+function growingRange(node, fromHead, extent, ctx) {
     const length = node.length
-    const count = projectedCount(extent, -offset, ctx, 0, length)
-    const pick = n => fromHead ? restrict(node, 0, n) : restrict(node, length - n, length)
+    const count = projectedCount(extent, 0, ctx, 0, length)
+    const window = (first, end) => layoutWindow(node, first, end, !fromHead)
+    const pick = n => window(0, n)
     if (count.minimum === count.maximum) return fixed(pick(count.minimum))
     const part = useExtent({}, count)
     let final
@@ -939,22 +936,43 @@ function growingRange(node, fromHead, extent, offset, ctx) {
         tail: { get: () => fromHead ? empty : pick(part.minimum) },
     })
     deriveSequenceLayout(part, fixed(node), undefined, () => part.current.node, ctx, valueSignal(count.length, ctx))
-    part.point = (index, back) => {
-        if (index >= part.maximum) return hole
-        if (back !== fromHead) return continueGraphTransition(inRange(part, index), ctx,
-            present => present ? layoutAt(node, fromHead ? index : length - 1 - index) ?? hole : hole)
-        return continueGraphTransition(part.current?.node ?? part.ready, ctx, selected =>
-            index < selected.length ? layoutAt(selected, back ? selected.length - 1 - index : index) ?? hole : hole)
+    function point(index, back, capture) {
+        if (index >= count.maximum) return capture ? { placement: hole } : hole
+        if (back === fromHead) {
+            if (capture) return
+            return continueGraphTransition(part.current?.node ?? part.ready, ctx, selected => layoutPoint(selected, index, back))
+        }
+        const slot = layoutAt(node, fromHead ? index : length - 1 - index) ?? hole
+        const placement = index < count.minimum ? slot : boundedPlacement(slot, count, index, ctx)
+        return capture ? { placement, release: isPending(placement, ctx) ? retainPlacement(slot, ctx) : undefined } : placement
+    }
+    part.point = (index, back) => point(index, back, false)
+    part.capturePoint = (index, back) => point(index, back, true)
+    part.restrictChoice = (size, n, back, take) => {
+        if (back !== fromHead) return growingRange(take ? pick(n) : window(n, length), fromHead, size, ctx)
     }
     part.split = () => {
         if (!part.minimum || length < 2) return
         const mid = Math.floor(length / 2)
-        return [growingRange(restrict(node, 0, mid), fromHead, extent, offset + (fromHead ? 0 : length - mid), ctx),
-            growingRange(restrict(node, mid, length), fromHead, extent, offset + (fromHead ? mid : 0), ctx)]
+        const near = growingRange(pick(mid), fromHead, count, ctx)
+        const far = growingRange(window(mid, length), fromHead, projectedCount(count, -mid, ctx), ctx)
+        return fromHead ? [near, far] : [far, near]
     }
     return part
 }
 
+// At a fixed coordinate a healthy hole stays absent on either side of the
+// cut. A present or failed placement still needs the cut to include it.
+function boundedPlacement(slot, count, index, ctx) {
+    const present = resolvePlacementTransition(slot, ctx, placementPresent)
+    if (present === false) return hole
+    if (present === true) return continueGraphTransition(widthInRange(count, index), ctx, inside => inside ? slot : hole)
+    const member = captureWidth(count, index)
+    return decideInputs([member.read(), present], ctx, ([inside, hasPlacement]) => {
+        if (hasPlacement === false) { member.release(); return hole }
+        if (typeof inside === "boolean") return inside ? slot : hole
+    })
+}
 // Both bounds are offsets from the same end of the captured predecessor.
 function edgeWindow(source, first, end, back, ctx) {
     return finishRange(windowSteps(source, first, end, back, ctx))

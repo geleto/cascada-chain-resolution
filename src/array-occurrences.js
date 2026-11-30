@@ -124,14 +124,13 @@ const issuedCount = node => node.covered
 const unreadCount = node => node.length - node.covered
 
 class PaddingPositions {
-    constructor(used, extent, placement) {
-        this.used = used
-        this.extent = extent
-        this.issued = span(extent.maximum)
-        this.layout = span(extent.maximum, placement)
+    constructor(range, placement) {
+        this.range = range
+        this.issued = span(range.extent.maximum)
+        this.layout = span(range.extent.maximum, placement)
     }
     next(from, to) {
-        const start = Math.max(from, this.used.maximum), end = Math.min(to, this.extent.minimum)
+        const start = Math.max(from, this.range.first), end = Math.min(to, this.range.end)
         if (start >= end) return
         const first = start + matchingLength(this.issued, start, end, issuedCount)
         if (first < end) return { first, end: first + matchingLength(this.issued, first, end, unreadCount) }
@@ -144,12 +143,12 @@ class PaddingPositions {
         this.issued = replaceLayoutRange((a, b) => restrict(old, a, b), old.length, first - before, width, span(width, delivered))
     }
     get frontier() {
-        const first = this.used.minimum, end = this.extent.maximum
+        const first = this.range.earliest, end = this.range.extent.maximum
         const unread = first + matchingLength(this.issued, first, end, issuedCount)
         return unread < end ? unread : MAX_COUNT
     }
     get remainingEnd() {
-        const first = this.used.minimum, end = this.extent.maximum
+        const first = this.range.earliest, end = this.range.extent.maximum
         const unreadEnd = end - matchingLength(this.issued, first, end, issuedCount, true)
         return unreadEnd > first ? unreadEnd : 0
     }
@@ -198,11 +197,9 @@ class JoinedOccurrences {
         // Cropped and padded siblings can have correlated widths. Keep an
         // exact enclosing width even while its internal boundary is pending.
         if (source.minimum === source.maximum) node.exactWidth = source.minimum
-        const padded = current?.padded ?? (!current?.reversed && current?.mappedInput?.padded)
-        if (padded) {
+        if (current?.padding) {
             const gap = this.leaf(parts[1])
-            gap.padding = new PaddingPositions(sequenceExtent(padded), sequenceExtent(current),
-                parts[1].uniform ?? parts[1].node?.placement)
+            gap.padding = new PaddingPositions(current.padding, parts[1].uniform ?? parts[1].node?.placement)
             refresh(gap)
             return branch(node, this.leaf(parts[0]), gap)
         }
@@ -223,7 +220,7 @@ class JoinedOccurrences {
         const { ctx, root } = this, todo = [[root, first, end, 0, 0]]
         while (todo.length) {
             const [node, from, to, low, high, origin] = todo.pop()
-            if (!node.available || to <= 0 || (node.padding?.extent.maximum ?? node.maximum) <= from) continue
+            if (!node.available || to <= 0 || (node.padding?.range.extent.maximum ?? node.maximum) <= from) continue
             const current = currentPart(node.part)
             if (current?.awaitSelection && !current.origins && !current.parts && !current.split &&
                 node.used >= current.head.length && !current.tail.length) {
@@ -407,7 +404,7 @@ class JoinedOccurrences {
             }
             const bounds = origin && start !== used ? projectionAt(coordinate, start, origin) : projection
             const position = (delta = 0) => origin ? insertionPosition(coordinate, origin, start + delta, ctx) : start + delta
-            return occurrence(origin ?? coordinate, origin ?? padding?.extent ?? part, low, high,
+            return occurrence(origin ?? coordinate, origin ?? padding?.range.extent ?? part, low, high,
                 { low: bounds?.localLow ?? start, high: bounds?.localHigh ?? start, position, group, markers, capturedMarkers, read,
                     operands: part.operands }, root, ctx)
         }
@@ -594,7 +591,7 @@ function branch(node, left, right) {
 }
 function summarize(node) {
     const { left, right } = node
-    const extent = right.padding?.extent
+    const extent = right.padding?.range.extent
     const minimum = extent?.minimum ?? node.exactWidth ?? add(left.minimum, right.minimum)
     const maximum = extent?.maximum ?? node.exactWidth ?? add(left.maximum, right.maximum)
     node.minimum = minimum

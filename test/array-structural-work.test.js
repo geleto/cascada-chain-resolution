@@ -247,7 +247,7 @@ describe("Array structural work", () => {
         this.timeout(30000)
         const result = execFileSync(process.execPath, [...process.execArgv, "--expose-gc",
             "test/fixtures/array-excluded-point.mjs"], { encoding: "utf8" })
-        assert.match(result, /36 excluded-child and live-snapshot cases/)
+        assert.match(result, /44 excluded-child and live-snapshot cases/)
         assert.match(result, /384 cropped-export, cursor and historical-holder cases/)
     })
     it("releases data held only for a numeric shape and protects outstanding data captures", function () {

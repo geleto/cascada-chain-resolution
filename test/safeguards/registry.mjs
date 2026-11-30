@@ -86,7 +86,7 @@ export const SAFEGUARDS = [
     {
         id: "array-crop-restricts-splice-operands",
         guards: "A cropped export or cursor releases candidates outside its captured splice suffix.",
-        faults: [edit("src/array-sequence.js", "output.projectChoice?.(extent, count, back, take) ?? ")],
+        faults: [edit("src/array-sequence.js", "let next = output.projectChoice?.(extent, count, back, take)", "let next")],
         witnesses: ["releases excluded concat and splice children on every point route and cropped full reads"],
     },
     {
@@ -150,7 +150,7 @@ export const SAFEGUARDS = [
     {
         id: "array-cut-preserves-common-width",
         guards: "A shrinking join uses the correlated total of its moving fringe and retained near side.",
-        faults: [edit("src/array-sequence.js", "const options = width && { extent: width }", "const options = undefined")],
+        faults: [edit("src/array-sequence.js", "? { extent: width, rightAt } : undefined", "? { rightAt } : undefined")],
         witnesses: ["bounds shrinking widths with zero point readers on separate turns"],
     },
     {
@@ -502,8 +502,8 @@ export const SAFEGUARDS = [
     {
         id: "array-capture-preserves-concat-operands",
         guards: "A join carries its selected inputs' copy-on-write protection to a retained derived range.",
-        faults: [edit("src/array-sequence.js", "operands: combineOperands(left.operands, right.operands)",
-            "operands: combineOperands(left.node ? undefined : left.operands, right.node ? undefined : right.operands)")],
+        faults: [edit("src/array-sequence.js", "options?.operands ?? combineOperands(left.operands, right.operands)",
+            "options?.operands ?? combineOperands(left.node ? undefined : left.operands, right.node ? undefined : right.operands)")],
         witnesses: ["retains a fixed concat child while an earlier part is pending"],
     },
     {
@@ -1418,8 +1418,8 @@ export const SAFEGUARDS = [
     {
         id: "joined-point-follows-membership",
         guards: "A requested index follows the first operand once its membership becomes certain.",
-        faults: [edit("src/array-sequence.js", "inRange(first, index), ctx, () => sequencePoint",
-            "first.length, ctx, () => sequencePoint")],
+        faults: [edit("src/array-sequence.js", "inRange(first, index), ctx, inside => inside ? pointWithCapacityLoss",
+            "first.length, ctx, n => index < n ? pointWithCapacityLoss")],
         witnesses: ["resumes on the first relevant discovery in mode 1, reverse=false"],
     },
     {

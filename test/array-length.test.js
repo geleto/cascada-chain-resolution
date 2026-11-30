@@ -9,7 +9,7 @@ import { metaOf } from "../src/meta.js"
 import { readLanguageProperty } from "../src/language-properties.js"
 import { OperationOwner } from "../src/operation-lifecycle.js"
 import { arrayBacking, flushMicrotasks, lengthNotificationCount } from "./support.js"
-import { OrderedThenable } from "./ordered-thenable.js"
+import { OrderedThenable, ready } from "./ordered-thenable.js"
 import { verifyRefCounts } from "./verify-refcounts.js"
 import { concatFromInterior, createRandom, randomInteger } from "./native-equivalence-support.js"
 
@@ -42,6 +42,22 @@ function pendingPaddedArray(ctx, mode, route, start) {
         runtime.run(a, [], "push", ["T"], ctx, mutation)
     }
     return { a, q, t }
+}
+
+function indexedCapture(mode, timing = "deferred") {
+    const ctx = { execution: new Execution(), errorContext: "indexed capture" }
+    const tail = Promise.withResolvers(), wrap = value => new runtime.Chain(value, ctx, mode)
+    const call = (source, method, args) => runtime.run(source, [], method, args, ctx, {})
+    const input = timing === "ready" ? [] : timing === "sync" ? ready([]) : tail.promise
+    const source = wrap(call(wrap(["A"]), "concat", [input]))
+    function open(index) {
+        const gate = Promise.withResolvers()
+        const entry = runtime.enter(source, [index], ctx, true, child => gate.promise.then(values => {
+            if (values.length) return runtime.assignPath(child, [], values[0], ctx)
+        }))
+        return (...values) => { gate.resolve(values); return entry }
+    }
+    return { ctx, tail, source, open, call, wrap }
 }
 
 describe("captured Array length knowledge", () => {
@@ -306,6 +322,77 @@ describe("captured Array length knowledge", () => {
                 const possible = new Set(q.values.slice(lo, hi + 1))
                 assert.equal(q.answer, !q.released && possible.size === 1 ? q.values[lo] : undefined)
             }
+        }
+    })
+
+    it("exposes each determined indexed placement while an adjacent entry keeps the captured length open", async () => {
+        const held = Symbol("held"), peek = value => Promise.race([value, Promise.resolve(held)])
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const timing of ["ready", "sync", "deferred"])
+        for (const key of [5, 6]) for (const lower of [[], [undefined], ["four"]]) for (const create of [false, true]) {
+            const { ctx, tail, source, open, call, wrap } = indexedCapture(mode, timing)
+            const low = open(4), high = open(key), copy = wrap(call(source, "concat", []))
+            const point = runtime.lookupPath(copy, [4], ctx), range = wrap(call(copy, "slice", [4, 5]))
+            const slice = runtime.export(range, [], ctx), length = runtime.lookupPath(copy, ["length"], ctx)
+            tail.resolve([])
+            await low(...lower)
+            await new Promise(setImmediate)
+            assert.equal(await peek(point), lower[0])
+            assert.equal(await peek(call(copy, "at", [4])), lower[0])
+            assert.deepEqual(await peek(slice), lower.length ? lower : held)
+            assert.equal(await peek(length), held)
+            await (create ? high("high") : high())
+            const expected = ["A"]
+            if (lower.length) expected[4] = lower[0]
+            if (create) expected[key] = "high"
+            assert.deepEqual(await slice, expected.slice(4, 5))
+            assert.deepEqual(await runtime.export(copy, [], ctx), expected)
+        }
+    })
+
+    it("captures possible indexed entries without inspecting an empty physical window", async () => {
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) {
+            const ctx = { execution: new Execution(), errorContext: "empty physical window" }
+            let capturing = false
+            const input = new Proxy([], { ownKeys(target) {
+                if (capturing) throw new Error("unneeded storage read")
+                return Reflect.ownKeys(target)
+            } })
+            const source = new runtime.Chain(input, ctx, mode), high = Promise.withResolvers()
+            const entry = runtime.enter(source, [8], ctx, true, child => high.promise.then(() => runtime.assignPath(child, [], "H", ctx)))
+            capturing = true
+            const copy = new runtime.Chain(runtime.run(source, [], "concat", [], ctx, {}), ctx, mode)
+            capturing = false
+            assert.equal(await Promise.race([runtime.lookupPath(copy, [4], ctx), Promise.resolve("held")]), undefined)
+            high.resolve()
+            await entry
+            const expected = Array(9)
+            expected[8] = "H"
+            assert.deepEqual(await runtime.export(copy, [], ctx), expected)
+        }
+    })
+
+    it("keeps an indexed window at its original position through copies and crops", async () => {
+        const held = Symbol("held"), peek = value => Promise.race([value, Promise.resolve(held)])
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const suffix of [[], ["B", "C", "D", "E"]]) for (const create of [false, true]) {
+            const { ctx, tail, source, open, call, wrap } = indexedCapture(mode)
+            const moving = wrap(call(source, "concat", [["R"]]))
+            const high = open(8), copy = wrap(call(source, "concat", [])), crop = wrap(call(copy, "slice", [0, 8]))
+            const point = call(copy, "at", [4]), cropped = call(crop, "at", [4]), relative = call(moving, "at", [1])
+            const untilHigh = [runtime.lookupPath(copy, ["length"], ctx), runtime.lookupPath(copy, [8], ctx)]
+            for (const read of [point, cropped, relative, ...untilHigh]) assert.equal(await peek(read), held)
+            tail.resolve(suffix)
+            await new Promise(setImmediate)
+            assert.equal(await peek(relative), suffix[0] ?? "R")
+            assert.equal(await peek(point), suffix[3])
+            assert.equal(await peek(cropped), suffix[3])
+            for (const read of untilHigh) assert.equal(await peek(read), held)
+            await (create ? high("high") : high())
+            const expected = ["A", ...suffix]
+            if (create) expected[8] = "high"
+            assert.deepEqual(await runtime.export(copy, [], ctx), expected)
+            assert.deepEqual(await runtime.export(crop, [], ctx), expected.slice(0, 8))
         }
     })
 

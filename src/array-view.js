@@ -651,10 +651,14 @@ class ArrayView {
 
     static #storageKeys(backing, offset, extent, start, end, sparse, operationContext) {
         try {
+            // Indexed overlays can extend beyond the admitted storage. An
+            // empty physical window needs neither its length nor its keys.
+            start = Math.max(0, start)
+            if (start >= Math.min(extent ?? Infinity, end ?? Infinity)) return []
             const backingLength = ArrayView.#physicalLength(backing, operationContext)
             extent ??= backingLength
             const meta = metadata.metaOf(backing, operationContext), record = meta?.arrayBacking
-            start = offset + Math.max(0, start)
+            start += offset
             end = offset + Math.min(extent, end ?? extent)
             const width = end - start
             const stored = (meta?.storedIndexes ?? 0) + (metadata.metaOf(record?.producers, operationContext)?.outgoingPlacements?.size ?? 0)

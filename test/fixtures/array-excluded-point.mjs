@@ -67,6 +67,30 @@ const cases = []
 for (const mode of streams) for (const method of ["concat", "splice", "join then splice"])
 for (const route of ["at", "lookup", "capture"]) for (const snapshot of [false, true])
     cases.push({ mode, method, route, snapshot, ...issue(method, mode, route, snapshot) })
+// Index 4 belongs to the full copy. Only the placement at 5 can supply the
+// pending point, although the same run includes both indexes and the open 6.
+function indexedPoint(mode, snapshot, openTail) {
+    const ctx = { execution: new r.Execution(), errorContext: "indexed point" }
+    const wrap = value => new r.Chain(value, ctx, mode)
+    const tail = Promise.withResolvers(), low = Promise.withResolvers(), high = Promise.withResolvers()
+    const source = wrap(r.run(wrap(["A"]), [], "concat", [openTail ? tail.promise : []], ctx, {}))
+    const selected = wrap({ n: 0 }), excluded = { n: "excluded" }
+    r.assignPath(selected, ["n"], 1, ctx)
+    const lower = r.enter(source, [5], ctx, true, child => low.promise.then(value => r.assignPath(child, [], value, ctx)))
+    const higher = r.enter(source, [6], ctx, true, () => high.promise)
+    r.assignPath(source, [4], excluded, ctx)
+    const copy = wrap(r.run(source, [], "concat", [], ctx, {}))
+    const saved = snapshot && r.capturePath(copy, [], ctx, mode)
+    const point = wrap(r.run(copy, [], "at", [5], ctx, {}))
+    r.deletePath(source, [4], ctx)
+    r.deletePath(copy, [], ctx)
+    r.deletePath(source, [], ctx)
+    tail.resolve([])
+    return { ctx, low, high, lower, higher, selected, saved, point, excluded: new WeakRef(excluded) }
+}
+const indexed = []
+for (const mode of streams) for (const saved of [false, true]) for (const openTail of [false, true])
+    indexed.push(indexedPoint(mode, saved, openTail))
 for (let i = 0; i < 6; ++i) { await new Promise(setImmediate); global.gc() }
 const retained = []
 for (const { mode, method, route, snapshot, count, tail, ctx, saved, point, x, other } of cases) {
@@ -79,7 +103,19 @@ for (const { mode, method, route, snapshot, count, tail, ctx, saved, point, x, o
     assert.equal(await r.lookupPath(point, ["id"], ctx), "Y")
 }
 assert.deepEqual(retained, [], "excluded point candidates while controls are open")
-console.log(cases.length + " excluded-child and live-snapshot cases")
+for (const { ctx, low, high, lower, higher, selected, saved, point, excluded } of indexed) {
+    assert.equal(Boolean(excluded.deref()), Boolean(saved), "only the full indexed copy retains index 4")
+    if (saved) assert.equal(await r.lookupPath(saved, [4], ctx), excluded.deref())
+    low.resolve(r.lookupPath(selected, [], ctx))
+    await lower
+    await new Promise(setImmediate)
+    r.assignPath(selected, ["n"], 9, ctx)
+    assert.equal(await r.lookupPath(point, ["n"], ctx), 1)
+    if (saved) assert.equal(await r.lookupPath(saved, [5, "n"], ctx), 1)
+    high.resolve()
+    await higher
+}
+console.log((cases.length + indexed.length) + " excluded-child and live-snapshot cases")
 
 // Each window excludes X for every deletion and tail length. A closed
 // cursor still owes a pull it issued before returning.
