@@ -29,13 +29,15 @@ const loaded = instrumentRuntime([
     ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx, fold = false) {"),
         count("function watch(sequence, update) {"),
         ...(startHistories ? [countRecord("function useExtent(output, widths) {", "extents"),
-            countRecord("const [part, width] = pieces.pop()", "pieces")] : []),
+            countRecord("const [part, width] = pieces.pop()", "pieces"),
+            countRecord("const crop = source.crop", "cropSteps"),
+            countRecord("source = source.rearSource", "cropSteps")] : []),
         countRecord("while (value instanceof PointReference) {", "points"),
         countRecord("while (part.parts || part.capacityInput) {", "points"),
         ["while (pending && !pending.open) pending = pending.previous",
             "while (pending && !pending.open) { globalThis.__historyRecord('cuts'); pending = pending.previous }"],
         countRecord("while (cut !== pending) {", "cuts"),
-        countRecord("if (!layout && source.decisions && !undecidedCut(source.decisions)) {", "indexed"),
+        countRecord("if (layout || source.decisions && !undecidedCut(source.decisions)) {", "indexed"),
         ["waiting.set(key, value)", "$&\n    globalThis.__liveHistoryReader(1); globalThis.__historyRecord('questions')"],
         ["waiting.delete(key)", "$&\n        globalThis.__liveHistoryReader(-1)"],
     ]],
@@ -62,7 +64,7 @@ const loaded = instrumentRuntime([
         countRecord("const q = entries[run.end - 1]", "width"),
     ]],
     ["array-splice.js", [
-        ...(startHistories ? [countRecord("after = LinkedWidth.pending(0, maximum, ctx)", "pendingSuffixes")] : []),
+        ...(startHistories ? [countRecord("after = selectedExtent(cutResult, surviving, rest, ctx)", "pendingSuffixes")] : []),
         countRecord("function captureTrailingPoint(source, index, ctx) {", "trailing"),
         countRecord("const entry = { open: true, previous: undecidedCut(previous) }", "cutRecords"),
     ]],
@@ -96,7 +98,23 @@ if (startHistories) {
     historyWork = undefined
     count.resolve(1)
     assert.deepEqual(await removal, ["B"])
+    for (const rear of [false, true]) for (const included of [false, true]) {
+        const small = await historicalCrops(sizes[0], rear, included)
+        const large = await historicalCrops(sizes[1], rear, included)
+        for (const phase of ["issued", "settled"]) {
+            assert(small[phase] > sizes[0] && large[phase] <= 2.8 * small[phase],
+                `nested crop work (rear=${rear}, included=${included}) ${phase}: ${small[phase]} -> ${large[phase]}`)
+        }
+    }
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const shape of ["alternating count", "spaced start", "rear push", "rear unshift", "reverse", "interval points"]) {
+            const small = await editSettlement(sizes[0], mode, shape)
+            const large = await editSettlement(sizes[1], mode, shape)
+            for (const key of Object.keys(small)) assert(large[key] <= 2.8 * small[key] + 8,
+                `${shape} in mode ${mode}, ${key}: ${small[key]} -> ${large[key]}`)
+        }
+        const small = await writtenForks(sizes[0], mode), large = await writtenForks(sizes[1], mode)
+        assert(small > sizes[0] && large <= 2.8 * small, `historical fork width work: ${small} -> ${large}`)
         for (const [order, captures] of [["oldest", ["none", "tail", "points", "mixed"]],
             ["alternating", ["none", "points"]], ["newest", ["none", "lengths"]]]) for (const readers of captures) {
             const small = await startSettlement(sizes[0], mode, order, readers)
@@ -117,6 +135,120 @@ if (startHistories) {
     loaded("splice start history")
     stopCounting()
     process.exit(0)
+}
+
+async function editSettlement(n, mode, shape) {
+    const ctx = context(), expected = ["A", "B", "C", "D"], a = new r.Chain(expected.slice(), ctx, mode)
+    const starts = [], counts = [], reads = [], values = []
+    const pending = (list, value) => {
+        const control = Promise.withResolvers()
+        list.push([control, value])
+        return control.promise
+    }
+    const mutate = (name, args) => r.run(a, [], name, args, ctx, mutation)
+    const phase = () => Object.assign(startHistoryPhase(), { blocks: 0, pieces: 0, cropSteps: 0, extents: 0 })
+    const issued = phase()
+    for (let i = 0; i < n; i++) {
+        if (shape === "interval points") {
+            mutate("push", [i]); expected.push(i)
+            if (i % 2) {
+                mutate("fill", [i, pending(starts, -2), pending(counts, -1)])
+                expected.fill(i, -2, -1)
+            } else {
+                mutate("copyWithin", [pending(starts, 0), pending(counts, -2)])
+                expected.copyWithin(0, -2)
+            }
+            const at = 1 + i % 5
+            reads.push(r.lookupPath(a, [at], ctx))
+            values.push(expected[at])
+        } else {
+            const rear = shape.startsWith("rear")
+            const at = rear ? -1 : shape === "reverse" ? 1 : i % 3
+            if (shape === "reverse") { mutate("reverse", []); expected.reverse() }
+            const append = shape === "rear unshift" ? "unshift" : "push", items = rear ? [i] : [i, i]
+            mutate(append, items); expected[append](...items)
+            mutate("splice", shape === "spaced start" ? [pending(starts, at), 1] : [at, pending(counts, 1)])
+            expected.splice(at, 1)
+        }
+    }
+    const settled = phase()
+    if (shape === "alternating count" || shape === "interval points") counts.reverse()
+    for (const [control, value] of counts) control.resolve(value)
+    for (const [control, value] of starts.reverse()) {
+        control.resolve(value)
+        if (shape === "spaced start") await null
+    }
+    await tick()
+    assert.deepEqual(await r.export(a, [], ctx), expected)
+    assert.deepEqual(await Promise.all(reads), values)
+    historyWork = undefined
+    // Count the distinct kinds of work independently. A linear total on a
+    // busy path must not mask repeated walks on another.
+    assert(issued.uses > 0 && settled.uses > 0)
+    if (shape === "interval points") assert(settled.points > n)
+    if (shape === "alternating count" || shape === "spaced start") assert(settled.pieces > 0)
+    return { issuanceUses: issued.uses, uses: settled.uses, choices: settled.choices, points: settled.points,
+        pieces: settled.pieces, assembly: settled.assembly, notifications: settled.notifications }
+}
+
+// Reuse a live crop at each undecided edit. Count walked edges and actual
+// operand/reader visits even when selecting the range discards no stored child.
+async function historicalCrops(n, rear, included) {
+    const ctx = context(), child = { id: 1 }
+    const raw = included ? new Array(4) : ["A", child, "B", "C"]
+    if (included) raw[rear ? 3 : 2] = child
+    const bounds = rear ? [-1] : [2, 3], expected = included ? [child] : raw.slice(...bounds)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const phases = () => Object.assign(startHistoryPhase(), { cropSteps: 0, pieces: 0 })
+    const total = work => work.cropSteps + work.pieces + work.uses
+    let owner = wrap(raw)
+    const controls = [], results = [], issued = phases()
+    for (let i = 0; i < n; i++) {
+        const control = Promise.withResolvers()
+        controls.push(control)
+        const next = wrap(r.run(owner, [], "toSpliced", [0, control.promise], ctx, {}))
+        r.assignPath(owner, [], undefined, ctx)
+        owner = next
+        const crop = wrap(r.run(owner, [], "slice", bounds, ctx, {}))
+        results.push(r.export(crop, [], ctx))
+        r.assignPath(crop, [], undefined, ctx)
+    }
+    const settled = phases()
+    for (const control of controls.reverse()) control.resolve(0)
+    for (const result of results) assert.deepEqual(await result, expected)
+    historyWork = undefined
+    return { issued: total(issued), settled: total(settled) }
+}
+
+// No fork asks for a length while the counts settle. Its own index write
+// may impose a larger floor than the three-slot source will finally have.
+async function writtenForks(n, mode) {
+    const ctx = context(), source = new r.Chain(["A", "B", "C"], ctx, mode)
+    const forks = [], counts = [], starts = []
+    for (let i = 0; i < n; i++) {
+        const count = Promise.withResolvers(), start = Promise.withResolvers()
+        counts.push(count)
+        starts.push(start)
+        r.run(source, [], "splice", [start.promise, count.promise], ctx, mutation)
+        const fork = r.capturePath(source, [], ctx)
+        r.assignPath(fork, [i % 2 ? 0 : 4], i, ctx)
+        forks.push(fork)
+    }
+    assert.equal(r.lookupPath(forks[0], ["length"], ctx), 5)
+    const work = startHistoryPhase()
+    work.blocks = 0
+    for (const count of counts.reverse()) count.resolve(0)
+    await tick()
+    historyWork = undefined
+    assert.deepEqual(r.export(source, [], ctx), ["A", "B", "C"])
+    for (const [i, fork] of forks.entries()) {
+        const expected = ["A", "B", "C"]
+        expected[i % 2 ? 0 : 4] = i
+        assert.deepEqual(r.export(fork, [], ctx), expected)
+    }
+    for (const start of starts) start.resolve(1)
+    await tick()
+    return work.width + work.blocks + work.notifications + work.dispatches
 }
 
 async function startSettlement(n, mode, order, readers) {

@@ -32,8 +32,8 @@ const loaded = instrumentRuntime([
         ["function read(value) {", "$&\n        globalThis.__arrayPointDepth(1); try {"],
         ["        return value\n    }\n}",
             "        return value\n        } finally { globalThis.__arrayPointDepth(-1) }\n    }\n}"],
-        ["() => selectEdge(current(), count, back, take, ctx), ctx, blocked)", "() => { globalThis.__arrayRangeDepth(1); " +
-            "try { return selectEdge(current(), count, back, take, ctx) } finally { globalThis.__arrayRangeDepth(-1) } }, ctx, blocked)"],
+        ["                return selectEdge(current(), count, back, take, ctx)", "                globalThis.__arrayRangeDepth(1); " +
+            "try { return selectEdge(current(), count, back, take, ctx) } finally { globalThis.__arrayRangeDepth(-1) }"],
         count("function pointAt(source, index, back, project) {", "point")]],
     ["array-sequence-layout.js", [["function deriveSequenceLayout(output, left, right, project, ctx, prerequisite) {",
         "$&\n    if (right) globalThis.__arrayHistoryCount(\"join\")"]]],

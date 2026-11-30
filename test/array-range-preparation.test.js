@@ -19,6 +19,143 @@ const noopCases = [
 ]
 
 describe("Array range argument relevance", () => {
+    it("narrows a pending deletion against its predecessor for every reader", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) {
+            const ctx = context(), first = Promise.withResolvers(), second = Promise.withResolvers()
+            const a = new r.Chain([0, 1, 2, 3, 4, 5, 6], ctx, mode), mutation = { mutationScopeDepth: 0 }
+            r.run(a, [], "splice", [first.promise, 3], ctx, mutation)
+            r.run(a, [], "splice", [0, second.promise], ctx, mutation)
+            const capture = r.capturePath(a, [], ctx, mode)
+            const read = () => {
+                const suffix = new r.Chain(r.run(capture, [], "slice", [4], ctx, {}), ctx, mode)
+                return Promise.all([r.lookupPath(suffix, ["length"], ctx), r.run(capture, [], "at", [4], ctx, {}),
+                    r.run(capture, [], "includes", ["absent", 4], ctx, {})])
+            }
+            const early = read(), held = Symbol("held")
+            first.resolve(0)
+            await turn()
+            const fresh = read()
+            for (const result of [early, fresh]) assert.deepEqual(await Promise.race([result, turn().then(() => held)]),
+                mode === r.CHAIN_MODE.Complete ? held : [0, undefined, false])
+            second.resolve(1)
+            assert.deepEqual(await early, [0, undefined, false])
+            assert.deepEqual(await r.export(a, [], ctx), [4, 5, 6])
+        }
+    })
+
+    it("truncates slots with a pending read selection while preserving the older read", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const n of [0, 1]) {
+            const ctx = context(), bound = Promise.withResolvers()
+            const source = new r.Chain(["A", "B", "C"], ctx, mode)
+            const a = new r.Chain(r.run(source, [], "copyWithin", [-1, bound.promise], ctx, {}), ctx, mode)
+            const old = r.lookupPath(a, [2], ctx)
+            r.assignPath(a, ["length"], n, ctx)
+            assert.equal(await r.lookupPath(a, ["length"], ctx), n)
+            assert.deepEqual(await r.export(a, [], ctx), ["A"].slice(0, n))
+            bound.resolve(1)
+            assert.equal(await old, "B")
+        }
+    })
+
+    it("keeps the captured fill payload across a selected bound and an open source length", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = context(), tail = Promise.withResolvers(), start = Promise.withResolvers()
+            const wrap = value => new r.Chain(value, ctx, mode), owner = wrap({ tag: "imported" })
+            r.assignPath(owner, ["tag"], "captured", ctx)
+            const open = wrap(r.run(wrap([0]), [], "concat", [tail.promise], ctx, {}))
+            const filled = wrap(r.run(open, [], "fill", [r.lookupPath(owner, [], ctx), start.promise], ctx, {}))
+            start.resolve(-1)
+            await turn()
+            r.assignPath(owner, ["tag"], "later", ctx)
+            tail.resolve([1])
+            assert.deepEqual(await r.export(filled, [], ctx), [0, { tag: "captured" }])
+            assert.equal(r.lookupPath(owner, ["tag"], ctx), "later")
+        }
+    })
+
+    it("preserves a Complete interval result while capacity or the relevance of a failed bound is pending", async () => {
+        for (const method of ["fill", "copyWithin"]) for (const outcome of ["healthy", "empty", "failed"]) {
+            const ctx = context(), tail = Promise.withResolvers(), cause = poison("bound", ctx)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const owner = wrap({ tag: "initial" })
+            r.assignPath(owner, ["tag"], "old", ctx)
+            const prefix = wrap([r.lookupPath(owner, [], ctx), 1, 2, 3])
+            const open = wrap(r.run(prefix, [], "concat", [tail.promise], ctx, {}))
+            const complete = r.capturePath(open, [], ctx, r.CHAIN_MODE.Complete)
+            const bounds = outcome === "healthy" ? method === "fill" ? [-1] : [-2, -1] : [4, cause]
+            const direct = r.run(complete, [], method, method === "fill" ? ["X", ...bounds] : bounds, ctx, {})
+            for (const holder of [prefix, open, complete]) r.deletePath(holder, [], ctx)
+            r.assignPath(owner, ["tag"], "later", ctx)
+            tail.resolve(outcome === "empty" ? [] : [4])
+            if (outcome === "failed") assert.equal(await direct, cause)
+            else {
+                const expected = [{ tag: "old" }, 1, 2, 3]
+                if (outcome === "healthy") { expected.push(4); expected[method](...(method === "fill" ? ["X", -1] : [-2, -1])) }
+                assert.deepEqual(await r.export(wrap(await direct), [], ctx), expected)
+            }
+            assert.equal(r.lookupPath(owner, ["tag"], ctx), "later")
+        }
+    })
+
+    it("delivers each whole observation independently when a later range masks its only unknowns", async () => {
+        const readers = [(a, ctx) => r.export(a, [], ctx), (a, ctx) => r.hasError(a, [], ctx),
+            (a, ctx) => r.getErrors(a, [], ctx), (a, ctx) => r.run(a, [], "join", [], ctx, {})]
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const shape of ["fill", "partial copy", "reverse"])
+        for (const [i, observe] of readers.entries()) {
+            const ctx = context(), older = Promise.withResolvers(), newer = Promise.withResolvers()
+            const filling = shape !== "reverse", target = Promise.withResolvers()
+            const child = { label: "child" }, a = new r.Chain(filling ? ["C", "A", child, "D"] : ["b", "a"], ctx, mode)
+            const mut = (method, args) => r.run(a, [], method, args, ctx, { mutationScopeDepth: 0 })
+            let direct
+            if (filling) {
+                direct = mut("copyWithin", [shape === "partial copy" ? target.promise : 1, older.promise])
+                mut("fill", ["X", newer.promise])
+            } else {
+                mut("splice", [older.promise, 0, "ins"])
+                r.assignPath(a, [0], "w2", ctx)
+                mut("splice", [-1, newer.promise])
+                mut("reverse", [])
+                r.assignPath(a, [0], "w5", ctx)
+            }
+            const chain = r.capturePath(a, [], ctx, mode), early = observe(chain, ctx)
+            if (shape === "partial copy") { target.resolve(1); await turn() }
+            newer.resolve(filling ? 1 : 2)
+            const values = filling ? ["C", "X", "X", "X"] : ["w5", "w2"]
+            const expected = [values, false, null, values.join()][i]
+            assert.deepEqual(await early, expected)
+            assert.deepEqual(await observe(chain, ctx), expected)
+            older.resolve(2)
+            if (direct) {
+                const old = new r.Chain(await direct, ctx, mode)
+                assert.equal(r.lookupPath(old, [1], ctx), child)
+            }
+        }
+    })
+
+    it("follows a masked interval through a symbolic predecessor and an open tail", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const open of [false, true])
+        for (const method of ["fill", "copyWithin"]) for (const newestFirst of [false, true]) {
+            const ctx = context(), wrap = x => new r.Chain(x, ctx, mode)
+            const base = wrap(["C", "A", "B", "D"]), tail = Promise.withResolvers()
+            const a = open ? wrap(r.run(base, [], "concat", [tail.promise], ctx, {})) : base
+            const first = Promise.withResolvers(), last = Promise.withResolvers()
+            const old = Promise.withResolvers(), other = Promise.withResolvers()
+            const mutate = (m, args) => r.run(a, [], m, args, ctx, { mutationScopeDepth: 0 })
+            mutate("copyWithin", [1, old.promise])
+            mutate(method, method === "fill" ? ["Y", first.promise, other.promise] : [first.promise, other.promise])
+            mutate("fill", ["X", last.promise])
+            const output = open ? wrap(r.run(a, [], "slice", [0, 4], ctx, {})) : a
+            const joined = r.run(output, [], "join", [], ctx, {})
+            const bounds = newestFirst ? [last, first] : [first, last]
+            bounds[0].resolve(1)
+            await turn()
+            bounds[1].resolve(1)
+            assert.equal(await joined, "C,X,X,X")
+            old.reject(poison("masked", ctx)); other.resolve(2); tail.resolve([])
+            assert.deepEqual(await r.export(a, [], ctx), ["C", "X", "X", "X"])
+        }
+    })
+
     it("releases a captured subrange when only the owner's padding reaches it", async () => {
         const held = Symbol("held")
         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const removed of [0, 1]) {

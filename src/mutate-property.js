@@ -173,7 +173,7 @@ function resolveTruncatedArrayTransitions(array, start, operationContext) {
 
     function collect(key, version) {
         if (Number(key) < start || !version.transition) return
-        const wait = propertyVersions.resolvePlacementTransition(
+        const wait = propertyVersions.replacePlacementTransition(
             propertyVersions.capturePlacementFromVersion(version), operationContext, () => undefined)
         if (languageValues.isPending(wait, operationContext)) waits.push(wait)
     }

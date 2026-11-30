@@ -108,9 +108,14 @@ class LengthState {
         this.compact(next)
     }
 
-    grow(length) {
-        this.observeWidths()
+    grow(length, ctx) {
         if (length <= this.minimum) return
+        if (this.widths) {
+            // A committed index raises only this fork's floor. Earlier captures
+            // keep the original width and its own outstanding questions.
+            this.widths = projectedCount(this.widths, 0, ctx, length)
+            return
+        }
         const node = this.append({ value: length })
         this.compact(node)
     }

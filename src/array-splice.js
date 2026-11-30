@@ -1,10 +1,10 @@
 import { MAX_ARRAY_LENGTH, MAX_COUNT, anyPresent, capacityCause, capacityError, denseLayout, inheritSpliceSlots, join,
     layoutFromRemap, materializeIndividualSlots, reportCapacityLoss, restrict, span, structuralPlacement } from "./array-layout.js"
-import { combineOperands, retainOperands, SelectedOperands, selectionReceipt } from "./array-sequence-layout.js"
+import { combineOperands, retainOperands, SelectedOperands, selectionReceipt, shareSelection } from "./array-sequence-layout.js"
 import { hole, afterFailedWidth, capacitySequence, captureSequence, concatSequence, denseSequence, displacedRange, edgeWindow, fixed, inRange,
-    obstructedSequence, publishSequence, valueSignal, layoutPoint,
+    obstructedSequence, publishSequence, valueSignal, layoutPoint, maskStoredPrefix, PrefixDrop,
     hasUnmarkedRange, selectedExtent, selectedSequence, sequenceExtent, takeSequence, dropSequence, undecidedCut } from "./array-sequence.js"
-import { fixedWidth, LinkedWidth, projectedCount, sumExtent, widthInRange } from "./array-width.js"
+import { fixedWidth, projectedCount, sumExtent, widthInRange } from "./array-width.js"
 import { arrayInput } from "./array-remap.js"
 import { fixedEdit, replaceRange } from "./array-layout-methods.js"
 import { ArrayView } from "./array-view.js"
@@ -115,7 +115,7 @@ function spliceBounds(size, selected, raw, movable, ctx) {
         if (!isPending(s, ctx)) return s
         if (!raw.pending) kept?.refineDeletion(size, deletion())
     })
-    kept = selectedExtent(first, choice => removesNothing(choice) ? size : sumExtent(choice.prefix, choice.after, ctx),
+    kept = selectedExtent(first, choice => removesNothing(choice) ? size : choice.kept ?? sumExtent(choice.prefix, choice.after, ctx),
         size, ctx, deletion)
     const old = movable && (first === selected ? start : valueSignal(continueGraphTransition(first, ctx,
         choice => isPoisonError(choice) ? selected : choice), ctx))
@@ -159,15 +159,41 @@ function failedPrefix(source, choice, ctx) {
             afterFailedWidth(source, choice.insertFailure && cut.failure, ctx), ctx, choice.blocksOld)
 }
 
-function selectedSuffix(rest, choice, history, ctx) {
-    const decision = choice.deletion, extent = choice.after
+function selectedSuffix(rest, decision, extent, history, ctx, cap = MAX_COUNT) {
     let after
     after = selectedSequence(rest.operands, extent, decision, cut => {
-        if (after) after.capturePoint = undefined
-        return cut.error ? obstructedSequence(extent, cut.error, ctx) : dropSequence(rest, cut.limit, false, ctx)
+        if (after) after.capturePoint = after.projectChoice = after.rearCandidates = after.rearSource = after.prefixData = undefined
+        if (cut.error) return obstructedSequence(extent, cut.error, ctx)
+        const kept = dropSequence(rest, cut.limit, false, ctx)
+        return cap === MAX_COUNT ? kept : takeSequence(kept, cap, false, ctx)
     }, ctx)
     if (decision.pending) {
         after.decisions = history
+        after.prefixData = rest.head.stored || rest.head.shared || rest.prefixData
+        // A fixed drop commutes with this front deletion and shortens any
+        // earlier take. Follow contiguous captured prefix data across cuts.
+        // A predecessor with no such prefix can await its own selection.
+        after.projectChoice = (size, count, back, take) => {
+            if (take && !back) return selectedSuffix(rest, decision, size, history, ctx, Math.min(cap, count))
+            if (!take && !back && (rest.head.length || after.prefixData)) return new PrefixDrop(rest,
+                data => selectedSuffix(data, decision, size, history, ctx, cap === MAX_COUNT ? cap : cap - count))
+            if (!take && back && rest.tail.length) return selectedSuffix(dropSequence(rest, count, true, ctx),
+                decision, size, history, ctx, cap === MAX_COUNT ? cap : cap - count)
+        }
+        if (cap === MAX_COUNT && (rest.rearSource || rest.rearCandidates)) after.rearSource = rest
+        if (after.rearSource || rest.head.stored || rest.head.shared) after.rearCandidates = (count, previous) => {
+            // At zero deletion the selected tail starts earliest in the
+            // predecessor. Every larger deletion moves that boundary right.
+            const data = previous ?? rest
+            const masked = maskStoredPrefix(data, Math.min(cap, rest.minimum) - count, ctx) ?? data
+            const sequence = selectedSuffix(masked, decision, extent, history, ctx, cap)
+            if (decision.pending) {
+                sequence.rearWindow = count
+                shareSelection(sequence, after.rearMasks ??= new Map(), count)
+            }
+            return sequence
+        }
+        if (cap !== MAX_COUNT) return after
         // For a contiguous suffix, its exclusive source end stays fixed. A
         // front position names no single old occurrence until the width is
         // exact. A failed cut can establish a structural marker earlier.
@@ -225,7 +251,6 @@ function captureRemoved(candidate, first, work, cause, ctx) {
         return publish
     }
     let held = new SelectedOperands(candidate.operands)
-    const release = retainOperands(held, ctx)
     function narrow(next) {
         candidate = next
         held.select(next.operands, ctx)
@@ -236,6 +261,7 @@ function captureRemoved(candidate, first, work, cause, ctx) {
         return continueGraphTransition(choice.removal, ctx, value =>
             narrow(takeSequence(candidate, deleteLimit(value), false, ctx)), undefined, work)
     }, undefined, work)
+    const release = retainOperands(held, ctx)
     releaseOnClose(work, () => { release(); held = candidate = undefined })
     return () => continueGraphTransition(ready, ctx, publish)
 }
@@ -400,11 +426,12 @@ function spliceCut(size, start, count, width, sequential, ctx, raw) {
             const surviving = cut => projectedCount(rest, -cut.limit, ctx)
             if (!deletion.pending) after = surviving(deletion.value)
             else {
-                after = LinkedWidth.pending(0, maximum, ctx)
-                markPromiseHandled(continueGraphTransition(cutResult, ctx, cut => after.select(surviving(cut))), ctx)
+                after = selectedExtent(cutResult, surviving, rest, ctx)
             }
         }
-        return { start: at, prefix, rest, after, removal, deletion, cutResult, blocksOld: failed && sequential && width > 0,
+        const kept = !failed && at < 0 ? selectedExtent(cutResult, cut => projectedCount(size, -Math.min(-at, cut.limit), ctx),
+            size, ctx, () => -at) : undefined
+        return { start: at, prefix, rest, after, kept, removal, deletion, cutResult, blocksOld: failed && sequential && width > 0,
             insertFailure: failed && sequential && continueGraphTransition(cutResult, ctx, failureOf) }
     })
 }
@@ -423,14 +450,15 @@ class SpliceRanges extends SelectedOperands {
             if (choice === KEEP_ALL_SLOTS) return this.source
             this.prefix = isPoisonError(choice.start) ? failedPrefix(this.source, choice, this.ctx) : beforeStart(this.source, choice.start, this.ctx)
             this.after = !choice.after.maximum ? fixed(span(0)) :
-                selectedSuffix(fromStart(this.source, choice.start, this.ctx), choice, this.history, this.ctx)
+                selectedSuffix(fromStart(this.source, choice.start, this.ctx), choice.deletion, choice.after, this.history, this.ctx)
             this.source = undefined
             this.pointInputs = undefined
             this.select(combineOperands(this.prefix.operands, this.after.operands), this.ctx)
         }
         const prefix = added ? concatSequence(this.prefix,
             afterFailedWidth(added, choice.insertFailure, this.ctx, choice.blocksOld && this.prefix.minimum > 0), this.ctx) : this.prefix
-        const joined = concatSequence(prefix, this.after, this.ctx)
+        const options = choice.kept && { extent: projectedCount(choice.kept, added?.maximum ?? 0, this.ctx) }
+        const joined = concatSequence(prefix, this.after, this.ctx, options)
         if (added && this.order) {
             this.order.capturePoint = joined.capturePoint
             this.order = undefined

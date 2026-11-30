@@ -247,7 +247,7 @@ class ArrayView {
             if (range) {
                 const state = ArrayView.#stateOf(array, operationContext)
                 if (typeof state === "number") range.lengthState = Math.max(state, length)
-                else state.grow(length)
+                else state.grow(length, operationContext)
             } else if (!wroteStorage) ArrayView.#setState(array, length, operationContext)
         }
     }

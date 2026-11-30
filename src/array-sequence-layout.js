@@ -102,6 +102,10 @@ function watchSignal(signal, wake, ctx) {
     return (signal.watch ??= selectionReceipt(signal.pending, ctx))(wake)
 }
 
+function prepared(part) {
+    return !part || Boolean(part.height || part.prepared || part instanceof SelectedLayout && part.child)
+}
+
 // A control can select a smaller layout before the original source closes.
 // An active data consumer follows that selection. Disconnected forward state
 // can make the same choice on re-entry without keeping a reverse reference.
@@ -126,17 +130,23 @@ class SelectedLayout extends SelectedOperands {
             if (!part || part.height) continue
             if (part === building.at(-1)) {
                 building.pop()
-                part.build(part === this && initial)
+                if (part instanceof SelectedLayout) part.build(part === this && initial)
+                // Combined operand pairs are immutable. Once their captured
+                // choices have children, no later selector needs this ascent.
+                else part.prepared = prepared(part.left) && prepared(part.right)
                 continue
             }
-            if (seen.has(part)) continue
+            if (part.prepared || seen.has(part)) continue
             seen.add(part)
             if (part instanceof SelectedLayout) {
                 if (part.child || part.choice.pending) continue
                 building.push(part)
                 stack.push(part, part.input)
             } else if (part instanceof SelectedOperands) stack.push(part.input)
-            else stack.push(part.left, part.right)
+            else {
+                building.push(part)
+                stack.push(part, part.left, part.right)
+            }
         }
         return this.child
     }
@@ -145,16 +155,19 @@ class SelectedLayout extends SelectedOperands {
         this.unshare()
         this.share = undefined
         this.choice = this.selectChild = undefined
-        if (initial) this.input = child.operands
-        else this.select(child.operands, this.ctx)
         this.forward.left = capture(child, this.ctx)
+        const node = readSequenceLayout(this.forward.left, true)
+        if (node) { this.forward.node = node; this.forward.left = undefined }
+        const operands = node ? layoutOperands(node) : child.operands
+        if (initial) this.input = operands
+        else this.select(operands, this.ctx)
     }
     activate(initial = true) {
         if (!this.resolve) return
         if (this.share) this.share.cache.set(this.share.key, this.share.sequence)
         const child = this.current(initial)
         // A re-entered publication may already have assembled this node.
-        const signal = child ? this.forward.left?.signal : this.choice
+        const signal = child ? !this.forward.node && this.forward.left?.signal : this.choice
         if (signal?.pending) this.unwatch = watchSignal(signal, this.wake, this.ctx)
         else {
             this.forward.signal.pending = undefined
@@ -178,12 +191,17 @@ export function selectSequenceLayout(output, operands, choice, select, ctx) {
     return () => use.current()
 }
 
-// A zero width completes every layout consumer, even if data selection
-// stays pending. Reuse the same selection when a sequence is published again.
-export function selectNonemptyLayout(output, present, empty, ctx) {
-    const data = { operands: output.operands, layoutSource: capture(output, ctx) }
-    selectSequenceLayout(output, data.operands, present, yes => yes ? data : empty, ctx)
-    output.layoutSource.checksEmpty = true
+// The first active holder installs the projection. Its selection or last
+// release removes it, so the cache never keeps an unused layout alive.
+export function shareSelection(sequence, cache, key) {
+    sequence.operands.share = { cache, key, sequence }
+    return sequence
+}
+
+// Width alone can prove the empty layout or one fully covered by its ends.
+export function selectKnownLayout(output, source, decision, known, ctx) {
+    const data = { operands: source.operands, layoutSource: capture(source, ctx) }
+    selectSequenceLayout(output, data.operands, decision, value => known(value) ?? data, ctx)
 }
 
 export function retainOperands(root, ctx, parent) {

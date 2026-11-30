@@ -1,10 +1,42 @@
 # Finish the Array structural simplification
 
-The verified candidate, before-and-after measurements and reproduction commands are in the [implementation handoff](array-structural-follow-up-handoff.md).
+This is the production work to complete before the next independent audits. Start from the integrated working tree based on `e82c6da`, including its uncommitted repairs. The companion plan covers testing, independent reviews and future design principles. [Testing and review strategy](array-testing-and-review.md) · [Findings and repair history](array-iteration-retrospective.md#independent-reviews-of-e82c6da)
 
-The executable baseline is `dc515ee`. It contains the rewrite at `30cdca5` and the subsequent fixes for forward point reads and repeated same-end crops. Confirm those witnesses on the actual starting revision. This plan covers two remaining places where callers interpret the same pending edit. Work through both. The standalone kernel, its three modes, and the existing overflow policy supply the contract. [First rewrite and review corrections](array-structural-rewrite.md#divergent-checkpoints) · [Method specification](array-method-specification.md) · [Runtime contracts](../AGENTS.md#core-contracts)
+## Immediate architecture and code changes
 
-## What the first rewrite bought
+Implement the following changes. Each removes a decision made in more than one place or a resource that remains registered after its use. Run focused checks as each one lands. Trace other callers of the same fact across the repair inventory. If the design review uncovers another supported defect or a concrete preventive simplification, add its owner and distinguishing case here and act on it before freezing. [Repair inventory by route](array-iteration-retrospective.md#regression-routes)
+
+### Release completed interval observations
+
+`IntervalSelection.observeUnchanged` deletes its listener from the selection on normal completion but leaves the listener's cleanup registered with the Boolean query. A Complete `fill` or `copyWithin` result beside an unrelated pending sibling reproduces this in both observation and mutation mode. The query still owes the sibling's status. The finished selection owes no further inspections. [Public witness and measured registration lifetime](array-iteration-retrospective.md#completed-interval-observation-in-a-pending-query)
+
+Give the subscription one idempotent release action. Use it when either the selection finishes or the query closes, and use the unregister function returned by `releaseOnClose` on normal completion. Preserve the last inspection that can establish Error certainty. Check the other repeated interval observer, `facts.observe` in `publishSelected`, at the same time. Its enclosing region owns the returned remover and its selected layout supplies the final observation. Share the selection-set subscription where the lifetimes match. Keep the existing `SelectionQuestions` set and the existing operation owner. The two observers have different final inspections. [Interval observers](../src/array-interval.js) · [Existing two-ended release](../src/array-occurrences.js) · [Operation-owner contract](../AGENTS.md#operation-work-lifetimes)
+
+Accept when a completed selection leaves zero registrations belonging to it while the sibling remains pending, and closing the query first removes the live listener while the selector remains pending. Cover both methods as ordinary and `!` calls. An already-issued query must still see newly exposed Error evidence at fixed width. Use an instrumentation control that observes a live registration before either end closes.
+
+### Publish a guaranteed fill range from one decision
+
+`IntervalSelection.publishSelected` and `partitionInterval` both decide whether a nonempty range contains one captured fill placement, and both assemble it between the surviving ends. Make the refinement path authoritative. Remove the eager fill block and its unused bound reads, then exercise readers that consume the initial layout. If an eager consumer demonstrably loses required progress, release or bounded work, keep its access point and route it through the same eligibility and span construction. The resulting code must have one implementation of this rule. Preserve the captured width when joining the ends. [Initial and deferred witnesses](array-iteration-retrospective.md#guaranteed-fill-at-issuance-and-after-delivery) · [Interval implementation](../src/array-interval.js)
+
+Accept the run already known at issuance and the run exposed by a later bound while unrelated controls stay held. Also verify a failed numeric bound, a poison payload, sparse presence, prescribed writes and an older holder across a later write. Exercise point, slice, whole and cursor readers and check the applicable Complete gate. Check cost and release on a narrow range of a large or pending predecessor. An in-memory deletion passed seven focused cases. Broader caller, work and release checks belong to implementation. [Interval preparation](../test/array-range-preparation.test.js) · [Write identity](../test/array-range-identity.test.js) · [Range work](../test/array-range-work.test.js)
+
+### Share exact-width assembly from known ends
+
+A join calls `completedEdges` to decide whether its known front and rear cover an exact width. A cropped `edgeWindow` decides that again using their capped total. Both already assemble the same layout in `joinedEdges`. Put the exact coverage check at that assembly boundary. For width `n`, the front covers the remaining gap when `head.length >= n - tail.length`. An overlap contributes each placement once. Let both callers reuse the result. A crop with a changing width still needs its threshold observation. Concatenation can use its immediate proof without subscribing. Preserve the zero-edge guards, saturated left input and an already-installed observation. [Sequence implementation](../src/array-sequence.js) · [Width arithmetic](../src/array-width.js)
+
+Accept with a gap that must wait, ends that exactly meet, overlap, zero width and the count cap. A whole observation issued before a width change must complete when the ends cover the surviving data, with the same holes, identities and failure scope as a fresh one. Recheck join construction on a doubled history so the consolidation preserves the earlier work fix. The shared-check prototype passed 15 focused cases. [Whole-reader regressions](../test/array-range-preparation.test.js) · [History work](../test/fixtures/array-pending-history.mjs) · [Capacity](../test/array-capacity-layout.test.js)
+
+## Release decision for the corrected candidate
+
+Close the immediate plan when each accepted change is present in production, its superseded code is removed, and its public witness and opposite control pass on the integrated tree. Record the actual deletions and measured costs. If a proposed unification costs an early answer, a live snapshot or a work bound, implement the narrower shared decision and record the distinguishing case. Bring any genuine language choice to the user before changing the contract.
+
+Freeze that implementation for the paired read-only audits. The 7,157-test instrumented run and the earlier 7,155-test ordinary run describe the tree before these changes. The release suites and scaled campaigns belong to the frozen candidate. [Testing and review strategy](array-testing-and-review.md#independent-reports-and-the-release-decision) · [Merge criteria](array-iteration-robustness.md#merge-criteria)
+
+## Earlier structural follow-up
+
+The sections below record the earlier implementation plan, which started at `dc515ee` after the rewrite at `30cdca5`. Its public witnesses remain regression controls. [Implementation handoff](array-structural-follow-up-handoff.md) · [Earlier review corrections](array-structural-rewrite.md#divergent-checkpoints) · [Method specification](array-method-specification.md)
+
+### What the first rewrite bought
 
 | Earlier defect family | What now prevents a repeat | Where a mistake is still possible |
 | --- | --- | --- |
@@ -15,13 +47,13 @@ The executable baseline is `dc515ee`. It contains the rewrite at `30cdca5` and t
 
 Earlier scope gates, repair, placement transfer and copy-on-write continue to protect the rewritten paths. Sort, flattening, conversion and cursor scheduling have their own contracts. [Original 78-family ledger](array-iteration-retrospective.md#scored-runtime-inventory) · [Mechanisms removed and retained](array-structural-rewrite.md#production-decisions)
 
-## 1. Strengthen the independent check at the gap the review found
+### 1. Strengthen the independent check at the gap the review found
 
 Extend the existing held-point comparison. It varies a preceding splice and reads with `at`. Cover an open `concat` predecessor as well, indexed lookup alongside `at`, and a selected range wrapped in a reversal or subsequent growth. Issue readers early only, fresh only, and together so one reader cannot accidentally wake the other. Keep a few distinguishing cases in the default suite. [Held-point comparison](../test/experiments/array-held-points.mjs) · [Public regressions](../test/array-splice-reference.test.js)
 
 Use native completions to rule out an incorrect early value on healthy small Arrays, including holes and repeated identities. Derive required progress, blocking, exact causes, effects and repair separately from each mode's contracts. For example, with `[].concat(p).slice(s,e)`, either `s = -1` or `e = 1` makes index 1 absent immediately in both streams. Index 0 can still depend on `p`, and Complete owes the outcome of a possible whole failure. Deliver and reject the remaining input in separate runs. Drop each relevant wakeup or range check in isolation and demonstrate the intended assertion fails. [Sequential equivalence](../iterate-plan.md#sequential-equivalence-is-the-publication-criterion) · [Existing failure and repair expectations](../test/array-splice-reference.test.js)
 
-## 2. Share the numeric decisions of an open splice
+### 2. Share the numeric decisions of an open splice
 
 `spliceCut` starts from the predecessor width and start. Both `captureRemoved` and the independent point path also consume the count, including when it arrives first. Trace both orders through those callers. Put each repeated numeric bound at the splice that issued it. In the healthy, supplied-count case, the raw count can narrow candidates immediately. The effective deletion clips that count to the space after the normalized start. Preserve that distinction, omitted counts, failed controls and an open predecessor. Feed those facts into the existing point, range and occurrence consumers at the transition where each fact becomes available. Keep payload protection and release with each holder. Delete the superseded arithmetic and any redundant subscription it served. [Splice implementation](../src/array-splice.js) · [Excluded-child and live-snapshot controls](../test/fixtures/array-excluded-point.mjs)
 
@@ -29,13 +61,13 @@ For each admissible healthy predecessor length N and normalized start S, the rem
 
 Check start-first, count-first and issuer-first delivery. On `[A,B,C]`, issue `splice!(2,p)` followed by `toSpliced(s,k).at(-1)`. With `s = 1` and `k = 3`, both streams owe A while `p` is held. Complete still owes its gate. Also keep the open-append case where a count clips against a growing predecessor. On Unordered `[A,B].toSpliced(s,k,X)`, once `k = 1`, a lone point at index 1 can release A while `s` stays open. A live full snapshot can still return A. Preserve the fixed-layout path and existing width, point-work and collection bounds. [Open-append case](array-iteration-robustness.md#splice-pilot-exit) · [Count-first lifetime control](../test/fixtures/array-sequence-lifetimes.mjs) · [Work measurements](array-structural-rewrite.md#work-and-storage)
 
-## 3. Share the pending copy destination window
+### 3. Share the pending copy destination window
 
 In `IntervalSelection`, both `facts.range` and `facts.observe` intersect a requested window with the earliest target and furthest copy reach, then test whether any copy is selectable. Compute that intersection and emptiness in one place. Check the point and skip callers for the same decision. A range can prove it is entirely unchanged. An Error query can inspect an unchanged prefix or suffix immediately. Preserve both answers. Use the existing source-index and fixed-write logic. Extend to `fill` only for a decision with identical semantics. Remove the duplicate calculations at their call sites. [Pending intervals](../src/array-interval.js) · [Method arithmetic checks](../test/experiments/array-method-specification-probes.mjs)
 
 On `[A,A]` with both slots holding the same object, `copyWithin!(0,1,2)` prescribes a write and `copyWithin!(0,0,1)` preserves the Array's publication identity. On `[0,1,2,3,4,5]` after `splice!(4,p)`, `copyWithin!(1,-3,3)` must yield `[0,2,2,3,5]` when `p = 1`. Check sparse overlapping copies against the pre-write source, a failed selector followed by repair, and an unchanged region observable while a required control is held. Keep the one-slot work controls. [Identity](../test/array-range-identity.test.js) · [Intervals](../test/array-interval.test.js) · [Work](../test/array-range-work.test.js)
 
-## Completion
+### Completion
 
 For **each** production change, identify which callers now share a decision, which code was deleted, and which witness would catch its return. Where a proposed consolidation loses progress, release or bounded work, try sharing just the common arithmetic. Document the smallest distinguishing program or measured cost for any remaining specialization. Preserve failure ordering across producer and receiver modes, earlier captures, parent writes and repair. Use the existing gates, receipts, ownership and storage, and report the net source change.
 

@@ -12,6 +12,31 @@ const edit = (file, find, replace = "") => ({ file, find, replace })
 
 export const SAFEGUARDS = [
     {
+        id: "array-crop-restricts-splice-operands",
+        guards: "A cropped export or cursor releases candidates outside its captured splice suffix.",
+        faults: [edit("src/array-sequence.js", "output.projectChoice?.(extent, count, back, take) ?? ")],
+        witnesses: ["releases excluded concat and splice children on every point route and cropped full reads"],
+    },
+    {
+        id: "array-crop-restricts-rear-candidates",
+        guards: "Rear and mixed crops discard impossible source placements while preserving their original widths.",
+        faults: [edit("src/array-splice.js", "if (after.rearSource || rest.head.stored || rest.head.shared) after.rearCandidates", "if (false) after.rearCandidates")],
+        witnesses: ["releases excluded concat and splice children on every point route and cropped full reads"],
+    },
+    {
+        id: "array-crop-shares-live-rear-selection",
+        guards: "Historical rear crops share the operand selection while its result is live.",
+        faults: [edit("src/array-splice.js", "shareSelection(sequence, after.rearMasks ??= new Map(), count)")],
+        witnesses: ["bounds crop assembly when splice starts settle after their counts"],
+    },
+    {
+        id: "array-index-growth-projects-width",
+        guards: "A committed fork index raises its width floor without installing an eager observer on each predecessor.",
+        faults: [edit("src/array-length.js", "this.widths = projectedCount(this.widths, 0, ctx, length)\n            return",
+            "this.observeWidths()")],
+        witnesses: ["bounds crop assembly when splice starts settle after their counts"],
+    },
+    {
         id: "array-membership-wakes-on-selection",
         guards: "A data choice can expose an Error to a captured query at an unchanged width.",
         faults: [edit("src/array-region.js", "}, part.awaitSelection)", "})")],

@@ -11,7 +11,7 @@ import { requireMeta } from "./meta.js"
 import { createLeaseLedger } from "./ownership.js"
 import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { combineOperands, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, SelectedOperands, selectionReceipt, selectNonemptyLayout, selectSequenceLayout } from "./array-sequence-layout.js"
+import { combineOperands, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
 
 const empty = span(0)
 
@@ -37,12 +37,12 @@ function pointSelection(sequence, selectPoint, ctx) {
             const { source, index, back, project } = value
             if (project) (projections ??= []).push(project)
             const layout = source.layoutSource?.node
-            if (!layout && source.decisions && !undecidedCut(source.decisions)) {
-                value = continueGraphTransition(source.ready, ctx, node => layoutPoint(node, index, back))
+            if (layout || source.decisions && !undecidedCut(source.decisions)) {
+                value = layout ? layoutPoint(layout, index, back) :
+                    continueGraphTransition(source.ready, ctx, node => layoutPoint(node, index, back))
                 break
             }
-            if (layout) { value = layoutPoint(layout, index, back); break }
-            if (source.restrictChoice) {
+            if (source.selectPoint && source.layoutSource?.signal?.pending) {
                 const key = back ? -1 - index : index
                 const waiting = source.waitingPoints?.get(key)
                 if (waiting) { value = waiting; break }
@@ -227,7 +227,7 @@ function captureOrder(owner, ctx) {
     const append = part => { output = concatSequence(output, part, ctx) }
     function gap(end) {
         if (end <= first) return
-        const part = takeSequence(dropSequence(source, first, false, ctx), end - first, false, ctx)
+        const part = edgeWindow(source, first, end, false, ctx)
         const lo = width(minimum, first, end), hi = width(maximum, first, end)
         const size = growth && lo !== hi ? extent(first, end) :
             lo > part.minimum ? projectedCount(sequenceExtent(part), 0, ctx, lo) : undefined
@@ -366,6 +366,8 @@ function useExtent(output, widths) {
 
 function concatSequence(left, right, ctx, options) {
     if (left.minimum === MAX_COUNT) return left
+    left = completedEdges(left) ?? left
+    right = completedEdges(right) ?? right
     if (left.node && right.node) return fixed(join(left.node, right.node))
     if (!left.maximum) return right
     if (!right.maximum) return left
@@ -386,6 +388,8 @@ function concatSequence(left, right, ctx, options) {
         head: left.node ? join(left.node, right.head) : left.head,
         tail: clips ? empty : right.node ? join(left.tail, right.node) : right.tail }
     deriveSequenceLayout(output, left, right, undefined, ctx)
+    if (left.node && !clips && hasRearCandidates(right)) output.rearSource = right
+    if (left.node && right.prefixData) output.prefixData = true
     pointSelection(output, (index, back) => sequencePoint(output, index, back, ctx), ctx)
     if (right.node) output.decisions = left.decisions
     else if (left.node) output.decisions = right.decisions
@@ -504,6 +508,8 @@ function mappedSequence(source, reversed, dense, ctx) {
     const output = { mappedInput: source, reversed, dense, head: map(reversed ? source.tail : source.head),
         tail: map(reversed ? source.head : source.tail), awaitSelection: source.awaitSelection }
     deriveSequenceLayout(output, source, undefined, map, ctx)
+    if (!reversed && hasRearCandidates(source)) output.rearSource = source
+    if (!reversed && source.prefixData) output.prefixData = true
     pointSelection(output, (index, back) => pointAt(source, index, back !== reversed,
         dense && (p => densePlacement(p, ctx))), ctx)
     if (source.capturePoint) output.capturePoint = (index, back) => {
@@ -539,9 +545,61 @@ function mappedSequence(source, reversed, dense, ctx) {
 function takeSequence(source, count, back, ctx) { return selectEdge(source, count, back, true, ctx) }
 function dropSequence(source, count, back, ctx) { return selectEdge(source, count, back, false, ctx) }
 
+// A pending splice can forward the same front drop through its predecessor.
+// Unwind the selections on the existing edge worklist for long edit histories.
+export class PrefixDrop {
+    constructor(source, finish) {
+        this.source = source
+        this.finish = finish
+    }
+}
+
+// Replacing excluded payloads with holes keeps every original coordinate,
+// including the positions at which an earlier command applied capacity loss.
+function maskStoredPrefix(source, end, ctx) {
+    const skip = Math.min(end, source.head.length)
+    if (skip <= 0) return
+    const excluded = restrict(source.head, 0, skip)
+    if (!excluded.stored && !excluded.shared) return
+    return concatSequence(fixed(span(skip)), dropSequence(source, skip, false, ctx), ctx, { extent: sequenceExtent(source) })
+}
+
+const hasRearCandidates = source => source.rearSource || source.rearCandidates
+
+// These mappings preserve the source's rear coordinate. Follow only the
+// active data projection and rebuild it with its original widths. Neither
+// the numeric cut nor a cropped consumer needs the old, wider data source.
+function narrowRearCandidates(source, count, ctx) {
+    let path, data
+    // Reapplying the same or a wider mask cannot discard more candidates.
+    while (source.rearWindow === undefined || count < source.rearWindow) {
+        data = source.rearMasks?.get(count)
+        if (data) break
+        if (!source.rearSource) { data = source.rearCandidates?.(count); break }
+        ;(path ??= []).push(source)
+        source = source.rearSource
+    }
+    while (path?.length) {
+        const parent = path.pop()
+        if (parent.parts) {
+            const [left, right] = parent.parts
+            const prefix = maskStoredPrefix(left, left.maximum - Math.max(0, count - right.minimum), ctx)
+            if (data || prefix) data = concatSequence(prefix ?? left, data ?? right, ctx, { extent: sequenceExtent(parent) })
+        } else if (parent.rearCandidates) data = parent.rearCandidates(count, data)
+        else if (data) {
+            if (parent.capacityInput) data = capacitySequence(data, ctx, parent.capacityCause)
+            else if (parent.mappedInput) data = mappedSequence(data, false, parent.dense, ctx)
+            else data = dropSequence(data, parent.crop.count, false, ctx)
+        }
+    }
+    return data
+}
+
 // Follow the cut through established joins. Taking saves the nearer pieces,
 // dropping saves the farther ones. Unwind those pieces in Array order.
 function selectEdge(source, count, back, take, ctx) {
+    if (take && back && count > source.tail.length && count < source.maximum)
+        source = narrowRearCandidates(source, count, ctx) ?? source
     const decisions = !take && source.decisions
     const side = back ? 1 : 0
     let pieces, result
@@ -549,24 +607,54 @@ function selectEdge(source, count, back, take, ctx) {
     for (;;) {
         if (!count) { result = take ? fixed(empty) : source; break }
         if (count >= source.maximum) { result = take ? source : fixed(empty); break }
+        const available = source.layoutSource?.node
+        if (available) {
+            result = projectEdge(fixed(available), count, back, take, ctx)
+            break
+        }
         if (take) {
             if (!back && count <= MAX_ARRAY_LENGTH && source.capacityInput) { source = source.capacityInput; continue }
             const edge = back ? source.tail : source.head
             if (edge.length >= count) { result = fixed(layoutWindow(edge, 0, count, back)); break }
         }
         const crop = source.crop
+        if (!take && !back && crop?.take && crop.back) {
+            // Dropping from a rear take also shortens its candidate window.
+            const limit = crop.count - count
+            const data = narrowRearCandidates(crop.source, limit, ctx)
+            if (data) {
+                const kept = dropSequence(data, count, false, ctx)
+                result = projectEdge(kept, limit, true, true, ctx, true)
+                break
+            }
+        }
         if (crop && crop.back === back && crop.take === take) {
             // A tighter take already has the smaller bound. Consecutive drops add.
             if (!take) count = sumWidths(count, crop.count)
             source = crop.source
             continue
         }
-        const current = (source.restrictChoice || take && !back) && source.current
-        if (current && (source.restrictChoice || count <= current.minimum)) { source = current; continue }
+        const current = (source.restrictChoice || take && (!back || source.mappedInput && source.minimum === source.maximum)) && source.current
+        if (current && (source.restrictChoice || (back ? current.minimum === source.maximum && current.maximum === current.minimum :
+            count <= current.minimum))) {
+            if (take && source.mappedInput) {
+                // A fixed edge of the chosen child is also a fixed edge of
+                // this view. A rear take needs the same known endpoint.
+                const mapped = source
+                const edge = back ? "tail" : "head"
+                save(undefined, selected => {
+                    if (selected.node && selected.node.length > mapped[edge].length) mapped[edge] = selected.node
+                    return selected
+                })
+            }
+            source = current
+            continue
+        }
         if (source.parts && (!source.cappedEnd || take && !back)) {
             const near = source.parts[side], far = source.parts[1 - side]
             if (count <= near.minimum) {
-                if (!take) save(far)
+                if (!take) save(far, near.minimum !== near.maximum && far.minimum !== far.maximum ?
+                    projectedCount(sequenceExtent(source), -count, ctx) : undefined)
                 source = near
                 continue
             }
@@ -597,13 +685,22 @@ function selectEdge(source, count, back, take, ctx) {
             continue
         }
         if (!take && (source.capacityInput || source.cappedEnd)) source = omitClippedEdge(source, count, back, ctx)
+        if (!take && !back && source.prefixData && source.mappedInput && !source.capacityInput) {
+            save(undefined, child => denseSequence(child, ctx))
+            source = source.mappedInput
+            continue
+        }
         result = projectEdge(source, count, back, take, ctx, true)
-        if (!result.node && (source.parts || source.split))
-            result.split = () => splitEdge(take && !back && source.parts || splitSequence(source, ctx), count, back, take, ctx)
+        if (result instanceof PrefixDrop) {
+            save(undefined, result.finish)
+            source = result.source
+            continue
+        }
         break
     }
     while (pieces?.length) {
         const [part, width] = pieces.pop()
+        if (!part) { result = width(result); continue }
         const options = width && { extent: width }
         result = take !== back ? concatSequence(part, result, ctx, options) : concatSequence(result, part, ctx, options)
     }
@@ -615,7 +712,7 @@ function selectEdge(source, count, back, take, ctx) {
 // Preserve those widths while dropping data that cannot survive the crop.
 // At the back, truncation can only remove more of the right operand's tail.
 function omitClippedEdge(source, count, back, ctx) {
-    const path = [], side = back ? 1 : 0
+    const path = []
     let part = source, result
     for (;;) {
         if (count >= part.maximum) {
@@ -625,7 +722,12 @@ function omitClippedEdge(source, count, back, ctx) {
         if (part.capacityInput) {
             path.push({ parent: part })
             part = part.capacityInput
+        } else if (part.mappedInput) {
+            path.push({ parent: part })
+            back = back !== part.reversed
+            part = part.mappedInput
         } else if (part.parts) {
+            const side = back ? 1 : 0
             const near = part.parts[side], far = part.parts[1 - side]
             if (count > near.maximum) {
                 // All of near is excluded. Its width can still decide where
@@ -644,6 +746,10 @@ function omitClippedEdge(source, count, back, ctx) {
                 const n = part.node.length
                 result = fixed(back ? join(restrict(part.node, 0, n - count), span(count)) :
                     join(span(count), restrict(part.node, count, n)))
+            } else if (part.projectChoice) {
+                const data = dropSequence(part, count, back, ctx)
+                const pad = extentHoles(projectedCount(sequenceExtent(part), 0, ctx, 0, count), ctx)
+                result = back ? concatSequence(data, pad, ctx) : concatSequence(pad, data, ctx)
             }
             break
         }
@@ -652,7 +758,8 @@ function omitClippedEdge(source, count, back, ctx) {
         const { parent, side, other } = path.pop()
         if (parent.capacityInput) {
             result = result === parent.capacityInput ? parent : capacitySequence(result, ctx, parent.capacityCause)
-        } else if (result === parent.parts[side] && other === parent.parts[1 - side]) result = parent
+        } else if (parent.mappedInput) result = mappedSequence(result, parent.reversed, parent.dense, ctx)
+        else if (result === parent.parts[side] && other === parent.parts[1 - side]) result = parent
         else result = side ? concatSequence(other, result, ctx) : concatSequence(result, other, ctx)
     }
     return result
@@ -721,7 +828,35 @@ function growingRange(node, fromHead, extent, offset, ctx) {
 function edgeWindow(source, first, end, back, ctx) {
     if (first >= end) return fixed(empty)
     const kept = takeSequence(source, end, back, ctx)
-    return dropSequence(kept, first, back, ctx)
+    const part = dropSequence(kept, first, back, ctx)
+    const { head, tail, minimum, maximum } = part
+    const covered = sumWidths(head.length, tail.length)
+    if (part.node || !covered || covered < minimum || part.layoutSource?.checksEdges) return part
+    if (minimum === maximum) return joinedEdges(head, tail, minimum)
+    const decision = coveredWidth(sequenceExtent(part), covered, ctx)
+    // The same sequence can have a previous publication listening to its
+    // original layout. This window inherits its point and range projections.
+    const output = Object.create(part)
+    selectKnownLayout(output, part, decision, n => n === undefined ? undefined : joinedEdges(head, tail, n), ctx)
+    output.layoutSource.checksEdges = true
+    return output
+}
+
+function joinedEdges(head, tail, n) {
+    if (head.length >= n) return fixed(restrict(head, 0, n))
+    return fixed(join(head, restrict(tail, tail.length - (n - head.length), tail.length)))
+}
+
+function completedEdges(sequence) {
+    if (sequence.node) return sequence
+    const n = sequence.minimum
+    if (n === sequence.maximum && sequence.head.length >= n - sequence.tail.length)
+        return joinedEdges(sequence.head, sequence.tail, n)
+}
+
+// The count can outlive the data owner of either edge.
+function coveredWidth(size, covered, ctx) {
+    return valueSignal(continueGraphTransition(widthInRange(size, covered), ctx, above => above ? undefined : size.length), ctx)
 }
 
 function layoutWindow(node, first, end, back) {
@@ -742,13 +877,20 @@ function projectEdge(source, count, back, take, ctx, fold = false) {
     const extent = projectedCount(sequenceExtent(source), -offset, ctx, 0, limit)
     if (!extent.maximum) return fixed(empty)
     const selected = source.restrictChoice?.(extent, count, back, take)
+    if (!fold && selected instanceof PrefixDrop) return selected.finish(dropSequence(selected.source, count, false, ctx))
     if (selected) return selected
     const edge = layoutWindow(near, offset, sumWidths(offset, extent.minimum), back)
     const other = take ? empty : layoutWindow(far, 0, extent.minimum, !back)
     const output = { head: back ? other : edge, tail: back ? edge : other }
     // A partition can describe its own prefix through this primitive. Fold
     // ordinary crops only: returning through that prefix would split it forever.
-    if (fold) output.crop = { source, count, back, take }
+    if (fold) {
+        output.crop = { source, count, back, take }
+        if (!take && !back && source.prefixData) output.prefixData = true
+        if (!take && !back && hasRearCandidates(source)) output.rearSource = source
+        if (source.parts || source.split)
+            output.split = () => splitEdge(take && !back && source.parts || splitSequence(source, ctx), count, back, take, ctx)
+    }
     if (take && source.parts && (!back || !source.cappedEnd)) {
         const first = source.parts[back ? 1 : 0], last = source.parts[back ? 0 : 1]
         const used = projectedCount(sequenceExtent(first), 0, ctx, 0, count)
@@ -868,8 +1010,10 @@ class SequencePublication {
 
 function publishSequence(sequence, ctx, releaseInputs, borrowed) {
     let compact
-    if (!sequence.minimum && sequence.maximum && !sequence.layoutSource?.checksEmpty)
-        selectNonemptyLayout(sequence, valueSignal(inRange(sequence, 0), ctx), fixed(empty), ctx)
+    if (!sequence.minimum && sequence.maximum && !sequence.layoutSource?.checksEmpty) {
+        selectKnownLayout(sequence, sequence, valueSignal(inRange(sequence, 0), ctx), present => present ? undefined : fixed(empty), ctx)
+        sequence.layoutSource.checksEmpty = true
+    }
     if (sequence.node && !borrowed) {
         compact = compactLayout(sequence.node, ctx)
         if (!isPending(compact, ctx)) {
@@ -925,10 +1069,20 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
         const key = back ? -count : count
         const existing = cache.get(key)
         if (existing) return existing
-        const next = selectedSequence(output.operands, extent, choice,
-            () => selectEdge(current(), count, back, take, ctx), ctx, blocked)
-        next.operands.share = { cache, key, sequence: next }
-        return next
+        let next = output.projectChoice?.(extent, count, back, take)
+        if (!next) {
+            next = selectedSequence(output.operands, extent, choice, () => {
+                next.crop = undefined
+                return selectEdge(current(), count, back, take, ctx)
+            }, ctx, blocked)
+            next.crop = { source: output, count, back, take }
+        }
+        if (next instanceof PrefixDrop) {
+            const finish = next.finish
+            next.finish = data => shareSelection(finish(data), cache, key)
+            return next
+        }
+        return shareSelection(next, cache, key)
     }
     pointSelection(output, (index, back) => {
         const child = current()
@@ -1079,10 +1233,12 @@ function capacitySequence(input, ctx, cause) {
         },
         split: () => [takeSequence(input, MAX_ARRAY_LENGTH, false, ctx), projectEdge(output, MAX_ARRAY_LENGTH, false, false, ctx)] }
     deriveSequenceLayout(output, input, undefined, project, ctx)
+    if (hasRearCandidates(input)) output.rearSource = input
+    if (input.prefixData) output.prefixData = true
     pointSelection(output, (index, back) => sequencePoint(output, index, back, ctx), ctx)
     output.capturePoint = (index, back) => sequencePoint(output, index, back, ctx, true)
     return useExtent(output, sequenceExtent(input))
 }
 
 export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds,
-    takeSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent }
+    takeSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent, maskStoredPrefix, narrowRearCandidates }

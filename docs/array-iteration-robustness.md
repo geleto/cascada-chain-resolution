@@ -130,6 +130,8 @@ For each costly path kept, name its contract and remaining callers and show what
 
 ## Known work-bound violation
 
+The figures below describe the pre-rewrite baseline. The rewrite repaired both named splice workloads. Later independent review found repeated positional walks on a separate interval-write history. Pending readers of each coordinate now share their answer across interval edits, with the historical values and growing work counts checked through public calls. [Splice rewrite measurements](array-structural-rewrite.md) · [Interval-history repair](array-iteration-retrospective.md#independent-reviews-of-e82c6da)
+
 On Sequential `[A,B,C]`, append distinct `aᵢ,bᵢ` and issue `splice!(1,pᵢ)` per step. The second workload also issues `unshift!(uᵢ)` and `splice!(-1,1)` before the historical `lookup(1+i%15)`. Vary explicit length reads independently on both shapes. Deliver every count as one in reverse order. For H = 120 / 240 / 480, settlement visits **13,375 / 55,555 / 226,315** positional records on the suffix history and **37,008 / 154,656 / 631,872** on the mixed history. Both shapes give the same positional counts with or without explicit length reads. Matched controls without point readers visit zero. [Workload](../test/fixtures/array-pending-history.mjs#L299)
 
 Both histories issue O(H) scalar and removed results and produce one final export of H+3 slots. For two mixed steps, counts `(0,1)` and `(1,0)` both give length six. Index two is B in the first and A in the second. A width alone cannot distinguish those origins. [Equal-length regression](../test/array-partial-splice.test.js#L679) · [Work contract](work-bounds.md#controlled-array-work)
