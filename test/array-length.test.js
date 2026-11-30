@@ -9,6 +9,7 @@ import { metaOf } from "../src/meta.js"
 import { readLanguageProperty } from "../src/language-properties.js"
 import { OperationOwner } from "../src/operation-lifecycle.js"
 import { arrayBacking, flushMicrotasks, lengthNotificationCount } from "./support.js"
+import { OrderedThenable } from "./ordered-thenable.js"
 import { verifyRefCounts } from "./verify-refcounts.js"
 import { concatFromInterior, createRandom, randomInteger } from "./native-equivalence-support.js"
 
@@ -26,6 +27,21 @@ function countLinkReads(state) {
         }
     }
     return () => reads
+}
+
+function pendingPaddedArray(ctx, mode, route, start) {
+    const a = new runtime.Chain(["a", "b", "c", "d", "e"], ctx, mode)
+    const q = Promise.withResolvers(), t = Promise.withResolvers(), mutation = { mutationScopeDepth: 0 }
+    runtime.run(a, [], "splice", [start, 4], ctx, mutation)
+    runtime.run(a, [], "push", ["P"], ctx, mutation)
+    runtime.run(a, [], "fill", ["F", q.promise, 5], ctx, mutation)
+    runtime.run(a, [], "splice", [-1, t.promise], ctx, mutation)
+    if (route === "length") runtime.assignPath(a, ["length"], 5, ctx)
+    else {
+        runtime.assignPath(a, [4], "W", ctx)
+        runtime.run(a, [], "push", ["T"], ctx, mutation)
+    }
+    return { a, q, t }
 }
 
 describe("captured Array length knowledge", () => {
@@ -98,6 +114,124 @@ describe("captured Array length knowledge", () => {
             expected.length = Math.min(4, width)
             assert.deepEqual(await runtime.export(new runtime.Chain(sample, ctx, mode), [], ctx), expected)
         }
+    })
+
+    it("delivers proved padding to existing and new readers while the old layout is still open", async () => {
+        const tick = () => new Promise(setImmediate), held = Symbol("pending")
+        const peek = value => Promise.race([value, Promise.resolve(held)])
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const route of ["length", "index"])
+        for (const read of ["lookup", "at", "rear", "slice", "includes", "cursor"])
+        for (const timing of ["early", "fresh", "both"])
+        for (const ordered of [false, true]) {
+            if (read === "cursor" && mode !== runtime.CHAIN_MODE.Unordered) continue
+            const ctx = { execution: new Execution(), errorContext: [mode, route, read, timing, ordered].join("/") }
+            const p = ordered ? new OrderedThenable() : Promise.withResolvers()
+            const { a, q, t } = pendingPaddedArray(ctx, mode, route, ordered ? p : p.promise), cursors = []
+            function observe() {
+                if (read === "lookup") return runtime.lookupPath(a, [3], ctx)
+                if (read === "slice") return runtime.export(new runtime.Chain(runtime.run(a, [], "slice", [3, 5], ctx, {}), ctx, mode), [], ctx)
+                if (read === "includes") return runtime.run(a, [], "includes", [undefined], ctx, {})
+                if (read === "cursor") {
+                    const cursor = runtime.iterate(a, [], ctx, { windowEnd: 3, metadata: ["index0", "first", "last"] })
+                    cursors.push(cursor)
+                    return cursor.next().then(async step => Promise.all([step.index, step.metadata.index0, step.metadata.first,
+                        step.metadata.last, runtime.lookupPath(step.value, [], ctx)]))
+                }
+                return runtime.run(a, [], "at", [read === "at" ? 3 : route === "length" ? -2 : -3], ctx, {})
+            }
+            const answers = timing === "fresh" ? [] : [observe()]
+            p.resolve(1)
+            await tick()
+            if (timing !== "early") answers.push(observe())
+            await tick()
+            const expected = read === "slice" ? route === "length" ? Array(2) : [, "W"] :
+                read === "includes" ? true : read === "cursor" ? [2, 2, false, false, undefined] : undefined
+            for (const answer of answers) assert.deepEqual(await peek(answer), expected, ctx.errorContext)
+            for (const cursor of cursors) await cursor.return()
+            q.resolve(1); t.resolve(1)
+            assert.deepEqual(await runtime.export(a, [], ctx), route === "length" ? ["a", , , , ,] : ["a", , , , "W", "T"])
+        }
+    })
+
+    it("keeps a padded point pending when the old slot can still win", async () => {
+        for (const fillStart of [0, 4]) {
+            const ctx = { execution: new Execution(), errorContext: "undecided padding" }
+            const p = Promise.withResolvers(), { a, q, t } = pendingPaddedArray(ctx, runtime.CHAIN_MODE.Unordered, "length", p.promise)
+            const point = runtime.lookupPath(a, [3], ctx)
+            p.resolve(5)
+            await new Promise(setImmediate)
+            assert.equal(await Promise.race([point, Promise.resolve("held")]), "held")
+            t.resolve(1); q.resolve(fillStart)
+            assert.equal(await point, fillStart ? "d" : "F")
+        }
+    })
+
+    it("projects padded positions, sparse presence and reverse indexes through mapped views", async () => {
+        for (const reversed of [false, true]) for (const dense of [false, true]) {
+            const ctx = { execution: new Execution(), errorContext: "mapped padding" }, mode = runtime.CHAIN_MODE.Unordered
+            const p = Promise.withResolvers(), { a, q, t } = pendingPaddedArray(ctx, mode, "length", p.promise)
+            const wrap = (source, method, args = []) => new runtime.Chain(runtime.run(source, [], method, args, ctx, {}), ctx, mode)
+            let view = dense ? wrap(a, "toReversed") : a
+            if (reversed !== dense) view = wrap(view, "reverse")
+            const first = reversed ? 0 : 2, suffix = wrap(view, "slice", [first, first + 3])
+            const exported = runtime.export(suffix, [], ctx), index = runtime.run(suffix, [], "indexOf", [undefined], ctx, {})
+            const cursor = runtime.iterate(view, [], ctx, { metadata: ["revindex0", "first", "last"] })
+            const step = cursor.next().then(item => Promise.all([item.index, item.metadata.revindex0, item.metadata.first, item.metadata.last]))
+            p.resolve(1)
+            await new Promise(setImmediate)
+            const peek = result => Promise.race([result, Promise.resolve("held")])
+            assert.deepEqual(await peek(exported), dense ? Array(3).fill(undefined) : Array(3))
+            assert.equal(await peek(index), dense ? 0 : -1)
+            assert.deepEqual(await peek(step), [first, 4 - first, reversed, false])
+            await cursor.return()
+            q.resolve(0); t.resolve(0)
+        }
+    })
+
+    it("reads the rear of a padded capture while both old and new widths are inexact", async () => {
+        for (const create of [false, true]) {
+            const mode = runtime.CHAIN_MODE.Unordered, ctx = { execution: new Execution(), errorContext: "open padding" }
+            const p = Promise.withResolvers(), { a, q, t } = pendingPaddedArray(ctx, mode, "length", p.promise)
+            const high = Promise.withResolvers()
+            const entry = runtime.enter(a, [8], ctx, true, ref => high.promise.then(() => {
+                if (create) runtime.assignPath(ref, [], "outside", ctx)
+            }))
+            const wrap = (c, method, args) => new runtime.Chain(runtime.run(c, [], method, args, ctx, {}), ctx, mode)
+            const b = wrap(wrap(a, "concat", []), "slice", [0, 8])
+            const point = runtime.run(b, [], "at", [-1], ctx, {}), suffix = runtime.export(wrap(b, "slice", [-2]), [], ctx)
+            const length = runtime.lookupPath(b, ["length"], ctx)
+            p.resolve(1)
+            await new Promise(setImmediate)
+            const peek = value => Promise.race([value, Promise.resolve("held")])
+            assert.equal(await peek(length), "held")
+            assert.equal(await peek(point), undefined)
+            assert.deepEqual(await peek(suffix), Array(2))
+            high.resolve(); q.resolve(0); t.resolve(0)
+            await entry
+            const ready = ["F", "F"]
+            ready.length = create ? 8 : 5
+            assert.equal(await length, ready.length)
+            assert.deepEqual(await runtime.export(b, [], ctx), ready)
+        }
+    })
+
+    it("preserves the native capacity boundary across newly proved padding", async () => {
+        const max = 0xffffffff, mode = runtime.CHAIN_MODE.Unordered
+        const ctx = { execution: new Execution(), errorContext: "padding at capacity" }, p = Promise.withResolvers()
+        const { a, q, t } = pendingPaddedArray(ctx, mode, "length", p.promise)
+        const prefix = new runtime.Chain(new Array(max - 3), ctx, mode)
+        const joined = new runtime.Chain(runtime.run(prefix, [], "concat", [runtime.lookupPath(a, [], ctx)], ctx, {}), ctx, mode)
+        const hit = runtime.run(joined, [], "includes", [undefined, max - 1], ctx, {})
+        const lost = runtime.lookupPath(joined, [max], ctx), search = runtime.run(joined, [], "includes", [undefined, max], ctx, {})
+        p.resolve(1)
+        await new Promise(setImmediate)
+        const peek = result => Promise.race([result, Promise.resolve("held")])
+        const cause = await peek(lost)
+        assert.equal(await peek(hit), true)
+        assert.equal(cause.kind, runtime.ERROR_KIND.InvalidArrayLength)
+        assert.equal(await peek(search), cause)
+        q.resolve(1); t.resolve(0)
     })
 
     it("assigns an open concat length with bounded point work", async () => {

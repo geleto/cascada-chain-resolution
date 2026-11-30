@@ -25,7 +25,8 @@ globalThis.__cutUse = delta => { cutUses += delta }
 const count = text => [text, text + "\n        globalThis.__historyVisit()"]
 const countRecord = (anchor, key) => [anchor, anchor + "\n        globalThis.__historyRecord(" + JSON.stringify(key) + ")"]
 const loaded = instrumentRuntime([
-    ["array-occurrences.js", [count("const [node, from, to, low, high, origin] = todo.pop()")]],
+    ["array-occurrences.js", [count("const [node, from, to, low, high, origin] = todo.pop()"),
+        ...(startHistories ? [countRecord("function summarize(node) {", "cursorBranches")] : [])]],
     ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx, fold = false) {"),
         count("function watch(sequence, update) {"),
         ...(startHistories ? [countRecord("function useExtent(output, widths) {", "extents"),
@@ -69,6 +70,7 @@ const loaded = instrumentRuntime([
         countRecord("const entry = { open: true, previous: undecidedCut(previous) }", "cutRecords"),
     ]],
     ["array-layout.js", [
+        ...(startHistories ? [countRecord("const total = matches(part)", "matchedRuns")] : []),
         countRecord("function branch(left, right) {", "branches"),
         countRecord("function restrict(node, first, end) {", "ranges"),
         ["function layoutAt(node, index) {\n    while (node.left) {", "$&\n        globalThis.__historyRecord('slots')"],
@@ -245,6 +247,11 @@ async function spliceRetirement(n, mode, reverse, spaced, fork) {
 
 if (startHistories) {
     const sizes = process.argv.includes("--large") ? [250, 500] : [64, 128]
+    for (const removed of [1, 2]) {
+        const small = await growingPadding(24, removed), large = await growingPadding(48, removed)
+        for (const key of ["cursorBranches", "matchedRuns"]) assert(small[key] > 0 && large[key] <= 2.7 * small[key],
+            `revisiting delivered padding (${removed}) ${key}: ${small[key]} -> ${large[key]}`)
+    }
     const ctx = context(), count = Promise.withResolvers(), control = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Sequential)
     startHistoryPhase().pendingSuffixes = 0
     const removal = r.run(control, [], "splice", [1, count.promise], ctx, mutation)
@@ -297,6 +304,35 @@ if (startHistories) {
     loaded("splice start history")
     stopCounting()
     process.exit(0)
+}
+
+// Pull once per refinement. Two newly proved holes per turn leave a gap
+// between delivered positions until the cursor drains them at the end.
+async function growingPadding(n, removed) {
+    const width = n * removed + 1, ctx = context()
+    const a = new r.Chain(Array.from({ length: width }, (_, i) => i), ctx, r.CHAIN_MODE.Unordered)
+    const starts = Array.from({ length: n }, () => Promise.withResolvers()), fill = Promise.withResolvers()
+    for (const start of starts) r.run(a, [], "splice", [start.promise, removed], ctx, mutation)
+    r.run(a, [], "fill", ["kept", fill.promise, width], ctx, mutation)
+    r.assignPath(a, ["length"], width, ctx)
+    const cursor = r.iterate(a, [], ctx)
+    const work = Object.assign(startHistoryPhase(), { cursorBranches: 0, matchedRuns: 0 }), seen = new Set(), held = Symbol("held")
+    for (let i = 0; i < width - 1; i++) {
+        const next = cursor.next()
+        starts[i]?.resolve(0)
+        await tick()
+        const item = await Promise.race([next, Promise.resolve(held)])
+        assert.notEqual(item, held)
+        const index = await Promise.race([item.index, Promise.resolve(held)])
+        assert(Number.isInteger(index) && index >= width - removed * Math.min(i + 1, n) && index < width)
+        assert(!seen.has(index))
+        seen.add(index)
+    }
+    historyWork = undefined
+    await cursor.return()
+    fill.resolve(0)
+    await tick()
+    return work
 }
 
 async function editSettlement(n, mode, shape) {

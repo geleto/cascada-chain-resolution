@@ -1,10 +1,10 @@
 import { ArrayRegion } from "./array-region.js"
 import { ArrayView, hole } from "./array-view.js"
-import { fixedWidth, LinkedWidth, projectedCount, sumExtent, sumWidths, widthInRange } from "./array-width.js"
+import { captureWidth, fixedWidth, LinkedWidth, projectedCount, sumExtent, sumWidths, widthInRange } from "./array-width.js"
 import { capacityCause, capacityPlacement, captureLayout, compactLayout, denseLayout, flagPositions, hasUnmarkedPlacement, join, layoutAt, LayoutBuilder, MAX_ARRAY_LENGTH, MAX_COUNT,
     fixedPayloads, individualFixedSlots, missingOutputMarker, missingOutputMarkers, projectCapacity, closedLayout, resolvedFixedLayout, restrict, reverseLayout, span, structuralPlacement } from "./array-layout.js"
 import { combineErrors, isPoisonError } from "./error.js"
-import { collectInputs, continueGraphTransition } from "./internal-step.js"
+import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { readArrayPlacement } from "./array-remap.js"
 import { isPending } from "./language-values.js"
 import { requireMeta } from "./meta.js"
@@ -244,14 +244,22 @@ function captureOrder(owner, ctx) {
         return projectedCount(ownerWidth, -first, ctx, 0, end - first)
     }
     let output = fixed(empty), first = 0
-    const append = part => { output = concatSequence(output, part, ctx) }
+    const append = (part, at) => {
+        const prefix = output
+        output = concatSequence(prefix, part, ctx)
+        // These pieces describe neighboring windows of the same Array.
+        // If the right piece exists, its original start is exact even
+        // while the prefix may still end before that position.
+        if (prefix.minimum < at && output.parts?.[0] === prefix && output.parts[1] === part)
+            output.rightAt = at
+    }
     function gap(end) {
         if (end <= first) return
         const part = edgeWindow(source, first, end, false, ctx)
         const lo = width(minimum, first, end), hi = width(maximum, first, end)
         const size = growth && lo !== hi ? extent(first, end) :
             lo > part.minimum ? projectedCount(sequenceExtent(part), 0, ctx, lo) : undefined
-        append(size ? padSequence(part, size, ctx) : part)
+        append(size ? padSequence(part, size, ctx) : part, first)
     }
     for (let i = 0; i < entries.length;) {
         const index = Number(entries[i][0]), run = new LayoutBuilder()
@@ -262,10 +270,10 @@ function captureOrder(owner, ctx) {
             first++
         } while (i < entries.length && Number(entries[i][0]) === first)
         const node = run.finish(), low = width(minimum, index, first), high = width(maximum, index, first)
-        if (low === high) append(fixed(restrict(node, 0, low)))
+        if (low === high) append(fixed(restrict(node, 0, low)), index)
         else {
-            append(fixed(restrict(node, 0, low)))
-            append(pendingSequence(extent(index, first).length, n => fixed(restrict(node, low, n)), ctx, 0, node.length - low))
+            append(fixed(restrict(node, 0, low)), index)
+            append(pendingSequence(extent(index, first).length, n => fixed(restrict(node, low, n)), ctx, 0, node.length - low), index + low)
         }
     }
     gap(maximum)
@@ -276,25 +284,60 @@ function captureOrder(owner, ctx) {
 // Growth pads the captured extent with holes. The final width can be known
 // before the boundary between original occurrences and padding is known.
 function padSequence(source, extent, ctx) {
-    if (source.minimum === source.maximum && source.minimum === extent.minimum && source.maximum === extent.maximum) return source
-    if (source.node || extent.minimum > source.maximum) {
-        // Beyond the old end, every position is already known to be a hole.
-        const prefix = source.node ? source : padSequence(source, fixedWidth(source.maximum), ctx)
-        return concatSequence(prefix, extentHoles(projectedCount(extent, -source.maximum, ctx), ctx), ctx, { extent })
-    }
+    if (extent === source.widths || source.minimum === source.maximum &&
+        source.minimum === extent.minimum && source.maximum === extent.maximum) return source
+    source = source.padded ?? source
+    if (source.node) return concatSequence(source, extentHoles(projectedCount(extent, -source.maximum, ctx), ctx), ctx, { extent })
     const { length } = extent
-    const output = useExtent({ head: source.head, tail: empty,
+    const used = sequenceExtent(source)
+    let padding
+    const suffix = () => padding ??= paddingHoles(used, extent, ctx)
+    const output = useExtent({ padded: source, head: source.head,
+        get tail() { return span(Math.max(0, extent.minimum - used.maximum)) },
         point(index, back) {
-            const read = i => i < 0 || i >= source.maximum ? hole : source.point(i, false)
-            return back ? continueGraphTransition(length, ctx, n => read(n - index - 1)) : read(index)
+            const read = i => {
+                if (i < 0 || i >= source.maximum) return hole
+                const point = source.point(i, false)
+                return i < source.minimum || !isPending(point, ctx) ? point :
+                    ArrayView.selectPresentPoint(point, captureWidth(used, i), ctx)
+            }
+            if (!back) return read(index)
+            if (index < extent.minimum - used.maximum) return hole
+            if (extent.minimum === extent.maximum) return read(extent.minimum - index - 1)
+            const gap = sequenceExtent(suffix())
+            if (index >= gap.maximum) return continueGraphTransition(length, ctx, n => read(n - index - 1))
+            // Either a proved trailing hole or an exact new end locates the
+            // point. Neither question needs to retain the old placements.
+            const member = captureWidth(gap, index)
+            const position = decideInputs([length, member.read()], ctx, ([n, inPadding]) => {
+                if (inPadding === true) return -1
+                if (typeof n === "number") { member.release(); return n - index - 1 }
+            })
+            return continueGraphTransition(position, ctx, read)
         },
-        split() {
-            const count = collectInputs([length, source.length], ctx, ([n, used]) => n - used)
-            return [source, pendingSequence(count, n => fixed(span(n)), ctx, 0, extent.maximum - source.minimum)]
-        } }, extent)
+        split: () => [source, suffix()] }, extent)
     const size = valueSignal(length, ctx)
     deriveSequenceLayout(output, source, undefined, node => join(node, span(size.value - node.length)), ctx, size)
+    if (!source.minimum) selectKnownLayout(output, output, valueSignal(inRange(source, 0), ctx),
+        present => present ? undefined : extentHoles(extent, ctx), ctx)
     return output
+}
+
+// Only numeric captures contribute to the gap. The old layout may stay open
+// after their bounds prove a whole run of padding.
+function paddingHoles(used, extent, ctx) {
+    const minimum = () => Math.max(0, extent.minimum - used.maximum)
+    const maximum = () => extent.maximum - used.minimum
+    const size = LinkedWidth.pending(minimum(), maximum(), ctx)
+    if (size.minimum !== size.maximum) {
+        const a = used.watch(update), b = extent.watch(update)
+        function update(_lo, _hi, active) {
+            const low = minimum(), high = maximum()
+            if (low === high) { a?.(); b?.() }
+            size.narrow(low, high, active)
+        }
+    }
+    return extentHoles(size, ctx)
 }
 
 // A sequence has two independent questions: its extent and a selected
@@ -514,6 +557,7 @@ function mappedSequence(source, reversed, dense, ctx) {
         return dense ? denseLayout(node, ctx) : node
     }
     if (source.node) return fixed(map(source.node))
+    if (source.uniform) return dense ? extentHoles(sequenceExtent(source), ctx, true) : source
     if (reversed && source.parts && !source.cappedEnd && !source.capacityInput) {
         const todo = source.mirror ? [] : [source]
         while (todo.length) {
@@ -675,6 +719,22 @@ export function* rangeSteps(source, count, back, take, ctx) {
             if (edge.length >= count) { result = fixed(layoutWindow(edge, 0, count, back)); break }
         }
         const crop = source.crop
+        if (source.padded) {
+            if (back && source.minimum !== source.maximum) {
+                // The new end is still moving. An ordinary rear crop of the
+                // two contributions follows the increasing hole suffix.
+                const [old, gap] = splitSequence(source, ctx)
+                const joined = concatSequence(old, gap, ctx, { extent: sequenceExtent(source) })
+                result = projectEdge(joined, count, back, take, ctx, true)
+                break
+            }
+            // Padding leaves front coordinates intact. A fixed end also
+            // translates a rear crop to one front boundary.
+            const prefix = back ? !take : take, at = back ? source.minimum - count : count
+            const size = projectedCount(sequenceExtent(source), prefix ? 0 : -at, ctx, 0, prefix ? at : MAX_COUNT)
+            result = padSequence(yield rangeSteps(source.padded, at, false, prefix, ctx), size, ctx)
+            break
+        }
         if (!take && !back && crop?.take && crop.back) {
             // Dropping from a rear take also shortens its candidate window.
             const limit = crop.count - count
@@ -710,15 +770,16 @@ export function* rangeSteps(source, count, back, take, ctx) {
         }
         if (source.parts && (!source.cappedEnd || take && !back)) {
             const near = source.parts[side], far = source.parts[1 - side]
-            if (count <= near.minimum) {
+            const boundary = !back ? source.rightAt : undefined
+            if (count <= (boundary ?? near.minimum)) {
                 if (!take) save(far, near.minimum !== near.maximum && far.minimum !== far.maximum ?
                     projectedCount(sequenceExtent(source), -count, ctx) : undefined)
                 source = near
                 continue
             }
-            if (near.minimum === near.maximum) {
+            if (boundary !== undefined || near.minimum === near.maximum) {
                 if (take) save(near)
-                count -= near.minimum
+                count -= boundary ?? near.minimum
                 source = far
                 continue
             }
@@ -835,11 +896,15 @@ function holesWithExtent(part, ctx) {
     return extentHoles(sequenceExtent(part), ctx)
 }
 
-function extentHoles(size, ctx) {
-    if (size.minimum === size.maximum) return fixed(span(size.minimum))
-    const known = span(size.minimum)
-    const result = { length: size.length, head: known, tail: known, point: () => hole,
-        ready: continueGraphTransition(size.length, ctx, span) }
+function extentHoles(size, ctx, dense = false) {
+    const placement = dense ? densePlacement(hole, ctx) : hole
+    const layout = n => span(n, placement)
+    if (size.minimum === size.maximum) return fixed(layout(size.minimum))
+    let known = layout(size.minimum)
+    const result = { uniform: placement, dense,
+        get head() { return known.length === size.minimum ? known : known = layout(size.minimum) },
+        get tail() { return this.head },
+        point: () => placement, ready: continueGraphTransition(size.length, ctx, layout) }
     return useExtent(result, size)
 }
 

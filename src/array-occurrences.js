@@ -1,8 +1,8 @@
 import { LinkedWidth } from "./array-width.js"
 import { continueGraphTransition, decideInputs } from "./internal-step.js"
-import { ArrayView } from "./array-view.js"
+import { ArrayView, hole } from "./array-view.js"
 import { readLanguagePlacement } from "./language-properties.js"
-import { anyPresent, capacityPlacement, captureLayout, span, layoutAt, MAX_ARRAY_LENGTH, MAX_COUNT, projectLoss, restrict, searchRuns, skippedRun } from "./array-layout.js"
+import { anyPresent, capacityPlacement, captureLayout, span, layoutAt, matchingLength, MAX_ARRAY_LENGTH, MAX_COUNT, projectLoss, replaceLayoutRange, restrict, searchRuns, skippedRun } from "./array-layout.js"
 import { guaranteedOldWindow, captureOrder, fixed, inRange, markerSequence, sequenceExtent, splitSequence, dropSequence, watch } from "./array-sequence.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
@@ -116,6 +116,45 @@ function both(a, b, ctx) {
     return decideInputs([a, b], ctx, (_inputs, present, remaining) => !present ? false : remaining ? undefined : true)
 }
 
+// A shrinking old width exposes holes to the left of previously delivered
+// holes. The ordinary balanced run layout records delivered intervals in
+// the enclosing Array's coordinates, including gaps between sparse pulls.
+const delivered = { present: true, value: true }
+const issuedCount = node => node.covered
+const unreadCount = node => node.length - node.covered
+
+class PaddingPositions {
+    constructor(used, extent, placement) {
+        this.used = used
+        this.extent = extent
+        this.issued = span(extent.maximum)
+        this.layout = span(extent.maximum, placement)
+    }
+    next(from, to) {
+        const start = Math.max(from, this.used.maximum), end = Math.min(to, this.extent.minimum)
+        if (start >= end) return
+        const first = start + matchingLength(this.issued, start, end, issuedCount)
+        if (first < end) return { first, end: first + matchingLength(this.issued, first, end, unreadCount) }
+    }
+    consume({ first }, count) {
+        const old = this.issued, end = first + count
+        const before = matchingLength(old, 0, first, issuedCount, true)
+        const after = matchingLength(old, end, old.length, issuedCount)
+        const width = before + count + after
+        this.issued = replaceLayoutRange((a, b) => restrict(old, a, b), old.length, first - before, width, span(width, delivered))
+    }
+    get frontier() {
+        const first = this.used.minimum, end = this.extent.maximum
+        const unread = first + matchingLength(this.issued, first, end, issuedCount)
+        return unread < end ? unread : MAX_COUNT
+    }
+    get remainingEnd() {
+        const first = this.used.minimum, end = this.extent.maximum
+        const unreadEnd = end - matchingLength(this.issued, first, end, issuedCount, true)
+        return unreadEnd > first ? unreadEnd : 0
+    }
+}
+
 // Each leaf owns its local occurrences. Prefix and suffix widths determine
 // their coordinates independently. A demand skips unavailable or spent runs.
 class JoinedOccurrences {
@@ -147,7 +186,7 @@ class JoinedOccurrences {
         this.releases.delete(leaf.unwatch)
         leaf.unwatch = undefined
     }
-    expand(node, parts) {
+    expand(node, parts, current) {
         const source = node.part
         this.unwatch(node)
         // A shared contribution can represent exponentially many occurrences.
@@ -159,6 +198,14 @@ class JoinedOccurrences {
         // Cropped and padded siblings can have correlated widths. Keep an
         // exact enclosing width even while its internal boundary is pending.
         if (source.minimum === source.maximum) node.exactWidth = source.minimum
+        const padded = current?.padded ?? (!current?.reversed && current?.mappedInput?.padded)
+        if (padded) {
+            const gap = this.leaf(parts[1])
+            gap.padding = new PaddingPositions(sequenceExtent(padded), sequenceExtent(current),
+                parts[1].uniform ?? parts[1].node?.placement)
+            refresh(gap)
+            return branch(node, this.leaf(parts[0]), gap)
+        }
         const leaves = [], todo = [parts[1], parts[0]]
         while (todo.length) {
             const part = todo.pop()
@@ -176,7 +223,7 @@ class JoinedOccurrences {
         const { ctx, root } = this, todo = [[root, first, end, 0, 0]]
         while (todo.length) {
             const [node, from, to, low, high, origin] = todo.pop()
-            if (!node.available || to <= 0 || node.maximum <= from) continue
+            if (!node.available || to <= 0 || (node.padding?.extent.maximum ?? node.maximum) <= from) continue
             const current = currentPart(node.part)
             if (current?.awaitSelection && !current.origins && !current.parts && !current.split &&
                 node.used >= current.head.length && !current.tail.length) {
@@ -239,7 +286,7 @@ class JoinedOccurrences {
                     this.wake?.()
                 })
                 if (release) this.releases.add(release)
-            } else if (parts) this.expand(node, parts)
+            } else if (parts) this.expand(node, parts, current)
             else if (current?.parts && node.used) {
                 // This leaf previously delivered a numeric prefix. Its newly
                 // available structure can expose only the remaining occurrences.
@@ -248,7 +295,7 @@ class JoinedOccurrences {
                 branch(node, contribution(fixed(span(node.used)), node.used),
                     this.leaf(dropSequence(node.part, node.used, false, ctx)))
             } else if (!node.used && current && !current.node && !current.origins && !current.status &&
-                !node.part.capacityInput && current.tail.length) {
+                !current.uniform && !node.padding && !node.part.capacityInput && current.tail.length) {
                 // These final occurrences survive even if their numeric indexes
                 // depend on an earlier contribution that never closes.
                 this.expand(node, [dropSequence(current, current.tail.length, true, ctx), fixed(current.tail)])
@@ -258,6 +305,8 @@ class JoinedOccurrences {
                     const { minimum, maximum } = node.cut, width = node.right.maximum
                     todo.push([node.right, from - minimum, to - maximum, low, high, origin ?? node],
                         [node.left, ...guaranteedOldWindow(from, to, node.cut, width), low, high, origin ?? node])
+                } else if (node.right.padding) {
+                    todo.push([node.right, from, to, low, high, origin], [node.left, from, to, low, high, origin])
                 } else {
                     todo.push([node.right, from - node.left.minimum, to - node.left.maximum,
                         origin ? low : add(low, node.left.minimum), origin ? high : add(high, node.left.maximum), origin],
@@ -265,20 +314,23 @@ class JoinedOccurrences {
                 }
                 continue
             }
-            const { used, part } = node
+            const { part, padding } = node
+            const band = padding?.next(from, to)
+            if (padding && !band) continue
+            const used = band?.first ?? node.used, coordinate = padding ? node.parent : node
             if (used < from || used >= to) continue
             const absolute = low + used, physical = !origin && low === high && absolute < this.prefixLength
             // Compare the first physical slot directly. A sparse miss can
             // then skip whole hole runs without expanding the backing.
             if (physical && search && absolute && !this.prefixLayout && ArrayView.hasSparsePrefix(this.source, this.prefixLength, ctx))
                 this.prefixLayout = captureLayout(this.source, ctx, this.prefixLength)
-            const layout = physical ? this.prefixLayout ? restrict(this.prefixLayout, low, this.prefixLength) : empty : part.capacityInput ? part.head :
+            const layout = physical ? this.prefixLayout ? restrict(this.prefixLayout, low, this.prefixLength) : empty : padding ? padding.layout : part.capacityInput ? part.head :
                 current.node ?? current.head
             // Each contiguous skip earns the next position, including when
             // the whole run still has a pending numeric starting position.
-            const stop = Math.min(node.minimum, layout.length, splitRanks && !search ? used + 1 : MAX_COUNT, search || origin ? to : MAX_COUNT - high)
+            const stop = Math.min(band?.end ?? node.minimum, layout.length, splitRanks && !search ? used + 1 : MAX_COUNT, search || origin ? to : MAX_COUNT - high)
             const projection = origin || root.maximum > MAX_ARRAY_LENGTH && Math.max(stop, used + 1) > MAX_ARRAY_LENGTH - high
-                ? projectionAt(node, used, origin) : undefined
+                ? projectionAt(coordinate, used, origin) : undefined
             const limit = Math.min(stop, projection?.end ?? stop,
                 !search && projection?.crossesCut ? used + 1 : MAX_COUNT), loss = projection?.cause
             let group, markers, start = used, provisional = false
@@ -310,6 +362,10 @@ class JoinedOccurrences {
                     if (leading.errors === leading.length) group = markers = leading
                 }
                 if (!group) {
+                    if (band) {
+                        if (limit < to && limit > used) todo.push([node, limit, to, low, high, origin])
+                        continue
+                    }
                     // The undecided occurrence cannot hold up permanent causes or
                     // a definitely virtual suffix of the same fixed contribution.
                     if (!range || node.minimum !== node.maximum || layout.length !== node.minimum) continue
@@ -329,7 +385,7 @@ class JoinedOccurrences {
             // Stay on the same side of every capacity boundary and insertion.
             let capturedMarkers
             if (!splitRanks && current.obstructions && !physical && !origin && !markers && !group && !loss && !projection?.uncertain) {
-                const boundary = projection ?? (root.maximum > MAX_ARRAY_LENGTH ? projectionAt(node, used) : undefined)
+                const boundary = projection ?? (root.maximum > MAX_ARRAY_LENGTH ? projectionAt(coordinate, used) : undefined)
                 const limit = Math.min(node.minimum, MAX_ARRAY_LENGTH - high, boundary?.end ?? MAX_COUNT)
                 if (!boundary?.cause && !boundary?.uncertain && used + 1 < limit) {
                     const end = current.obstructions.end(used, limit)
@@ -337,19 +393,21 @@ class JoinedOccurrences {
                 }
             }
             if (!provisional) {
-                node.used += group?.length ?? markers?.length ?? capturedMarkers?.length ?? 1
+                const count = group?.length ?? markers?.length ?? capturedMarkers?.length ?? 1
+                if (band) padding.consume(band, count)
+                node.used += count
                 refresh(node)
             }
             const read = () => {
                 if (physical) return readLanguagePlacement(this.source, absolute, ctx)
                 if (capturedMarkers) return capturedMarkers.point(0, false)
                 if (markers) return layoutAt(markers, 0)
-                const p = part.point(used, false)
+                const p = padding ? padding.layout.placement ?? hole : part.point(used, false)
                 return loss ? continueGraphTransition(p, ctx, selected => capacityPlacement(selected, loss, ctx)) : p
             }
-            const bounds = origin && start !== used ? projectionAt(node, start, origin) : projection
-            const position = (delta = 0) => origin ? insertionPosition(node, origin, start + delta, ctx) : start + delta
-            return occurrence(origin ?? node, origin ?? part, low, high,
+            const bounds = origin && start !== used ? projectionAt(coordinate, start, origin) : projection
+            const position = (delta = 0) => origin ? insertionPosition(coordinate, origin, start + delta, ctx) : start + delta
+            return occurrence(origin ?? coordinate, origin ?? padding?.extent ?? part, low, high,
                 { low: bounds?.localLow ?? start, high: bounds?.localHigh ?? start, position, group, markers, capturedMarkers, read,
                     operands: part.operands }, root, ctx)
         }
@@ -385,6 +443,10 @@ function occurrence(node, part, low, high, local, root, ctx) {
             local.high < node.minimum - 1 ? false : none(either(
             continueGraphTransition(local.position(), ctx, i => inRange(part, i + 1)), outsidePresent(node, true, ctx), ctx)),
         fromEnd() {
+            // An exact enclosing length and absolute position also determine
+            // the reverse index when the two sides share an unresolved cut.
+            if (root.minimum === root.maximum && low === high && local.low === local.high)
+                return root.minimum - 1 - (low + local.low)
             const suffix = node.suffix ??= outsideWidth(node, true, ctx)
             if (local.fromEnd) return local.ranks.shifted(local.fromEnd(), suffix)
             const extent = node.minimum === node.maximum ? node.minimum : part.length
@@ -532,8 +594,9 @@ function branch(node, left, right) {
 }
 function summarize(node) {
     const { left, right } = node
-    const minimum = node.exactWidth ?? add(left.minimum, right.minimum)
-    const maximum = node.exactWidth ?? add(left.maximum, right.maximum)
+    const extent = right.padding?.extent
+    const minimum = extent?.minimum ?? node.exactWidth ?? add(left.minimum, right.minimum)
+    const maximum = extent?.maximum ?? node.exactWidth ?? add(left.maximum, right.maximum)
     node.minimum = minimum
     node.maximum = maximum
     node.clips = left.clips || right.clips || right.maximum > MAX_COUNT - left.maximum
@@ -543,6 +606,9 @@ function summarize(node) {
         node.frontier = Math.min(left.frontier < cutMax ? left.frontier : add(left.frontier, width), add(cutMin, right.frontier))
         node.remainingEnd = Math.max(left.remainingEnd <= cutMin ? left.remainingEnd : add(left.remainingEnd, width),
             right.remainingEnd ? add(cutMax, right.remainingEnd) : 0)
+    } else if (extent) {
+        node.frontier = Math.min(left.frontier, right.frontier)
+        node.remainingEnd = Math.max(left.remainingEnd, right.remainingEnd)
     } else {
         node.frontier = Math.min(left.frontier, add(left.minimum, right.frontier))
         node.remainingEnd = right.remainingEnd ? add(left.maximum, right.remainingEnd) : left.remainingEnd
@@ -553,8 +619,8 @@ function summarize(node) {
 }
 function refresh(leaf) {
     leaf.available = leaf.used < leaf.minimum
-    leaf.frontier = leaf.used === leaf.maximum ? MAX_COUNT : leaf.used
-    leaf.remainingEnd = leaf.used < leaf.maximum ? leaf.maximum : 0
+    leaf.frontier = leaf.used === leaf.maximum ? MAX_COUNT : leaf.padding?.frontier ?? leaf.used
+    leaf.remainingEnd = leaf.used < leaf.maximum ? leaf.padding?.remainingEnd ?? leaf.maximum : 0
     if (leaf.frontier === MAX_COUNT) leaf.part = undefined
     for (let node = leaf.parent; node; node = node.parent) summarize(node)
 }
