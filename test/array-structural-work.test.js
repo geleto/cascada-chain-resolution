@@ -115,6 +115,27 @@ describe("Array structural work", () => {
         assert.deepEqual(result.trim().split(/\r?\n/).map(line => JSON.parse(line).n), [120, 240, 480])
     })
 
+    it("transfers a pending crop's data protection when its whole capture retires", async () => {
+        for (const at of [1, 2, 10]) for (const releaseFirst of [true, false]) {
+            const ctx = { execution: new r.Execution(), errorContext: "crop handoff" }, mode = r.CHAIN_MODE.Unordered
+            const owner = new r.Chain({ tag: "initial" }, ctx, mode), k = Promise.withResolvers(), start = Promise.withResolvers()
+            r.assignPath(owner, ["tag"], "old", ctx)
+            const child = r.lookupPath(owner, [], ctx), source = new r.Chain([null, "B", "C", "D"], ctx, mode)
+            r.assignPath(source, [0], child, ctx)
+            r.run(source, [], "splice", [1, k.promise], ctx, mutate)
+            r.run(source, [], "splice", [start.promise, 1], ctx, mutate)
+            const copy = new r.Chain(r.run(source, [], "slice", [2], ctx, {}), ctx, mode)
+            if (releaseFirst) r.assignPath(source, [], null, ctx)
+            start.resolve(at)
+            await new Promise(setImmediate)
+            if (!releaseFirst) r.assignPath(source, [], null, ctx)
+            assert.equal(requiresCopyOnWrite(child, ctx), false)
+            r.assignPath(owner, ["tag"], "later", ctx)
+            k.resolve(1)
+            assert.deepEqual(await r.export(copy, [], ctx), at === 10 ? ["D"] : [])
+        }
+    })
+
     it("bounds crop assembly when splice starts settle after their counts", function () {
         this.timeout(30000)
         const output = execFileSync(process.execPath, [...process.execArgv, "--unhandled-rejections=strict",

@@ -46,12 +46,12 @@ const loaded = instrumentRuntime([
         ...(startHistories ? [
             ["retain(parent) {", "$&\n        globalThis.__cutUse(1); globalThis.__historyRecord('blocks')"],
             ["release(parent) {", "$&\n        globalThis.__cutUse(-1); globalThis.__historyRecord('blocks')"],
-            ...["update(low, high, loss, pending, removed = this.removed) {", "seal() {",
+            ...["update(low, high, loss, pending, removed, base) {", "seal() {",
                 "const bound = block.bound", "low = Math.max(low, block.bound.low - loss)",
                 "const term = terms.pop(), { bound } = term", "const share = Math.floor(slack / (rooms.length - i))",
                 "for (const run of questions.runs) {"].map(anchor => countRecord(anchor, "blocks")),
             ["rooms.sort((a, b) => a - b)", "rooms.sort((a, b) => { globalThis.__historyRecord('blocks'); return a - b })"],
-            countRecord("high = Math.min(high, block.bound.high - removed)", "blocks"),
+            countRecord("high = clamp(block.bound.high - removed, base, high)", "blocks"),
         ] : []),
         countRecord("function notifyReader(reader, active) {", "notifications"),
         countRecord("const [update, lo, hi] = pending[i]", "dispatches"),
@@ -74,6 +74,7 @@ const loaded = instrumentRuntime([
         ["function layoutAt(node, index) {\n    while (node.left) {", "$&\n        globalThis.__historyRecord('slots')"],
     ]],
     ["array-sequence-layout.js", [
+        ...(startHistories ? [countRecord("select(operands, ctx) {", "selections")] : []),
         countRecord("const part = stack[stack.length - 1], left = part.left, right = part.right", "assembly"),
         countRecord("const part = stack.pop()\n            if (!part || part.height) continue", "choices"),
         countRecord("const [part, source] = stack.pop()", "uses"),
@@ -268,6 +269,14 @@ if (startHistories) {
         }
         const small = await writtenForks(sizes[0], mode), large = await writtenForks(sizes[1], mode)
         assert(small > sizes[0] && large <= 2.8 * small, `historical fork width work: ${small} -> ${large}`)
+        for (const floors of [false, true]) {
+            const small = await heldStartHistory(sizes[0], mode, floors)
+            const large = await heldStartHistory(sizes[1], mode, floors)
+            for (const key of floors ? ["narrowed"] : ["selections", "width"]) {
+                assert(small[key] > 0 && large[key] <= 2.7 * small[key],
+                    `held starts (floors=${floors}) ${key}: ${small[key]} -> ${large[key]}`)
+            }
+        }
         for (const [order, captures] of [["oldest", ["none", "tail", "points", "mixed"]],
             ["alternating", ["none", "points"]], ["newest", ["none", "lengths"]]]) for (const readers of captures) {
             const small = await startSettlement(sizes[0], mode, order, readers)
@@ -402,6 +411,35 @@ async function writtenForks(n, mode) {
     for (const start of starts) start.resolve(1)
     await tick()
     return work.width + work.blocks + work.notifications + work.dispatches
+}
+
+async function heldStartHistory(n, mode, floors) {
+    const ctx = context(), model = ["A", "B", "C", "D"], chain = new r.Chain(model.slice(), ctx, mode)
+    const gates = [], forks = []
+    for (let i = 0; i < n; i++) {
+        const item = { i }, gate = Promise.withResolvers()
+        gates.push(gate)
+        r.run(chain, [], "push", [item], ctx, mutation)
+        r.run(chain, [], "splice", [gate.promise, floors ? 5 : 1], ctx, mutation)
+        model.push(item)
+        model.splice(floors ? 0 : i % 3, floors ? 5 : 1)
+        if (floors) {
+            r.assignPath(chain, [0], i, ctx)
+            model[0] = i
+        } else if (i % 4 === 0) forks.push([r.capturePath(chain, [], ctx, mode), model.slice()])
+    }
+    const work = startHistoryPhase()
+    for (let j = 0; j < n; j++) {
+        const i = floors ? j : n - 1 - j
+        gates[i].resolve(floors ? 0 : i % 3)
+        if (floors) await tick()
+        else await Promise.resolve()
+    }
+    await tick()
+    historyWork = undefined
+    assert.deepEqual(await r.export(chain, [], ctx), model)
+    for (const [fork, snapshot] of forks) assert.deepEqual(await r.export(fork, [], ctx), snapshot)
+    return work
 }
 
 async function startSettlement(n, mode, order, readers) {
@@ -703,6 +741,7 @@ for (const n of [64, 128, 256]) for (const search of [false, true]) {
 // query, update and release. Keep width and final output work separate.
 function startHistoryPhase() {
     historyWork = { points: 0, width: 0, narrowed: 0, notifications: 0, dispatches: 0, branches: 0, ranges: 0, slots: 0, assembly: 0, choices: 0, uses: 0, cuts: 0, questions: 0, indexed: 0, trailing: 0, cutRecords: 0 }
+    if (startHistories) historyWork.selections = 0
     return historyWork
 }
 

@@ -6,6 +6,36 @@ const context = () => ({ execution: new r.Execution(), errorContext: "Array iter
 const payload = (step, ctx) => r.lookupPath(step.value, [], ctx)
 
 describe("captured Array iteration", () => {
+    it("protects unresolved occurrences after delivering the last ready sibling", async () => {
+        for (const close of [false, true]) {
+            const ctx = context(), mode = r.CHAIN_MODE.Unordered, start = Promise.withResolvers()
+            const owner = new r.Chain({ tag: "initial" }, ctx, mode)
+            r.assignPath(owner, ["tag"], "old", ctx)
+            const child = r.lookupPath(owner, [], ctx), a = new r.Chain([null, "B"], ctx, mode)
+            r.assignPath(a, [0], child, ctx)
+            const filled = new r.Chain(r.run(a, [], "fill", ["X", start.promise, 2], ctx, {}), ctx, mode)
+            const target = new r.Chain(r.run(filled, [], "concat", [["C"]], ctx, {}), ctx, mode)
+            const cursor = r.iterate(target, [], ctx)
+            for (const holder of [a, filled, target]) r.assignPath(holder, [], null, ctx)
+            const third = await cursor.next()
+            assert.equal(third.index, 2)
+            assert.equal(payload(third, ctx), "C")
+            if (close) await cursor.return()
+            await new Promise(setImmediate)
+            r.assignPath(owner, ["tag"], "later", ctx)
+            assert.equal(r.lookupPath(owner, [], ctx) === child, close)
+            start.resolve(1)
+            if (!close) {
+                const points = []
+                for (let i = 0; i < 2; i++) {
+                    const item = await cursor.next()
+                    points[item.index] = await r.export(item.value, [], ctx)
+                }
+                assert.deepEqual(points, [{ tag: "old" }, "X"])
+            }
+            assert((await cursor.next()).done)
+        }
+    })
     it("keeps both cursors' group coordinates valid after a rejected splice count", async () => {
         for (const order of ["first", "second", "together"]) {
             const ctx = context(), chain = new r.Chain(["s0", "s1"], ctx)

@@ -350,7 +350,8 @@ class JoinedOccurrences {
             const bounds = origin && start !== used ? projectionAt(node, start, origin) : projection
             const position = (delta = 0) => origin ? insertionPosition(node, origin, start + delta, ctx) : start + delta
             return occurrence(origin ?? node, origin ?? part, low, high,
-                { low: bounds?.localLow ?? start, high: bounds?.localHigh ?? start, position, group, markers, capturedMarkers, read }, root, ctx)
+                { low: bounds?.localLow ?? start, high: bounds?.localHigh ?? start, position, group, markers, capturedMarkers, read,
+                    operands: part.operands }, root, ctx)
         }
     }
     done(first = 0) { return this.root.frontier === MAX_COUNT || this.root.remainingEnd <= first }

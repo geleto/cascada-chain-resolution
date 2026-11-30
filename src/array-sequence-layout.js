@@ -5,6 +5,7 @@ import { join, MAX_COUNT } from "./array-layout.js"
 import { retainPlacement } from "./property-versions.js"
 import { getOrCreateMeta, TYPE } from "./meta.js"
 import { linkRetentionParent, unlinkRetentionParent } from "./parent-placements.js"
+import { watchExactWidth } from "./array-width.js"
 
 // A pending selection can acquire its data after a consumer starts using it.
 // Selecting the same captured input for a second observer adds no new lease.
@@ -213,6 +214,57 @@ export function retainOperands(root, ctx, parent) {
     return () => {
         if (root) { updateOperands(root, ctx, false, parent); root = parent = undefined }
     }
+}
+
+// A crop needs its exact width to finish assembling its layout. Until then
+// an independent whole publication already protects every possible operand.
+// Point and range readers continue to use the crop's ordinary projections.
+export function retainPublishedOperands(sequence, root, ctx, parent) {
+    let release = retainOperands(root, ctx, parent)
+    const use = sequence.operands
+    if (!release || !(use instanceof SelectedLayout) || use.forward !== sequence.layoutSource) return release
+    const full = use.full ??= { owners: 0 }
+    full.owners++
+    return () => {
+        if (!release) return
+        const drop = release
+        release = undefined
+        if (!--full.owners) {
+            use.full = undefined
+            for (const wake of full.waiting ?? []) wake()
+        }
+        drop()
+    }
+}
+
+export function deferCoveredCrop(sequence, full, extent, empty, ctx) {
+    const held = new SelectedOperands()
+    let original = { layoutSource: sequence.layoutSource, operands: sequence.operands }
+    const { promise, resolve } = Promise.withResolvers()
+    const choice = { pending: promise }
+    let unwatch
+    const wake = () => choose(false)
+    held.activate = () => {
+        if (!choice.pending) return
+        if (!full.owners || extent.minimum === extent.maximum) return choose(true)
+        ;(full.waiting ??= new Set()).add(wake)
+        let initial = true
+        unwatch = watchExactWidth(extent, () => choose(initial))
+        initial = false
+    }
+    held.suspend = () => { full?.waiting?.delete(wake); unwatch?.(); unwatch = undefined }
+    function choose(initial) {
+        if (!choice.pending) return
+        held.suspend()
+        const data = extent.maximum ? original : empty()
+        original = full = empty = undefined
+        choice.value = data
+        choice.pending = undefined
+        if (initial) held.input = data.operands
+        else held.select(data.operands, ctx)
+        resolve()
+    }
+    selectSequenceLayout(sequence, held, choice, data => data, ctx)
 }
 
 // A structural signal carries availability only. An active publication or

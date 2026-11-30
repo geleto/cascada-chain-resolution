@@ -14,6 +14,7 @@ import { blockedPlacement, capturePlacementFromVersion, consumePlacementTransiti
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { fixed } from "./array-sequence.js"
 import { unorderedOccurrences } from "./array-occurrences.js"
+import { retainOperands } from "./array-sequence-layout.js"
 
 const done = Object.freeze({ done: true })
 
@@ -231,10 +232,13 @@ class ArrayCursor extends OperationOwner {
             if (!use && !candidate?.markers && !candidate?.capturedMarkers) metadata = this.project(index, candidate)
             if (!use && (isPending(placement, ctx) || placement.transition && !placement.transition.structuralError)) {
                 use = { index, metadata, cursor: this, markers: candidate?.markers }
+                if (isPending(placement, ctx)) use.release = retainOperands(candidate?.operands, ctx)
                 ;(this.uses ??= new Set()).add(use)
                 const wait = continueGraphTransition(placement, ctx, p => {
                     if (!use.cursor) return
+                    const releaseOperands = use.release
                     use.release = retainPlacement(p, ctx)
+                    releaseOperands?.()
                     const accept = ready => {
                         if (!use.cursor) return
                         use.placement = ready

@@ -2,9 +2,9 @@ import { Execution } from "../src/index.js"
 import assert from "node:assert/strict"
 import * as runtime from "../src/index.js"
 import { LengthState } from "../src/array-length.js"
-import { captureSequence, inRange } from "../src/array-sequence.js"
+import { captureSequence, inRange, selectedExtent } from "../src/array-sequence.js"
 import { ArrayView } from "../src/array-view.js"
-import { LinkedWidth, projectedCount } from "../src/array-width.js"
+import { fixedWidth, LinkedWidth, projectedCount, widthInRange } from "../src/array-width.js"
 import { metaOf } from "../src/meta.js"
 import { readLanguageProperty } from "../src/language-properties.js"
 import { OperationOwner } from "../src/operation-lifecycle.js"
@@ -29,6 +29,96 @@ function countLinkReads(state) {
 }
 
 describe("captured Array length knowledge", () => {
+    it("agrees with sequential width bounds after interleaved growth floors and clipped cuts", async () => {
+        const random = createRandom(9023), draw = n => randomInteger(random, n)
+        for (let trial = 0; trial < 72; trial++) {
+            const ctx = { execution: new Execution(), errorContext: "width reference" }, cuts = []
+            const initial = 2 + draw(9)
+            let width = fixedWidth(initial)
+            for (let i = 0; i < 10; i++) {
+                const offset = draw(5) - 1, floor = draw(9), cap = draw(3) ? 30 : floor + draw(8)
+                const limit = draw(8) + 1, amount = draw(limit + 1), gate = Promise.withResolvers()
+                const source = projectedCount(width, offset, ctx, floor, cap)
+                width = selectedExtent(gate.promise, k => projectedCount(source, -k, ctx), source, ctx, () => limit)
+                cuts.push({ offset, floor, cap, limit, gate, amount })
+            }
+            const index = draw(17)
+            const answer = widthInRange(width, index), remaining = cuts.slice()
+            do {
+                let lo = initial, hi = initial
+                for (const cut of cuts) {
+                    const clip = n => Math.max(cut.floor, Math.min(n + cut.offset, cut.cap))
+                    lo = Math.max(0, clip(lo) - (cut.done ? cut.amount : cut.limit))
+                    hi = Math.max(0, clip(hi) - (cut.done ? cut.amount : 0))
+                }
+                assert(width.minimum <= lo && width.maximum >= hi)
+                const observed = await Promise.race([answer, Promise.resolve("held")])
+                if (observed === true) assert(index < lo)
+                if (observed === false) assert(index >= hi)
+                if (index < width.minimum || index >= width.maximum) assert.equal(observed, index < width.minimum)
+                if (!remaining.length) { assert.equal(lo, hi); break }
+                const [cut] = remaining.splice(draw(remaining.length), 1)
+                cut.done = true
+                cut.gate.resolve(cut.amount)
+                await new Promise(setImmediate)
+            } while (true)
+        }
+    })
+    it("wakes historical membership when a newer finite deletion budget shrinks", async () => {
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) for (const order of [[4, 0], [0, 4]]) {
+            const ctx = { execution: new Execution(), errorContext: "membership" }
+            const input = Array.from({ length: 20 }, (_, i) => i), a = new runtime.Chain(input, ctx, mode)
+            const counts = [9, 1, 1, 1, 6, 1], starts = counts.map(() => Promise.withResolvers())
+            for (const [i, count] of counts.entries())
+                runtime.run(a, [], "splice", [starts[i].promise, count], ctx, { mutationScopeDepth: 0 })
+            const replacement = runtime.run(a, [], "with", [12, "Z"], ctx, {})
+            for (const i of order) { starts[i].resolve(20); await new Promise(setImmediate) }
+            const result = await Promise.race([replacement, Promise.resolve("held")])
+            assert.notEqual(result, "held")
+            const copy = new runtime.Chain(result, ctx, mode)
+            assert.equal(runtime.lookupPath(copy, [12], ctx), "Z")
+            for (const [i, start] of starts.entries()) if (!order.includes(i)) start.resolve(0)
+            assert.deepEqual(await runtime.export(copy, [], ctx), input.slice(4).with(12, "Z"))
+        }
+    })
+
+    it("resizes a pending sequence at the native limit without expanding its holes", async () => {
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) for (const width of [0, 1, 3, 0xffffffff]) {
+            const ctx = { execution: new Execution(), errorContext: "sparse resize" }, p = Promise.withResolvers()
+            const a = new runtime.Chain(["A", , "C"], ctx, mode)
+            runtime.run(a, [], "splice", [1, p.promise], ctx, { mutationScopeDepth: 0 })
+            const before = runtime.capturePath(a, [], ctx, mode)
+            await runtime.assignPath(a, ["length"], width, ctx)
+            assert.equal(runtime.lookupPath(a, ["length"], ctx), width)
+            if (width > 3) assert.equal(runtime.lookupPath(a, [width - 1], ctx), undefined)
+            p.resolve(1)
+            assert.deepEqual(await runtime.export(before, [], ctx), ["A", "C"])
+            const sample = runtime.run(a, [], "slice", [0, 4], ctx, {})
+            const expected = ["A", "C"]
+            expected.length = Math.min(4, width)
+            assert.deepEqual(await runtime.export(new runtime.Chain(sample, ctx, mode), [], ctx), expected)
+        }
+    })
+
+    it("assigns an open concat length with bounded point work", async () => {
+        const ctx = { execution: new Execution(), errorContext: "open resize" }, tail = Promise.withResolvers()
+        const source = new runtime.Chain(["A"], ctx, runtime.CHAIN_MODE.Unordered)
+        const a = new runtime.Chain(runtime.run(source, [], "concat", [tail.promise], ctx, {}), ctx)
+        const region = ArrayView.region(runtime.lookupPath(a, [], ctx), ctx), versionAt = region.versionAt
+        let points = 0
+        region.versionAt = function (...args) {
+            assert(++points <= 16, "resize visited unrequested sparse positions")
+            return versionAt.apply(this, args)
+        }
+        try {
+            assert.equal(await runtime.assignPath(a, ["length"], 4096, ctx), undefined)
+        } finally { delete region.versionAt }
+        assert.equal(runtime.lookupPath(a, ["length"], ctx), 4096)
+        tail.resolve(["B"])
+        assert.equal(await runtime.lookupPath(a, [1], ctx), "B")
+        assert.equal(await runtime.lookupPath(a, [4095], ctx), undefined)
+    })
+
     it("retains the Array for exact repair when a computed length write fails after key selection", async () => {
         for (const mode of Object.values(runtime.CHAIN_MODE)) for (const path of [[], ["a"]])
         for (const reject of [false, true]) {

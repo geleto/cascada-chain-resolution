@@ -3,6 +3,45 @@ import * as r from "../src/index.js"
 import { ready } from "./ordered-thenable.js"
 
 describe("captured Array interval selection", () => {
+    it("validates Complete interval failures against all still-possible lengths", async () => {
+        for (const method of ["fill", "copyWithin"]) for (const mutate of [false, true])
+        for (const initial of [2, 4]) {
+            const ctx = { execution: new r.Execution(), errorContext: "open interval" }, p = Promise.withResolvers()
+            const q = Promise.withResolvers(), stream = new r.Chain([1, 2, 3, 4], ctx, r.CHAIN_MODE.Unordered)
+            const value = r.run(stream, [], "concat", [p.promise, q.promise], ctx, {})
+            const a = new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
+            const cause = r.validationError("end", ctx, r.ERROR_KIND.OperationInputFailed)
+            const args = method === "fill" ? ["X", initial, cause] : [0, initial, cause]
+            const result = r.run(a, [], method, args, ctx, mutate ? { mutationScopeDepth: 0 } : {})
+            if (initial === 4) assert(result instanceof Promise)
+            else assert.equal(result, cause)
+            p.resolve([5])
+            await new Promise(setImmediate)
+            assert.equal(await Promise.race([result, Promise.resolve("held")]), cause)
+            if (mutate) assert.equal(await r.hasError(a, [], ctx), true)
+            q.resolve([])
+            if (mutate) await r.repairPath(a, [], ctx)
+            assert.deepEqual(await r.export(a, [], ctx), [1, 2, 3, 4, 5])
+        }
+    })
+
+    it("checks Complete copy capacity after a failed interval bound proves irrelevant", async () => {
+        const limit = 0xffffffff
+        for (const method of ["fill", "copyWithin"]) for (const extra of [[], ["overflow"]]) {
+            const ctx = { execution: new r.Execution(), errorContext: "capacity" }, tail = Promise.withResolvers()
+            const source = new r.Chain(new Array(limit), ctx, r.CHAIN_MODE.Unordered)
+            const a = new r.Chain(r.run(source, [], "concat", [tail.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
+            const cause = r.validationError("end", ctx, r.ERROR_KIND.OperationInputFailed)
+            const args = method === "fill" ? ["X", limit + 5, cause] : [limit + 5, 0, cause]
+            const copy = r.run(a, [], method, args, ctx, {})
+            const noop = r.run(a, [], method, args, ctx, { mutationScopeDepth: 0 })
+            tail.resolve(extra)
+            const result = await copy
+            if (extra.length) assert.equal(result.kind, r.ERROR_KIND.InvalidArrayLength)
+            else assert.equal(await r.lookupPath(new r.Chain(result, ctx), ["length"], ctx), limit)
+            assert.equal(r.isPoisonError(await noop), false)
+        }
+    })
     it("keeps a single possible copy destination pending until its selector or repair", async () => {
         const held = Symbol("held")
         for (const mode of Object.values(r.CHAIN_MODE)) for (const reject of [false, true]) {

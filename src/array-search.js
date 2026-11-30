@@ -1,16 +1,18 @@
 import { ArrayView } from "./array-view.js"
-import { captureLayout, layoutAt, layoutCause, MAX_ARRAY_LENGTH, restrict, searchRuns, skippedCause, span } from "./array-layout.js"
+import { captureLayout, layoutAt, layoutCause, MAX_ARRAY_LENGTH, MAX_COUNT, restrict, searchRuns, skippedCause, span } from "./array-layout.js"
 import { captureIdentity, compareIdentities } from "./captured-identity.js"
 import { combineErrors, isPoisonError } from "./error.js"
 import { continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isNumericPrimitive, toIntegerOrInfinity } from "./language-conversion.js"
 import { enumerableLanguageKeyCandidates, readLanguagePlacement } from "./language-properties.js"
 import { isPending } from "./language-values.js"
-import { consumePlacementTransition, placementValue, resolveVisiblePlacement, structuralFailure } from "./property-versions.js"
+import { consumePlacementTransition, placementValue, resolvePlacementTransition, resolveVisiblePlacement, structuralFailure } from "./property-versions.js"
+import { releaseOnClose } from "./operation-lifecycle.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { runArrayStep } from "./array-methods.js"
 import { unorderedOccurrences } from "./array-occurrences.js"
 import { captureOrder, captureSkippedRange } from "./array-sequence.js"
+import { retainOperands } from "./array-sequence-layout.js"
 
 // Range and comparison are independent. Request each argument at most once,
 // and capture any still-possible input before a search suspends.
@@ -42,12 +44,12 @@ function prepareSearch(work) {
             work.releaseArgument(1)
             const relative = isPending(number, ctx) || typeof number === "number" && number < 0
             const shape = relative && (work.arrayLength ?? ArrayView.captureLength(work.receiver, ctx, work))
-            const maximum = relative && (work.arrayLength ?? ArrayView.maximumLength(work.receiver, ctx))
             bound = continueGraphTransition(number, ctx, index => {
                 if (isPoisonError(index) || index >= 0) { shape?.release?.(); return index }
-                if (backwards ? index < -maximum : index <= -maximum) { shape?.release?.(); return backwards ? -1 : 0 }
-                return continueGraphTransition(shape.read ? shape.read() : shape, ctx,
-                    length => backwards ? length + index : Math.max(0, length + index), undefined, work)
+                const floor = backwards ? -1 : 0
+                if (index < -MAX_COUNT) { shape?.release?.(); return floor }
+                return continueGraphTransition(shape.read ? shape.read(floor - index) : shape, ctx,
+                    length => Math.max(floor, length + index), undefined, work)
             }, undefined, work)
             if (isPending(bound, ctx)) markPromiseHandled(continueGraphTransition(bound, ctx,
                 value => { bound = value }, undefined, work), ctx)
@@ -174,11 +176,16 @@ function search(inputs, work) {
         })
     }
 
-    function candidate(low, high, position, read, within) {
+    function candidate(low, high, position, read, within, operands) {
         if (typeof bound === "number" && (backwards ? low > bound : high < bound)) return false
         const placement = read()
         const evaluate = () => {
-            const matches = transition(placement, compare)
+            const release = operands && isPending(placement, ctx) && retainOperands(operands, ctx)
+            const unregister = release && releaseOnClose(work, release)
+            const matches = transition(placement, release ? p => {
+                try { return compare(p) }
+                finally { release(); unregister?.() }
+            } : compare)
             return matches === false ? false : conjunction(eligible(low, high, position, within), matches, work)
         }
         // A ready match ends includes immediately. Capture the other
@@ -204,7 +211,7 @@ function search(inputs, work) {
                 const high = backwards ? Math.min(node.length, bound - start + 1) : node.length
                 if (low >= high) return false
                 return any ? causes(low, high) :
-                    structuralFailure(layoutAt(node, backwards ? high - 1 : low))
+                    resolvePlacementTransition(layoutAt(node, backwards ? high - 1 : low), ctx, structuralFailure)
             }
         })
     }
@@ -276,7 +283,7 @@ function search(inputs, work) {
                     }
                     comparison = item.capturedMarkers ? structuralRun(item.capturedMarkers, item.low, item.high, item.position) :
                         candidate(item.low, item.high, item.position, item.read,
-                            item.eligible && (start => item.eligible(start, 0, work)))
+                            item.eligible && (start => item.eligible(start, 0, work)), item.operands)
                 } else {
                     if (end === undefined) {
                         end = ArrayView.readyLength(source, ctx)

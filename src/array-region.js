@@ -12,7 +12,7 @@ import { releaseOnClose } from "./operation-lifecycle.js"
 import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
 import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
 import { concatSequence, edgeWindow, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
-import { observeSequenceLayout, retainOperands } from "./array-sequence-layout.js"
+import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
 
@@ -428,7 +428,7 @@ class ArrayRegion extends LayoutRegion {
 
     resumeLayout() {
         if (this.preservation)
-            this.preservation.release ??= retainOperands(this.preservation.operands, this.operationContext, this.producers.backing)
+            this.preservation.release ??= retainPublishedOperands(this.sequence, this.preservation.operands, this.operationContext, this.producers.backing)
         if (this.publication) {
             const ready = this.publication.attach(this)
             if (this.pending && ready) this.settlement = ready

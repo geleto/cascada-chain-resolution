@@ -9,6 +9,61 @@ const context = () => ({ execution: new r.Execution(), errorContext: {} })
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 describe("Array searches with unfinished growth", () => {
+    it("compares the captured child identity after the source and its last ready sibling are exhausted", async () => {
+        const ctx = context(), mode = r.CHAIN_MODE.Unordered, start = Promise.withResolvers()
+        const owner = new r.Chain({ tag: "initial" }, ctx, mode)
+        r.assignPath(owner, ["tag"], "old", ctx)
+        const child = r.lookupPath(owner, [], ctx), a = new r.Chain([null, "B"], ctx, mode)
+        r.assignPath(a, [0], child, ctx)
+        const filled = new r.Chain(r.run(a, [], "fill", ["X", start.promise, 2], ctx, {}), ctx, mode)
+        const target = new r.Chain(r.run(filled, [], "concat", [["C"]], ctx, {}), ctx, mode)
+        const matches = r.run(target, [], "includes", [child], ctx, {})
+        for (const holder of [a, filled, target]) r.assignPath(holder, [], null, ctx)
+        await tick()
+        r.assignPath(owner, ["tag"], "later", ctx)
+        start.resolve(1)
+        assert.equal(await matches, true)
+    })
+
+    it("observes the first eligible marker in search order even while its cause is pending", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const delivery of ["ready", "sync", "deferred"]) {
+            const ctx = context(), gate = Promise.withResolvers(), a = new r.Chain([], ctx, mode)
+            const first = r.validationError("first", ctx, r.ERROR_KIND.OperationInputFailed)
+            const second = r.validationError("second", ctx, r.ERROR_KIND.OperationInputFailed)
+            r.appendMissingOutput(a, delivery === "ready" ? first : delivery === "sync" ? ready(first) : gate.promise, ctx)
+            r.appendMissingOutput(a, second, ctx)
+            r.run(a, [], "push", ["X"], ctx, { mutationScopeDepth: 0 })
+            const hits = ["X", "Z"].map(value => r.run(a, [], "indexOf", [value], ctx, {}))
+            const reverse = r.run(a, [], "lastIndexOf", ["Z", 0], ctx, {})
+            assert.equal(r.run(a, [], "lastIndexOf", ["Z"], ctx, {}), second)
+            assert.equal(r.run(a, [], "lastIndexOf", ["X"], ctx, {}), 2)
+            assert.equal(r.run(a, [], "includes", ["X"], ctx, {}), true)
+            if (delivery === "deferred") assert([...hits, reverse].every(result => result instanceof Promise))
+            gate.resolve(first)
+            for (const result of [...hits, reverse]) assert.equal(await result, first)
+        }
+    })
+
+    it("releases a negative search bound as soon as the captured maximum crosses it", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const deferredBound of [false, true]) {
+            const ctx = context(), p = Promise.withResolvers(), q = Promise.withResolvers(), args = { mutationScopeDepth: 0 }
+            const a = new r.Chain(["x", "y", "z", "w", "v", "u"], ctx, mode)
+            r.run(a, [], "splice", [3, p.promise], ctx, args)
+            r.run(a, [], "splice", [1, q.promise], ctx, args)
+            const from = n => deferredBound ? Promise.resolve(n) : n
+            const results = [r.run(a, [], "indexOf", ["x", from(-3)], ctx, {}),
+                r.run(a, [], "includes", ["x", from(-3)], ctx, {}), r.run(a, [], "lastIndexOf", ["z", from(-4)], ctx, {})]
+            const boundary = r.run(a, [], "lastIndexOf", ["x", from(-3)], ctx, {})
+            p.resolve(3)
+            await tick()
+            for (const [i, expected] of [0, true, -1].entries())
+                assert.equal(await Promise.race([results[i], Promise.resolve("held")]), expected)
+            assert.equal(await Promise.race([boundary, Promise.resolve("held")]), "held")
+            q.resolve(0)
+            assert.equal(await boundary, 0)
+        }
+    })
     it("excludes all correlated data and padding before a known search bound", async () => {
         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const bound of [-1, 3]) {
             const ctx = context(), count = Promise.withResolvers(), a = new r.Chain(["A", "B"], ctx, mode)

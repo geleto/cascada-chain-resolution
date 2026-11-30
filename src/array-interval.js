@@ -520,10 +520,11 @@ class IntervalSelection extends SelectionQuestions {
 
     consider(active) {
         this.empty = true
-        let low = Infinity, high = 0, fallback = Infinity, guaranteed = true
+        let low = Infinity, high = 0, fallback = Infinity, guaranteed = true, alwaysSelectable = true
         for (const length of lengthSamples(this.values, this.minimum, this.maximum)) {
             const b = this.bounds(length)
             if (canSelect(b)) this.empty = false
+            else alwaysSelectable = false
             if (b.e <= b.S) guaranteed = false
             low = Math.min(low, Math.max(0, b.e - b.S))
             const width = Math.max(0, b.E - b.s)
@@ -534,6 +535,7 @@ class IntervalSelection extends SelectionQuestions {
         this.guaranteed = guaranteed
         const failures = this.done && !this.empty && this.values.filter(isPoisonError)
         this.failure = failures?.length ? this.failure ?? combineErrors(failures) : undefined
+        this.requiredFailure = alwaysSelectable && this.failure
         this.sliceMinimum = this.failure ? fallback : low
         this.sliceMaximum = high
         this.settlePayload()
@@ -580,20 +582,15 @@ class IntervalSelection extends SelectionQuestions {
         if (complete && (!this.done || this.failure)) {
             // A failed control belongs to the complete root only if the
             // eventual extent actually permits that operation.
-            const release = !this.done && this.observeExtent(source)
-            if (release) releaseOnClose(this.controls, release)
-            const done = this.read(() => this.done || undefined)
-            const valid = continueGraphTransition(done, ctx, () => this.failure && continueGraphTransition(source.length, ctx, n =>
-                canSelect(this.bounds(n)) ? this.failure : undefined))
-            return publishAfterValidation(source, valid, ctx, failure => failure ??
-                (this.empty || this.failure ? finishEmpty() : this.publishSelected(source, work, finish, reportWrites)))
+            const release = this.observeExtent(source)
+            this.extent(source.minimum, source.maximum)
+            const valid = this.read(() => this.done && (!this.failure || this.requiredFailure) || undefined)
+            return publishAfterValidation(source, valid, ctx, result => {
+                release?.()
+                return result === true ? this.publishSelected(source, work, finish, reportWrites) : result
+            })
         }
         return this.publishSelected(source, work, finish, reportWrites)
-
-        function finishEmpty() {
-            if (work.mutation) { reportWrites(false); return finish() }
-            return finish(publishSequence(source, ctx))
-        }
     }
 
     publishSlice(source, work, finish) {
@@ -869,7 +866,7 @@ function prepareInterval(work) {
         args = undefined
         return minimum !== maximum ? selection : emptyRange
     }
-    if (selection.failure && minimum === maximum && work.mode === CHAIN_MODE.Complete) {
+    if (selection.requiredFailure && work.mode === CHAIN_MODE.Complete) {
         work.preparationFailed()
         return selection.failure
     }

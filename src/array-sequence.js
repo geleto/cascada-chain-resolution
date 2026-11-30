@@ -12,7 +12,7 @@ import { releaseOnClose } from "./operation-lifecycle.js"
 import { createLeaseLedger } from "./ownership.js"
 import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { combineOperands, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
+import { combineOperands, deferCoveredCrop, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, retainPublishedOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
 
 const empty = span(0)
 
@@ -276,14 +276,14 @@ function captureOrder(owner, ctx) {
 // Growth pads the captured extent with holes. The final width can be known
 // before the boundary between original occurrences and padding is known.
 function padSequence(source, extent, ctx) {
+    if (source.minimum === source.maximum && source.minimum === extent.minimum && source.maximum === extent.maximum) return source
     if (source.node || extent.minimum > source.maximum) {
         // Beyond the old end, every position is already known to be a hole.
         const prefix = source.node ? source : padSequence(source, fixedWidth(source.maximum), ctx)
         return concatSequence(prefix, extentHoles(projectedCount(extent, -source.maximum, ctx), ctx), ctx, { extent })
     }
     const { length } = extent
-    return useExtent({ head: source.head, tail: empty,
-        ready: collectInputs([source.ready, length], ctx, ([node, n]) => join(node, span(n - node.length))),
+    const output = useExtent({ head: source.head, tail: empty,
         point(index, back) {
             const read = i => i < 0 || i >= source.maximum ? hole : source.point(i, false)
             return back ? continueGraphTransition(length, ctx, n => read(n - index - 1)) : read(index)
@@ -292,6 +292,9 @@ function padSequence(source, extent, ctx) {
             const count = collectInputs([length, source.length], ctx, ([n, used]) => n - used)
             return [source, pendingSequence(count, n => fixed(span(n)), ctx, 0, extent.maximum - source.minimum)]
         } }, extent)
+    const size = valueSignal(length, ctx)
+    deriveSequenceLayout(output, source, undefined, node => join(node, span(size.value - node.length)), ctx, size)
+    return output
 }
 
 // A sequence has two independent questions: its extent and a selected
@@ -719,6 +722,14 @@ export function* rangeSteps(source, count, back, take, ctx) {
                 source = far
                 continue
             }
+            if (!take && count >= near.maximum && !far.node && (layoutOperands(near.head) || layoutOperands(near.tail))) {
+                // Omit stored placements from a wholly excluded side. Its
+                // width still locates the boundary in the far operand.
+                const gap = holesWithExtent(near, ctx), options = { extent: sequenceExtent(source) }
+                const masked = back ? concatSequence(far, gap, ctx, options) : concatSequence(gap, far, ctx, options)
+                result = projectEdge(masked, count, back, false, ctx, true)
+                break
+            }
             if (!take && far.node) {
                 const low = Math.min(far.maximum, Math.max(0, count - near.maximum))
                 const high = Math.min(far.maximum, count - near.minimum)
@@ -1091,7 +1102,7 @@ function publishSequence(sequence, ctx, releaseInputs, borrowed) {
         let operands = combineOperands(sequence.operands, layoutOperands(sequence.tail))
         if (borrowed || head.length < sequence.head.length) operands = combineOperands(operands, layoutOperands(sequence.head))
         const { region, output } = ArrayRegion.open(sequence, prefix, ctx, borrowed, sharedHead)
-        releaseLayout = retainOperands(operands, ctx, region.producers.backing)
+        releaseLayout = retainPublishedOperands(sequence, operands, ctx, region.producers.backing)
         if (releaseLayout) {
             region.preservation = { operands, release: releaseLayout }
             region.updatePreservationReaders()
@@ -1136,6 +1147,8 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
                 return selectEdge(current(), count, back, take, ctx)
             }, ctx, blocked)
             next.crop = { source: output, count, back, take }
+            if (!take && extent.minimum !== extent.maximum && output.operands.full)
+                deferCoveredCrop(next, output.operands.full, extent, () => { next.crop = undefined; return fixed(empty) }, ctx)
         }
         if (next instanceof PrefixDrop) {
             const finish = next.finish
@@ -1301,4 +1314,4 @@ function capacitySequence(input, ctx, cause) {
 }
 
 export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds,
-    takeSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent, maskStoredPrefix, narrowRearCandidates }
+    takeSequence, padSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent, maskStoredPrefix, narrowRearCandidates }

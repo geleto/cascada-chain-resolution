@@ -57,8 +57,8 @@ class LengthState {
         return this.currentAnswer(index, limit)
     }
 
-    static lengthAnswer(minimum, maximum, index, limit) {
-        if (index === undefined) return minimum >= limit ? limit : minimum === maximum ? minimum : undefined
+    static lengthAnswer(minimum, maximum, index, limit, floor) {
+        if (index === undefined) return maximum <= floor ? floor : minimum >= limit ? limit : minimum === maximum ? minimum : undefined
         return index < minimum ? true : index >= maximum ? false : undefined
     }
 
@@ -183,7 +183,7 @@ class LengthState {
                 if (low !== width.low || high !== width.high) ready.push(() => width.narrow(low, high))
                 if (low === high) this.remove(node)
             } else if (node.deliver) {
-                const answer = LengthState.lengthAnswer(minimum, maximum, node.index, node.limit)
+                const answer = LengthState.lengthAnswer(minimum, maximum, node.index, node.limit, node.floor)
                 if (answer !== undefined) {
                     const deliver = node.deliver
                     ready.push(() => deliver(answer))
@@ -247,7 +247,13 @@ class LengthState {
             node.state?.releaseQuestion(node)
         }
         if (owner) unregister = releaseOnClose(owner, release)
-        return { read: () => answer ?? promise, release }
+        return { read(floor) {
+            if (floor > 0 && answer === undefined) {
+                node.floor = floor
+                if (node.maximum <= floor) node.deliver(floor)
+            }
+            return answer ?? promise
+        }, release }
     }
 
     fork() {

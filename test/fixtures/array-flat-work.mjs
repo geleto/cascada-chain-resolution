@@ -31,7 +31,7 @@ const verify = instrumentRuntime(new Map([
         ["function captureFlatInput(array, ctx, inspect) {", "$& globalThis.__flatCapture();"],
     ]],
     ["array-sequence.js", [["function appendContribution(output, part, sequential, ctx) {", "$& globalThis.__flatJoin();"]]],
-    ["array-search.js", [["function candidate(low, high, position, read, within) {", "$& globalThis.__flatCandidate();"]]],
+    ["array-search.js", [["function candidate(low, high, position, read, within, operands) {", "$& globalThis.__flatCandidate();"]]],
     ["array-layout.js", [
         ["for (let offset = 0; offset < part.length; offset++) visit(index + offset, part.placement)", "globalThis.__flatWrite(part.length); $&"],
         ["const replacement = select(node)", "globalThis.__flatMap(); $&"],
