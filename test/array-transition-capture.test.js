@@ -10,6 +10,46 @@ const methods = [
 ]
 
 describe("Array methods capture unfinished placements", () => {
+    it("preserves the concat result's pending suffix across a lookup and root replacement", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) {
+            const ctx = context(), part = Promise.withResolvers()
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const receiver = wrap(["A"]), before = wrap(r.lookupPath(receiver, [], ctx))
+            const result = wrap(r.run(receiver, [], "concat", [part.promise], ctx, {}))
+            const after = wrap(r.lookupPath(result, [], ctx))
+            r.assignPath(result, [], ["replacement"], ctx)
+            const length = r.lookupPath(after, ["length"], ctx)
+            assert(r.isPending(length, ctx))
+            if (mode !== r.CHAIN_MODE.Complete) assert.equal(r.lookupPath(after, [0], ctx), "A")
+            part.resolve(r.lookupPath(before, [], ctx))
+            assert.equal(await length, 2)
+            assert.deepEqual(await r.export(after, [], ctx), ["A", "A"])
+            assert.deepEqual(await r.export(result, [], ctx), ["replacement"])
+        }
+    })
+
+    it("accepts a determined concat input taken from its own unfinished result", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const asElement of [false, true]) {
+            const ctx = context(), part = Promise.withResolvers()
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const result = wrap(r.run(wrap(["A"]), [], "concat", [part.promise], ctx, {}))
+            assert.equal(r.lookupPath(result, [0], ctx), "A")
+            const length = r.lookupPath(result, ["length"], ctx)
+            assert(r.isPending(length, ctx))
+
+            if (asElement) part.resolve([r.lookupPath(result, [], ctx)])
+            else {
+                const prefix = wrap(r.run(result, [], "slice", [0, 1], ctx, {}))
+                part.resolve(r.lookupPath(prefix, [], ctx))
+            }
+            const output = await r.export(result, [], ctx)
+            assert.equal(await length, 2)
+            assert.equal(output.length, 2)
+            assert.equal(output[0], "A")
+            assert.equal(output[1], asElement ? output : "A")
+        }
+    })
+
     it("exposes determined endpoints while an indexed entry may still grow the Array", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const created of [false, true]) {
             const ctx = context(), source = new r.Chain([10, 20], ctx, mode), hold = Promise.withResolvers()

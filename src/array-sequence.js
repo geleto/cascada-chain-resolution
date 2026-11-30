@@ -617,9 +617,31 @@ function narrowRearCandidates(source, count, ctx) {
     return data
 }
 
+function selectEdge(source, count, back, take, ctx) {
+    return finishRange(rangeSteps(source, count, back, take, ctx))
+}
+
+// An interval can request another interval's range while constructing its
+// partition. Resume the requesting calculation once its child has finished.
+export function finishRange(work) {
+    let parents, answer
+    for (;;) {
+        const step = work.next(answer)
+        if (step.done) {
+            if (!parents?.length) return step.value
+            work = parents.pop()
+            answer = step.value
+        } else {
+            ;(parents ??= []).push(work)
+            work = step.value
+            answer = undefined
+        }
+    }
+}
+
 // Follow the cut through established joins. Taking saves the nearer pieces,
 // dropping saves the farther ones. Unwind those pieces in Array order.
-function selectEdge(source, count, back, take, ctx) {
+export function* rangeSteps(source, count, back, take, ctx) {
     if (take && back && count > source.tail.length && count < source.maximum)
         source = narrowRearCandidates(source, count, ctx) ?? source
     const decisions = !take && source.decisions
@@ -656,7 +678,8 @@ function selectEdge(source, count, back, take, ctx) {
             source = crop.source
             continue
         }
-        const current = (source.restrictChoice || take && (!back || source.mappedInput && source.minimum === source.maximum)) && source.current
+        const follow = source.restrictChoice || take && (!back || source.mappedInput && source.minimum === source.maximum)
+        const current = follow && (source.partitionSteps ? yield source.partitionSteps() : source.current)
         if (current && (source.restrictChoice || (back ? current.minimum === source.maximum && current.maximum === current.minimum :
             count <= current.minimum))) {
             if (take && source.mappedInput) {
@@ -848,9 +871,13 @@ function growingRange(node, fromHead, extent, offset, ctx) {
 
 // Both bounds are offsets from the same end of the captured predecessor.
 function edgeWindow(source, first, end, back, ctx) {
+    return finishRange(windowSteps(source, first, end, back, ctx))
+}
+
+export function* windowSteps(source, first, end, back, ctx) {
     if (first >= end) return fixed(empty)
-    const kept = takeSequence(source, end, back, ctx)
-    const part = dropSequence(kept, first, back, ctx)
+    const kept = yield rangeSteps(source, end, back, true, ctx)
+    const part = yield rangeSteps(kept, first, back, false, ctx)
     const { head, tail, minimum, maximum } = part
     if (part.node || part.layoutSource?.checksEdges || !head.length && !tail.length) return part
     if (minimum === maximum) return joinedEdges(head, tail, minimum) ?? part

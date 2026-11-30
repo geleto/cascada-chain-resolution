@@ -12,6 +12,12 @@ const edit = (file, find, replace = "") => ({ file, find, replace })
 
 export const SAFEGUARDS = [
     {
+        id: "array-interval-range-depth",
+        guards: "Constructing an interval partition can request an older interval without nesting its native call stack.",
+        faults: [edit("src/array-sequence.js", "source.partitionSteps ? yield source.partitionSteps() : source.current", "source.current")],
+        witnesses: ["bounds copied producers, leases and notifications through mixed Array histories"],
+    },
+    {
         id: "array-operand-reader-proves-retention",
         guards: "A released backing can establish the operand's surviving protection without walking its history.",
         faults: [edit("src/array-sequence-layout.js", "part.readUses > 0 || retained?.has(part)", "retained?.has(part)"),
