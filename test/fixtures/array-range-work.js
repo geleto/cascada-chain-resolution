@@ -20,6 +20,13 @@ const verifyInstrumentation = instrumentRuntime(new Map([['property-versions.js'
 ]]], ['array-region.js', [[
     'const [part, first, end] = todo.pop()',
     '$&\n                globalThis.membershipVisits++;',
+]]], ['array-interval.js', [[
+    'query => selection.observeUnchanged(work, query)',
+    `query => {
+        const registered = globalThis.traceIntervalObservation?.(selection, query)
+        selection.observeUnchanged(work, query)
+        registered?.()
+    }`,
 ]]], ['array-methods.js', [[
     'entries.push(part.placement)',
     '{ globalThis.countSortCopy(); entries.push(part.placement) }',
@@ -28,6 +35,47 @@ const r = await import('../../src/index.js')
 const { verifyRefCounts } = await import('../verify-refcounts.js')
 verifyInstrumentation('Range work instrumentation must execute')
 const samples = []
+{
+    let registrations
+    function added(current, before) {
+        const entries = [...current].filter(entry => !before.has(entry))
+        assert.equal(entries.length, 1, 'one interval observer must register at each end')
+        return entries[0]
+    }
+    globalThis.traceIntervalObservation = (selection, query) => {
+        const listeners = new Set(selection.pending), releases = new Set(query.releases)
+        return () => {
+            const listener = added(selection.pending, listeners), release = added(query.releases, releases)
+            registrations = () => [selection.pending.has(listener), query.releases?.has(release) ?? false]
+        }
+    }
+    for (const method of ['fill', 'copyWithin']) for (const mutation of [false, true]) for (const selectionFirst of [false, true]) {
+        const ctx = { execution: new r.Execution(), errorContext: 'interval observer release' }
+        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
+        const bound = Promise.withResolvers(), sibling = Promise.withResolvers()
+        const result = r.run(wrap([0, 1]), [], method, [method === 'fill' ? 4 : 0, bound.promise], ctx,
+            mutation ? { mutationScopeDepth: 0 } : {})
+        registrations = undefined
+        const query = r.hasError(wrap({ result, sibling: sibling.promise }), [], ctx)
+        assert.deepEqual(registrations(), [true, true], 'selection and query must both own the live observation')
+        if (selectionFirst) {
+            bound.resolve(1)
+            await result
+            const held = Symbol('held')
+            assert.equal(await Promise.race([query, new Promise(resolve => setImmediate(resolve, held))]), held)
+            assert.deepEqual(registrations(), [false, false], 'a completed selection must unregister from a live query')
+            sibling.resolve(0)
+            assert.equal(await query, false)
+        } else {
+            sibling.resolve(r.validationError('sibling', ctx, r.ERROR_KIND.OperationInputFailed))
+            assert.equal(await query, true)
+            assert.deepEqual(registrations(), [false, false], 'a closed query must unregister from a live selection')
+            bound.resolve(1)
+            await result
+        }
+    }
+    delete globalThis.traceIntervalObservation
+}
 {
     const ctx = { execution: new r.Execution(), errorContext: 'shared membership' }, hold = Promise.withResolvers()
     const wrap = value => new r.Chain(value, ctx)

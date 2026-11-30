@@ -12,6 +12,27 @@ const edit = (file, find, replace = "") => ({ file, find, replace })
 
 export const SAFEGUARDS = [
     {
+        id: "complete-interval-handoff-waits-for-validation",
+        guards: "An unresolved whole-result failure blocks the receiving cursor's step.",
+        faults: [edit("src/array-interval.js", "return publishAfterValidation(source, valid, ctx, failure => failure ??",
+            "return publishAfterValidation(source, isPending(valid, ctx) ? undefined : valid, ctx, failure => failure ??")],
+        witnesses: ["keeps an issued pull across a Complete interval handoff and cursor close"],
+    },
+    {
+        id: "complete-interval-handoff-retains-data",
+        guards: "A Complete interval can deliver the old child after another owner writes during validation.",
+        faults: [edit("src/array-interval.js", "const release = isPending(decision, ctx) && retainOperands(sequence.operands, ctx)",
+            "const release = undefined")],
+        witnesses: ["keeps an issued pull across a Complete interval handoff and cursor close"],
+    },
+    {
+        id: "cursor-close-preserves-issued-pull",
+        guards: "A closed cursor finishes its already-issued pull when the captured source becomes available.",
+        faults: [edit("src/iterate.js", "failure => failure ?? this.readNext()",
+            "failure => this.stopped ? done : failure ?? this.readNext()")],
+        witnesses: ["keeps an issued pull across a Complete interval handoff and cursor close"],
+    },
+    {
         id: "array-crop-restricts-splice-operands",
         guards: "A cropped export or cursor releases candidates outside its captured splice suffix.",
         faults: [edit("src/array-sequence.js", "output.projectChoice?.(extent, count, back, take) ?? ")],
@@ -1560,8 +1581,7 @@ export const SAFEGUARDS = [
     {
         id: "copy-bounds-wake-earlier-failure-queries",
         guards: "A prior graph query sees a proved failure while another copy control is still pending.",
-        faults: [edit("src/array-interval.js", "questions.add(update)\n                    return () => questions.delete(update)",
-            "return () => questions.delete(update)")],
+        faults: [edit("src/array-interval.js", "return !work.open || settled", "return true")],
         witnesses: ["releases an earlier failure query and a captured marker prefix"],
     },
     {

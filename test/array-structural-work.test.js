@@ -1,10 +1,11 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
 import * as r from "../src/index.js"
-import { join, placementCounts, span } from "../src/array-layout.js"
-import { fixed, valueSignal } from "../src/array-sequence.js"
+import { join, layoutAt, placementCounts, span } from "../src/array-layout.js"
+import { concatSequence, fixed, obstructedSequence, pendingSequence, valueSignal } from "../src/array-sequence.js"
 import { readSequenceLayout, selectSequenceLayout } from "../src/array-sequence-layout.js"
 import { ArrayView } from "../src/array-view.js"
+import { LinkedWidth } from "../src/array-width.js"
 import { requireMeta } from "../src/meta.js"
 import { getParentPlacements } from "../src/parent-placements.js"
 import { buildRefIndex } from "../src/refcounts.js"
@@ -51,6 +52,46 @@ describe("Array structural work", () => {
         const shared = join(span(1, a), span(1, b))
         const layout = join(shared, join(span(1, b), shared))
         assert.deepEqual(placementCounts(layout), new Map([[a, 2], [b, 3]]))
+    })
+    it("assembles overlapping ends once, preserving the hole, causes and outside placements", () => {
+        const ctx = { execution: new r.Execution(), errorContext: "overlapping ends" }
+        const cause = r.validationError("middle", ctx, r.ERROR_KIND.OperationInputFailed)
+        const left = { present: true, value: "L" }, right = { present: true, value: "R" }
+        const width = LinkedWidth.pending(3, 8, ctx)
+        const prefix = fixed(join(span(1, left), span(1)))
+        const middle = obstructedSequence(width, cause, ctx)
+        const source = concatSequence(concatSequence(prefix, middle, ctx), fixed(span(1, right)), ctx)
+        width.narrow(4, 4)
+        const layout = concatSequence(fixed(span(0)), source, ctx).ready
+        assert.equal(layout.length, 7)
+        assert.equal(layoutAt(layout, 0), left)
+        assert.equal(layoutAt(layout, 1), undefined)
+        for (let i = 2; i < 6; i++) assert.equal(layoutAt(layout, i).value, cause)
+        assert.equal(layoutAt(layout, 6), right)
+    })
+    it("distinguishes a one-slot gap from overlap at the safe count limit", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "count limit" }
+        const cause = r.validationError("middle", ctx, r.ERROR_KIND.OperationInputFailed)
+        const limit = Number.MAX_SAFE_INTEGER, half = Math.floor(limit / 2), empty = fixed(span(0))
+        const width = LinkedWidth.pending(half + 1, limit, ctx)
+        const source = obstructedSequence(width, cause, ctx)
+        width.narrow(limit, limit)
+        const covered = concatSequence(empty, source, ctx).ready
+        assert.equal(covered.length, limit)
+        assert.equal(layoutAt(covered, limit - 1).value, cause)
+
+        const slot = Promise.withResolvers(), holes = fixed(span(half))
+        const middle = pendingSequence(slot.promise, p => fixed(span(1, p)), ctx, 1, 1)
+        const gapped = concatSequence(concatSequence(holes, middle, ctx), holes, ctx)
+        const read = concatSequence(empty, gapped, ctx).ready, held = Symbol("held")
+        assert.equal(await Promise.race([read, new Promise(resolve => setImmediate(resolve, held))]), held)
+        const placement = { present: true, value: "middle" }
+        slot.resolve(placement)
+        const layout = await read
+        assert.equal(layout.length, limit)
+        assert.equal(layoutAt(layout, half), placement)
+        assert.equal(layoutAt(layout, half - 1), undefined)
+        assert.equal(layoutAt(layout, half + 1), undefined)
     })
     it("releases a requested point gate when its selection settles", async () => {
         const ctx = { execution: new r.Execution(() => {}), errorContext: "point count" }
