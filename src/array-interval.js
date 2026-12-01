@@ -981,7 +981,8 @@ class IntervalSelection extends SelectionQuestions {
                 const request = { first, end, back }
                 const masked = yield* windowPredecessor(source, request, selection, ctx)
                 if (!masked && pendingBounds(selection) <= 1 && source.minimum === source.maximum) return
-                return selection.intervalMapping(masked ?? source, payload, choice, cause, undefined, request)
+                const scoped = selection.intervalMapping(masked ?? source, payload, choice, cause, undefined, request)
+                return yield captureWindowSteps(scoped, first, end, back, ctx)
             }
         } else if (!seq) seq = selected()
         const selection = this

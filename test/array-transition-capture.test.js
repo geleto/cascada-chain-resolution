@@ -97,6 +97,25 @@ describe("Array methods capture unfinished placements", () => {
         }
     })
 
+    it("clips a sparse concat window after its previously unknown boundary is located", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
+            const call = (holder, name, args) => r.run(holder, [], name, args, ctx, {})
+            const prefix = Promise.withResolvers(), end = Promise.withResolvers()
+            const copy = wrap(call(wrap(["A", , "C", "D"]), "copyWithin", [0, 1, end.promise]))
+            const joined = wrap(call(wrap([]), "concat", [prefix.promise, r.lookupPath(copy, [], ctx), ["Z"]]))
+            const output = (first, stop) => r.export(wrap(call(joined, "slice", [first, stop])), [], ctx)
+            const front = output(0, 1), crossing = output(2, 6)
+            let seen
+            Promise.resolve(front).then(value => { seen = value })
+            prefix.resolve(["P", "Q", "R"])
+            await new Promise(setImmediate)
+            assert.deepEqual(seen, ["P"])
+            end.resolve(2)
+            assert.deepEqual(await crossing, ["R", , , "C"])
+        }
+    })
+
     for (const [method, args] of methods) for (const representation of ["owned", "imported", "shared", "view"]) {
         it(`${method}(${args}) preserves progress and history on ${representation} storage`, async () => {
             for (const captures of [false, true]) for (const index of [0, 1, 2]) for (const action of ["noop", "set", "delete", "pending"]) {

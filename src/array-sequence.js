@@ -429,6 +429,8 @@ function useExtent(output, widths) {
     return output
 }
 
+function hasWindowInputs(source) { return Boolean(source.captureWindow || source.windowInputs) }
+
 function concatSequence(left, right, ctx, options) {
     if (left.minimum === MAX_COUNT) return left
     left = completedEdges(left) ?? left
@@ -454,6 +456,7 @@ function concatSequence(left, right, ctx, options) {
     const output = { parts: [left, right], operands: options?.operands ?? combineOperands(left.operands, right.operands), dense: left.dense && right.dense,
         head: left.node ? join(left.node, right.head) : left.head,
         tail: clips ? empty : right.node ? join(left.tail, right.node) : right.tail }
+    if (hasWindowInputs(left) || hasWindowInputs(right)) output.windowInputs = true
     if (left.minimum !== left.maximum && options?.rightAt !== undefined) output.rightAt = options.rightAt
     deriveSequenceLayout(output, left, right, undefined, ctx)
     if (left.node && !clips && hasRearCandidates(right)) output.rearSource = right
@@ -604,6 +607,7 @@ function mappedSequence(source, reversed, dense, ctx) {
     }
     const output = { mappedInput: source, reversed, dense, awaitSelection: source.awaitSelection,
         pointBeforeSelection: source.pointBeforeSelection }
+    if (hasWindowInputs(source)) output.windowInputs = true
     for (const side of ["head", "tail"]) {
         const original = reversed ? side === "head" ? "tail" : "head" : side
         let known = empty
@@ -1083,9 +1087,10 @@ export function* captureWindowSteps(source, first, end, back, ctx) {
         if (!back && end <= MAX_ARRAY_LENGTH && source.capacityInput) { source = source.capacityInput; continue }
         if (source.captureWindow) {
             const captured = yield source.captureWindow(first, end, back)
-            if (captured) source = captured
+            if (captured) return captured
             break
         }
+        if (!source.windowInputs) break
         if (source.mappedInput && !source.capacityInput) {
             const selected = yield captureWindowSteps(source.mappedInput, first, end, back !== source.reversed, ctx)
             return mappedSequence(selected, source.reversed, source.dense, ctx)
@@ -1094,7 +1099,15 @@ export function* captureWindowSteps(source, first, end, back, ctx) {
         const near = source.parts[back ? 1 : 0], far = source.parts[back ? 0 : 1]
         const cut = joinBoundary(source, near, back)
         if (end <= (cut ?? near.minimum)) { source = near; continue }
-        if (cut === undefined) break
+        if (cut === undefined) {
+            // Either side can contribute. Keep their possible data in its
+            // original position until the boundary selects the final offsets.
+            const left = yield candidateWindow(near, first, end, back, ctx)
+            const right = yield candidateWindow(far, Math.max(0, first - near.maximum), end - near.minimum, back, ctx)
+            if (left === near && right === far) break
+            const masked = back ? concatSequence(right, left, ctx) : concatSequence(left, right, ctx)
+            return yield windowSteps(masked, first, end, back, ctx)
+        }
         if (first >= cut) { first -= cut; end -= cut; source = far; continue }
         const nearPart = yield captureWindowSteps(near, first, cut, back, ctx)
         const farPart = yield captureWindowSteps(far, 0, end - cut, back, ctx)
@@ -1108,6 +1121,16 @@ export function* captureWindowSteps(source, first, end, back, ctx) {
     const result = Object.create(selected)
     forwardSkipRange(result, source, back ? Math.max(0, source.minimum - end) : first, false, ctx)
     return result
+}
+
+function* candidateWindow(source, first, end, back, ctx) {
+    if (!first && end >= source.maximum) return source
+    const extent = projectedCount(sequenceExtent(source), 0, ctx, 0, end)
+    if (first >= source.maximum) return extentHoles(extent, ctx)
+    const data = yield captureWindowSteps(source, first, end, back, ctx)
+    if (!first) return data
+    const gap = extentHoles(projectedCount(sequenceExtent(source), 0, ctx, 0, first), ctx)
+    return back ? concatSequence(data, gap, ctx, { extent }) : concatSequence(gap, data, ctx, { extent, rightAt: first })
 }
 
 export function* windowSteps(source, first, end, back, ctx) {
@@ -1470,8 +1493,9 @@ function valueSignal(input, ctx) {
 
 function afterFailedWidth(sequence, failure, ctx, blocked = false) {
     if (!failure) return sequence
+    const pending = isPending(failure, ctx)
     let output
-    if (isPending(failure, ctx)) {
+    if (pending) {
         const decision = valueSignal(failure, ctx)
         let selected
         const current = () => !decision.pending && (selected ??= afterFailedWidth(sequence, decision.value, ctx))
@@ -1484,8 +1508,6 @@ function afterFailedWidth(sequence, failure, ctx, blocked = false) {
         pointSelection(output, (index, back) => continueGraphTransition(decision.pending, ctx,
             () => pointAt(current(), index, back)), ctx)
         deriveSequenceLayout(output, sequence, undefined, node => decision.value ? flagPositions(node, decision.value, ctx) : node, ctx, decision)
-        useExtent(output, sequenceExtent(sequence))
-        return blocked ? blockedPositions(output, ctx) : output
     } else {
         const flag = node => flagPositions(node, failure, ctx)
         const ready = continueGraphTransition(sequence.ready, ctx, flag)
@@ -1501,7 +1523,12 @@ function afterFailedWidth(sequence, failure, ctx, blocked = false) {
             output.status = undefined
         }), ctx)
     }
-    return useExtent(output, sequenceExtent(sequence))
+    if (hasWindowInputs(sequence)) output.captureWindow = function* (first, end, back) {
+        const selected = yield captureWindowSteps(sequence, first, end, back, ctx)
+        return afterFailedWidth(selected, failure, ctx, blocked)
+    }
+    useExtent(output, sequenceExtent(sequence))
+    return blocked && pending ? blockedPositions(output, ctx) : output
 }
 
 function combineWidthFailures(left, right, ctx) {
@@ -1558,6 +1585,7 @@ function capacitySequence(input, ctx, cause) {
         },
         split: () => [takeSequence(input, MAX_ARRAY_LENGTH, false, ctx), projectEdge(output, MAX_ARRAY_LENGTH, false, false, ctx)] }
     deriveSequenceLayout(output, input, undefined, project, ctx)
+    if (hasWindowInputs(input)) output.windowInputs = true
     if (hasRearCandidates(input)) output.rearSource = input
     if (input.prefixData) output.prefixData = true
     pointSelection(output, (index, back) => sequencePoint(output, index, back, ctx), ctx)
