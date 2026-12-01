@@ -592,4 +592,44 @@ for (const state of fills) {
     assert.deepEqual(await r.export(state.result, [], state.ctx), state.excluded ? ["X", "B", "C"] : [{ tag: "old" }, "X", "C"])
     if (state.saved) assert.deepEqual(await r.export(state.saved, [], state.ctx), [{ tag: "old" }, "B", "C"])
 }
+// Source 2 is initially a possible copied value. Once start selects source 1,
+// the one-slot capture can release source 2 while end and the tail remain open.
+function intervalWindow(mode, openTail, method, historical, read) {
+    const ctx = { execution: new r.Execution(), errorContext: "restricted interval lifetime" }
+    const wrap = value => new r.Chain(value, ctx, mode), clear = holder => r.assignPath(holder, [], null, ctx)
+    const old = { tag: "old" }, copied = { tag: "copy" }, excluded = { tag: "excluded" }
+    const original = wrap([old, copied, excluded, "D"]), alias = wrap(copied)
+    const start = Promise.withResolvers(), end = Promise.withResolvers(), tail = Promise.withResolvers()
+    const source = openTail ? wrap(r.run(original, [], "concat", [tail.promise], ctx, {})) : original
+    const saved = historical && wrap(r.lookupPath(source, [2], ctx))
+    const args = method === "fill" ? ["F", start.promise, end.promise] : [0, start.promise, end.promise]
+    const edit = wrap(r.run(source, [], method, args, ctx, {})), crop = wrap(r.run(edit, [], "slice", [0, 1], ctx, {}))
+    const result = r[read](crop, [], ctx)
+    if (openTail) clear(original)
+    clear(source); clear(edit); clear(crop)
+    r.assignPath(alias, ["tag"], "later", ctx)
+    clear(alias)
+    return { start, end, tail, result, method, read, saved, clear,
+        old: new WeakRef(old), copied: new WeakRef(copied), excluded: new WeakRef(excluded) }
+}
+const windows = []
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const openTail of [false, true])
+    for (const method of ["copyWithin", "fill"]) for (const historical of [false, true])
+        for (const read of ["export", "getErrors", "hasError"]) windows.push(intervalWindow(mode, openTail, method, historical, read))
+await collect()
+for (const w of windows) {
+    assert.equal(Boolean(w.excluded.deref()), Boolean(w.saved) || w.method === "copyWithin")
+    w.start.resolve(w.method === "copyWithin" ? 1 : 0)
+}
+await collect()
+for (const w of windows) {
+    assert.equal(Boolean(w.excluded.deref()), Boolean(w.saved), `${w.read} must drop an excluded predecessor`)
+    assert(w.old.deref())
+    assert.equal(Boolean(w.copied.deref()), w.method === "copyWithin")
+    w.end.resolve(2)
+    w.tail.resolve([])
+    assert.deepEqual(await w.result, w.read === "getErrors" ? null : w.read === "hasError" ? false :
+        w.method === "copyWithin" ? [{ tag: "copy" }] : ["F"])
+    if (w.saved) w.clear(w.saved)
+}
 console.log("Array shape and data lifetimes verified")

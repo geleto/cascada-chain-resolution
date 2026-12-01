@@ -11,7 +11,7 @@ import { markPromiseHandled } from "./thenable-subscription.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
 import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
-import { concatSequence, edgeWindow, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
+import { captureWindowSteps, concatSequence, finishRange, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
 import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
@@ -159,59 +159,78 @@ class ArrayRegion extends LayoutRegion {
             while (first < range.end && !range.contains(first)) first++
             if (first >= widths.maximum) return
         }
-        const stopObserving = needsOutput ? undefined :
-            ArrayRegion.observeMembership(this.sequence, range, work, visit, fail, this.placements)
-        if (stopObserving === true) return
         const ctx = work.operationContext
-        if (this.placements) return readSelected(this.placements)
-        if (this.fixedHead && range.end <= this.fixedHead.length) return readSelected(this.fixedHead)
-        const current = this.sequence.current?.node
-        if (current) return readSelected(current)
-        const readers = this.readers ??= new Set()
-        let stopRange, waiting, answer
+        // Keep the numeric restriction after handing data ownership to the
+        // selected layout. Its former region can retire independently.
+        range = { ...range, region: undefined }
+        let stopObserving, stopRange, waiting, answer, release, active = true
+        const known = this.placements ?? (this.fixedHead && range.end <= this.fixedHead.length ? this.fixedHead : this.sequence.current?.node)
+        if (known) {
+            if (needsOutput) return readSelected(known)
+            ArrayRegion.observeMembership(this.sequence, range, work, visit, fail, known)
+            return
+        }
+        const partial = first > 0 || range.count < this.sequence.maximum
+        const owner = partial ? undefined : this
         const read = (node, terminal) => {
-            if (!readers.delete(read)) return
+            if (!active) return
+            active = false
             answer = continueGraphTransition(undefined, ctx, () => terminal ? deliver(node, terminal) : readSelected(node), undefined, work)
             waiting?.resolve(answer)
             release?.()
             remove()
         }
         const remove = () => {
+            active = false
             stopObserving?.(); stopRange?.()
-            readers.delete(read)
-            this.suspendPublication()
+            if (owner?.readers?.delete(read)) owner.suspendPublication()
         }
-        const release = releaseOnClose(work, remove)
-        readers.add(read)
-        this.updatePreservationReaders()
+        release = releaseOnClose(work, remove)
         // A masked suffix or interior interval can stay open after every
         // captured slot is determined. Follow just those spans, preserving
         // their original offsets and any holes between them.
-        const sequence = this.sequence
-        const observeWindow = limit => {
+        const observeWindow = (sequence, limit) => {
             let selected = fixed(span(0)), offset = 0, lastStart
             range.intervals((from, end) => {
                 end = Math.min(end, limit)
                 if (from >= end) return
                 if (from > offset) selected = concatSequence(selected, fixed(span(from - offset)), ctx)
-                selected = concatSequence(selected, edgeWindow(sequence, from, end, false, ctx), ctx)
+                const window = finishRange(captureWindowSteps(sequence, from, end, false, ctx))
+                selected = concatSequence(selected, window, ctx)
                 offset = end
                 lastStart = from
             })
-            if (selected === sequence) return
+            sequence = undefined
+            if (evidenceComplete(selected)) return
             const stopLayout = observeSequenceLayout(selected, ctx, read)
             let stopTrailing
-            if (readers.has(read) && widths && lastStart > 0 && lastStart >= widths.minimum && lastStart < limit)
+            if (active && widths && lastStart > 0 && lastStart >= widths.minimum && lastStart < limit)
                 stopTrailing = watchWidthIndex(widths, lastStart, present => {
                     stopTrailing = undefined
-                    if (present || !readers.has(read)) return
+                    if (present || !active) return
                     stopLayout?.()
-                    stopRange = observeWindow(lastStart)
+                    stopRange = observeWindow(selected, lastStart)
                 })
             return () => { stopLayout?.(); stopTrailing?.() }
         }
-        if (readers.has(read) && (first > 0 || range.count < sequence.maximum)) stopRange = observeWindow(Infinity)
-        return readers.has(read) ? (waiting = Promise.withResolvers()).promise : answer
+        if (partial) stopRange = observeWindow(this.sequence, Infinity)
+        else if (!evidenceComplete(this.sequence)) {
+            ;(owner.readers ??= new Set()).add(read)
+            owner.updatePreservationReaders()
+        }
+        return active ? (waiting = Promise.withResolvers()).promise : answer
+
+        function evidenceComplete(sequence) {
+            if (needsOutput) return false
+            stopObserving?.()
+            const stop = ArrayRegion.observeMembership(sequence, range, work, visit, fail)
+            if (stop !== true) { stopObserving = stop; return false }
+            stopObserving = undefined
+            remove()
+            release?.()
+            waiting?.resolve()
+            return true
+        }
 
         function readSelected(node) {
             stopObserving?.()
@@ -406,6 +425,7 @@ class ArrayRegion extends LayoutRegion {
         } else enqueue(sequence, 0, sequence.maximum)
         scan()
         const complete = sequence.origins?.source.node && (!range || range.first === 0 && range.count === sequence.maximum)
+        sequence = undefined
         if (!work.open || complete) {
             for (const release of releases) release()
             return true
@@ -511,8 +531,7 @@ class ArrayRegion extends LayoutRegion {
         const preservation = this.preservation
         if (!preservation) return
         if (this.gates?.size || this.readers?.size) {
-            // Point and range captures can outlive the destination. They own
-            // one pooled read use independently of any logical Array owner.
+            // Whole-layout readers and point gates share one preservation use.
             preservation.readers ??= retainOperands(preservation.operands, this.operationContext)
         } else if (preservation.readers) {
             const release = preservation.readers

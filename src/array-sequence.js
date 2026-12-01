@@ -97,31 +97,39 @@ function undecidedCut(cut) {
 
 // A selection may become provable before all of its controls settle.
 class SelectionQuestions {
-    read(prove) {
+    read(prove, dataReaders) {
         const answer = prove()
         if (answer !== undefined) return answer
         const { promise, resolve } = Promise.withResolvers()
         const pending = this.pending ??= new Set()
         const decide = () => {
             const answer = prove()
-            if (answer !== undefined) { pending.delete(decide); resolve(answer) }
+            if (answer !== undefined) {
+                pending.delete(decide)
+                dataReaders?.delete(decide)
+                resolve(answer)
+            }
         }
         pending.add(decide)
+        dataReaders?.add(decide)
         return promise
     }
     // A live observer can inspect several refinements before it is finished.
     // Its caller may keep the remover after the selection has finished.
-    observeUntil(inspect, owner) {
+    observeUntil(inspect, owner, dataReaders) {
         if (inspect()) return
         let pending = this.pending ??= new Set(), unregister
         const update = () => { if (inspect()) release() }
         function release() {
             pending?.delete(update)
+            dataReaders?.delete(update)
+            dataReaders = undefined
             pending = inspect = undefined
             unregister?.()
             unregister = undefined
         }
         pending.add(update)
+        dataReaders?.add(update)
         if (owner) unregister = releaseOnClose(owner, release)
         return release
     }
@@ -374,7 +382,7 @@ function captureSequence(array, ctx, { limit = MAX_COUNT, keepExtent = false, om
             const node = capture(array, 0, Math.min(limit, prefix))
             source = limit <= prefix ? fixed(node) : replacePrefix(order, node, ctx)
         }
-        const kept = takeSequence(source, limit, false, ctx)
+        const kept = limit < source.maximum ? finishRange(captureWindowSteps(source, 0, limit, false, ctx)) : source
         return preserve ? padToExtent(kept, limit, sequenceExtent(order), ctx) : kept
     }
     const low = Math.min(limit, minimum), high = Math.min(limit, maximum)
@@ -1064,6 +1072,22 @@ function boundedPlacement(slot, count, index, ctx) {
 // Both bounds are offsets from the same end of the captured predecessor.
 function edgeWindow(source, first, end, back, ctx) {
     return finishRange(windowSteps(source, first, end, back, ctx))
+}
+
+// An independent consumer can outlive the full layout. Transfer just the
+// predecessor ranges that can still supply this window.
+export function* captureWindowSteps(source, first, end, back, ctx) {
+    if (!back && end <= MAX_ARRAY_LENGTH && source.capacityInput) source = source.capacityInput
+    if (first < end && (first || end < source.maximum) && source.captureWindow) {
+        const captured = yield source.captureWindow(first, end, back)
+        if (captured) source = captured
+    }
+    const selected = yield windowSteps(source, first, end, back, ctx)
+    if (selected.node || selected.obstructions?.observe || !source.obstructions?.observe || back && source.minimum !== source.maximum)
+        return selected
+    const result = Object.create(selected)
+    forwardSkipRange(result, source, back ? Math.max(0, source.minimum - end) : first, false, ctx)
+    return result
 }
 
 export function* windowSteps(source, first, end, back, ctx) {

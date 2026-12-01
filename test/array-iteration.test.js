@@ -305,6 +305,33 @@ describe("captured Array iteration", () => {
         assert.equal(await r.getErrors(source, [], ctx), cause)
     })
 
+    it("publishes a cropped copy's certain Error when the source and first bound are known", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const openTail of [false, true])
+            for (const sourceFirst of [false, true]) for (const copiedFails of [false, true]) {
+                const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
+                const call = (holder, name, args) => r.run(holder, [], name, args, ctx, {})
+                const prefix = Promise.withResolvers(), tail = Promise.withResolvers()
+                const start = Promise.withResolvers(), end = Promise.withResolvers()
+                const old = r.validationError("old", ctx, r.ERROR_KIND.OperationInputFailed)
+                const copied = copiedFails ? r.validationError("copied", ctx, r.ERROR_KIND.OperationInputFailed) : "B"
+                const source = wrap(call(wrap([]), "concat", openTail ? [prefix.promise, tail.promise] : [prefix.promise]))
+                const edited = wrap(call(source, "copyWithin", [0, start.promise, end.promise]))
+                const crop = wrap(call(edited, "slice", [0, 1]))
+                const early = r.hasError(crop, [], ctx), exact = r.getErrors(crop, [], ctx)
+                let seen
+                Promise.resolve(early).then(value => { seen = value })
+                if (sourceFirst) prefix.resolve([old, copied, "D"])
+                start.resolve(1)
+                if (!sourceFirst) { await new Promise(setImmediate); prefix.resolve([old, copied, "D"]) }
+                await new Promise(setImmediate)
+                assert.equal(seen, copiedFails ? true : undefined)
+                end.resolve(2)
+                tail.resolve([])
+                assert.equal(await early, copiedFails)
+                assert.equal(await exact, copiedFails ? copied : null)
+            }
+    })
+
     it("reopens the bounded window only when every remaining copy choice obstructs the body", async () => {
         for (const role of ["marker", "payload", "hole"]) {
             const ctx = context(), start = new OrderedThenable(), end = new OrderedThenable()

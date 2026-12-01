@@ -2,11 +2,13 @@ import assert from "node:assert/strict"
 import { instrumentRuntime } from "../runtime-transform.js"
 
 let counts
+globalThis.__arrayWindowChecks = 0
 globalThis.__arrayReviewWork = key => { if (counts) counts[key]++ }
 const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReviewWork("${key}")`]
 const loaded = instrumentRuntime([
     ["internal-step.js", [count("function continueGraphTransition(value, operationContext, onFulfilled, onRejected = unexpectedRejection, owner) {", "transitions")]],
-    ["array-sequence.js", [count("while (value instanceof PointReference) {", "points"), count("const crop = source.crop", "crops")]],
+    ["array-sequence.js", [count("while (value instanceof PointReference) {", "points"), count("const crop = source.crop", "crops"),
+        ["const update = () => { if (inspect()) release() }", "const update = () => { globalThis.__arrayWindowChecks++; if (inspect()) release() }"]]],
     ["array-sequence-layout.js", [["const [part, source] = stack.pop()", '$&\n        if (read) globalThis.__arrayReviewWork("readers")']]],
     ["array-region.js", [count("const [part, first, end] = todo.pop()", "membership")]],
     ["property-versions.js", [["const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured,",
@@ -106,5 +108,26 @@ for (const rows of Map.groupBy(samples, row => `${row.mode}:${row.pattern}`).val
         assert(rows[i][key] < 3 * rows[i - 1][key] + 32,
             `${rows[i].mode}:${rows[i].pattern} ${key} at ${rows[i - 1].n}/${rows[i].n}: ${rows[i - 1][key]}/${rows[i][key]}`)
     }
+}
+// Many independent one-slot captures share the numeric control. New data in
+// one capture must only wake its own readers.
+let previous
+for (const n of sizes) {
+    const ctx = { execution: new r.Execution(), errorContext: "interval window observers" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const call = (holder, name, args) => r.run(holder, [], name, args, ctx, {})
+    const data = Promise.withResolvers(), start = Promise.withResolvers(), end = Promise.withResolvers()
+    const source = wrap(call(wrap([]), "concat", [data.promise]))
+    const edit = wrap(call(source, "copyWithin", [0, start.promise, end.promise]))
+    const queries = Array.from({ length: n }, () => r.hasError(wrap(call(edit, "slice", [0, 1])), [], ctx))
+    globalThis.__arrayWindowChecks = 0
+    data.resolve(["A", "B", "D"])
+    start.resolve(1)
+    await tick()
+    end.resolve(2)
+    assert((await Promise.all(queries)).every(value => value === false))
+    const checks = globalThis.__arrayWindowChecks
+    assert(checks >= n && (previous === undefined || checks < 3 * previous), `${n} windows: ${checks} observer visits`)
+    previous = checks
 }
 console.log(JSON.stringify(samples))

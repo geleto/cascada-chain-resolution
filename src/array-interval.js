@@ -1,6 +1,6 @@
 import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement, replaceLayoutRange } from "./array-layout.js"
 import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
-    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates, growingRange } from "./array-sequence.js"
+    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, captureWindowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates, growingRange, padSequence } from "./array-sequence.js"
 import { ArrayView } from "./array-view.js"
 import { ArrayRegion } from "./array-region.js"
 import { fixedWidth, LinkedWidth, projectedCount } from "./array-width.js"
@@ -374,6 +374,38 @@ function destinationWindow(bounds, first, end) {
     if (from < stop) return [from, stop]
 }
 
+// Normalized front coordinates increase with the predecessor length.
+function frontBounds(selection, source) {
+    const low = selection.bounds(source.minimum), high = selection.bounds(source.maximum)
+    return boundsFor(low.t, high.T, low.s, high.S, low.e, high.E, source.maximum, true)
+}
+
+// Preserve the original coordinates and width. Only the requested old slots
+// and possible copy sources can supply data to this window.
+function* windowPredecessor(source, window, selection, ctx) {
+    const size = sequenceExtent(source)
+    const first = window.back ? Math.max(0, size.minimum - window.end) : window.first
+    const end = window.back ? Math.max(0, size.maximum - window.first) : Math.min(window.end, size.maximum)
+    const ranges = [[first, end]]
+    if (selection.method === "copyWithin") {
+        const bounds = frontBounds(selection, source), affected = destinationWindow(bounds, first, end)
+        if (affected) ranges.push([copiedIndexes(affected[0], bounds)[0], copiedIndexes(affected[1] - 1, bounds)[1] + 1])
+    }
+    ranges.sort((a, b) => a[0] - b[0])
+    if (!ranges[0][0] && (ranges[0][1] >= size.maximum ||
+        ranges[1] && ranges[1][0] <= ranges[0][1] && ranges[1][1] >= size.maximum)) return
+    let masked = fixed(empty), offset = 0
+    for (const [lo, hi] of ranges) {
+        const from = Math.max(lo, offset), to = Math.min(hi, size.maximum)
+        if (from >= to) continue
+        if (from > offset) masked = padSequence(masked, projectedCount(size, 0, ctx, 0, from), ctx)
+        const kept = yield captureWindowSteps(source, from, to, false, ctx)
+        masked = concatSequence(masked, kept, ctx, { rightAt: from, extent: projectedCount(size, 0, ctx, 0, to) })
+        offset = to
+    }
+    return padSequence(masked, size, ctx)
+}
+
 // Both relative source bounds decrease across destinations. Between these
 // crossings every admissible source is the original destination.
 function selfCopyRange(bounds, from, stop) {
@@ -457,7 +489,7 @@ function uncertainCopy(source, bounds, marker, ctx) {
         restrict(source, last, length))
 }
 
-function attachIntervalPartition(sequence, source, selection, payload, choice, knownRange, selected) {
+function attachIntervalPartition(sequence, source, selection, payload, choice, knownRange, selected, refine) {
     const ctx = selection.ctx
     // Each bound can expose another run of original positions.
     // Only a still-affected range follows the next control.
@@ -474,7 +506,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
         const change = selection.done ? valueSignal(size.length, ctx) : exact && remaining === 1 ? choice :
             nextIntervalBound(selection, remaining, exact ? undefined : size, ctx, splitAt)
         let refined
-        const next = () => refined ??= finishRange(partitionNow(rear))
+        const next = () => refined ??= refine ? refine() : finishRange(partitionNow(rear))
         if (limits) {
             const undecided = selectedSequence(sequence.operands, size, change, next, ctx)
             undecided.pointBeforeSelection = selection.method === "copyWithin" &&
@@ -695,19 +727,49 @@ class IntervalSelection extends SelectionQuestions {
     }
 
     publishSelected(source, work, finish, reportWrites) {
-        const { ctx, method } = this
-        const fill = method === "fill", complete = work.mode === CHAIN_MODE.Complete
+        const selection = this, ctx = this.ctx
         if (this.empty && work.mutation) { reportWrites(false); return finish() }
-        const safe = source.maximum <= MAX_ARRAY_LENGTH
+        const complete = work.mode === CHAIN_MODE.Complete
         const choice = intervalDecision(this, sequenceExtent(source), ctx)
-        const initial = this.bounds(source.minimum)
         // Numeric controls may live on after every result holder retires.
         // The captured placement belongs to the output's data selection.
-        const payload = captureFillPayload(this, ctx)
+        const payload = captureFillPayload(this, ctx), cause = capacityCause(ctx)
+        const effects = work.mutation ? {} : undefined
+        const seq = this.intervalMapping(source, payload, choice, cause, effects)
+        if (complete && seq.maximum > MAX_ARRAY_LENGTH) {
+            const over = inRange(seq, MAX_ARRAY_LENGTH)
+            return publishAfterValidation(seq, over, ctx, exceeds => {
+                if (!exceeds) return output()
+                return continueGraphTransition(effects ? effects.writes(complete) : true, ctx, writes => {
+                    this.settlePayload(true)
+                    if (!writes) { reportWrites(false); return finish() }
+                    return capacityError(ctx)
+                })
+            })
+        }
+        return output()
+        function output() {
+            const value = publishSequence(complete ? seq : capacitySequence(seq, ctx, cause), ctx)
+            selection.settlePayload(true)
+            if (!work.mutation) return finish(value)
+            const writes = effects.writes(complete)
+            effects.writes = undefined
+            if (writes === false) { reportWrites(false); return finish() }
+            reportWrites(writes)
+            const direct = continueGraphTransition(writes, ctx, effective => {
+                const failed = effective ? selection.failure : undefined
+                return continueGraphTransition(effects.loss, ctx, loss => failed && loss ? combineErrors([failed, loss]) : failed ?? loss)
+            })
+            return finish(value, undefined, direct)
+        }
+    }
+
+    intervalMapping(source, payload, choice, cause, effects, window) {
+        const { ctx, method } = this, fill = method === "fill", safe = source.maximum <= MAX_ARRAY_LENGTH
+        const initial = this.bounds(source.minimum)
         let inputs = combineOperands(source.operands, payload.operands), retirePartition
-        let wrote = false, lost, settled
-        const checkWrites = () => !safe && work.mutation && (!fill || intervalLimits(this, source).last > MAX_ARRAY_LENGTH)
-        const cause = capacityCause(ctx)
+        let wrote = false, settled
+        const checkWrites = () => !safe && effects && (!fill || intervalLimits(this, source).last > MAX_ARRAY_LENGTH)
         const project = node => {
             if (settled) return settled
             const extent = node.length, b = this.bounds(extent), marker = this.failure && structuralPlacement(this.failure)
@@ -723,17 +785,18 @@ class IntervalSelection extends SelectionQuestions {
                 wrote = edit.writes
             }
             const projected = projectCapacity(mapped, ctx, false, cause)
-            lost = projected.failure
+            if (effects) effects.loss = projected.failure
             return settled = projected.node
         }
-        let captured = source.node, stopSource, chosen, mappedRange
-        const knownRange = () => mappedRange ??= !source.node && knownInterval(source, this, payload, ctx)
-        // Normalized front coordinates are monotone in the source length.
-        // The established head can prove facts about this whole envelope.
-        const frontBounds = () => {
-            const low = this.bounds(source.minimum), high = this.bounds(source.maximum)
-            return boundsFor(low.t, high.T, low.s, high.S, low.e, high.E, source.maximum, true)
+        let captured = source.node, observedHead, stopSource, chosen, mappedRange, dataReaders
+        const readers = () => window ? dataReaders ??= new Set() : undefined
+        // Controls affect every window. New predecessor data belongs only to
+        // questions on this mapping, including readers issued before refinement.
+        const dataChanged = () => {
+            if (!window) return this.changed()
+            for (const update of dataReaders ?? []) update()
         }
+        const knownRange = () => mappedRange ??= !source.node && knownInterval(source, this, payload, ctx)
         const selected = () => {
             if (chosen) return chosen
             stopSource?.()
@@ -741,7 +804,7 @@ class IntervalSelection extends SelectionQuestions {
             const known = knownRange()
             if (known) {
                 chosen = known
-                if (!checkWrites() && (fill || !work.mutation)) {
+                if (!checkWrites() && (fill || !effects)) {
                     source = known
                     inputs = captured = undefined
                     retirePartition?.(known)
@@ -767,8 +830,13 @@ class IntervalSelection extends SelectionQuestions {
                 selectedSequence(inputs, size, valueSignal(size.length, ctx), select, ctx)
         }
         const observeSource = () => {
-            if (!captured && !fill && !this.done && !stopSource)
-                stopSource = observeSequenceLayout(source, ctx, node => { captured = node; this.changed() })
+            if (captured || observedHead || fill || this.done || stopSource) return
+            const prefix = window && source.padded
+            stopSource = observeSequenceLayout(prefix || source, ctx, node => {
+                if (prefix) observedHead = node
+                else captured = node
+                dataChanged()
+            })
         }
         const point = (index, back) => {
             let question
@@ -797,7 +865,7 @@ class IntervalSelection extends SelectionQuestions {
                     const range = copiedIndexes(i, b)
                     if (!range || range[0] === i && range[1] === i || this.empty) return at(i)
                     if (b.T <= i && i - b.t < b.e - b.S && range[0] === range[1]) return admitted(() => at(range[0]))
-                    const node = captured ?? (back ? source.tail : source.head)
+                    const node = captured ?? (back ? source.tail : observedHead ?? source.head)
                     const base = back ? node.length : 0, old = base + i
                     const first = base + range[0], end = base + range[1] + 1
                     if (old >= 0 && old < node.length && first >= 0 && end <= node.length) {
@@ -808,7 +876,7 @@ class IntervalSelection extends SelectionQuestions {
                                 skipped: alternatives.every(part => part.skipped === part.length) }
                             if (isPending(present, ctx)) markPromiseHandled(continueGraphTransition(present, ctx, answer => {
                                 check.present = answer
-                                if (question === check) this.changed()
+                                if (question === check) dataChanged()
                             }), ctx)
                         }
                         if (question.present === false) return hole
@@ -816,7 +884,7 @@ class IntervalSelection extends SelectionQuestions {
                         if (proveSkip && index < lo && question.skipped) {
                             // Every admissible source and the unmoved destination are
                             // blocked. Reuse this point question for cause and repair.
-                            return knownObstruction(placementFromSelection(this.read(() => select(false)), ctx))
+                            return knownObstruction(placementFromSelection(this.read(() => select(false), readers()), ctx))
                         }
                     }
                 }
@@ -825,14 +893,14 @@ class IntervalSelection extends SelectionQuestions {
             return this.read(() => {
                 const answer = select(true)
                 if (answer !== undefined) return answer
-                if (!captured) {
+                if (!captured && !observedHead) {
                     observeSource()
-                    if (captured) return select(true)
+                    if (captured || observedHead) return select(true)
                 }
-            })
+            }, readers())
         }
         let seq = knownRange()
-        if (seq && !checkWrites() && (fill || !work.mutation)) {
+        if (seq && !checkWrites() && (fill || !effects)) {
             source = seq
             inputs = captured = undefined
         }
@@ -844,28 +912,31 @@ class IntervalSelection extends SelectionQuestions {
             if (!fill) {
                 const facts = seq.obstructions = {
                     end: (first, limit) => settled ? first + skippedLength(settled, first, limit) :
-                        copySkipEnd(captured ?? source.head, captured ? this.bounds(captured.length) : frontBounds(), first, limit)
+                        copySkipEnd(captured ?? observedHead ?? source.head, captured ? this.bounds(captured.length) : frontBounds(this, source), first, limit)
                 }
                 facts.range = (first, end) => this.read(() => {
                     if (settled) return restrict(settled, first, end)
                     if (this.done) return captureSkippedRange(selected(), first, end, ctx)
                     observeSource()
-                    if (!captured) return
-                    const b = this.bounds(captured.length), window = destinationWindow(b, first, end)
+                    const node = captured ?? observedHead ?? source.head
+                    if (end > node.length) return
+                    const b = captured ? this.bounds(node.length) : frontBounds(this, source)
+                    const window = destinationWindow(b, first, end)
                     if (window) {
                         const [from, stop] = window
                         if (copiedIndexes(from, b)[1] !== from || copiedIndexes(stop - 1, b)[0] !== stop - 1) return
                     }
-                    return restrict(captured, first, end)
-                })
+                    return restrict(node, first, end)
+                }, readers())
                 // Numeric controls can expose unchanged data without changing
                 // the width. Wake an earlier graph query at the same transition.
                 facts.observe = (first, end, work, inspect, fail) => {
                     const check = () => {
                         if (!work.open || settled) return
-                        const node = captured ?? source.head, limit = Math.min(end, node.length)
+                        observeSource()
+                        const node = captured ?? observedHead ?? source.head, limit = Math.min(end, node.length)
                         if (first >= limit) return
-                        const b = captured ? this.bounds(node.length) : frontBounds()
+                        const b = captured ? this.bounds(node.length) : frontBounds(this, source)
                         const window = destinationWindow(b, first, limit)
                         if (!window) { inspect(node, first, limit); return }
                         const [from, stop] = window
@@ -877,15 +948,27 @@ class IntervalSelection extends SelectionQuestions {
                         const known = captured ? stop : firstIndex(from, stop, i => copiedIndexes(i, b)[1] >= node.length)
                         if (work.open && from < known && hasCopyFailure(node, b, from, known)) fail()
                     }
-                    observeSource()
                     return this.observeUntil(() => {
                         check()
                         return !work.open || settled
-                    })
+                    }, undefined, readers())
                 }
             }
             const selectionSequence = seq
-            retirePartition = attachIntervalPartition(seq, source, this, payload, choice, knownRange, selected)
+            const refine = window && (() => {
+                source = finishRange(windowPredecessor(source, window, this, ctx)) ?? source
+                stopSource?.()
+                stopSource = undefined
+                captured = source.node
+                observedHead = undefined
+                inputs = combineOperands(source.operands, payload.operands)
+                if (!selectionSequence.operands.child) selectionSequence.operands.select(inputs, ctx)
+                const next = this.intervalMapping(source, payload, choice, cause, undefined, window)
+                retirePartition(next)
+                dataChanged()
+                return next
+            })
+            retirePartition = attachIntervalPartition(seq, source, this, payload, choice, knownRange, selected, refine)
             const { last, suffix } = intervalLimits(this, source)
             seq.tail = restrict(source.tail, Math.max(0, source.tail.length - suffix), source.tail.length)
             if (last < source.maximum) {
@@ -893,21 +976,18 @@ class IntervalSelection extends SelectionQuestions {
                 if (last <= source.minimum) seq = concatSequence(...split(), ctx)
                 else seq.split = split
             }
+            if (!window && seq !== source) seq.captureWindow = function* (first, end, back) {
+                if (chosen || settled || selection.done) return
+                const request = { first, end, back }
+                const masked = yield* windowPredecessor(source, request, selection, ctx)
+                if (!masked && pendingBounds(selection) <= 1 && source.minimum === source.maximum) return
+                return selection.intervalMapping(masked ?? source, payload, choice, cause, undefined, request)
+            }
         } else if (!seq) seq = selected()
         const selection = this
-        if (complete && seq.maximum > MAX_ARRAY_LENGTH) {
-            const over = inRange(seq, MAX_ARRAY_LENGTH)
-            return publishAfterValidation(seq, over, ctx, exceeds => {
-                if (!exceeds) return completeOutput()
-                return continueGraphTransition(work.mutation ? requiredWrites() : true, ctx, writes => {
-                    selection.settlePayload(true)
-                    if (!writes) { reportWrites(false); return finish() }
-                    return capacityError(ctx)
-                })
-            })
-        }
-        return completeOutput()
-        function requiredWrites() {
+        if (effects) effects.writes = requiredWrites
+        return seq
+        function requiredWrites(complete) {
             if (fill) return selection.read(() => {
                 if (selection.empty) return false
                 if (safe || complete || !checkWrites()) {
@@ -923,19 +1003,6 @@ class IntervalSelection extends SelectionQuestions {
                 project(node)
                 return wrote
             })
-        }
-        function completeOutput() {
-            const output = publishSequence(complete ? seq : capacitySequence(seq, ctx, cause), ctx)
-            selection.settlePayload(true)
-            if (!work.mutation) return finish(output)
-            const writes = requiredWrites()
-            if (writes === false) { reportWrites(false); return finish() }
-            reportWrites(writes)
-            const direct = continueGraphTransition(writes, ctx, effective => {
-                const failed = effective ? selection.failure : undefined
-                return continueGraphTransition(lost, ctx, loss => failed && loss ? combineErrors([failed, loss]) : failed ?? loss)
-            })
-            return finish(output, undefined, direct)
         }
     }
 }
