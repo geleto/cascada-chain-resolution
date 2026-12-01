@@ -147,6 +147,93 @@ describe("controlled Array input demand", () => {
         assert.equal(result, false)
     })
 
+    for (const [method, mutate] of [["splice", true], ["splice", false], ["toSpliced", false]])
+        it(`distinguishes retained and removable Errors before Complete ${method}${mutate ? "!" : ""} publishes`, async () => {
+            for (const retained of [true, false]) for (const partial of [false, true]) {
+                const ctx = context(), start = Promise.withResolvers(), count = Promise.withResolvers()
+                const payload = Promise.withResolvers(), tail = Promise.withResolvers()
+                const data = retained ? [{ child: payload.promise }, "B"] : ["A", { child: payload.promise }]
+                const producer = new r.Chain(data, ctx, r.CHAIN_MODE.Unordered)
+                const source = new r.Chain(partial ? r.run(producer, [], "concat", [tail.promise], ctx, {}) : data,
+                    ctx, r.CHAIN_MODE.Complete)
+                const result = new r.Chain(r.run(source, [], method, [start.promise, count.promise], ctx,
+                    mutate ? { mutationScopeDepth: 0 } : {}), ctx)
+                const successor = mutate ? source : result
+                const observed = []
+                const status = Promise.resolve(r.hasError(successor, [], ctx)).then(value => observed.push(value))
+                const shallow = r.isPoisoned(successor, [], ctx), exact = r.getErrors(successor, [], ctx)
+                const read = r.lookupPath(successor, [0], ctx)
+                const cause = r.validationError("payload", ctx, r.ERROR_KIND.OperationInputFailed)
+                payload.resolve(cause)
+                await turn()
+                assert.deepEqual(observed, [])
+                start.resolve(partial ? 1 : -1)
+                await turn()
+                assert.deepEqual(observed, retained ? [true] : [], `retained=${retained}, partial=${partial}`)
+                assert(r.isPending(r.isPoisoned(successor, [], ctx), ctx))
+                assert(r.isPending(r.getErrors(successor, [], ctx), ctx))
+                assert(r.isPending(r.lookupPath(successor, [0], ctx), ctx))
+                tail.resolve([])
+                count.resolve(1)
+                await status
+                assert.deepEqual(observed, [retained])
+                assert.equal(await shallow, false)
+                assert.equal(await exact, retained ? cause : null)
+                assert.equal(await read, await r.lookupPath(producer, [0], ctx))
+                if (mutate) assert.equal(await r.getErrors(result, [], ctx), retained ? null : cause)
+            }
+        })
+
+    it("recognizes old and inserted Errors before a Complete insertion has a position", async () => {
+        for (const partial of [false, true]) for (const [origin, fail] of
+            [["old", false], ["inserted", false], ["inserted", true], ["healthy", false]]) {
+            const ctx = context(), start = Promise.withResolvers(), tail = Promise.withResolvers()
+            const cause = r.validationError("data", ctx, r.ERROR_KIND.OperationInputFailed)
+            const data = [origin === "old" ? cause : "A"], inserted = origin === "inserted" ? cause : "X"
+            const producer = new r.Chain(data, ctx, r.CHAIN_MODE.Unordered)
+            const source = new r.Chain(partial ? r.run(producer, [], "concat", [tail.promise], ctx, {}) : data,
+                ctx, r.CHAIN_MODE.Complete)
+            const removed = new r.Chain(r.run(source, [], "splice", [start.promise, 0, inserted], ctx, { mutationScopeDepth: 0 }), ctx)
+            const observed = []
+            const status = Promise.resolve(r.hasError(source, [], ctx)).then(value => observed.push(value))
+            const exact = r.getErrors(source, [], ctx)
+            await turn()
+            assert.deepEqual(observed, origin === "healthy" ? [] : [true], `origin=${origin}, partial=${partial}`)
+            const failure = r.validationError("start", ctx, r.ERROR_KIND.OperationInputFailed)
+            start.resolve(fail ? failure : 0)
+            tail.resolve([])
+            await status
+            assert.deepEqual(observed, [origin !== "healthy"])
+            assert.equal(await exact, fail ? failure : origin === "healthy" ? null : cause)
+            if (fail) {
+                assert.equal(await r.getErrors(removed, [], ctx), failure)
+                await r.repairPath(source, [], ctx)
+                assert.deepEqual(await r.export(source, [], ctx), ["A"])
+            } else assert.deepEqual(await r.export(removed, [], ctx), [])
+        }
+    })
+
+    it("uses both unchanged ranges and the insertion while a Complete prefix replacement waits for capacity", async () => {
+        for (const mutate of [false, true]) for (const where of ["before", "replaced", "after", "inserted"]) {
+            const ctx = context(), tail = Promise.withResolvers()
+            const cause = r.validationError("data", ctx, r.ERROR_KIND.OperationInputFailed)
+            const data = ["before", "replaced", "after"].map(value => value === where ? cause : value)
+            const stream = new r.Chain(data, ctx, r.CHAIN_MODE.Unordered)
+            const source = new r.Chain(r.run(stream, [], "concat", [tail.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
+            const result = new r.Chain(r.run(source, [], "splice", [1, 1, where === "inserted" ? cause : "X"], ctx,
+                mutate ? { mutationScopeDepth: 0 } : {}), ctx)
+            const successor = mutate ? source : result, observed = []
+            const status = Promise.resolve(r.hasError(successor, [], ctx)).then(value => observed.push(value))
+            await turn()
+            assert.deepEqual(observed, where === "replaced" ? [] : [true])
+            assert(r.isPending(r.lookupPath(successor, [0], ctx), ctx))
+            tail.resolve([])
+            await status
+            assert.deepEqual(observed, [where !== "replaced"])
+            if (mutate) assert.equal(await r.getErrors(result, [], ctx), where === "replaced" ? cause : null)
+        }
+    })
+
     for (const mode of Object.values(r.CHAIN_MODE))
         it(`reports an empty with result regardless of index availability in mode ${mode}`, async () => {
             for (const open of [false, true]) for (const timing of ["ready", "synchronous", "held"]) {

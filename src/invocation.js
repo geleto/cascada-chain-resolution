@@ -53,8 +53,10 @@ class InvocationWork extends PathOperation {
     receiverReached = false
     get resultEvidence() { return resultEvidence(this.delivery) }
     get scopeEvidence() {
-        if (this.mode === CHAIN_MODE.Complete && (this.method === "fill" || this.method === "copyWithin"))
-            return this.resultEvidence
+        if (this.mode !== CHAIN_MODE.Complete) return
+        if (this.method === "fill" || this.method === "copyWithin") return this.resultEvidence
+        // splice! returns the removed elements. A retained Error belongs to its successor.
+        if (this.method === "splice") return this.spliceReceiverEvidence ??= {}
     }
     get receiverOwnsFailure() { return this.controlledArray && this.mode !== CHAIN_MODE.Complete }
     #inputs

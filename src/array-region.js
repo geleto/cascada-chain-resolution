@@ -156,7 +156,8 @@ class ArrayRegion extends LayoutRegion {
             while (first < range.end && !range.contains(first)) first++
             if (first >= widths.maximum) return
         }
-        const stopObserving = needsOutput ? undefined : this.observeMembership(range, work, visit, fail)
+        const stopObserving = needsOutput ? undefined :
+            ArrayRegion.observeMembership(this.sequence, range, work, visit, fail, this.placements)
         if (stopObserving === true) return
         const ctx = work.operationContext
         if (this.placements) return readSelected(this.placements)
@@ -231,8 +232,8 @@ class ArrayRegion extends LayoutRegion {
 
     // Deep queries need membership, independently of numeric order. Only
     // inspect an occurrence if every possible coordinate is in this capture.
-    observeMembership(range, work, visit, fail) {
-        const sequence = this.sequence, ctx = work.operationContext
+    static observeMembership(sequence, range, work, visit, fail, placements) {
+        const ctx = work.operationContext
         const seen = new WeakSet(), whole = new WeakSet(), releases = new Set(), todo = []
         function inspect(node) {
             if (!work.open || seen.has(node) || !node.stored && !node.poison && !node.shared) return
@@ -244,8 +245,8 @@ class ArrayRegion extends LayoutRegion {
             end = Math.min(end, node.length)
             if (first < end) inspect(restrict(node, first, end))
         }
-        if (this.placements) {
-            range.intervals((first, end) => inspectRange(this.placements, first, end))
+        if (placements) {
+            range.intervals((first, end) => inspectRange(placements, first, end))
             return true
         }
         // Express each capture in its contribution's coordinates. A shared
@@ -350,9 +351,15 @@ class ArrayRegion extends LayoutRegion {
                 }, part.awaitSelection)
             }
         }
-        range.intervals((first, end) => enqueue(sequence, first, end))
+        if (range) range.intervals((first, end) => enqueue(sequence, first, end))
+        else if (sequence.origins) {
+            // The whole successful splice contains both contributions regardless of the cut.
+            const { source, added } = sequence.origins
+            inspect(added)
+            enqueue(source, 0, source.maximum)
+        } else enqueue(sequence, 0, sequence.maximum)
         scan()
-        const complete = sequence.origins?.source.node && range.first === 0 && range.count === sequence.maximum
+        const complete = sequence.origins?.source.node && (!range || range.first === 0 && range.count === sequence.maximum)
         if (!work.open || complete) {
             for (const release of releases) release()
             return true

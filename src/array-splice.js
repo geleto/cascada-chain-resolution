@@ -3,14 +3,16 @@ import { MAX_ARRAY_LENGTH, MAX_COUNT, anyPresent, capacityCause, capacityError, 
 import { combineOperands, retainOperands, SelectedOperands, selectionReceipt, shareSelection } from "./array-sequence-layout.js"
 import { hole, afterFailedWidth, capacitySequence, captureSequence, concatSequence, denseSequence, displacedRange, edgeWindow, fixed, inRange,
     obstructedSequence, publishSequence, valueSignal, layoutPoint, maskStoredPrefix, PrefixDrop,
-    hasUnmarkedRange, selectedExtent, selectedSequence, sequenceExtent, takeSequence, dropSequence, undecidedCut } from "./array-sequence.js"
+    hasUnmarkedRange, selectedExtent, selectedSequence, SelectionQuestions, sequenceExtent, takeSequence, dropSequence, undecidedCut } from "./array-sequence.js"
 import { fixedWidth, projectedCount, sumExtent, widthInRange } from "./array-width.js"
 import { arrayInput } from "./array-remap.js"
 import { fixedEdit, replaceRange } from "./array-layout-methods.js"
 import { ArrayView } from "./array-view.js"
+import { ArrayRegion } from "./array-region.js"
 import { broadRange, normalizeIndex } from "./array-interval.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, isPoisonError } from "./error.js"
+import { supplyErrorEvidence } from "./error-evidence.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { isNumericPrimitive, toIntegerOrInfinity } from "./language-conversion.js"
@@ -32,6 +34,42 @@ function cannotFitInsertion(length, start, count, width, maximum) {
     const cut = isPoisonError(start) || isPoisonError(count) ? 0 :
         Math.min(length - at, typeof count === "number" ? count : length)
     return width > maximum - (length - cut)
+}
+
+function supplySuccessorEvidence(work, inspect) {
+    supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query => inspect?.(query))
+    return () => { inspect = undefined }
+}
+
+function inspectInsertions(inserted, query) {
+    for (const placement of inserted) {
+        if (!query.open) return
+        query.visitPlacement(placement)
+    }
+}
+
+// While Complete splice waits for its cut, every success includes the new
+// placements and the retained prefix. Failure poisons the selected scope.
+function waitForSpliceControls(inputs, inserted, length, select, work) {
+    let changes, pending = true
+    const stop = supplySuccessorEvidence(work, query => {
+        inspectInsertions(inserted, query)
+        if (!query.open || length === undefined || work.receiverCapture) return
+        changes ??= new SelectionQuestions()
+        changes.observeUntil(() => {
+            if (!pending || !work.receiver) return true
+            const [at, cut] = inputs
+            if (typeof at !== "number" && cut !== 0) return false
+            query.inspectArrayRange(work.receiver, 0, cut === 0 ? length : at)
+            return true
+        }, query)
+    })
+    return decideInputs(inputs, work.operationContext, values => {
+        const command = select(values)
+        if (command !== undefined) { pending = false; stop() }
+        changes?.changed()
+        return command
+    }, work)
 }
 
 function prepareSpliceArguments(work) {
@@ -59,8 +97,6 @@ function prepareSpliceArguments(work) {
         if (!width && cut === 0) at = 0
         const command = { start: at, count: cut, width, inserted, length, controls }
         if (!complete) return command
-        if (length === undefined && maximum > MAX_ARRAY_LENGTH && replacesPrefixRange(at, cut, width, work))
-            return checkArrayCapacity(MAX_ARRAY_LENGTH, work, () => command)
         const minimum = length ?? ArrayView.minimumLength(work.receiver, ctx)
         const failed = minimum > 0 && (isPoisonError(at) && (width || typeof cut === "number" && cut > 0 || isPoisonError(cut)) ||
             isPoisonError(cut) && typeof at === "number" && normalizeIndex(at, minimum) < minimum)
@@ -81,9 +117,26 @@ function prepareSpliceArguments(work) {
     }
     const selected = select(inputs)
     if (!isPoisonError(selected) && !(selected instanceof PendingFailure))
-        for (let i = 2; i < args.length; i++) inserted.push(work.prepareArgument(i, args))
+        for (let i = 2; i < args.length; i++) inserted.push(arrayInput(work.prepareArgument(i, args), ctx))
     args = undefined
-    return selected ?? decideInputs(inputs, ctx, select, work)
+    return selected ?? waitForSpliceControls(inputs, inserted, length, select, work)
+}
+
+function prepareSpliceCapacity(command, work) {
+    const { length, start, count, width, inserted } = command, ctx = work.operationContext
+    if (work.mode !== CHAIN_MODE.Complete || length !== undefined ||
+        ArrayView.maximumLength(work.receiver, ctx) <= MAX_ARRAY_LENGTH || !replacesPrefixRange(start, count, width, work))
+        return command
+    const checked = checkArrayCapacity(MAX_ARRAY_LENGTH, work, () => command)
+    if (isPending(checked, ctx)) {
+        const stop = supplySuccessorEvidence(work, query => {
+            inspectInsertions(inserted, query)
+            query.inspectArrayRange(work.receiver, 0, start)
+            query.inspectArrayRange(work.receiver, start + count, MAX_COUNT)
+        })
+        markPromiseHandled(continueGraphTransition(checked, ctx, stop), ctx)
+    }
+    return checked
 }
 
 const cutOf = choice => choice.cutResult
@@ -293,7 +346,6 @@ function spliceCapacity(source, selected, cut, count, width, cause, ctx) {
 
 function spliceArray({ start, count, inserted, width, length, controls }, work, finish) {
     const ctx = work.operationContext, complete = work.mode === CHAIN_MODE.Complete
-    for (let i = 0; i < inserted.length; i++) inserted[i] = arrayInput(inserted[i], ctx)
     if (length === undefined && replacesPrefixRange(start, count, inserted.length, work)) {
         controls.close()
         return replaceRange(work, start, inserted, finish)
@@ -348,7 +400,9 @@ function spliceSequence(start, count, values, controls, work, finish) {
             nonempty === false ? 0 : isPending(at, ctx) ? undefined : at)
     const raw = valueSignal(count, ctx)
     const selected = spliceCut(coordinates, start, count, width, sequential, ctx, raw)
-    const movable = width && !complete && !sequential && isPending(start, ctx) && width <= MAX_COUNT - source.maximum
+    // Complete publishes this order only after it fits. A successful insertion
+    // keeps all new occurrences even before their positions are determined.
+    const movable = width && !sequential && isPending(start, ctx) && (complete || width <= MAX_COUNT - source.maximum)
     const bounds = spliceBounds(coordinates, selected, raw, movable, ctx)
     const cut = continueGraphTransition(selected, ctx, cutOf)
     const history = (source.node || source.decisions) && captureCutHistory(source.decisions, cut, ctx)
@@ -367,7 +421,18 @@ function spliceSequence(start, count, values, controls, work, finish) {
         const release = retainOperands(output.operands, ctx)
         const releasePrefix = borrowed && retainPlacement({ present: true, value: borrowed.source }, ctx)
         if (!work.mutation) work.releaseReceiverLeases()
-        return decideInputs([failure, inRange(output, MAX_ARRAY_LENGTH)], ctx, ([error, over]) => {
+        const capacity = inRange(output, MAX_ARRAY_LENGTH)
+        const stopInspecting = !isPoisonError(failure) && capacity !== true &&
+            (isPending(failure, ctx) || isPending(capacity, ctx)) && supplySuccessorEvidence(work, query => {
+                if (borrowed) query.inspectArrayRange(borrowed.source, 0, borrowed.range.length)
+                if (!query.open) return
+                const stop = ArrayRegion.observeMembership(output, undefined, query,
+                    p => query.visitPlacement(p), () => query.found())
+                if (typeof stop === "function") releaseOnClose(query, stop)
+            })
+        return decideInputs([failure, capacity], ctx, ([error, over]) => {
+            if (!isPoisonError(error) && over !== true && (isPending(error, ctx) || isPending(over, ctx))) return
+            if (stopInspecting) stopInspecting()
             if (isPoisonError(error) || over === true) {
                 release?.()
                 releasePrefix?.()
@@ -375,7 +440,6 @@ function spliceSequence(start, count, values, controls, work, finish) {
                     return new PendingFailure(continueGraphTransition(error, ctx, reason => reason ?? cause()), ctx).outcome(work)
                 return error ?? cause()
             }
-            if (isPending(error, ctx) || isPending(over, ctx)) return
             try { return finish(publishSequence(output, ctx, undefined, borrowed), removed) }
             finally { release?.(); releasePrefix?.() }
         })
@@ -580,4 +644,4 @@ function removalForSuffix(rest, maximum, count, ctx) {
         present === false ? 0 : isPending(n, ctx) ? undefined : clip(n))
 }
 
-export { prepareSpliceArguments, spliceArray }
+export { prepareSpliceArguments, prepareSpliceCapacity, spliceArray }

@@ -20,7 +20,7 @@ import * as propertyVersions from "./property-versions.js"
 import { readLanguagePlacement, readObservedPlacement } from "./language-properties.js"
 import { externalCapabilityEscapeError } from "./external-operation.js"
 import { flatStream } from "./array-flat-stream.js"
-import { prepareSpliceArguments, spliceArray } from "./array-splice.js"
+import { prepareSpliceArguments, prepareSpliceCapacity, spliceArray } from "./array-splice.js"
 import { LayoutBuilder, capacityError, captureLayout, denseLayout, join as joinLayout, layoutFromRemap, MAX_ARRAY_LENGTH, MAX_COUNT, mapLayout, projectCapacity, restrict, structuralPlacement,
     span, placementCounts } from "./array-layout.js"
 
@@ -54,6 +54,7 @@ const ARRAY_METHODS = {
     },
     splice: {
         prepareArguments: prepareSpliceArguments,
+        prepare: prepareSpliceCapacity,
         apply: spliceArray,
         methodResult: RETURN_VALUE,
     },
