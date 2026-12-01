@@ -68,6 +68,64 @@ describe("Array captures before a later structural decision", () => {
     })
 
     for (const mode of streams) {
+        it(`releases exactly the copied coordinates proved by an earlier splice in mode ${mode}`, async () => {
+            const { ctx, wrap, call } = setup(mode)
+            for (const args of [[0, 1, 2], [0, 1], [1, 0, 3]]) for (const cut of [0, 2]) {
+                const start = Promise.withResolvers(), count = Promise.withResolvers()
+                const input = ["A", , "C", "D"], a = wrap(input), old = wrap(r.lookupPath(a, [], ctx))
+                call(a, "splice", [start.promise, count.promise], mutation)
+                const copy = wrap(call(a, "copyWithin", args))
+                const index = args[0], point = observe(r.lookupPath(copy, [index], ctx))
+                const crop = observe(r.export(wrap(call(copy, "slice", [index, index + 1])), [], ctx))
+                start.resolve(cut)
+                await tick()
+                const sparse = input.slice()
+                sparse.splice(cut, 1)
+                sparse.copyWithin(...args)
+                if (cut) {
+                    assert.equal(point(), sparse[index])
+                    assert.deepEqual(crop(), sparse.slice(index, index + 1))
+                } else {
+                    assert.equal(point(), pending)
+                    assert.equal(crop(), pending)
+                }
+                count.resolve(1)
+                assert.deepEqual(await r.export(copy, [], ctx), sparse)
+                assert.deepEqual(await r.export(old, [], ctx), input)
+            }
+            const width = Promise.withResolvers()
+            const optional = call(wrap(["B", "C", "D", "E"]), "slice", [0, width.promise])
+            const source = wrap(call(wrap(["A"]), "concat", [optional, ["Z"]]))
+            const copy = wrap(call(source, "copyWithin", [0, 2, 5]))
+            const last = observe(r.export(wrap(call(copy, "slice", [-1])), [], ctx))
+            await tick()
+            assert.deepEqual(last(), ["Z"])
+            width.resolve(2)
+        })
+
+        it(`exposes an appended Error through reverse and flat while the issuer can append again in mode ${mode}`, async () => {
+            const { ctx, wrap, call } = setup(mode)
+            for (const method of ["toReversed", "flat"]) for (const missing of [false, true]) {
+                const a = wrap([]), gate = Promise.withResolvers(), cause = r.createPoisonError("open append", ctx)
+                let inside
+                const close = r.enter(a, [], ctx, { mayPoisonScope: false, maximumCount: 3, mayEmitMissingOutput: missing }, ch => {
+                    inside = ch
+                    return gate.promise
+                })
+                const mapped = wrap(call(a, method, [])), error = observe(r.hasError(mapped, [], ctx))
+                call(inside, "push", ["healthy"], mutation)
+                await tick()
+                assert.equal(error(), pending)
+                if (missing) r.appendMissingOutput(inside, cause, ctx)
+                else call(inside, "push", [cause], mutation)
+                await tick()
+                assert.equal(error(), true)
+                gate.resolve()
+                await close
+                assert.equal(await r.getErrors(mapped, [], ctx), cause)
+            }
+        })
+
         it(`counts one permanent sort marker once across an unresolved capacity boundary in mode ${mode}`, async () => {
             const { ctx, wrap, call } = setup(mode), limit = 0xffffffff
             const error = r.createPoisonError("single marker", ctx)

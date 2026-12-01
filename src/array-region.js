@@ -233,7 +233,7 @@ class ArrayRegion extends LayoutRegion {
     // inspect an occurrence if every possible coordinate is in this capture.
     observeMembership(range, work, visit, fail) {
         const sequence = this.sequence, ctx = work.operationContext
-        const seen = new WeakSet(), whole = new WeakSet(), releases = [], todo = []
+        const seen = new WeakSet(), whole = new WeakSet(), releases = new Set(), todo = []
         function inspect(node) {
             if (!work.open || seen.has(node) || !node.stored && !node.poison && !node.shared) return
             seen.add(node)
@@ -257,15 +257,21 @@ class ArrayRegion extends LayoutRegion {
             todo.push([part, first, end])
         }
         const follow = (part, update, selection) => {
-            update()
-            if (!work.open) return
+            const forwarded = update()
+            if (!work.open || selection && forwarded) return
+            let unwatch, unselect
             const resume = () => {
-                if (work.open) { update(); scan() }
+                if (!work.open) return
+                // Before selection, tighter bounds may expose a known edge.
+                // Once forwarded, only the child's membership can change.
+                if (update() && selection)
+                    for (const remove of [unwatch, unselect]) if (releases.delete(remove)) remove()
+                scan()
             }
-            const release = watch(part, resume)
-            if (release) releases.push(release)
-            const unselect = selection?.(resume)
-            if (unselect) releases.push(unselect)
+            unwatch = watch(part, resume)
+            if (unwatch) releases.add(unwatch)
+            unselect = selection?.(resume)
+            if (unselect) releases.add(unselect)
         }
         // Bounds tighten monotonically. Forward only the two newly included
         // edges of a moving restriction, even when its source stays open.
@@ -289,7 +295,7 @@ class ArrayRegion extends LayoutRegion {
                     const index = Math.max(first, MAX_ARRAY_LENGTH)
                     if (index < end) {
                         if (index < part.minimum) fail()
-                        else if (index < part.maximum) releases.push(watchWidthIndex(sequenceExtent(part), index, present => {
+                        else if (index < part.maximum) releases.add(watchWidthIndex(sequenceExtent(part), index, present => {
                             if (present && work.open) fail()
                         }))
                     }
@@ -300,7 +306,7 @@ class ArrayRegion extends LayoutRegion {
                         if (checked >= stop) return
                         if (part.obstructions.observe) {
                             const release = part.obstructions.observe(checked, stop, work, inspectRange, fail)
-                            if (release) releases.push(release)
+                            if (release) releases.add(release)
                         } else if (part.obstructions.end(checked, stop) > checked) fail()
                         checked = stop
                     }
@@ -321,7 +327,7 @@ class ArrayRegion extends LayoutRegion {
                         const include = extend((from, to) => enqueue(right, from, to))
                         const observe = () => follow(left, () => include(Math.max(0, first - left.minimum), end - left.maximum))
                         if (left.maximum < end) observe()
-                        else releases.push(watchWidthIndex(sequenceExtent(left), end - 1, present => {
+                        else releases.add(watchWidthIndex(sequenceExtent(left), end - 1, present => {
                             if (!present && work.open) { observe(); scan() }
                         }))
                     }
@@ -336,13 +342,11 @@ class ArrayRegion extends LayoutRegion {
                     })
                 } else follow(part, () => {
                     const child = part.current ?? part.prefix
-                    if (child) enqueue(child, first, end)
-                    else {
-                        inspectRange(part.head, first, end)
-                        const tail = part.tail
-                        if (tail.length) inspectRange(tail, Math.max(0, first - (part.minimum - tail.length)),
-                            end - (part.maximum - tail.length))
-                    }
+                    if (child) { enqueue(child, first, end); return true }
+                    inspectRange(part.head, first, end)
+                    const tail = part.tail
+                    if (tail.length) inspectRange(tail, Math.max(0, first - (part.minimum - tail.length)),
+                        end - (part.maximum - tail.length))
                 }, part.awaitSelection)
             }
         }
@@ -353,7 +357,7 @@ class ArrayRegion extends LayoutRegion {
             for (const release of releases) release()
             return true
         }
-        if (releases.length) return () => { for (const release of releases) release(); releases.length = 0 }
+        if (releases.size) return () => { for (const release of releases) release(); releases.clear() }
     }
 
     restrictRange(range, limit = this.end) {

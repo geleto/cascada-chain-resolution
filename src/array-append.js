@@ -20,7 +20,6 @@ class OpenAppend extends SelectionQuestions {
         const range = ArrayView.borrowPrefix(source, ArrayView.readyLength(source, ctx), ctx)
         this.prefix = captureSequence(source, ctx, { omitEnd: range?.length })
         this.leases.acquire(source)
-        this.head = this.prefix.head
         this.tail = span(0)
         const maximum = this.prefix.maximum + Math.min(bound ?? MAX_COUNT, MAX_COUNT - this.prefix.maximum)
         useExtent(this, LinkedWidth.pending(this.prefix.minimum, maximum, ctx))
@@ -35,13 +34,14 @@ class OpenAppend extends SelectionQuestions {
         this.observe(this.prefix)
     }
 
+    get head() { return this.prefix.head }
     get current() { return this.final || this.minimum === this.maximum ? this.prefix : undefined }
 
     // The private prefix can already contain unordered occurrences. Its last
     // item and a search miss still depend on whatever the open issuer adds.
     split() {
         const prefix = this.prefix
-        if (prefix.maximum && !prefix.node) return [prefix, this.after(prefix)]
+        if (prefix.maximum) return [prefix, this.after(prefix)]
     }
 
     after(prefix) {

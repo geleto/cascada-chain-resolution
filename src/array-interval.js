@@ -199,9 +199,28 @@ function knownInterval(source, selection, payload, ctx) {
             { rightAt: start, extent: projectedCount(size, 0, ctx, 0, stop) })
         return concatSequence(head, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
     }
-    if (selection.method === "copyWithin" && target >= 0 && start >= 0 && end >= start &&
-        end <= source.minimum && end - start <= source.minimum - target)
-        return overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
+    if (selection.method === "copyWithin" && target >= 0 && start >= 0 && end >= start) {
+        if (end <= source.minimum && end - start <= source.minimum - target)
+            return overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
+        const size = sequenceExtent(source)
+        const stop = Math.min(size.maximum, end + Math.max(0, target - start))
+        let middle = edgeWindow(source, start, stop, false, ctx)
+        if (target < start) {
+            // A leftward copy keeps the last (start - target) slots of the
+            // clipped window, even if the source ends before start.
+            const kept = takeSequence(edgeWindow(source, target, stop, false, ctx), start - target, true, ctx)
+            middle = concatSequence(middle, kept, ctx, { extent: projectedCount(size, -target, ctx, 0, stop - target) })
+        } else {
+            // A rightward copy has (target - start) fewer destination slots.
+            middle = dropSequence(middle, target - start, true, ctx)
+        }
+        const prefix = concatSequence(takeSequence(source, target, false, ctx), middle, ctx,
+            { rightAt: target, extent: projectedCount(size, 0, ctx, 0, stop) })
+        const clipped = concatSequence(prefix, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
+        // Both sides of a moving split can preserve the same old edge.
+        // Keep that interval proof even while the split itself is undecided.
+        return finishRange(partitionInterval(source, clipped, selection, payload, ctx))
+    }
 }
 
 // A symbolic predecessor still has known coordinates. Copy unchanged
@@ -431,7 +450,7 @@ function uncertainCopy(source, bounds, marker, ctx) {
         restrict(source, last, length))
 }
 
-function attachIntervalPartition(sequence, source, selection, payload, choice, selected) {
+function attachIntervalPartition(sequence, source, selection, payload, choice, knownRange, selected) {
     const ctx = selection.ctx
     // Each bound can expose another run of original positions.
     // Only a still-affected range follows the next control.
@@ -439,7 +458,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
     function* partitionNow() {
         const size = sequenceExtent(source), exact = size.minimum === size.maximum
         if (selection.done && (exact || selection.empty)) return selected()
-        const known = knownInterval(source, selection, payload, ctx)
+        const known = knownRange()
         if (known) return known
         const remaining = pendingBounds(selection)
         const change = selection.done ? valueSignal(size.length, ctx) : exact && remaining === 1 ? choice :
@@ -676,7 +695,8 @@ class IntervalSelection extends SelectionQuestions {
             lost = projected.failure
             return settled = projected.node
         }
-        let captured = source.node, stopSource, chosen
+        let captured = source.node, stopSource, chosen, mappedRange
+        const knownRange = () => mappedRange ??= !source.node && knownInterval(source, this, payload, ctx)
         // Normalized front coordinates are monotone in the source length.
         // The established head can prove facts about this whole envelope.
         const frontBounds = () => {
@@ -687,6 +707,8 @@ class IntervalSelection extends SelectionQuestions {
             if (chosen) return chosen
             stopSource?.()
             if (this.empty) return chosen = source
+            const known = knownRange()
+            if (known) return chosen = known
             const select = n => {
                 if (source.node) return fixed(project(source.node))
                 if (safe && (fill || !this.failure)) {
@@ -768,7 +790,7 @@ class IntervalSelection extends SelectionQuestions {
                 }
             })
         }
-        let seq = !source.node && knownInterval(source, this, payload, ctx)
+        let seq = knownRange()
         if (!seq && (choice.pending || !source.node)) {
             const head = restrict(source.head, 0, Math.min(source.head.length, initial.from))
             seq = useExtent({ head, tail: empty }, sequenceExtent(source))
@@ -818,7 +840,7 @@ class IntervalSelection extends SelectionQuestions {
                 }
             }
             const selectionSequence = seq
-            attachIntervalPartition(seq, source, this, payload, choice, selected)
+            attachIntervalPartition(seq, source, this, payload, choice, knownRange, selected)
             const { last, suffix } = intervalLimits(this, source)
             seq.tail = restrict(source.tail, Math.max(0, source.tail.length - suffix), source.tail.length)
             if (last < source.maximum) {

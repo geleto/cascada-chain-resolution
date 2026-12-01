@@ -100,7 +100,7 @@ const mutation = { mutationScopeDepth: 0 }
 const context = () => ({ execution: new r.Execution(), errorContext: "pending history" })
 
 if (mixedHistories) {
-    for (const read of ["none", "hasError", "cursor"]) for (const oldest of [false, true]) {
+    for (const read of ["none", "hasError", "splice hasError", "cursor"]) for (const oldest of [false, true]) {
         const small = await refinementWork(64, read, oldest), large = await refinementWork(128, read, oldest)
         assert(small > 0 && large < 2.8 * small, `${read} oldest=${oldest} refinement work: ${small} -> ${large}`)
     }
@@ -123,19 +123,26 @@ if (mixedHistories) {
     process.exit(0)
 }
 
-// One reader over concat, or no readers over interleaved splice and entry.
+// One reader over concat or splice, or no readers over interleaved splice and entry.
 // Settle on separate turns and count maintained facts before final export.
 async function refinementWork(n, read, oldest) {
     const indexed = read === "none"
     const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
     let a = wrap(["A", "B", "C"]), controls = []
     for (let i = 0; i < n; i++) {
-        const p = Promise.withResolvers(), g = Promise.withResolvers()
-        controls.push(() => { p.resolve(indexed ? 1 : read === "hasError" ? ["X"] : []); g.resolve() })
+        const p = Promise.withResolvers()
         if (indexed) {
+            const g = Promise.withResolvers()
+            controls.push(() => { p.resolve(1); g.resolve() })
             r.run(a, [], "splice", [1, p.promise, i], ctx, mutation)
             r.enter(a, [6], ctx, true, () => g.promise)
-        } else a = wrap(r.run(a, [], "concat", [p.promise, [i]], ctx, {}))
+        } else if (read === "splice hasError") {
+            controls.push(() => p.resolve(0))
+            r.run(a, [], "splice", [2, p.promise], ctx, mutation)
+        } else {
+            controls.push(() => p.resolve(read === "hasError" ? ["X"] : []))
+            a = wrap(r.run(a, [], "concat", [p.promise, [i]], ctx, {}))
+        }
     }
     const counts = startHistoryPhase()
     const query = read === "cursor" ? drain() : !indexed && r.hasError(a, [], ctx)
