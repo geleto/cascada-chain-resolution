@@ -14,7 +14,7 @@ export const SAFEGUARDS = [
     {
         id: "array-interval-range-depth",
         guards: "Constructing an interval partition can request an older interval without nesting its native call stack.",
-        faults: [edit("src/array-sequence.js", "if (source.partitionSteps) return yield source.partitionSteps()")],
+        faults: [edit("src/array-sequence.js", "if (source.partitionSteps) return yield source.partitionSteps(count, back)")],
         witnesses: ["bounds copied producers, leases and notifications through mixed Array histories"],
     },
     {

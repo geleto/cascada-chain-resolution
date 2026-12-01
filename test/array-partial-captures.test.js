@@ -68,6 +68,63 @@ describe("Array captures before a later structural decision", () => {
     })
 
     for (const mode of streams) {
+        it(`updates a captured copyWithin rear slice when start arrives before length in mode ${mode}`, async () => {
+            for (const rightward of [false, true]) {
+                const { ctx, wrap, call } = setup(mode), width = Promise.withResolvers(), start = Promise.withResolvers()
+                const end = Promise.withResolvers()
+                const optional = call(wrap(["B", "C", "D", "E"]), "slice", [0, width.promise])
+                const input = wrap(call(wrap(["A"]), "concat", [optional, ["Z"]]))
+                const copy = wrap(call(input, "copyWithin", [rightward ? 1 : 0, start.promise, end.promise]))
+                const crop = wrap(call(copy, "slice", [-1])), last = observe(r.export(crop, [], ctx))
+                start.resolve(rightward ? 0 : 2)
+                await tick()
+                assert.deepEqual(last(), rightward ? pending : ["Z"])
+                end.resolve(rightward ? Infinity : 5)
+                await tick()
+                assert.deepEqual(last(), rightward ? pending : ["Z"])
+                width.resolve(2)
+                assert.deepEqual(await r.export(crop, [], ctx), [rightward ? "C" : "Z"])
+            }
+        })
+
+        it(`exposes rear points and membership when source growth puts the copy before the tail in mode ${mode}`, async () => {
+            const { ctx, wrap, call } = setup(mode)
+            const left = Promise.withResolvers(), right = Promise.withResolvers(), start = Promise.withResolvers()
+            const optional = (data, end) => call(wrap(data), "slice", [0, end.promise])
+            const input = wrap(call(wrap(["A"]), "concat", [
+                optional(["B", "C", "D", "E"], left), optional(["T", "U"], right), ["L", "M", "Z"],
+            ]))
+            const edited = wrap(call(input, "copyWithin", [0, start.promise, 5]))
+            const last = wrap(call(edited, "slice", [-1])), lastThree = wrap(call(edited, "slice", [-3]))
+            const tail = observe(r.lookupPath(last, [0], ctx)), contains = observe(call(last, "includes", ["Z"]))
+            const first = observe(r.lookupPath(lastThree, [0], ctx))
+            left.resolve(4)
+            await tick()
+            assert.deepEqual([tail(), contains(), first()], ["Z", true, "L"])
+            start.resolve(2)
+            right.resolve(1)
+            assert.deepEqual(await r.export(lastThree, [], ctx), ["L", "M", "Z"])
+        })
+
+        it(`releases a front crop when the width reaches its cut with a control still held in mode ${mode}`, async () => {
+            for (const method of ["copyWithin", "fill"]) {
+                const { ctx, wrap, call } = setup(mode)
+                const left = Promise.withResolvers(), right = Promise.withResolvers(), start = Promise.withResolvers()
+                const optional = (data, end) => call(wrap(data), "slice", [0, end.promise])
+                const input = wrap(call(wrap(["A"]), "concat", [optional(["B", "C", "D", "E"], left), ["Z"], optional(["T"], right)]))
+                const edited = wrap(call(input, method, [method === "fill" ? "X" : 0, start.promise, 3]))
+                const crop = wrap(call(edited, "slice", [3, 4])), value = observe(r.export(crop, [], ctx))
+                await tick()
+                assert.equal(value(), pending)
+                left.resolve(4)
+                await tick()
+                assert.deepEqual(value(), ["D"])
+                start.resolve(2)
+                right.resolve(1)
+                assert.deepEqual(await r.export(crop, [], ctx), ["D"])
+            }
+        })
+
         it(`releases exactly the copied coordinates proved by an earlier splice in mode ${mode}`, async () => {
             const { ctx, wrap, call } = setup(mode)
             for (const args of [[0, 1, 2], [0, 1], [1, 0, 3]]) for (const cut of [0, 2]) {

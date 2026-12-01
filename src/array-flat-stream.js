@@ -165,6 +165,20 @@ function flatStream(args, work) {
         unregister = releaseOnClose(producer, change.unlink)
         return change
     }
+    // Without any remaining depth, each present slot contributes one placement.
+    // Learning that fact can release a later occurrence before presence settles.
+    function pendingContribution(input, project, maximum, budget, spent) {
+        if (!isPending(input, ctx)) return project(input)
+        const limit = budget ?? readDepth()
+        const exhausted = depth => typeof depth === "number" && depth <= spent
+        const bounded = () => pendingSequence(input, project, ctx, 0, maximum, { canFailWidth: false })
+        if (!isPending(limit, ctx)) return exhausted(limit) ? bounded() : pendingSequence(input, project, ctx)
+        const choice = decideInputs([input, limit], ctx, ([value, depth]) => {
+            if (!isPending(value, ctx)) return project(value)
+            if (exhausted(depth)) return bounded()
+        }, producer)
+        return pendingSequence(choice, part => part, ctx)
+    }
     function select(p, budget, spent, ancestry) {
         if (isPoisonError(p)) return marker(p)
         if (p.discovery) {
@@ -181,8 +195,7 @@ function flatStream(args, work) {
             resolved = presence.value
             if (!presence.done) {
                 requireDepth(ancestry, typeof budget === "number" && budget > spent ? 1 : Infinity, presence)
-                if (budget === undefined) readDepth()
-                return pendingSequence(resolved, item => select(item, budget, spent, ancestry), ctx)
+                return pendingContribution(resolved, item => select(item, budget, spent, ancestry), 1, budget, spent)
             }
         }
         if (resolved.present === false) return empty
@@ -305,7 +318,7 @@ function flatStream(args, work) {
             if (complete && budget !== Infinity) (deferred ??= new Set()).add(open)
             const changed = deep.change.value ?? (deep.change.signal ??= Promise.withResolvers()).promise
             const part = pendingSequence(changed, () => resume(project),
-                ctx, deep.minimum, deep.maximum, deep.minimum ? open : undefined)
+                ctx, deep.minimum, deep.maximum, { openForRead: deep.minimum ? open : undefined })
             part.head = deep.output.head
             part.tail = deep.output.tail
             if (isPoisonError(deep.output.widthFailure)) part.widthFailure = deep.output.widthFailure
@@ -315,7 +328,7 @@ function flatStream(args, work) {
     }
     function build(record, budget, spent, ancestry, key) {
         const next = { path: pushAncestor(ancestry?.path, budget === Infinity ? record.domain : record.index, record.identity), height: 0 }
-        const output = flattenInput(record.input, p => select(p, budget, spent, next), budget, next)
+        const output = flattenInput(record.input, p => select(p, budget, spent, next), budget, spent, next)
         const height = next.changes || output.node ? next.height : Infinity
         const change = Number.isFinite(height) ? firstChange(next.changes) : undefined
         next.height = next.changes = undefined
@@ -358,8 +371,9 @@ function flatStream(args, work) {
             return map(layout, p => causes.has(p) ? marker(p.value) : fixed(span(1, p)))
         }, ctx)
     }
-    function flattenInput(input, child, budget, frame) {
+    function flattenInput(input, child, budget, spent, frame) {
         const mapped = new WeakMap()
+        const defer = (input, project, maximum) => pendingContribution(input, project, maximum, budget, spent)
         try {
             if (input.node) return map(input.node, child)
             if (budget === undefined) readDepth()
@@ -383,8 +397,9 @@ function flatStream(args, work) {
                 if (node) mapped.set(part, map(node, child))
                 else if (part.capacityInput) {
                     step.inputs = [takeSequence(part.capacityInput, MAX_ARRAY_LENGTH, false, ctx)]
-                    step.tail = pendingSequence(inRange(part, MAX_ARRAY_LENGTH), over => over ?
-                        pendingSequence(part.ready, node => map(restrict(node, MAX_ARRAY_LENGTH, node.length), child), ctx) : empty, ctx)
+                    const lost = Math.max(0, part.maximum - MAX_ARRAY_LENGTH)
+                    step.tail = defer(inRange(part, MAX_ARRAY_LENGTH), over => over ?
+                        defer(part.ready, node => map(restrict(node, MAX_ARRAY_LENGTH, node.length), child), lost) : empty, lost)
                 } else {
                     const selected = part.current
                     step.inputs = selected ? [selected] : part.widths && splitSequence(part, ctx)
@@ -400,19 +415,19 @@ function flatStream(args, work) {
                 // Its first admitted position opens that split independently
                 // of later entries and the final length.
                 requireDepth(frame, Infinity)
-                return pendingSequence(inRange(part, 0), present => {
+                return defer(inRange(part, 0), present => {
                     if (!present) return empty
                     const pair = splitSequence(part, ctx)
                     if (pair) return append(projectInput(pair[0]), projectInput(pair[1]))
                     const child = part.current
                     return child ? projectInput(child) : remainder(part)
-                }, ctx)
+                }, part.maximum)
             }
             if (part.awaitSelection) {
                 const choice = Promise.withResolvers()
                 if (part.awaitSelection(() => choice.resolve(part.current))) {
                     requireDepth(frame, Infinity)
-                    return pendingSequence(choice.promise, next => next ? projectInput(next) : remainder(part), ctx)
+                    return defer(choice.promise, next => next ? projectInput(next) : remainder(part), part.maximum)
                 }
             }
             return remainder(part)
@@ -421,7 +436,8 @@ function flatStream(args, work) {
             const head = part.head
             const shape = receive(part, done => continueGraphTransition(part.ready, ctx, done, undefined, producer))
             if (!shape.done) requireDepth(frame, 1, shape)
-            return append(map(head, child), pendingSequence(shape.value, node => map(restrict(node, head.length, node.length), child), ctx))
+            return append(map(head, child), defer(shape.value, node => map(restrict(node, head.length, node.length), child),
+                Math.max(0, part.maximum - head.length)))
         }
     }
     function release() {

@@ -28,6 +28,34 @@ describe("streaming flat contributions", () => {
             assert.deepEqual(new Set(failure.errors.map(error => error.cause)), new Set(causes))
         })
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        it(`bounds optional ranges and pending placements when the remaining flat depth reaches zero in mode ${mode}`, async () => {
+            for (const indexed of [false, true]) for (const nested of [false, true]) for (const heldDepth of [false, true]) {
+                const ctx = context(), width = Promise.withResolvers(), depth = Promise.withResolvers()
+                const wrap = value => new r.Chain(value, ctx, mode)
+                const call = (source, method, args) => r.run(source, [], method, args, ctx, {})
+                const part = wrap(["B", , "D"])
+                let source
+                if (indexed) {
+                    source = wrap(["A", "B", "Z"])
+                    r.enter(source, [0], ctx, true, () => width.promise)
+                } else {
+                    source = wrap(call(wrap(["A"]), "concat", [call(part, "slice", [0, width.promise]), ["Z"]]))
+                }
+                if (nested) source = wrap([r.lookupPath(source, [], ctx)])
+                const limit = nested ? 1 : 0
+                const output = wrap(call(source, "flat", [heldDepth ? depth.promise : ready(limit)]))
+                let last, found
+                Promise.resolve(call(output, "at", [-1])).then(value => { last = value })
+                Promise.resolve(call(output, "includes", ["Z"])).then(value => { found = value })
+                depth.resolve(limit)
+                await new Promise(setImmediate)
+                assert.equal(last, "Z")
+                assert.equal(found, true)
+                width.resolve(2)
+                assert.deepEqual(await r.export(output, [], ctx), ["A", "B", "Z"])
+            }
+        })
+
         it(`keeps published bounds valid when one of two pending roots reveals a cycle in mode ${mode}`, async () => {
             const ctx = context(), edge = Promise.withResolvers(), other = Promise.withResolvers()
             const branch = [1, 2, 3, 4, 5, edge.promise, other.promise], parent = [branch]

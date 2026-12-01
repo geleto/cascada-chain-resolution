@@ -624,10 +624,14 @@ function mappedSequence(source, reversed, dense, ctx) {
         } })
     }
     if ("current" in source) {
-        let mapped
-        definePartition(output, function* () {
-            const child = yield* currentPartition(source)
-            return child && (mapped ??= mappedSequence(child, reversed, dense, ctx))
+        let previous, mapped
+        definePartition(output, function* (count, back = false) {
+            const child = yield* currentPartition(source, count, back !== reversed)
+            if (child !== previous) {
+                previous = child
+                mapped = child && mappedSequence(child, reversed, dense, ctx)
+            }
+            return mapped
         })
     }
     return useExtent(output, sequenceExtent(source))
@@ -713,8 +717,8 @@ export function definePartition(sequence, steps) {
     Object.defineProperty(sequence, "current", { get: () => finishRange(steps()) })
 }
 
-function* currentPartition(source) {
-    if (source.partitionSteps) return yield source.partitionSteps()
+function* currentPartition(source, count, back) {
+    if (source.partitionSteps) return yield source.partitionSteps(count, back)
     return source.current
 }
 
@@ -807,7 +811,7 @@ export function* rangeSteps(source, count, back, take, ctx, uncapped) {
             continue
         }
         const follow = source.restrictChoice || take && (!back || source.mappedInput && source.minimum === source.maximum)
-        const current = follow && (yield* currentPartition(source))
+        const current = follow && (yield* currentPartition(source, take ? count : undefined, back))
         if (current && (source.restrictChoice || (back ? current.minimum === source.maximum && current.maximum === current.minimum :
             count <= current.minimum))) {
             if (take && source.mappedInput) {
@@ -1193,7 +1197,7 @@ function* splitEdgeSteps(parts, count, back, take, ctx) {
     // cropping again would recreate the same undecided split during traversal.
     const used = projectedCount(sequenceExtent(near), 0, ctx, count - high, count - room)
     const rest = pendingSequence(used.length, n => project(fringe, count - n - room, back, ctx),
-        ctx, 0, high - room, undefined, new SelectedOperands(fringe.operands))
+        ctx, 0, high - room, { operands: new SelectedOperands(fringe.operands) })
     return pair(kept, take === back ? concatSequence(rest, common, ctx) : concatSequence(common, rest, ctx))
 }
 
@@ -1352,10 +1356,10 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
     return blocked ? blockedPositions(output, ctx) : output
 }
 
-function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, openForRead, operands) {
+function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, options) {
     if (!isPending(input, ctx)) return select(input)
-    operands ??= new SelectedOperands()
-    let chosen
+    const operands = options?.operands ?? new SelectedOperands()
+    let chosen, openForRead = options?.openForRead
     const part = continueGraphTransition(input, ctx, value => {
         if (!chosen) choose(select(value))
         select = openForRead = undefined
@@ -1377,7 +1381,7 @@ function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, o
         extent.select(projectedCount(sequenceExtent(child), 0, ctx, minimum, maximum))), ctx)
     const output = { operands, head: empty, tail: empty,
         ready: continueGraphTransition(part, ctx, child => child.ready),
-        widthFailure: continueGraphTransition(part, ctx, child => child.widthFailure) }
+        widthFailure: options?.canFailWidth === false ? undefined : continueGraphTransition(part, ctx, child => child.widthFailure) }
     pointSelection(output, (index, back) => {
         const child = current()
         return child ? pointAt(child, index, back) : continueGraphTransition(part, ctx, child => pointAt(child, index, back))
@@ -1460,7 +1464,7 @@ function appendContribution(output, part, sequential, ctx) {
 // Concat flags later operands only for a failed argument root of this call.
 // Previously published Arrays contribute their actual slots and flags.
 function joinContributions(inputs, asSequence, sequential, ctx, operands) {
-    const parts = inputs.map((input, i) => pendingSequence(input, asSequence, ctx, 0, MAX_COUNT, undefined, operands?.[i]))
+    const parts = inputs.map((input, i) => pendingSequence(input, asSequence, ctx, 0, MAX_COUNT, operands && { operands: operands[i] }))
     const failures = sequential && inputs.length > 1 && inputs.map(input =>
         continueGraphTransition(input, ctx, value => isPoisonError(value) ? value : undefined))
     for (let width = 1; width < parts.length; width *= 2) {
