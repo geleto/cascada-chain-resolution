@@ -436,14 +436,16 @@ function concatSequence(left, right, ctx, options) {
     if (left.node && right.node) return fixed(join(left.node, right.node))
     if (!left.maximum) return right
     if (!right.maximum) return left
-    if (left.parts?.[1].node && right.node) {
+    // An interval can expose join parts while owning the rule that narrows
+    // its possible copy sources. Keep that boundary across reassociation.
+    if (left.parts?.[1].node && right.node && !left.captureWindow) {
         const tail = left.parts[1].node
         // Regrouping (a + b) + c moves the split to the start of fixed b.
         if (left.rightAt !== undefined || options?.rightAt !== undefined)
             options = { ...options, rightAt: left.rightAt ?? options.rightAt - tail.length }
         return concatSequence(left.parts[0], fixed(join(tail, right.node)), ctx, options)
     }
-    if (left.node && right.parts?.[0].node && !right.cappedEnd)
+    if (left.node && right.parts?.[0].node && !right.cappedEnd && !right.captureWindow)
         return concatSequence(fixed(join(left.node, right.parts[0].node)), right.parts[1], ctx, options)
     const minimum = sumWidths(left.minimum, right.minimum), maximum = sumWidths(left.maximum, right.maximum)
     const clips = right.maximum > MAX_COUNT - left.maximum
@@ -583,7 +585,7 @@ function mappedSequence(source, reversed, dense, ctx) {
     if (source.uniform) return dense ? extentHoles(sequenceExtent(source), ctx, true) : source
     // An anchored split is stated in the original front coordinates. Project
     // it through the view so rear readers use that same cut after reversal.
-    const canMirror = p => p.parts && p.rightAt === undefined && !p.cappedEnd && !p.capacityInput
+    const canMirror = p => p.parts && p.rightAt === undefined && !p.cappedEnd && !p.capacityInput && !p.captureWindow
     if (reversed && canMirror(source)) {
         const todo = source.mirror ? [] : [source]
         while (todo.length) {
@@ -1077,10 +1079,28 @@ function edgeWindow(source, first, end, back, ctx) {
 // An independent consumer can outlive the full layout. Transfer just the
 // predecessor ranges that can still supply this window.
 export function* captureWindowSteps(source, first, end, back, ctx) {
-    if (!back && end <= MAX_ARRAY_LENGTH && source.capacityInput) source = source.capacityInput
-    if (first < end && (first || end < source.maximum) && source.captureWindow) {
-        const captured = yield source.captureWindow(first, end, back)
-        if (captured) source = captured
+    while (first < end && (first || end < source.maximum)) {
+        if (!back && end <= MAX_ARRAY_LENGTH && source.capacityInput) { source = source.capacityInput; continue }
+        if (source.captureWindow) {
+            const captured = yield source.captureWindow(first, end, back)
+            if (captured) source = captured
+            break
+        }
+        if (source.mappedInput && !source.capacityInput) {
+            const selected = yield captureWindowSteps(source.mappedInput, first, end, back !== source.reversed, ctx)
+            return mappedSequence(selected, source.reversed, source.dense, ctx)
+        }
+        if (!source.parts || back && source.cappedEnd && source.maximum === MAX_COUNT) break
+        const near = source.parts[back ? 1 : 0], far = source.parts[back ? 0 : 1]
+        const cut = joinBoundary(source, near, back)
+        if (end <= (cut ?? near.minimum)) { source = near; continue }
+        if (cut === undefined) break
+        if (first >= cut) { first -= cut; end -= cut; source = far; continue }
+        const nearPart = yield captureWindowSteps(near, first, cut, back, ctx)
+        const farPart = yield captureWindowSteps(far, 0, end - cut, back, ctx)
+        const extent = projectedCount(sequenceExtent(source), -first, ctx, 0, end - first)
+        return back ? concatSequence(farPart, nearPart, ctx, { extent }) :
+            concatSequence(nearPart, farPart, ctx, { extent, rightAt: cut - first })
     }
     const selected = yield windowSteps(source, first, end, back, ctx)
     if (selected.node || selected.obstructions?.observe || !source.obstructions?.observe || back && source.minimum !== source.maximum)

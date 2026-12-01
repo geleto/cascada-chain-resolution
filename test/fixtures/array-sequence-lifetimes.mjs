@@ -594,7 +594,7 @@ for (const state of fills) {
 }
 // Source 2 is initially a possible copied value. Once start selects source 1,
 // the one-slot capture can release source 2 while end and the tail remain open.
-function intervalWindow(mode, openTail, method, historical, read) {
+function intervalWindow(mode, openTail, method, historical, read, joined = false) {
     const ctx = { execution: new r.Execution(), errorContext: "restricted interval lifetime" }
     const wrap = value => new r.Chain(value, ctx, mode), clear = holder => r.assignPath(holder, [], null, ctx)
     const old = { tag: "old" }, copied = { tag: "copy" }, excluded = { tag: "excluded" }
@@ -603,9 +603,12 @@ function intervalWindow(mode, openTail, method, historical, read) {
     const source = openTail ? wrap(r.run(original, [], "concat", [tail.promise], ctx, {})) : original
     const saved = historical && wrap(r.lookupPath(source, [2], ctx))
     const args = method === "fill" ? ["F", start.promise, end.promise] : [0, start.promise, end.promise]
-    const edit = wrap(r.run(source, [], method, args, ctx, {})), crop = wrap(r.run(edit, [], "slice", [0, 1], ctx, {}))
+    const edit = wrap(r.run(source, [], method, args, ctx, {}))
+    const input = joined ? wrap(r.run(edit, [], "concat", [["suffix"]], ctx, {})) : edit
+    const crop = wrap(r.run(input, [], "slice", [0, 1], ctx, {}))
     const result = r[read](crop, [], ctx)
     if (openTail) clear(original)
+    if (joined) clear(input)
     clear(source); clear(edit); clear(crop)
     r.assignPath(alias, ["tag"], "later", ctx)
     clear(alias)
@@ -616,6 +619,8 @@ const windows = []
 for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const openTail of [false, true])
     for (const method of ["copyWithin", "fill"]) for (const historical of [false, true])
         for (const read of ["export", "getErrors", "hasError"]) windows.push(intervalWindow(mode, openTail, method, historical, read))
+for (const method of ["fill", "copyWithin"]) for (const openTail of [false, true])
+    windows.push(intervalWindow(r.CHAIN_MODE.Sequential, openTail, method, false, "export", true))
 await collect()
 for (const w of windows) {
     assert.equal(Boolean(w.excluded.deref()), Boolean(w.saved) || w.method === "copyWithin")
