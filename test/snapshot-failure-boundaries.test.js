@@ -2,8 +2,84 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import * as r from "../src/index.js"
+import { ArrayView } from "../src/array-view.js"
 
 describe("external snapshot failure boundaries", () => {
+    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        const context = () => ({ execution: new r.Execution(), errorContext: "snapshot Array window" })
+        const host = (value, ctx) => new r.ContextChain({ api: r.externalState({ value }) }, ctx, { api: {} })
+        const read = (chain, ctx, ...keys) => r.lookupPath(chain, ["api", "value", ...keys], ctx)
+
+        it(`copies a masked Array while selection stays open, mode=${mode}`, () => {
+            const ctx = context(), child = { tag: "original" }
+            const a = new r.Chain(r.import([, , child], ctx), ctx, mode)
+            r.run(a, [], "copyWithin", [0, 1, new Promise(() => {})], ctx, { mutationScopeDepth: 0 })
+            const ambiguous = host(r.lookupPath(a, [], ctx), ctx)
+            assert.equal(read(ambiguous, ctx).kind, r.ERROR_KIND.InvalidExternalSnapshot)
+            r.deletePath(a, [0], ctx)
+            r.assignPath(a, [1], undefined, ctx)
+            const origin = host(r.lookupPath(a, [], ctx), ctx)
+            const copy = new r.Chain(read(origin, ctx), ctx, mode)
+            assert.equal(r.hasError(copy, [], ctx), false)
+            assert(!r.isPending(r.assignPath(origin, ["api", "value"], null, ctx), ctx))
+            assert.equal(read(origin, ctx), null)
+            r.assignPath(a, [2, "tag"], "new", ctx)
+            assert.deepEqual(r.export(copy, [], ctx), [, undefined, { tag: "original" }])
+        })
+
+        it(`rejects undecided point reads without retaining a reader, mode=${mode}`, () => {
+            const ctx = context(), a = new r.Chain([1, 2, 3, 4], ctx, mode)
+            r.run(a, [], "copyWithin", [0, 1, new Promise(() => {})], ctx, { mutationScopeDepth: 0 })
+            const data = r.lookupPath(a, [], ctx), api = host(data, ctx), region = ArrayView.region(data, ctx)
+            const before = region.gates?.size ?? 0
+            for (const i of [0, 1, 2]) assert.equal(read(api, ctx, i).kind, r.ERROR_KIND.InvalidExternalSnapshot)
+            assert.equal(read(api, ctx, 3), 4)
+            assert.equal(region.gates?.size ?? 0, before)
+            assert(r.isPending(r.lookupPath(a, [1], ctx), ctx))
+        })
+
+        it(`collects a visible Error beyond an undecided window, mode=${mode}`, () => {
+            const ctx = context(), cause = r.validationError("suffix", ctx, r.ERROR_KIND.OperationInputFailed)
+            const a = new r.Chain(r.import([1, 2, 3, { nested: cause }], ctx), ctx, mode)
+            r.run(a, [], "copyWithin", [0, 1, new Promise(() => {})], ctx, { mutationScopeDepth: 0 })
+            const result = read(host(r.lookupPath(a, [], ctx), ctx), ctx)
+            assert(result.errors.includes(cause))
+            assert(result.errors.some(error => error.kind === r.ERROR_KIND.InvalidExternalSnapshot))
+        })
+
+        it(`collects a moving suffix only when it is guaranteed to survive, mode=${mode}`, () => {
+            const ctx = context(), cause = r.validationError("suffix", ctx, r.ERROR_KIND.OperationInputFailed)
+            const a = new r.Chain([1, 2, 3], ctx, mode)
+            r.run(a, [], "splice", [1, new Promise(() => {}), "X"], ctx, { mutationScopeDepth: 0 })
+            const output = new r.Chain(r.run(a, [], "concat", [[{ nested: cause }]], ctx, {}), ctx, mode)
+            const capture = () => read(host(r.lookupPath(output, [], ctx), ctx), ctx)
+            const always = capture()
+            assert(always.errors.includes(cause))
+            assert(always.errors.some(error => error.kind === r.ERROR_KIND.InvalidExternalSnapshot))
+            r.assignPath(output, [3], null, ctx)
+            const masked = capture(), failures = masked.errors ?? [masked]
+            assert(failures.every(error => error.kind === r.ERROR_KIND.InvalidExternalSnapshot))
+        })
+
+        it(`requires a compact marker's cause during snapshot capture, mode=${mode}`, async () => {
+            const ctx = context(), held = Promise.withResolvers(), a = new r.Chain([], ctx, mode)
+            const first = r.validationError("first", ctx, r.ERROR_KIND.OperationInputFailed)
+            const second = r.validationError("second", ctx, r.ERROR_KIND.OperationInputFailed)
+            r.appendMissingOutput(a, held.promise, ctx)
+            const single = host(r.lookupPath(a, [], ctx), ctx)
+            assert.equal(read(single, ctx).kind, r.ERROR_KIND.InvalidExternalSnapshot)
+            r.appendMissingOutput(a, second, ctx)
+            const both = host(r.lookupPath(a, [], ctx), ctx)
+            const failed = read(both, ctx)
+            assert(failed.errors.includes(second))
+            assert(failed.errors.some(error => error.kind === r.ERROR_KIND.InvalidExternalSnapshot))
+            held.resolve(first)
+            await new Promise(setImmediate)
+            assert.equal(read(single, ctx), first)
+            assert.deepEqual(new Set(read(both, ctx).errors), new Set([first, second]))
+        })
+    }
+
     for (const route of ["lookup", "export"]) {
         it(`collects later prototype inspection failure after an unsafe then: ${route}`, () => {
             const ctx = { execution: new r.Execution(), errorContext: route }

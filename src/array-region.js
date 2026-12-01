@@ -11,7 +11,7 @@ import { markPromiseHandled } from "./thenable-subscription.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
 import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
-import { captureWindowSteps, concatSequence, finishRange, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
+import { captureWindowSteps, concatSequence, finishRange, fixed, guaranteedOldWindow, readySequenceWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
 import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
@@ -149,6 +149,13 @@ class ArrayRegion extends LayoutRegion {
         }
     }
 
+    readyWindow(first, end, visible, unknown, full) {
+        if (end === first + 1 && this.holes?.has(String(first))) return span(1)
+        const fixed = this.placements ?? (end <= this.fixedHead?.length ? this.fixedHead : undefined)
+        return fixed ? visible(restrict(fixed, first, end)) :
+            readySequenceWindow(this.sequence, first, end, visible, unknown, this.operationContext, full)
+    }
+
     // A consumer records a restricted capture, without a gate for every
     // possible index. Later point overrides cannot affect this question.
     visit(range, work, visit, fail, needsOutput) {
@@ -261,7 +268,7 @@ class ArrayRegion extends LayoutRegion {
 
     // Deep queries need membership, independently of numeric order. Only
     // inspect an occurrence if every possible coordinate is in this capture.
-    static observeMembership(sequence, range, work, visit, fail, placements) {
+    static observeMembership(sequence, range, work, visit, fail, placements, subscribe = true) {
         const ctx = work.operationContext
         const seen = new WeakSet(), whole = new WeakSet(), releases = new Set(), todo = []
         function inspect(node) {
@@ -295,7 +302,7 @@ class ArrayRegion extends LayoutRegion {
         }
         const follow = (part, update, selection) => {
             const forwarded = update()
-            if (!work.open || selection && forwarded) return
+            if (!subscribe || !work.open || selection && forwarded) return
             let unwatch, unselect
             const resume = () => {
                 if (!work.open) return
@@ -328,7 +335,7 @@ class ArrayRegion extends LayoutRegion {
             while (work.open && todo.length) {
                 const [part, first, end] = todo.pop()
                 let parts
-                if (part.capacityInput) {
+                if (subscribe && part.capacityInput) {
                     const index = Math.max(first, MAX_ARRAY_LENGTH)
                     if (index < end) {
                         if (index < part.minimum) fail()
@@ -336,7 +343,7 @@ class ArrayRegion extends LayoutRegion {
                             if (present && work.open) fail()
                         }))
                     }
-                } else if (part.obstructions) {
+                } else if (subscribe && part.obstructions) {
                     let checked = first
                     const inspectKnown = () => {
                         const stop = Math.min(end, part.minimum)
@@ -378,7 +385,7 @@ class ArrayRegion extends LayoutRegion {
                             else include(first, Math.min(end, Math.max(0, input.minimum - count)))
                         })
                     }
-                } else if ((parts = part.parts ?? splitSequence(part, ctx))) {
+                } else if ((parts = part.parts ?? (subscribe ? splitSequence(part, ctx) : part.partition))) {
                     const [left, right] = parts
                     if (first <= left.minimum && (end - left.maximum >= right.maximum ||
                         !part.cappedEnd && end >= part.maximum)) enqueue(right, 0, right.maximum)
@@ -388,7 +395,7 @@ class ArrayRegion extends LayoutRegion {
                         const include = extend((from, to) => enqueue(right, from, to))
                         const observe = () => follow(left, () => include(Math.max(0, first - left.minimum), end - left.maximum))
                         if (left.maximum < end) observe()
-                        else releases.add(watchWidthIndex(sequenceExtent(left), end - 1, present => {
+                        else if (subscribe) releases.add(watchWidthIndex(sequenceExtent(left), end - 1, present => {
                             if (!present && work.open) { observe(); scan() }
                         }))
                     }
@@ -407,7 +414,7 @@ class ArrayRegion extends LayoutRegion {
                         if (child) { enqueue(child, first, end); return true }
                         inspectEdges(part, first, end)
                     }, part.awaitSelection)
-                    if (!part.awaitSelection) {
+                    if (subscribe && !part.awaitSelection) {
                         const release = observeSequenceLayout(part, ctx, node => {
                             if (work.open) inspectRange(node, first, end)
                         })
@@ -424,13 +431,17 @@ class ArrayRegion extends LayoutRegion {
             enqueue(source, 0, source.maximum)
         } else enqueue(sequence, 0, sequence.maximum)
         scan()
-        const complete = sequence.origins?.source.node && (!range || range.first === 0 && range.count === sequence.maximum)
+        const complete = !subscribe || sequence.origins?.source.node && (!range || range.first === 0 && range.count === sequence.maximum)
         sequence = undefined
         if (!work.open || complete) {
             for (const release of releases) release()
             return true
         }
         if (releases.size) return () => { for (const release of releases) release(); releases.clear() }
+    }
+
+    visitReadyMembers(range, work, visit) {
+        ArrayRegion.observeMembership(this.sequence, range, work, visit, undefined, this.placements, false)
     }
 
     restrictRange(range, limit = this.end) {

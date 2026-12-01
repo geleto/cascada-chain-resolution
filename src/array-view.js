@@ -393,7 +393,7 @@ class ArrayView {
         return shared
     }
 
-    static backingVersion(owner, key, operationContext) {
+    static backingVersion(owner, key, operationContext, readRegion) {
         const meta = metadata.metaOf(owner, operationContext)
         if (meta?.type !== metadata.TYPE.Array || !isArrayIndex(key) && !ArrayView.mayHaveVirtualIndex(owner, key, operationContext)) return
         const range = meta.arrayRange
@@ -403,8 +403,10 @@ class ArrayView {
             ArrayView.minimumLength(owner, operationContext))) return
         const index = (range?.start ?? 0) + Number(key)
         const borrowed = range?.borrowed
-        return borrowed && index < borrowed.length ? getOwnPlacementVersion(borrowed.record.producers, borrowed.start + index, operationContext) :
-            getOwnPlacementVersion(record?.producers, index, operationContext) ?? record?.region?.versionAt(index)
+        if (borrowed && index < borrowed.length)
+            return getOwnPlacementVersion(borrowed.record.producers, borrowed.start + index, operationContext)
+        return getOwnPlacementVersion(record?.producers, index, operationContext) ??
+            (record?.region && (readRegion ? readRegion(record.region, index) : record.region.versionAt(index)))
     }
 
     static capturePoint(owner, key, operationContext) {

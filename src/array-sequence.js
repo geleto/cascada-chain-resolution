@@ -1173,6 +1173,63 @@ function layoutWindow(node, first, end, back) {
     return back ? restrict(node, node.length - hi, node.length - lo) : restrict(node, lo, hi)
 }
 
+// Read the established pieces of a front-coordinate window without requesting
+// selection or subscribing to its remainder. Both visible edges survive an
+// undecided interior. Shared full contributions are read once per capture.
+export function readySequenceWindow(source, first, end, visible, unknown, ctx, full) {
+    return finishRange(read(source, first, end))
+
+    function* read(part, from, to) {
+        const n = part.maximum
+        to = Math.min(to, n)
+        if (from >= to) return empty
+        const whole = !from && to === n
+        if (whole && full.has(part)) return full.get(part)
+        const fixed = part.node ?? part.layoutSource?.node
+        let result
+        if (fixed) result = visible(layoutWindow(fixed, from, to, false))
+        else {
+            const head = part.head, prefix = Math.min(to, Math.max(from, head.length))
+            const tail = part.minimum === n && prefix < to ? part.tail : empty
+            const tailStart = n - tail.length, suffix = Math.max(prefix, Math.min(to, tailStart))
+            result = visible(layoutWindow(head, from, prefix, false))
+            if (prefix < suffix) result = join(result, yield middle(part, prefix, suffix))
+            if (suffix < to) result = join(result, visible(restrict(tail, suffix - tailStart, to - tailStart)))
+        }
+        if (whole) full.set(part, result)
+        return result
+    }
+
+    function* middle(part, from, to) {
+        if (part.capacityInput && to <= MAX_ARRAY_LENGTH) return yield read(part.capacityInput, from, to)
+        if (part.parts) {
+            const [left, right] = part.parts, cut = joinBoundary(part, left, false)
+            const boundary = cut ?? left.minimum
+            const prefix = from < boundary ? yield read(left, from, Math.min(to, boundary)) : empty
+            if (to <= boundary) return prefix
+            const low = Math.max(from, boundary)
+            return join(prefix, cut === undefined ? unknown(to - low) : yield read(right, low - cut, to - cut))
+        }
+        const current = part.current
+        if (current && current !== part) return yield read(current, from, to)
+        const input = part.mappedInput
+        if (input && !part.capacityInput && (!part.reversed || input.minimum === input.maximum)) {
+            const node = part.reversed ? reverseLayout(yield read(input, input.maximum - to, input.maximum - from)) :
+                yield read(input, from, to)
+            return part.dense && !input.dense ? denseLayout(node, ctx) : node
+        }
+        const crop = part.crop
+        if (crop && (!crop.back || !crop.take || crop.source.minimum === crop.source.maximum)) {
+            let shift = 0
+            if (crop.back && crop.take) shift = Math.max(0, crop.source.maximum - crop.count)
+            else if (!crop.back && !crop.take) shift = crop.count
+            return yield read(crop.source, sumWidths(from, shift), sumWidths(to, shift))
+        }
+        const node = part.layoutSource && readSequenceLayout(part.layoutSource, true)
+        return node ? visible(layoutWindow(node, from, to, false)) : unknown(to - from)
+    }
+}
+
 // Project a single end of an indivisible sequence. Layout, point reads,
 // and obstruction ranges consume the same anchored displacement and extent.
 function projectEdge(source, count, back, take, ctx, fold = false) {

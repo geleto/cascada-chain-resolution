@@ -1,9 +1,9 @@
-import { ArrayView, isArrayIndex } from "./array-view.js"
-import { MAX_ARRAY_LENGTH } from "./array-layout.js"
+import { ArrayView, hole, isArrayIndex } from "./array-view.js"
+import { LayoutBuilder, LayoutRegion, MAX_ARRAY_LENGTH, layoutAt, mapLayout, span } from "./array-layout.js"
 import * as errors from "./error.js"
 import * as properties from "./language-properties.js"
 import * as metadata from "./meta.js"
-import { capturePlacement, placementValue } from "./property-versions.js"
+import { capturePlacement, capturePlacementFromVersion, getOwnPlacementVersion, placementPresent, placementValue } from "./property-versions.js"
 import { copyIdentity, groupCapturedIdentities } from "./captured-identity.js"
 import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
 import { continueGraphTransition } from "./internal-step.js"
@@ -109,8 +109,25 @@ class SnapshotCapture extends ManagedCapture {
     consume(placement, visit) { return visit(placement.value) }
 
     consumeRegion(range, visit) {
-        return range.region.pending ? this.invalid("External snapshots require settled Array structure") :
-            super.consumeRegion(range, visit)
+        const settled = range.region.layout
+        if (settled && !settled.skipped && !settled.selection) return super.consumeRegion(range, visit)
+        let offset = range.first, incomplete = false
+        const window = snapshotWindows(range.region, this.owner.operationContext, () => { incomplete = true })
+        const output = new LayoutBuilder()
+        range.intervals((first, end) => {
+            output.append(span(first - offset))
+            output.append(window(first, end))
+            offset = end
+        })
+        const layout = output.finish()
+        super.consumeRegion({ region: new LayoutRegion(layout), offset: range.offset - range.first,
+            intervals: read => read(0, layout.length) }, visit)
+        // A rejected snapshot still owes ready causes. A member can be
+        // guaranteed to occur in this capture before its position is known.
+        if (incomplete && !this.records) range.region.visitReadyMembers(range, this.owner, p => {
+            const selected = readySnapshotPlacement(p)
+            if (selected?.present) this.walk(selected.value)
+        })
     }
 
     inspectPrototype(prototype) {
@@ -173,6 +190,7 @@ function assembleExternalSnapshot(capture, admit = true) {
 
 // Snapshot reads must not normalize source storage or subscribe to a gate.
 function captureSnapshotPlacement(owner, key, operationContext, type = metadata.metaOf(owner, operationContext)?.type) {
+    let version
     if (type === metadata.TYPE.Array) {
         if (key === "length") {
             const length = ArrayView.readyLength(owner, operationContext)
@@ -181,12 +199,48 @@ function captureSnapshotPlacement(owner, key, operationContext, type = metadata.
                 errors.ERROR_KIND.InvalidExternalSnapshot) : length }
         }
         if (!isArrayIndex(key)) return { value: undefined, present: false }
+        if (ArrayView.region(owner, operationContext)?.pending)
+            version = getOwnPlacementVersion(owner, key, operationContext) ??
+                ArrayView.backingVersion(owner, key, operationContext, (region, index) => {
+                    if (index < region.start || index >= region.end) return region.versionAt(index)
+                    const window = snapshotWindows(region, operationContext)
+                    return layoutAt(window(index, index + 1), 0) ?? hole
+                })
     }
-    const placement = capturePlacement(owner, key, operationContext)
-    return placement.sourceVersion?.pendingPresence ? { present: true, value: errors.validationError(
-        "External snapshots require settled property presence", operationContext,
-        errors.ERROR_KIND.InvalidExternalSnapshot) } : { ...placement,
-            value: placementValue(placement), present: Boolean(placement.ownFailure) || placement.present }
+    return snapshotPlacement(capturePlacement(owner, key, operationContext, version), operationContext)
+}
+
+function snapshotPlacement(placement, operationContext) {
+    return readySnapshotPlacement(placement) ?? { present: true, value: errors.validationError(
+        "External snapshots require settled property presence", operationContext, errors.ERROR_KIND.InvalidExternalSnapshot) }
+}
+
+function readySnapshotPlacement(placement) {
+    while (placement.transition?.placement) placement = placement.transition.placement
+    if (!placement.ownFailure && placement.sourceVersion) placement = capturePlacementFromVersion(placement.sourceVersion)
+    if (!placement.transition && (placement.ownFailure || !placement.pendingPresence))
+        return { present: placementPresent(placement), value: placementValue(placement) }
+}
+
+// A snapshot needs only the unmasked windows. Project their logical values
+// before using the common compact visitor, which can otherwise await a marker.
+function snapshotWindows(region, ctx, onUnknown) {
+    const mapped = new Map(), full = new Map()
+    let missing
+    const unknown = length => {
+        onUnknown?.()
+        return span(length, missing ??= { present: true, value: errors.validationError(
+            "External snapshots require settled Array structure", ctx, errors.ERROR_KIND.InvalidExternalSnapshot) })
+    }
+    const visible = node => mapLayout(node, part => {
+        if (!part.stored && !part.skipped && !part.selection) return part
+        if (part.left) return
+        const p = part.fixedResult?.placement ?? part.placement
+        const { present, value } = snapshotPlacement(p, ctx)
+        return span(part.length, present ? { value, present, layoutChild: metadata.isObjectLike(value) && !errors.isPoisonError(value) } : undefined)
+    }, mapped)
+    return (first, end) => region.pending ? region.readyWindow(first, end, visible, unknown, full) :
+        visible(region.counts(first, end))
 }
 
 export { captureSnapshotPlacement, captureExternalValue, assembleExternalSnapshot, snapshotExternalValue }
