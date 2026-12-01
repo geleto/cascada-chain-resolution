@@ -242,8 +242,11 @@ function captureOrder(owner, ctx) {
         return projectedCount(ownerWidth, -first, ctx, 0, end - first)
     }
     let output = fixed(empty), first = 0
-    // Each piece starts at its original index whenever it exists.
-    const append = (part, at) => { output = concatSequence(output, part, ctx, { rightAt: at }) }
+    // Adjacent windows partition a single captured extent. Adding their
+    // independently watched widths would duplicate every earlier refinement.
+    const append = (part, at) => {
+        output = concatSequence(output, part, ctx, { rightAt: at, extent: extent(0, at + part.maximum) })
+    }
     function gap(end) {
         if (end <= first) return
         const part = edgeWindow(source, first, end, false, ctx)
@@ -394,7 +397,7 @@ function replacePrefix(order, node, ctx) {
     while (path.length) {
         const parent = path.pop()
         output = parent.capacityInput ? capacitySequence(output, ctx, parent.capacityCause) :
-            concatSequence(output, parent.parts[1], ctx, { rightAt: parent.rightAt })
+            concatSequence(output, parent.parts[1], ctx, { extent: sequenceExtent(parent), rightAt: parent.rightAt })
     }
     return output
 }
@@ -427,11 +430,6 @@ function concatSequence(left, right, ctx, options) {
         return concatSequence(fixed(join(left.node, right.parts[0].node)), right.parts[1], ctx, options)
     const minimum = sumWidths(left.minimum, right.minimum), maximum = sumWidths(left.maximum, right.maximum)
     const clips = right.maximum > MAX_COUNT - left.maximum
-    let endQuestion
-    function endAtCap() {
-        if (right.maximum <= MAX_COUNT - left.maximum) return false
-        if (right.minimum >= MAX_COUNT - left.minimum) return true
-    }
     const widths = options?.extent ?? (minimum === maximum ? fixedWidth(minimum) :
         sumExtent(sequenceExtent(left), sequenceExtent(right), ctx, options?.trackPrefix))
     const output = { parts: [left, right], operands: options?.operands ?? combineOperands(left.operands, right.operands), dense: left.dense && right.dense,
@@ -446,7 +444,19 @@ function concatSequence(left, right, ctx, options) {
     else if (left.node) output.decisions = right.decisions
     if (right.node && !clips) output.trailing = left.trailing
     output.capturePoint = (index, back) => sequencePoint(output, index, back, ctx, true)
-    if (clips) output.cappedEnd = () => {
+    if (clips) output.cappedEnd = cappedJoinEnd(sequenceExtent(left), sequenceExtent(right))
+    return useExtent(output, widths)
+}
+
+// Equality can use either endpoint. Either the upper or lower bound can
+// prove a route before exact width is known. Hold only numeric operands.
+function cappedJoinEnd(left, right) {
+    let endQuestion
+    function endAtCap() {
+        if (right.maximum <= MAX_COUNT - left.maximum) return false
+        if (right.minimum >= MAX_COUNT - left.minimum) return true
+    }
+    return () => {
         const known = endAtCap()
         if (known !== undefined) return known
         if (!endQuestion) {
@@ -461,7 +471,6 @@ function concatSequence(left, right, ctx, options) {
         const end = endAtCap()
         if (end !== undefined) { endQuestion.release(); endQuestion.resolve(end); endQuestion = undefined }
     }
-    return useExtent(output, widths)
 }
 
 // Adjacent Array windows share a cut. The left one ends at or before
@@ -518,6 +527,10 @@ function sequencePoint(part, index, back, ctx, capture, loss) {
     }
     if (capture) {
         if (part === root) return
+        if (part.node) {
+            const placement = layoutPoint(part.node, index, back)
+            return { placement, release: retainPlacement(placement, ctx) }
+        }
         const child = !part.parts && !part.capacityInput && part.capturePoint?.(index, back)
         if (child) return child
         const release = retainOperands(part.operands, ctx)
@@ -551,12 +564,15 @@ function mappedSequence(source, reversed, dense, ctx) {
     }
     if (source.node) return fixed(map(source.node))
     if (source.uniform) return dense ? extentHoles(sequenceExtent(source), ctx, true) : source
-    if (reversed && source.parts && !source.cappedEnd && !source.capacityInput) {
+    // An anchored split is stated in the original front coordinates. Project
+    // it through the view so rear readers use that same cut after reversal.
+    const canMirror = p => p.parts && p.rightAt === undefined && !p.cappedEnd && !p.capacityInput
+    if (reversed && canMirror(source)) {
         const todo = source.mirror ? [] : [source]
         while (todo.length) {
             const part = todo[todo.length - 1]
             const [left, right] = part.parts
-            const pending = [left, right].find(p => p.parts && !p.cappedEnd && !p.capacityInput && !p.mirror)
+            const pending = [left, right].find(p => canMirror(p) && !p.mirror)
             if (pending) { todo.push(pending); continue }
             const mirror = p => p.mirror ?? reversedSequence(p, ctx)
             // Reversing a whole join preserves its width and retained data.
@@ -567,8 +583,20 @@ function mappedSequence(source, reversed, dense, ctx) {
         }
         return dense ? denseSequence(source.mirror, ctx) : source.mirror
     }
-    const output = { mappedInput: source, reversed, dense, head: map(reversed ? source.tail : source.head),
-        tail: map(reversed ? source.head : source.tail), awaitSelection: source.awaitSelection }
+    const output = { mappedInput: source, reversed, dense, awaitSelection: source.awaitSelection,
+        pointBeforeSelection: source.pointBeforeSelection }
+    for (const side of ["head", "tail"]) {
+        const original = reversed ? side === "head" ? "tail" : "head" : side
+        let known = empty
+        Object.defineProperty(output, side, {
+            get() {
+                const edge = source[original]
+                if (edge.length > known.length) known = map(edge)
+                return known
+            },
+            set(edge) { known = edge }
+        })
+    }
     if (!reversed && source.padding) output.padding = source.padding
     deriveSequenceLayout(output, source, undefined, map, ctx)
     if (!reversed && hasRearCandidates(source)) output.rearSource = source
@@ -692,7 +720,7 @@ function* currentPartition(source) {
 
 // Follow the cut through established joins. Taking saves the nearer pieces,
 // dropping saves the farther ones. Unwind those pieces in Array order.
-export function* rangeSteps(source, count, back, take, ctx) {
+export function* rangeSteps(source, count, back, take, ctx, uncapped) {
     if (take && back && count > source.tail.length && count < source.maximum)
         source = narrowRearCandidates(source, count, ctx) ?? source
     const decisions = !take && source.decisions
@@ -700,6 +728,7 @@ export function* rangeSteps(source, count, back, take, ctx) {
     let pieces, result
     function save(part, width, rightAt) { (pieces ??= []).push([part, width, rightAt]) }
     for (;;) {
+        if (source.capacityInput && source.maximum <= MAX_ARRAY_LENGTH) { source = source.capacityInput; continue }
         if (!count) { result = take ? fixed(empty) : source; break }
         if (count >= source.maximum) { result = take ? source : fixed(empty); break }
         const available = source.layoutSource?.node
@@ -712,7 +741,39 @@ export function* rangeSteps(source, count, back, take, ctx) {
             const edge = back ? source.tail : source.head
             if (edge.length >= count) { result = fixed(layoutWindow(edge, 0, count, back)); break }
         }
+        if (take && back && source.capacityInput) {
+            // The lost suffix depends on the original width. Its surviving
+            // placements belong exclusively to the requested rear window.
+            const size = sequenceExtent(source), cause = source.capacityCause
+            const kept = yield rangeSteps(source.capacityInput, count, true, true, ctx)
+            const padding = extentHoles(projectedCount(size, -count, ctx), ctx)
+            const masked = capacitySequence(concatSequence(padding, kept, ctx, { extent: size }), ctx, cause)
+            const clipped = projectEdge(masked, count, true, true, ctx, true)
+            const over = widthInRange(size, MAX_ARRAY_LENGTH)
+            if (typeof over === "boolean") result = over ? clipped : kept
+            else {
+                result = selectedSequence(kept.operands, sequenceExtent(kept), valueSignal(over, ctx),
+                    exceeds => exceeds ? clipped : kept, ctx)
+                projectEdgePoints(result, masked, sequenceExtent(kept), count, true, true, ctx)
+            }
+            break
+        }
         const crop = source.crop
+        if (take && back && source.parts && source.cappedEnd && source !== uncapped && source.maximum === MAX_COUNT) {
+            // At the arithmetic limit the rear window has fixed front
+            // coordinates. Retain the candidates for each outcome only.
+            const atLimit = source.cappedEnd()
+            if (atLimit !== false) {
+                const clipped = yield windowSteps(source, MAX_COUNT - count, MAX_COUNT, false, ctx)
+                if (atLimit === true) { result = clipped; break }
+                const rear = yield rangeSteps(source, count, true, true, ctx, source)
+                result = selectedSequence(combineOperands(rear.operands, clipped.operands),
+                    projectedCount(sequenceExtent(source), 0, ctx, 0, count), valueSignal(atLimit, ctx),
+                    capped => capped ? clipped : rear, ctx)
+                break
+            }
+            uncapped = source
+        }
         if (source.padded) {
             if (back && source.minimum !== source.maximum) {
                 // The new end is still moving. An ordinary rear crop of the
@@ -762,7 +823,7 @@ export function* rangeSteps(source, count, back, take, ctx) {
             source = current
             continue
         }
-        if (source.parts && (!source.cappedEnd || take && !back)) {
+        if (source.parts && (source === uncapped || !source.cappedEnd || source.maximum < MAX_COUNT || take && !back)) {
             const near = source.parts[side], far = source.parts[1 - side]
             const boundary = joinBoundary(source, near, back)
             if (count <= (boundary ?? near.minimum)) {
@@ -804,6 +865,13 @@ export function* rangeSteps(source, count, back, take, ctx) {
         }
         const excluded = source.minimum - count
         if (take && excluded > 0 && (source.parts || source.capacityInput)) {
+            if (!back && source.parts && source.cappedEnd && source.maximum === MAX_COUNT) {
+                // Either operand can supply this prefix. Splitting at the
+                // front avoids making the arithmetic endpoint a prerequisite.
+                const [left, right] = yield splitEdgeSteps(source.parts, count, false, true, ctx)
+                result = concatSequence(left, right, ctx, { extent: projectedCount(sequenceExtent(source), 0, ctx, 0, count) })
+                break
+            }
             source = dropSequence(source, excluded, !back, ctx)
             continue
         }
@@ -811,6 +879,12 @@ export function* rangeSteps(source, count, back, take, ctx) {
         if (!take && !back && source.prefixData && source.mappedInput && !source.capacityInput) {
             save(undefined, child => denseSequence(child, ctx))
             source = source.mappedInput
+            continue
+        }
+        if (source.capacityInput && back && !take) {
+            const cause = source.capacityCause
+            save(undefined, child => capacitySequence(child, ctx, cause))
+            source = source.capacityInput
             continue
         }
         result = projectEdge(source, count, back, take, ctx, true)
@@ -883,7 +957,8 @@ function omitClippedEdge(source, count, back, ctx) {
             result = result === parent.capacityInput ? parent : capacitySequence(result, ctx, parent.capacityCause)
         } else if (parent.mappedInput) result = mappedSequence(result, parent.reversed, parent.dense, ctx)
         else if (result === parent.parts[side] && other === parent.parts[1 - side]) result = parent
-        else result = concatSequence(side ? other : result, side ? result : other, ctx, { rightAt: parent.rightAt })
+        else result = concatSequence(side ? other : result, side ? result : other, ctx,
+            { extent: sequenceExtent(parent), rightAt: parent.rightAt })
     }
     return result
 }
@@ -1035,7 +1110,29 @@ function projectEdge(source, count, back, take, ctx, fold = false) {
     if (selected) return selected
     const edge = layoutWindow(near, offset, sumWidths(offset, extent.minimum), back)
     const other = take ? empty : layoutWindow(far, 0, extent.minimum, !back)
-    const output = { head: back ? other : edge, tail: back ? edge : other }
+    let output
+    if (source.parts && (!back || !source.cappedEnd || source.maximum < MAX_COUNT)) {
+        const first = source.parts[back ? 1 : 0], last = source.parts[back ? 0 : 1]
+        const used = projectedCount(sequenceExtent(first), 0, ctx, 0, count)
+        const choice = valueSignal(used.length, ctx)
+        const select = n => {
+            if (!take) {
+                if (n < count) return dropSequence(last, count - n, back, ctx)
+                const rest = dropSequence(first, count, back, ctx)
+                return back ? concatSequence(last, rest, ctx, { extent }) : concatSequence(rest, last, ctx, { extent })
+            }
+            if (n === count) return takeSequence(first, count, back, ctx)
+            const rest = takeSequence(last, count - n, back, ctx)
+            return back ? concatSequence(rest, first, ctx) : concatSequence(first, rest, ctx)
+        }
+        if (!choice.pending) return select(choice.value)
+        output = selectedSequence(source.operands, extent, choice, select, ctx)
+    } else {
+        output = {}
+        deriveSequenceLayout(output, source, undefined, project, ctx)
+    }
+    output.head = back ? other : edge
+    output.tail = back ? edge : other
     // A partition can describe its own prefix through this primitive. Fold
     // ordinary crops only: returning through that prefix would split it forever.
     if (fold) {
@@ -1045,15 +1142,12 @@ function projectEdge(source, count, back, take, ctx, fold = false) {
         if (source.parts || source.split)
             output.split = () => splitEdge(take && !back && source.parts || splitSequence(source, ctx), count, back, take, ctx)
     }
-    if (take && source.parts && (!back || !source.cappedEnd)) {
-        const first = source.parts[back ? 1 : 0], last = source.parts[back ? 0 : 1]
-        const used = projectedCount(sequenceExtent(first), 0, ctx, 0, count)
-        selectSequenceLayout(output, source.operands, valueSignal(used.length, ctx), n => {
-            if (n === count) return takeSequence(first, count, back, ctx)
-            const rest = takeSequence(last, count - n, back, ctx)
-            return back ? concatSequence(rest, first, ctx) : concatSequence(first, rest, ctx)
-        }, ctx)
-    } else deriveSequenceLayout(output, source, undefined, project, ctx)
+    projectEdgePoints(output, source, extent, count, back, take, ctx)
+    return useExtent(output, extent)
+}
+
+function projectEdgePoints(output, source, extent, count, back, take, ctx) {
+    const offset = take ? 0 : count
     pointSelection(output, (index, fromEnd) => {
         if (index >= extent.maximum) return hole
         if (fromEnd === back) return pointAt(source, index + offset, back)
@@ -1064,7 +1158,6 @@ function projectEdge(source, count, back, take, ctx, fold = false) {
     }, ctx)
     if (!take || !back || source.minimum === source.maximum)
         forwardSkipRange(output, source, back ? take ? Math.max(0, source.minimum - count) : 0 : offset, false, ctx)
-    return useExtent(output, extent)
 }
 
 // A plain join stores its operands. Other mappings expose two disjoint,
@@ -1080,18 +1173,22 @@ function splitSequence(source, ctx) {
 }
 
 function splitEdge(parts, count, back, take, ctx) {
+    return finishRange(splitEdgeSteps(parts, count, back, take, ctx))
+}
+
+function* splitEdgeSteps(parts, count, back, take, ctx) {
     if (!parts) return
     const [near, far] = back ? [parts[1], parts[0]] : parts
     const pair = (a, b) => back ? [b, a] : [a, b]
     const project = take ? takeSequence : dropSequence
-    if (count <= near.minimum) return pair(project(near, count, back, ctx), take ? fixed(empty) : far)
+    if (count <= near.minimum) return pair(yield rangeSteps(near, count, back, take, ctx), take ? fixed(empty) : far)
     const spill = count - near.minimum
-    if (near.minimum === near.maximum) return pair(take ? near : fixed(empty), project(far, spill, back, ctx))
-    const kept = project(near, count, back, ctx), room = Math.max(0, count - near.maximum)
+    if (near.minimum === near.maximum) return pair(take ? near : fixed(empty), yield rangeSteps(far, spill, back, take, ctx))
+    const kept = yield rangeSteps(near, count, back, take, ctx), room = Math.max(0, count - near.maximum)
     if (far.maximum <= room) return pair(kept, take ? far : fixed(empty))
     const high = Math.min(spill, far.maximum)
-    const common = project(far, take ? room : high, back, ctx)
-    const fringe = edgeWindow(far, room, high, back, ctx)
+    const common = yield rangeSteps(far, take ? room : high, back, take, ctx)
+    const fringe = yield windowSteps(far, room, high, back, ctx)
     // The crossing stays within the far operand. Rejoining it to near and
     // cropping again would recreate the same undecided split during traversal.
     const used = projectedCount(sequenceExtent(near), 0, ctx, count - high, count - room)
@@ -1230,6 +1327,12 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
                 return selectEdge(current(), count, back, take, ctx)
             }, ctx, blocked)
             next.crop = { source: output, count, back, take }
+            if (output.selectPoint !== selectedPoint) {
+                projectEdgePoints(next, output, extent, count, back, take, ctx)
+                next.pointBeforeSelection = true
+                if (output.parts || output.split)
+                    next.split = () => splitEdge(splitSequence(output, ctx), count, back, take, ctx)
+            }
             if (!take && extent.minimum !== extent.maximum && output.operands.full)
                 deferCoveredCrop(next, output.operands.full, extent, () => { next.crop = undefined; return fixed(empty) }, ctx)
         }
@@ -1240,10 +1343,11 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
         }
         return shareSelection(next, cache, key)
     }
-    pointSelection(output, (index, back) => {
+    function selectedPoint(index, back) {
         const child = current()
         return child ? pointAt(child, index, back) : continueGraphTransition(choice.pending, ctx, () => pointAt(current(), index, back))
-    }, ctx)
+    }
+    pointSelection(output, selectedPoint, ctx)
     useExtent(output, extent)
     return blocked ? blockedPositions(output, ctx) : output
 }
@@ -1281,6 +1385,12 @@ function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, o
     // Copying bounds or projecting capacity does not inspect the interior.
     Object.defineProperty(output, "current", { get: current })
     output.awaitSelection = selectionReceipt(part, ctx)
+    output.restrictChoice = (size, count, back, take) => {
+        const child = current()
+        return child ? selectEdge(child, count, back, take, ctx) :
+            selectedSequence(operands, size, valueSignal(part, ctx),
+                child => selectEdge(child, count, back, take, ctx), ctx)
+    }
     return useExtent(output, extent)
 }
 
@@ -1392,9 +1502,23 @@ function capacitySequence(input, ctx, cause) {
     if (hasRearCandidates(input)) output.rearSource = input
     if (input.prefixData) output.prefixData = true
     pointSelection(output, (index, back) => sequencePoint(output, index, back, ctx), ctx)
-    output.capturePoint = (index, back) => sequencePoint(output, index, back, ctx, true)
+    output.capturePoint = (index, back) => {
+        if (!back) return sequencePoint(output, index, false, ctx, true)
+        let point = input.capturePoint?.(index, true)
+        if (!point) {
+            const selected = takeSequence(input, index + 1, true, ctx)
+            point = { placement: selected.point(index, true), release: retainOperands(selected.operands, ctx) }
+        }
+        return capturedCapacityPoint(point, inRange(input, sumWidths(MAX_ARRAY_LENGTH, index)), cause, ctx)
+    }
     return useExtent(output, sequenceExtent(input))
 }
 
-export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds,
+function capturedCapacityPoint(point, overflow, cause, ctx) {
+    const project = p => capacityPlacement(p, cause, ctx)
+    return { release: point.release, placement: continueGraphTransition(overflow, ctx, lost =>
+        lost ? continueGraphTransition(point.placement, ctx, project) : point.placement) }
+}
+
+export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds, growingRange,
     takeSequence, padSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent, maskStoredPrefix, narrowRearCandidates }

@@ -34,15 +34,6 @@ class LengthState {
     get minimum() { if (this.widths) return this.widths.minimum; this.refresh(); return this.tail?.minimum ?? this.baseline }
     get maximum() { if (this.widths) return this.widths.maximum; this.refresh(); return this.tail?.maximum ?? this.baseline }
 
-    observeWidths() {
-        const widths = this.widths
-        if (!widths) return
-        this.widths = undefined
-        this.baseline = widths.minimum
-        const source = this.add(widths.maximum)
-        if (source) widths.watch((lo, hi) => source.refine(lo, hi))
-    }
-
     currentAnswer(index, limit) {
         if (this.widths) return LengthState.lengthAnswer(this.widths.minimum, this.widths.maximum, index, limit)
         return LengthState.lengthAnswer(this.tail?.minimum ?? this.baseline, this.tail?.maximum ?? this.baseline, index, limit)
@@ -120,9 +111,13 @@ class LengthState {
         this.compact(node)
     }
 
-    add(bound) {
-        this.observeWidths()
+    add(bound, ctx) {
         if (bound <= this.minimum) return undefined
+        if (this.widths) {
+            const growth = LinkedWidth.indexGrowth(this.widths, bound, ctx)
+            this.widths = growth.width
+            return growth
+        }
         const source = {
             // One contribution per sequence: its counter always invalidates,
             // and an optional node requests active notification of its prefix.
@@ -130,23 +125,16 @@ class LengthState {
             complete(length) {
                 if (source.value !== undefined) return
                 source.value = length
-                notify(true)
-            },
-            refine(minimum, maximum) {
-                if (source.value !== undefined || source.minimum === minimum && source.bound === maximum) return
-                if (minimum === maximum) return source.complete(minimum)
-                source.minimum = minimum
-                source.bound = maximum
-                notify(false)
+                notify()
             },
         }
-        function notify(complete) {
+        function notify() {
             const active = []
             for (const [counter, node] of source.consumers) {
                 counter.revision++
                 if (node) active.push(node)
             }
-            if (complete) source.consumers.clear()
+            source.consumers.clear()
             for (const node of active) node.state?.refresh(node)
         }
         this.append({ source })

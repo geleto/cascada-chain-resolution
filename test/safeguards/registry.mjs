@@ -65,8 +65,8 @@ export const SAFEGUARDS = [
     {
         id: "complete-interval-handoff-waits-for-validation",
         guards: "An unresolved whole-result failure blocks the receiving cursor's step.",
-        faults: [edit("src/array-interval.js", "return publishAfterValidation(source, valid, ctx, failure => failure ??",
-            "return publishAfterValidation(source, isPending(valid, ctx) ? undefined : valid, ctx, failure => failure ??")],
+        faults: [edit("src/array-interval.js", "return publishAfterValidation(source, valid, ctx, result =>",
+            "return publishAfterValidation(source, isPending(valid, ctx) ? true : valid, ctx, result =>")],
         witnesses: ["keeps an issued pull across a Complete interval handoff and cursor close"],
     },
     {
@@ -104,8 +104,10 @@ export const SAFEGUARDS = [
     {
         id: "array-index-growth-projects-width",
         guards: "A committed fork index raises its width floor without installing an eager observer on each predecessor.",
-        faults: [edit("src/array-length.js", "this.widths = projectedCount(this.widths, 0, ctx, length)\n            return",
-            "this.observeWidths()")],
+        faults: [edit("src/array-length.js", "this.widths = projectedCount(this.widths, 0, ctx, length)",
+            `const previous = this.widths
+            const next = this.widths = LinkedWidth.pending(length, Math.max(length, previous.maximum), ctx)
+            previous.watch((lo, hi, active) => next.narrow(Math.max(length, lo), Math.max(length, hi), active))`)],
         witnesses: ["bounds crop assembly when splice starts settle after their counts"],
     },
     {
@@ -220,7 +222,7 @@ export const SAFEGUARDS = [
     {
         id: "array-affine-cut-deletion",
         guards: "A known deletion contributes once while earlier and later splice starts remain open.",
-        faults: [edit("src/array-width.js", "source && lo !== hi ? affineDeletion(source, width, lo, hi) : undefined", "undefined")],
+        faults: [edit("src/array-width.js", "knownLoss ?? affineDeletion(source, width, lo, hi)", "knownLoss")],
         witnesses: ["bounds crop assembly when splice starts settle after their counts"],
     },
     {
@@ -265,8 +267,22 @@ export const SAFEGUARDS = [
     {
         id: "array-copy-observes-excluded-prefix",
         guards: "An earlier Error query consumes an excluded prefix when the target arrives.",
-        faults: [edit("src/array-interval.js", "inspect(captured, first, from)")],
+        faults: [edit("src/array-interval.js", "const t = low(values[0]), T = high(values[0])",
+            "const t = copying && values[1] === undefined ? 0 : low(values[0]), T = high(values[0])")],
         witnesses: ["releases an earlier failure query and a captured marker prefix as copy bounds narrow"],
+    },
+    {
+        id: "array-sort-counts-unique-occurrences",
+        guards: "A provisional search report cannot count a sort marker twice.",
+        faults: [edit("src/array-occurrences.js", "nextGroup() { return this.next(0, MAX_COUNT, COUNTED_GROUPS)",
+            "nextGroup() { return this.next(0, MAX_COUNT, true)")],
+        witnesses: ["counts one permanent sort marker once across an unresolved capacity"],
+    },
+    {
+        id: "array-copy-observes-surviving-markers",
+        guards: "Guaranteed structural markers remain observable before the source layout is complete.",
+        faults: [edit("src/array-interval.js", "const node = captured ?? source.head, limit", "const node = captured ?? empty, limit")],
+        witnesses: ["recognizes uniform holes and structural markers across an undecided copy"],
     },
     {
         id: "array-copy-captures-excluded-range",
@@ -1476,7 +1492,7 @@ export const SAFEGUARDS = [
     {
         id: "captured-shape-completion",
         guards: "Deleted pending placements can leave independent growth; captured output waits for its own prefix.",
-        faults: [edit("src/array-length.js", "read: () => answer ?? promise", "read: () => answer ?? 0")],
+        faults: [edit("src/array-length.js", "return answer ?? promise", "return answer ?? 0")],
         witnesses: ["finishes deleted growth independently:"],
     },
     {

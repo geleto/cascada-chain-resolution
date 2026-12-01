@@ -285,7 +285,15 @@ class ArrayRegion extends LayoutRegion {
             while (work.open && todo.length) {
                 const [part, first, end] = todo.pop()
                 let parts
-                if (part.obstructions) {
+                if (part.capacityInput) {
+                    const index = Math.max(first, MAX_ARRAY_LENGTH)
+                    if (index < end) {
+                        if (index < part.minimum) fail()
+                        else if (index < part.maximum) releases.push(watchWidthIndex(sequenceExtent(part), index, present => {
+                            if (present && work.open) fail()
+                        }))
+                    }
+                } else if (part.obstructions) {
                     let checked = first
                     const inspectKnown = () => {
                         const stop = Math.min(end, part.minimum)
@@ -305,12 +313,17 @@ class ArrayRegion extends LayoutRegion {
                     enqueue(part.capacityInput, first, Math.min(end, MAX_ARRAY_LENGTH))
                 } else if ((parts = part.parts ?? splitSequence(part, ctx))) {
                     const [left, right] = parts
-                    if (first <= left.minimum && end - left.maximum >= right.maximum) enqueue(right, 0, right.maximum)
+                    if (first <= left.minimum && (end - left.maximum >= right.maximum ||
+                        !part.cappedEnd && end >= part.maximum)) enqueue(right, 0, right.maximum)
                     else if (end > left.minimum) {
                         // Only the right restriction moves with the left width.
                         // Forward newly included pieces, never replay the root.
                         const include = extend((from, to) => enqueue(right, from, to))
-                        follow(left, () => include(Math.max(0, first - left.minimum), end - left.maximum))
+                        const observe = () => follow(left, () => include(Math.max(0, first - left.minimum), end - left.maximum))
+                        if (left.maximum < end) observe()
+                        else releases.push(watchWidthIndex(sequenceExtent(left), end - 1, present => {
+                            if (!present && work.open) { observe(); scan() }
+                        }))
                     }
                     enqueue(left, first, end)
                 } else if (part.origins) {

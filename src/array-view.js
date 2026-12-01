@@ -221,7 +221,7 @@ class ArrayView {
         if (bound <= (state.minimum ?? state)) return
         if (typeof state === "number") state = new LengthState(state)
         ArrayView.#setState(array, state, operationContext)
-        const growth = state.add(bound)
+        const growth = state.add(bound, operationContext)
         return created => growth.complete(created ? bound : 0)
     }
 

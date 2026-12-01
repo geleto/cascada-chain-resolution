@@ -1,5 +1,6 @@
 import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
-import { SelectedOperands } from "./array-sequence-layout.js"
+import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
+import { JoinedOccurrences } from "./array-occurrences.js"
 import * as internalSteps from "./internal-step.js"
 import { markPromiseHandled, mayBeThenable, readCallableThen } from "./thenable-subscription.js"
 import * as arrayRemaps from "./array-remap.js"
@@ -142,9 +143,16 @@ function prepareAtIndex([index = 0], work) {
     if (index < 0) {
         const ctx = work.operationContext
         if (-index > (work.arrayLength ?? ArrayView.maximumLength(work.receiver, ctx))) return
-        const sequence = captureOrder(work.receiver, ctx)
+        let sequence = captureOrder(work.receiver, ctx)
         const prefixLength = ArrayView.prefixLength(work.receiver, ctx)
-        if (sequence && (!prefixLength || -index <= sequence.minimum - prefixLength)) {
+        if (sequence) {
+            if (prefixLength && -index > sequence.minimum - prefixLength) {
+                // Only the last possible candidates in borrowed storage can
+                // supply a rear point. Capture them before later writes.
+                const end = sequence.maximum + index + 1
+                sequence = captureSequence(work.receiver, ctx, { omitEnd: Math.max(0, sequence.minimum + index),
+                    limit: end < prefixLength ? end : sequence.maximum, keepExtent: true })
+            }
             const rank = -1 - index, point = sequence.capturePoint?.(rank, true)
             const placement = point ? propertyVersions.captureObservedPoint(work.receiver, rank, point, ctx, work) :
                 ArrayView.selectPoint(work.receiver, rank, sequence.point(rank, true), ctx, work)
@@ -478,15 +486,8 @@ function captureSort(args, work, finish, reportWrites, noteFailure) {
     const region = ArrayView.region(work.receiver, ctx)
     if (region?.pending && !region.placements) {
         const sequence = captureSequence(work.receiver, ctx, { inspect: action => runArrayStep(work, action) })
-        const head = !sequence.node && sortableFacts(placementCounts(sequence.head), ctx)
-        if (head && (head.failures.length || head.defined >= 2 && (head.poisoned || head.symbol && args[0] === undefined)))
-            noteFailure?.()
-        if (args.length && head && head.defined >= 2) {
-            const selected = requiredComparator(args, work, head.failures)
-            return internalSteps.continueGraphTransition(selected, ctx, value => errorUtils.isPoisonError(value) ? value :
-                internalSteps.continueGraphTransition(sequence.ready, ctx, node =>
-                    sortLayout(node, [value], work, node.length, finish, reportWrites, noteFailure), undefined, work), undefined, work)
-        }
+        if (!sequence.node && (noteFailure || args[0] !== undefined && typeof args[0] !== "function"))
+            return sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure)
         return internalSteps.continueGraphTransition(sequence.ready, ctx, node =>
             sortLayout(node, args, work, node.length, finish, reportWrites, noteFailure), undefined, work)
     }
@@ -496,6 +497,124 @@ function captureSort(args, work, finish, reportWrites, noteFailure) {
     const maximum = ArrayView.maximumLength(work.receiver, ctx)
     const node = captureLayout(work.receiver, ctx, maximum, 0, maximum, action => runArrayStep(work, action))
     return sortLayout(node, args, work, length, finish, reportWrites, noteFailure)
+}
+
+// The same surviving occurrences establish comparator demand and an owner's
+// certain failure. The exact cause and a successful permutation can need more.
+function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure) {
+    const ctx = work.operationContext
+    let { defined: headCount, failures, poisoned, symbol } = sortableFacts(placementCounts(sequence.head), ctx)
+    let validate = args[0] !== undefined && typeof args[0] !== "function", defaultKeys = args[0] === undefined
+    let defined = 0, selecting = false, scanning = false, done = false, layout, occurrences, stop, resume, immediate
+    let candidates, preparation, failedOwner = false
+
+    function releaseReader() { occurrences?.close(); occurrences = candidates = undefined }
+    function complete(value) {
+        done = true
+        stop?.()
+        releaseReader()
+        stop = args = layout = failures = noteFailure = preparation = undefined
+        if (resume) { resume(value); resume = undefined }
+        else immediate = value
+    }
+    function useLayout() {
+        if (preparation) preparation.noteFailure = noteFailure
+        complete(sortLayout(layout, args, work, layout.length, finish, reportWrites, noteFailure, preparation))
+    }
+    function discardFailedOutput() {
+        // A failed permutation still needs the selected argument-export
+        // policy for cause collection. It can never call the comparator.
+        if (Math.max(headCount, defined) >= 2 && typeof args?.[0] === "function") {
+            preparation ??= new SortPreparation(args[0], work)
+            args[0] = undefined
+        }
+        preparation?.discard()
+    }
+    function failOwner() {
+        noteFailure?.()
+        noteFailure = undefined
+        failedOwner = true
+        discardFailedOutput()
+        if (!validate) releaseReader()
+    }
+    function prepareKnown() {
+        if (!noteFailure || Math.max(headCount, defined) < 2) return
+        if (poisoned || defaultKeys && symbol) { failOwner(); return }
+        if (selecting || validate || !candidates) return
+        preparation ??= new SortPreparation(args[0], work, failOwner)
+        const values = candidates
+        candidates = undefined
+        for (const value of values) {
+            if (!noteFailure) break
+            preparation.start(value)
+        }
+    }
+    function update() {
+        if (noteFailure && failures.length) failOwner()
+        prepareKnown()
+        if (validate && Math.max(headCount, defined) >= 2) {
+            validate = false
+            selecting = true
+            const selected = requiredComparator(args, work, failures)
+            args = undefined
+            markPromiseHandled(internalSteps.continueGraphTransition(selected, ctx, value => {
+                selecting = false
+                if (errorUtils.isPoisonError(value)) { complete(value); return }
+                args = [value]
+                defaultKeys = value === undefined
+                if (failedOwner) discardFailedOutput()
+                prepareKnown()
+                if (layout) useLayout()
+                else if (!noteFailure) releaseReader()
+            }, undefined, work), ctx)
+        }
+        if (!validate && !noteFailure) releaseReader()
+    }
+    function count(p, n) {
+        if (!occurrences || !p) return
+        if (errorUtils.isPoisonError(p)) failures.push(p)
+        else if (p.present !== false) {
+            const value = propertyVersions.placementValue(p)
+            const blocked = knownSortPoison(p)
+            if (blocked || value !== undefined) defined += n
+            poisoned ||= blocked || errorUtils.isPoisonError(value)
+            symbol ||= typeof value === "symbol"
+            if (noteFailure && !poisoned && value !== null && (typeof value === "object" || typeof value === "function"))
+                (candidates ??= new Set()).add(value)
+        }
+        if (!scanning) update()
+    }
+    function classify(p, n) {
+        if (!occurrences || !p || p.present === false && !p.transition) return
+        if (errorUtils.isPoisonError(p) || knownSortPoison(p)) return count(p, n)
+        const ready = propertyVersions.resolvePresentPlacement(p, ctx, slot => count(slot, n))
+        markPromiseHandled(ready, ctx)
+    }
+    function scan() {
+        if (!occurrences || scanning) return
+        scanning = true
+        let item
+        while (occurrences && (item = occurrences.nextGroup())) {
+            if (item.group) for (const [p, n] of placementCounts(item.group)) classify(p, n)
+            else markPromiseHandled(internalSteps.continueGraphTransition(item.read(), ctx, p => classify(p, 1)), ctx)
+            update()
+        }
+        scanning = false
+    }
+    update()
+    if (validate || noteFailure) {
+        occurrences = new JoinedOccurrences(sequence, ctx, scan, undefined, true)
+        scan()
+    }
+    if (!done) stop = observeSequenceLayout(sequence, ctx, node => {
+        layout = node
+        if (!selecting) useLayout()
+        else scan()
+    })
+    if (!done) return new Promise(resolve => { resume = resolve })
+    const result = immediate
+    immediate = undefined
+    return result
 }
 
 function knownSortPoison(p) {
@@ -526,7 +645,7 @@ function sortableFacts(leaves, ctx) {
     return { defined, undefs, unknown, poisoned, symbol, single, failures }
 }
 
-function sortLayout(node, args, work, length, finish, reportWrites, noteFailure) {
+function sortLayout(node, args, work, length, finish, reportWrites, noteFailure, preparation) {
     const ctx = work.operationContext, leaves = placementCounts(node)
     if (!work.mutation) {
         const release = retainLayout(node, ctx)
@@ -534,7 +653,7 @@ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure)
         work.releaseCapturedReceiver = release
     }
     const { defined, undefs, unknown, single, failures, poisoned } = sortableFacts(leaves, ctx)
-    const shape = { length, undefs, noteFailure }
+    const shape = { length, undefs, noteFailure, preparation }
     if (failures.length || defined >= 2 && poisoned) noteFailure?.()
     for (const p of leaves.keys()) if (p?.transition || p?.present === false && p.ownFailure) {
         shape.holes = node
@@ -692,13 +811,62 @@ function selectSortComparator(args, source, work, noteFailure) {
     }
 }
 
+// Open and fixed layouts share the actual key conversion or native argument
+// capture. A guaranteed root can begin once, before the permutation is known.
+class SortPreparation {
+    errors = new Set()
+    constructor(comparator, work, noteFailure) {
+        this.work = work
+        this.noteFailure = noteFailure
+        if (comparator !== undefined)
+            this.capture = new ManagedCapture(work, errorUtils.ERROR_KIND.ExportReflectionFailed, error => this.fail(error))
+    }
+    fail(error) {
+        const first = !this.errors.size
+        this.errors.add(error)
+        if (!first) return
+        this.discard()
+        this.work.preparationFailed()
+        this.noteFailure?.()
+        this.noteFailure = undefined
+    }
+    discard() {
+        this.output = undefined
+        this.capture?.discard()
+    }
+    read(value, save) {
+        const work = this.work, ctx = work.operationContext, cached = this.started?.get(value)
+        if (cached) return internalSteps.continueGraphTransition(cached.ready, ctx, () => {
+            if (this.output) save(this.output.get(cached))
+        }, undefined, work)
+        if (this.capture) return this.capture.walk(value, save)
+        return internalSteps.continueGraphTransition(conversion.toStringValue(value, undefined, work), ctx, key => {
+            if (errorUtils.isPoisonError(key)) this.fail(key)
+            else if (!this.errors.size) save(key)
+        }, undefined, work)
+    }
+    start(value) {
+        this.started ??= new WeakMap()
+        if (this.started.has(value)) return
+        this.output ??= new WeakMap()
+        const receipt = {}, ctx = this.work.operationContext
+        receipt.ready = this.read(value, key => this.output?.set(receipt, key))
+        this.started.set(value, receipt)
+        if (languageValues.isPending(receipt.ready, ctx)) {
+            (this.pending ??= new Set()).add(receipt)
+            markPromiseHandled(internalSteps.continueOperation(receipt.ready, ctx, () => { this.pending.delete(receipt) }), ctx)
+        }
+    }
+}
+
 function sortCapturedEntries(records, shape, comparator, work, reportWrites, publish) {
     const { operationContext } = work
-    const waits = [], errors = new Set()
-    const capture = comparator === undefined ? undefined :
-        new ManagedCapture(work, errorUtils.ERROR_KIND.ExportReflectionFailed, collect)
+    const preparation = shape.preparation ?? new SortPreparation(comparator, work, shape.noteFailure)
+    const { errors, capture } = preparation, waits = []
+    for (const receipt of preparation.pending ?? []) waits.push(receipt.ready)
     let first, preparing = false
     work.discardPreparedOutput = discardOutput
+    if (errors.size) discardOutput()
     for (const record of records) {
         const placement = record.input
         record.input = undefined
@@ -712,7 +880,7 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
         waits.push(internalSteps.continueGraphTransition(ready, operationContext, value => {
             if (errorUtils.isPoisonError(value)) {
                 record.error = value
-                collect(value)
+                preparation.fail(value)
             } else if (!record.present) return
             else {
                 record.defined = record.value !== undefined
@@ -746,15 +914,6 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
         return value
     }, undefined, work)
 
-    function collect(error) {
-        const firstFailure = !errors.size
-        errors.add(error)
-        if (firstFailure) {
-            work.preparationFailed()
-            shape.noteFailure?.()
-        }
-    }
-
     function discardOutput() {
         comparator = undefined
         shape.order = shape.holes = undefined
@@ -768,14 +927,10 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
         let value = record.value
         record.value = undefined
         try {
-            const result = capture
-            ? capture.walk(value, edge => { record.edge = edge })
-            : internalSteps.continueGraphTransition(conversion.toStringValue(value, undefined, work),
-                operationContext, key => {
-                    if (errorUtils.isPoisonError(key)) collect(key)
-                    else if (!errors.size) record.key = key
-                }, undefined, work)
-            waits.push(result)
+            waits.push(preparation.read(value, prepared => {
+                if (capture) record.edge = prepared
+                else record.key = prepared
+            }))
         } finally { value = undefined }
     }
 

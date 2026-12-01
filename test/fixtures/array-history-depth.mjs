@@ -311,6 +311,37 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
     assert.equal(await r.lookupPath(array, [4096], ctx), "present")
 }
 const methods = process.argv.slice(3)
+if (!methods.length || methods.includes("bounded-rear")) {
+    const ctx = { execution: new r.Execution(), errorContext: "bounded rear candidates" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const gate = Promise.withResolvers(), tail = wrap([])
+    let inside
+    const entry = r.enter(tail, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => {
+        inside = ref
+        return gate.promise
+    })
+    const prefix = Array.from({ length: n }, (_, i) => i)
+    const array = wrap(r.run(wrap(prefix), [], "concat", [r.lookupPath(tail, [], ctx)], ctx, {}))
+    capturedSlots = 0
+    const point = r.run(array, [], "at", [-n], ctx, {})
+    assert(capturedSlots > 0 && capturedSlots <= 2, `two possible prefix placements, inspected ${capturedSlots}`)
+    r.run(inside, [], "push", ["X"], ctx, mutation)
+    gate.resolve()
+    await entry
+    assert.equal(await point, 1)
+}
+if (!methods.length || methods.includes("splice-entry")) {
+    const ctx = { execution: new r.Execution(), errorContext: "splice and open entry depth" }
+    const a = new r.Chain(["A", "B", "C"], ctx, r.CHAIN_MODE.Unordered), controls = []
+    for (let i = 0; i < n; i++) {
+        const count = Promise.withResolvers(), entry = Promise.withResolvers()
+        r.run(a, [], "splice", [1, count.promise, i], ctx, { mutationScopeDepth: 0 })
+        r.enter(a, [6], ctx, true, () => entry.promise)
+        controls.push(() => { count.resolve(1); entry.resolve() })
+    }
+    for (const deliver of controls.reverse()) { deliver(); await tick() }
+    assert.deepEqual(await r.export(a, [], ctx), ["A", n - 1, "C"])
+}
 if (!methods.length || methods.includes("interval-bounds"))
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
         for (const method of ["fill", "copyWithin"]) {
@@ -325,7 +356,7 @@ if (!methods.length || methods.includes("out-of-order"))
 if (!methods.length || methods.includes("slice-edits"))
     for (const method of ["push", "unshift", "splice", "length"]) await fixedEdits(method)
 for (const method of methods.length ? methods : ["tail", "copies", "fill", "copyWithin", "reverse", "toReversed", "concat", "toSpliced", "front", "dense", "slice", "cuts", "splice-start", "toSpliced-start"]) {
-    if (method === "out-of-order" || method === "slice-edits" || method === "interval-bounds") continue
+    if (["out-of-order", "slice-edits", "interval-bounds", "splice-entry", "bounded-rear"].includes(method)) continue
     await history(method, ["slice", "cuts"].includes(method) ? r.CHAIN_MODE.Sequential : r.CHAIN_MODE.Unordered)
     if (method === "splice-start" || method === "toSpliced-start") await history(method, r.CHAIN_MODE.Sequential)
     if (n >= 5000) console.log(method, n, "passed")

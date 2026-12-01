@@ -221,3 +221,31 @@ for (const { rear, excluded, second, result, ref } of partial) {
     second.resolve(rear ? 0 : 1)
     assert.deepEqual(await result, excluded ? [] : [{ id: 3 }])
 }
+
+// A single point and a determined overwrite can exclude the middle child
+// even while a concat could still overflow. The whole copy remains an owner.
+function heldWindow(method, mode, saved) {
+    const ctx = { execution: new r.Execution(), errorContext: "held window" }
+    const wrap = v => new r.Chain(v, ctx, mode)
+    const call = (a, name, args) => r.run(a, [], name, args, ctx, {})
+    const tail = Promise.withResolvers(), owner = wrap({ n: 1 }), child = r.lookupPath(owner, [], ctx)
+    const overwrite = method === "copyWithin"
+    const a = wrap(call(wrap(overwrite ? [child, "B"] : ["A", child, "B"]), "concat", [tail.promise]))
+    const old = saved && r.capturePath(a, [], ctx, mode)
+    const view = wrap(call(a, overwrite ? method : "toReversed", overwrite ? [0, 1, 2] : []))
+    const result = method === "at" ? call(view, "at", [-1]) : method === "lookup" ?
+        r.lookupPath(view, [0], ctx) : r.export(wrap(call(view, "slice", overwrite ? [0, 2] : [-1])), [], ctx)
+    for (const holder of [a, view]) r.deletePath(holder, [], ctx)
+    r.assignPath(owner, ["n"], 2, ctx)
+    r.deletePath(owner, [], ctx)
+    return { method, tail, old, result, ref: new WeakRef(child), ctx }
+}
+const windows = streams.flatMap(mode => [false, true].flatMap(saved =>
+    ["at", "lookup", "slice", "copyWithin"].map(method => heldWindow(method, mode, saved))))
+for (let i = 0; i < 6; i++) { await new Promise(setImmediate); global.gc() }
+for (const { method, tail, old, result, ref, ctx } of windows) {
+    assert.equal(Boolean(ref.deref()), Boolean(old), method)
+    tail.resolve([])
+    assert.deepEqual(await result, { at: "A", lookup: "B", slice: ["A"], copyWithin: ["B", "B"] }[method])
+    if (old) assert.deepEqual(await r.export(old, [], ctx), method === "copyWithin" ? [{ n: 1 }, "B"] : ["A", { n: 1 }, "B"])
+}

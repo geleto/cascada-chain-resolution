@@ -91,6 +91,7 @@ function questionsAt(root) {
 export function watchWidthIndex(width, index, deliver) {
     const root = width instanceof LinkedWidth ? width.root() : width
     if (root !== width) index -= width.offset
+    if (root instanceof ConcatWidths) return root.watchIndex(index, deliver)
     return registerQuestion(questionsAt(root), index, deliver)
 }
 
@@ -269,14 +270,14 @@ class CutBounds {
         this.leaf.update(low - this.shift, high - this.shift, loss, pending, removed, Math.min(high - this.shift, this.floor - removed))
         if (!active) drainWidthUpdates(pending)
     }
-    select(width, active) {
+    select(width, active, knownLoss) {
         const source = this.source
         this.source = undefined
         for (let b = this.blocks; b; b = b.rest) b.bound.release()
         this.blocks = undefined
         if (!this.leaf.uses) return
         const lo = width.minimum, hi = width.maximum
-        const fixedLoss = source && lo !== hi ? affineDeletion(source, width, lo, hi) : undefined
+        const fixedLoss = source && lo !== hi ? knownLoss ?? affineDeletion(source, width, lo, hi) : undefined
         this.record(lo, hi, active, fixedLoss ?? this.leaf.loss, fixedLoss ?? 0)
         if (lo === hi || fixedLoss !== undefined) this.leaf.seal()
         else this.leaf.stop = width.watch((lo, hi, queue) => {
@@ -439,7 +440,7 @@ export class LinkedWidth {
         const root = this.root()
         return root === this ? this.cuts?.maximum ?? this.high : this.project(root.maximum)
     }
-    inheritBounds(source, deletion) {
+    inheritBounds(source, deletion, possibleFloor = 0) {
         const root = source instanceof LinkedWidth ? source.root() : source
         const previous = root.cuts
         const low = source.minimum, high = source.maximum
@@ -452,12 +453,32 @@ export class LinkedWidth {
             this.cuts = new CutBounds(this.low, this.high, deletion(), undefined, 0, source)
             if (low === high) return
             return source.watch((lo, hi, active) => {
-                this.narrow(Math.max(0, lo - deletion()), hi, active)
+                this.narrow(Math.max(0, lo - deletion()), Math.max(hi, possibleFloor), active)
             })
         }
         const floor = low > root.minimum + offset ? low : -Infinity
         this.cuts = new CutBounds(this.low, this.high, deletion(), previous, shift, source, floor)
-        return watchExactWidth(source, n => this.narrow(Math.max(0, n - deletion()), n))
+        return watchExactWidth(source, n => this.narrow(Math.max(0, n - deletion()), Math.max(n, possibleFloor)))
+    }
+    // An open indexed entry can raise the upper bound before it commits a
+    // floor. It composes with the same cut history as a later splice.
+    static indexGrowth(source, bound, ctx) {
+        const width = LinkedWidth.pending(source.minimum, Math.max(source.maximum, bound), ctx)
+        const stop = width.inheritBounds(source, () => 0, bound)
+        const cuts = width.cuts, floor = cuts.floor
+        cuts.floor = Math.max(floor, bound - cuts.shift)
+        cuts.record(width.low, width.high)
+        let stopFloor = source.maximum >= bound && watchWidthIndex(source, bound - 1, present => {
+            if (present) complete(0)
+        })
+        function complete(length) {
+            if (!width.cuts) return
+            stop?.()
+            if (stopFloor) stopFloor()
+            cuts.floor = Math.max(floor, length ? length - cuts.shift : -Infinity)
+            width.select(projectedCount(source, 0, ctx, length), undefined, 0)
+        }
+        return { width, complete }
     }
     refineDeletion(source, loss) {
         this.narrow(Math.max(0, source.minimum - loss), source.maximum, undefined, loss)
@@ -467,13 +488,13 @@ export class LinkedWidth {
         attachReader(reader)
         return () => { reader.remove?.(); reader.update = undefined }
     }
-    select(width, active) {
+    select(width, active, knownLoss) {
         const pending = active ?? []
         const low = width.minimum, high = width.maximum
         if (this.cuts) {
             const cuts = this.cuts
             this.cuts = undefined
-            cuts.select(width, pending)
+            cuts.select(width, pending, knownLoss)
         }
         this.low = low
         this.high = high
@@ -653,6 +674,41 @@ class ConcatWidths {
     }
     get minimum() { return this.total("minimum") }
     get maximum() { return this.total("maximum") }
+    // A question about one prefix does not need every intermediate sum.
+    // Subscribe the balanced blocks only to changes that could cross it.
+    watchIndex(index, deliver) {
+        const blocks = [], removes = []
+        for (let block = this.blocks; block; block = block.rest) blocks.push(block.width)
+        blocks.reverse()
+        const clear = () => { while (removes.length) removes.pop()() }
+        const check = () => {
+            if (!deliver) return
+            clear()
+            const low = this.minimum, high = this.maximum
+            if (index < low || index >= high) {
+                const done = deliver
+                deliver = undefined
+                done(index < low)
+                return
+            }
+            const rooms = blocks.map(w => w.maximum - w.minimum)
+            const rise = thresholdAllowance(index - low + 1, rooms.slice())
+            // A single large block can prevent the upper bound from crossing.
+            // Prefer the oldest, largest shared block on a prefix history.
+            const obstacle = blocks.find(w => w.maximum > index - (low - w.minimum))
+            const fall = obstacle ? Infinity : thresholdAllowance(high - index, rooms)
+            const above = yes => { if (yes) check() }
+            const below = yes => { if (!yes) check() }
+            for (const w of blocks) {
+                const room = w.maximum - w.minimum
+                if (room > rise) removes.push(watchWidthIndex(w, w.minimum + rise, above))
+                if (w === obstacle) removes.push(watchWidthIndex(w, index - (low - w.minimum), below))
+                else if (room > fall) removes.push(watchWidthIndex(w, w.maximum - fall - 1, below))
+            }
+        }
+        check()
+        return () => { deliver = undefined; clear() }
+    }
     watch(update) {
         const removes = []
         let low = this.minimum, high = this.maximum

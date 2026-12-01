@@ -1,8 +1,8 @@
 import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement, replaceLayoutRange } from "./array-layout.js"
 import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
-    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates } from "./array-sequence.js"
+    selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates, growingRange } from "./array-sequence.js"
 import { ArrayView } from "./array-view.js"
-import { fixedWidth, LinkedWidth } from "./array-width.js"
+import { fixedWidth, LinkedWidth, projectedCount } from "./array-width.js"
 import { combineOperands, deriveSequenceLayout, layoutOperands, observeSequenceLayout, retainOperands, selectSequenceLayout } from "./array-sequence-layout.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, isPoisonError } from "./error.js"
@@ -122,6 +122,10 @@ function rangeBounds(values, length, copying) {
     const high = n => typeof n === "number" ? n : length
     const t = low(values[0]), T = high(values[0]), s = low(values[1]), S = high(values[1])
     const e = low(values[2]), E = high(values[2])
+    return boundsFor(t, T, s, S, e, E, length, copying)
+}
+
+function boundsFor(t, T, s, S, e, E, length, copying) {
     let from = s, stop = E
     if (copying) {
         from = t
@@ -161,22 +165,50 @@ function lengthSamples(values, minimum, maximum) {
 }
 
 function intervalLimits(selection, source) {
-    let first = source.minimum, last = 0, suffix = source.minimum, fillFirst = 0, fillEnd = source.minimum
+    let first = source.minimum, last = 0, suffix = source.minimum, from = 0, end = source.minimum, offset
     for (const n of lengthSamples(selection.values, source.minimum, source.maximum)) {
         const b = selection.bounds(n)
         first = Math.min(first, b.from)
         last = Math.max(last, b.stop)
         suffix = Math.min(suffix, n - b.stop)
-        fillFirst = Math.max(fillFirst, b.S)
-        fillEnd = Math.min(fillEnd, b.e)
+        if (selection.method === "copyWithin") {
+            const delta = b.s - b.t
+            if (b.t !== b.T || b.s !== b.S || offset !== undefined && offset !== delta) end = 0
+            offset = delta
+            from = Math.max(from, b.t)
+            end = Math.min(end, b.t + Math.min(n - b.t, Math.max(0, b.e - b.s)))
+        } else {
+            from = Math.max(from, b.S)
+            end = Math.min(end, b.e)
+        }
     }
-    return { first, last, suffix, fillFirst, fillEnd }
+    return { first, last, suffix, from, end, offset }
+}
+
+// Once the source mapping is fixed, its extent can remain open. The
+// overwrite owns only the two surviving ends and the replacement.
+function knownInterval(source, selection, payload, ctx) {
+    if (!selection.done || selection.failure || selection.empty) return
+    const [target, start, end] = selection.values
+    if (selection.method === "fill" && start >= 0 && end > start && payload.placement) {
+        const size = sequenceExtent(source), stop = Math.min(end, size.maximum)
+        if (start >= stop) return source
+        const width = projectedCount(size, -start, ctx, 0, stop - start)
+        const middle = growingRange(span(width.maximum, payload.placement), true, width, ctx)
+        const head = concatSequence(takeSequence(source, start, false, ctx), middle, ctx,
+            { rightAt: start, extent: projectedCount(size, 0, ctx, 0, stop) })
+        return concatSequence(head, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
+    }
+    if (selection.method === "copyWithin" && target >= 0 && start >= 0 && end >= start &&
+        end <= source.minimum && end - start <= source.minimum - target)
+        return overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
 }
 
 // A symbolic predecessor still has known coordinates. Copy unchanged
 // windows from it directly and follow the next decision only in the gaps.
 function* partitionInterval(source, undecided, selection, payload, ctx) {
-    const { first, last, suffix, fillFirst, fillEnd } = intervalLimits(selection, source)
+    const limits = intervalLimits(selection, source)
+    const { first, last, suffix, offset } = limits
     const size = sequenceExtent(source)
     const options = { extent: size }
     const take = (part, n, back = false) => rangeSteps(part, n, back, true, ctx)
@@ -186,9 +218,11 @@ function* partitionInterval(source, undecided, selection, payload, ctx) {
     if (last < source.maximum) output = concatSequence(yield take(output, last), yield drop(source, last), ctx, options)
     if (suffix && last > source.minimum - suffix)
         output = concatSequence(yield drop(output, suffix, true), yield take(source, suffix, true), ctx, options)
-    let from = fillFirst, end = fillEnd, middle
+    let { from, end } = limits, middle
     if (selection.method === "fill") {
         if (from < end && payload.placement && !selection.values.some(isPoisonError)) middle = fixed(span(end - from, payload.placement))
+    } else if (from < end) {
+        middle = yield windowSteps(source, from + offset, end + offset, false, ctx)
     } else if (size.minimum === size.maximum && first < last) {
         const b = selection.bounds(size.minimum)
         ;[from, end] = selfCopyRange(b, first, last)
@@ -405,6 +439,8 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
     function* partitionNow() {
         const size = sequenceExtent(source), exact = size.minimum === size.maximum
         if (selection.done && (exact || selection.empty)) return selected()
+        const known = knownInterval(source, selection, payload, ctx)
+        if (known) return known
         const remaining = pendingBounds(selection)
         const change = selection.done ? valueSignal(size.length, ctx) : exact && remaining === 1 ? choice :
             nextIntervalBound(selection, remaining, exact ? undefined : size, ctx)
@@ -412,7 +448,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
         const next = () => refined ??= finishRange(partitionNow())
         if (selection.method === "fill" || !source.node?.fixedPresence) {
             const undecided = selectedSequence(sequence.operands, size, change, next, ctx)
-            delete undecided.awaitSelection
+            undecided.pointBeforeSelection = true
             pointSelection(undecided, sequence.selectPoint, ctx)
             forwardSkipRange(undecided, sequence, 0, false, ctx)
             return yield* partitionInterval(source, undecided, selection, payload, ctx)
@@ -440,7 +476,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
             const part = selectedSequence(sequence.operands,
                 fixedWidth(old.length), change, () => edgeWindow(next(), offset, offset + old.length, false, ctx), ctx)
             if (old.skipped) {
-                delete part.awaitSelection
+                part.pointBeforeSelection = true
                 pointSelection(part, (index, back) => pointAt(sequence,
                     offset + (back ? old.length - 1 - index : index), false), ctx)
                 forwardSkipRange(part, sequence, offset, false, ctx)
@@ -641,6 +677,12 @@ class IntervalSelection extends SelectionQuestions {
             return settled = projected.node
         }
         let captured = source.node, stopSource, chosen
+        // Normalized front coordinates are monotone in the source length.
+        // The established head can prove facts about this whole envelope.
+        const frontBounds = () => {
+            const low = this.bounds(source.minimum), high = this.bounds(source.maximum)
+            return boundsFor(low.t, high.T, low.s, high.S, low.e, high.E, source.maximum, true)
+        }
         const selected = () => {
             if (chosen) return chosen
             stopSource?.()
@@ -726,8 +768,8 @@ class IntervalSelection extends SelectionQuestions {
                 }
             })
         }
-        let seq
-        if (choice.pending || !source.node) {
+        let seq = !source.node && knownInterval(source, this, payload, ctx)
+        if (!seq && (choice.pending || !source.node)) {
             const head = restrict(source.head, 0, Math.min(source.head.length, initial.from))
             seq = useExtent({ head, tail: empty }, sequenceExtent(source))
             selectSequenceLayout(seq, inputs, choice, selected, ctx)
@@ -735,7 +777,7 @@ class IntervalSelection extends SelectionQuestions {
             if (!fill) {
                 const facts = seq.obstructions = {
                     end: (first, limit) => settled ? first + skippedLength(settled, first, limit) :
-                        captured ? copySkipEnd(captured, this.bounds(captured.length), first, limit) : first
+                        copySkipEnd(captured ?? source.head, captured ? this.bounds(captured.length) : frontBounds(), first, limit)
                 }
                 facts.range = (first, end) => this.read(() => {
                     if (settled) return restrict(settled, first, end)
@@ -753,17 +795,20 @@ class IntervalSelection extends SelectionQuestions {
                 // the width. Wake an earlier graph query at the same transition.
                 facts.observe = (first, end, work, inspect, fail) => {
                     const check = () => {
-                        if (!work.open || !captured || settled) return
-                        const b = this.bounds(captured.length)
-                        const window = destinationWindow(b, first, end)
-                        if (!window) { inspect(captured, first, end); return }
+                        if (!work.open || settled) return
+                        const node = captured ?? source.head, limit = Math.min(end, node.length)
+                        if (first >= limit) return
+                        const b = captured ? this.bounds(node.length) : frontBounds()
+                        const window = destinationWindow(b, first, limit)
+                        if (!window) { inspect(node, first, limit); return }
                         const [from, stop] = window
-                        inspect(captured, first, from)
-                        if (work.open) inspect(captured, stop, end)
+                        inspect(node, first, from)
+                        if (work.open) inspect(node, stop, limit)
                         if (!work.open) return
                         const [self, after] = selfCopyRange(b, from, stop)
-                        if (self < after) inspect(captured, self, after)
-                        if (work.open && hasCopyFailure(captured, b, from, stop)) fail()
+                        if (self < after) inspect(node, self, after)
+                        const known = captured ? stop : firstIndex(from, stop, i => copiedIndexes(i, b)[1] < node.length)
+                        if (work.open && from < known && hasCopyFailure(node, b, from, known)) fail()
                     }
                     observeSource()
                     return this.observeUntil(() => {
@@ -781,7 +826,7 @@ class IntervalSelection extends SelectionQuestions {
                 if (last <= source.minimum) seq = concatSequence(...split(), ctx)
                 else seq.split = split
             }
-        } else seq = selected()
+        } else if (!seq) seq = selected()
         const selection = this
         if (complete && seq.maximum > MAX_ARRAY_LENGTH) {
             const over = inRange(seq, MAX_ARRAY_LENGTH)

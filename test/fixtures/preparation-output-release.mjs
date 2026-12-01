@@ -143,12 +143,30 @@ function comparatorLifetime(method, outcome, pendingPreparation) {
     } }
 }
 
+function openSortLifetime(healthy) {
+    const ctx = { execution: new r.Execution(), errorContext: "open sort preparation" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const part = Promise.withResolvers(), tail = Promise.withResolvers()
+    const a = wrap(r.run(wrap(["A"]), [], "concat", [part.promise, tail.promise], ctx, {}))
+    const early = r.createPoisonError("early", ctx), late = r.createPoisonError("late", ctx)
+    let bundle = comparatorBundle("healthy")
+    const weak = bundle.weak, result = r.run(a, [], "sort", [bundle.comparator], ctx, { mutationScopeDepth: 0 })
+    bundle = undefined
+    part.resolve([{ child: healthy ? 1 : early }])
+    return { weak, result, retained: healthy, name: `open sort/healthy=${healthy}`,
+        settle() { tail.resolve([{ child: healthy ? 2 : late }]) },
+        verify(value) {
+            if (healthy) assert(!r.isPoisonError(value))
+            else assert.deepEqual(new Set(value.errors), new Set([early, late]))
+        } }
+}
+
 const arrays = [], calls = []
 const ranges = []
 for (const method of ["fill", "copyWithin"]) for (const ordered of [false, true])
 for (const mutation of [false, true]) for (const live of [false, true]) for (const mode of Object.values(r.CHAIN_MODE))
     ranges.push(await completedRange(method, ordered, mutation, live, mode))
-const comparators = []
+const comparators = [openSortLifetime(false), openSortLifetime(true)]
 for (const method of ["sort", "toSorted"]) {
     for (const outcome of ["throw", "object", "promise", "healthy"])
         comparators.push(comparatorLifetime(method, outcome, false))

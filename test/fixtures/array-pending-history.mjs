@@ -8,6 +8,7 @@ let historyWork, activeReaders = 0, peakReaders = 0
 let cutUses = 0
 const spaced = process.argv.includes("--spaced")
 const startHistories = process.argv.includes("--starts")
+const mixedHistories = process.argv.includes("--mixed-history")
 const schedule = process.argv.includes("--forward") ? "forward" : process.argv.includes("--interleaved") ? "interleaved" : "reverse"
 const muted = process.argv.find(arg => arg.startsWith("--mute-lookup="))?.slice("--mute-lookup=".length)
 globalThis.__liveHistoryReader = change => {
@@ -26,7 +27,7 @@ const count = text => [text, text + "\n        globalThis.__historyVisit()"]
 const countRecord = (anchor, key) => [anchor, anchor + "\n        globalThis.__historyRecord(" + JSON.stringify(key) + ")"]
 const loaded = instrumentRuntime([
     ["array-occurrences.js", [count("const [node, from, to, low, high, origin] = todo.pop()"),
-        ...(startHistories ? [countRecord("function summarize(node) {", "cursorBranches")] : [])]],
+        ...(startHistories || mixedHistories ? [countRecord("function summarize(node) {", "cursorBranches")] : [])]],
     ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx, fold = false) {"),
         count("function watch(sequence, update) {"),
         ...(startHistories ? [countRecord("function useExtent(output, widths) {", "extents"),
@@ -98,7 +99,11 @@ const tick = () => new Promise(setImmediate)
 const mutation = { mutationScopeDepth: 0 }
 const context = () => ({ execution: new r.Execution(), errorContext: "pending history" })
 
-if (process.argv.includes("--mixed-history")) {
+if (mixedHistories) {
+    for (const read of ["none", "hasError", "cursor"]) for (const oldest of [false, true]) {
+        const small = await refinementWork(64, read, oldest), large = await refinementWork(128, read, oldest)
+        assert(small > 0 && large < 2.8 * small, `${read} oldest=${oldest} refinement work: ${small} -> ${large}`)
+    }
     for (const mode of Object.values(r.CHAIN_MODE)) {
         const cases = [["two cuts", "none", false], ["two cuts", "none", true], ["reverse", "none", false],
             ["reverse", "lookup", true], ["reverse", "at", true], ["reverse", "indexOf", true]]
@@ -116,6 +121,35 @@ if (process.argv.includes("--mixed-history")) {
     stopCounting()
     console.log("mixed edit histories verified")
     process.exit(0)
+}
+
+// One reader over concat, or no readers over interleaved splice and entry.
+// Settle on separate turns and count maintained facts before final export.
+async function refinementWork(n, read, oldest) {
+    const indexed = read === "none"
+    const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+    let a = wrap(["A", "B", "C"]), controls = []
+    for (let i = 0; i < n; i++) {
+        const p = Promise.withResolvers(), g = Promise.withResolvers()
+        controls.push(() => { p.resolve(indexed ? 1 : read === "hasError" ? ["X"] : []); g.resolve() })
+        if (indexed) {
+            r.run(a, [], "splice", [1, p.promise, i], ctx, mutation)
+            r.enter(a, [6], ctx, true, () => g.promise)
+        } else a = wrap(r.run(a, [], "concat", [p.promise, [i]], ctx, {}))
+    }
+    const counts = startHistoryPhase()
+    const query = read === "cursor" ? drain() : !indexed && r.hasError(a, [], ctx)
+    for (const deliver of oldest ? controls : controls.reverse()) { deliver(); await tick() }
+    if (!indexed) assert.equal(await query, read === "cursor" ? n + 3 : false)
+    historyWork = undefined
+    if (indexed) assert.deepEqual(await r.export(a, [], ctx), ["A", n - 1, "C"])
+    return read === "cursor" ? counts.cursorBranches : counts.width + counts.dispatches + counts.notifications
+    async function drain() {
+        const cursor = r.iterate(a, [], ctx)
+        let count = 0
+        while (!(await cursor.next()).done) count++
+        return count
+    }
 }
 
 async function mixedHistory(n, mode, shape, reader, spaced) {
@@ -813,6 +847,7 @@ for (const n of [64, 128, 256]) for (const search of [false, true]) {
 // query, update and release. Keep width and final output work separate.
 function startHistoryPhase() {
     historyWork = { points: 0, width: 0, narrowed: 0, notifications: 0, dispatches: 0, branches: 0, ranges: 0, slots: 0, assembly: 0, choices: 0, uses: 0, cuts: 0, questions: 0, indexed: 0, trailing: 0, cutRecords: 0 }
+    if (mixedHistories) historyWork.cursorBranches = 0
     if (startHistories) historyWork.selections = 0
     return historyWork
 }

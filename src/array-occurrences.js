@@ -11,6 +11,7 @@ import { insertionRun, InsertionThreshold } from "./array-insertion-ranks.js"
 const add = (a, b) => a + Math.min(MAX_COUNT - a, b)
 
 const empty = span(0)
+const COUNTED_GROUPS = 2
 
 function unorderedOccurrences(source, ctx, wake, unrestrictedSearch = false) {
     const sequence = captureOrder(source, ctx)
@@ -203,11 +204,20 @@ class JoinedOccurrences {
             refresh(gap)
             return branch(node, this.leaf(parts[0]), gap)
         }
-        const leaves = [], todo = [parts[1], parts[0]]
+        const leaves = [], todo = [[parts[1], false], [parts[0], true]]
         while (todo.length) {
-            const part = todo.pop()
-            if (part.parts && !this.shared.has(part)) todo.push(part.parts[1], part.parts[0])
-            else leaves.push(this.leaf(part))
+            const [part, prefix, inherited] = todo.pop()
+            // Appending does not move the earlier prefix. Its native capacity
+            // boundary has the same origin in this balanced occurrence tree.
+            const input = prefix && part.capacityInput?.parts ? part.capacityInput : part
+            if (input.parts && !this.shared.has(part)) {
+                const boundary = input === part ? inherited : { scope: node, cause: part.capacityCause }
+                todo.push([input.parts[1], false, boundary], [input.parts[0], prefix, boundary])
+            } else {
+                const leaf = this.leaf(part)
+                if (inherited) leaf.prefixCapacity = inherited
+                leaves.push(leaf)
+            }
         }
         function build(first, end, parent = {}) {
             if (end - first === 1) return leaves[first]
@@ -216,13 +226,17 @@ class JoinedOccurrences {
         }
         build(0, leaves.length, node)
     }
+    // Sorting can consume whole runs without knowing their ranks. Each
+    // occurrence must retain its actual presence and be counted exactly once.
+    nextGroup() { return this.next(0, MAX_COUNT, COUNTED_GROUPS) }
     next(first, end, search = false, splitRanks = false) {
         const { ctx, root } = this, todo = [[root, first, end, 0, 0]]
+        const counting = search === COUNTED_GROUPS
         while (todo.length) {
             const [node, from, to, low, high, origin] = todo.pop()
             if (!node.available || to <= 0 || (node.padding?.range.extent.maximum ?? node.maximum) <= from) continue
             const current = currentPart(node.part)
-            if (current?.awaitSelection && !current.origins && !current.parts && !current.split &&
+            if (current?.awaitSelection && !current.pointBeforeSelection && !current.origins && !current.parts && !current.split &&
                 node.used >= current.head.length && !current.tail.length) {
                 if (!node.resumeChoice) {
                     let release
@@ -341,7 +355,7 @@ class JoinedOccurrences {
                 if (!search || lost.errors === lost.length) markers = lost
             } else if (projection?.uncertain) {
                 const range = used < limit && restrict(layout, used, limit)
-                if (search && range?.errors) {
+                if (search && !counting && range?.errors) {
                     if (range.errors === range.length) group = markers = range
                     else {
                         // Permanent causes are eligible on either side of the
@@ -366,7 +380,7 @@ class JoinedOccurrences {
                     // The undecided occurrence cannot hold up permanent causes or
                     // a definitely virtual suffix of the same fixed contribution.
                     if (!range || node.minimum !== node.maximum || layout.length !== node.minimum) continue
-                    const split = !search && range.errors ? used + range.left.length : limit
+                    const split = (!search || counting) && range.errors ? used + range.left.length : limit
                     if (split === layout.length || split >= to) continue
                     const left = contribution(fixed(restrict(layout, 0, split)), used)
                     left.reportedEnd = node.reportedEnd
@@ -381,7 +395,7 @@ class JoinedOccurrences {
             // Each contiguous proved skip opens the next place in the window.
             // Stay on the same side of every capacity boundary and insertion.
             let capturedMarkers
-            if (!splitRanks && current.obstructions && !physical && !origin && !markers && !group && !loss && !projection?.uncertain) {
+            if (!counting && !splitRanks && current.obstructions && !physical && !origin && !markers && !group && !loss && !projection?.uncertain) {
                 const boundary = projection ?? (root.maximum > MAX_ARRAY_LENGTH ? projectionAt(coordinate, used) : undefined)
                 const limit = Math.min(node.minimum, MAX_ARRAY_LENGTH - high, boundary?.end ?? MAX_COUNT)
                 if (!boundary?.cause && !boundary?.uncertain && used + 1 < limit) {
@@ -540,8 +554,9 @@ function currentPart(sequence) {
 // Lift a run through each enclosing command. Split it at cut knees and
 // native boundaries so its coordinate bounds advance uniformly across it.
 function projectionAt(node, used, origin) {
-    let low = used, high = used, room = MAX_COUNT - used, cause, uncertain, localLow, localHigh, crossesCut
+    let low = used, high = used, room = MAX_COUNT - used, cause, uncertain, localLow, localHigh, crossesCut, prefix
     for (let parent = node.parent; parent; node = parent, parent = node.parent) {
+        prefix ??= node.prefixCapacity
         const cut = parent.cut
         if (cut && node === parent.left) {
             const width = parent.right.maximum
@@ -557,8 +572,10 @@ function projectionAt(node, used, origin) {
             high = add(high, (cut ?? parent.left).maximum)
         }
         if (parent === origin) { localLow = low; localHigh = high }
-        if (!parent.capacityCause || cause || uncertain) continue
-        if (low >= MAX_ARRAY_LENGTH) cause = parent.capacityCause
+        let capacity = parent.capacityCause
+        if (prefix?.scope === parent) { capacity = prefix.cause; prefix = undefined }
+        if (!capacity || cause || uncertain) continue
+        if (low >= MAX_ARRAY_LENGTH) cause = capacity
         else if (high >= MAX_ARRAY_LENGTH) { uncertain = true; room = Math.min(room, MAX_ARRAY_LENGTH - low) }
         else room = Math.min(room, MAX_ARRAY_LENGTH - high)
     }
@@ -668,4 +685,4 @@ function outsidePresent(node, suffix, ctx) {
     return sides.reduce((answer, side) => either(answer, present(side, ctx), ctx), false)
 }
 
-export { unorderedOccurrences }
+export { JoinedOccurrences, unorderedOccurrences }

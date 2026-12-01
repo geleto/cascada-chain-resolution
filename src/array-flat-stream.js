@@ -1,7 +1,7 @@
 import { captureIdentity, compareIdentities } from "./captured-identity.js"
 import { finiteFlatLayout } from "./array-flat.js"
 import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, restrict, span, structuralPlacement } from "./array-layout.js"
-import { appendContribution, capacitySequence, captureSequence, fixed, pendingSequence, publishFixedCopy, publishLayout, publishSequence } from "./array-sequence.js"
+import { appendContribution, capacitySequence, captureSequence, fixed, inRange, pendingSequence, publishFixedCopy, publishLayout, publishSequence, splitSequence, takeSequence } from "./array-sequence.js"
 import { ArrayView, isLogicalArray } from "./array-view.js"
 import { sliceOutput } from "./array-remap.js"
 import { CHAIN_MODE } from "./chain.js"
@@ -359,14 +359,70 @@ function flatStream(args, work) {
         }, ctx)
     }
     function flattenInput(input, child, budget, frame) {
+        const mapped = new WeakMap()
         try {
             if (input.node) return map(input.node, child)
             if (budget === undefined) readDepth()
-            const head = input.head.length
-            const shape = receive(input, done => continueGraphTransition(input.ready, ctx, done, undefined, producer))
-            if (!shape.done) requireDepth(frame, 1, shape)
-            return append(map(input.head, child), pendingSequence(shape.value, node => map(restrict(node, head, node.length), child), ctx))
+            return projectInput(input)
         } finally { input = undefined }
+
+        // Map each distinct contribution once in this ancestry and depth.
+        // Pending siblings never prevent capture of a determined contribution.
+        function projectInput(root) {
+            const todo = [{ part: root }]
+            while (todo.length) {
+                const step = todo.at(-1), { part } = step
+                if (mapped.has(part)) { todo.pop(); continue }
+                if (step.inputs) {
+                    const [first, second] = step.inputs
+                    const left = mapped.get(first)
+                    mapped.set(part, second ? append(left, mapped.get(second)) : step.tail ? append(left, step.tail) : left)
+                    continue
+                }
+                const node = part.node ?? part.layoutSource?.node
+                if (node) mapped.set(part, map(node, child))
+                else if (part.capacityInput) {
+                    step.inputs = [takeSequence(part.capacityInput, MAX_ARRAY_LENGTH, false, ctx)]
+                    step.tail = pendingSequence(inRange(part, MAX_ARRAY_LENGTH), over => over ?
+                        pendingSequence(part.ready, node => map(restrict(node, MAX_ARRAY_LENGTH, node.length), child), ctx) : empty, ctx)
+                } else {
+                    const selected = part.current
+                    step.inputs = selected ? [selected] : part.widths && splitSequence(part, ctx)
+                    if (!step.inputs) mapped.set(part, pendingInput(part))
+                }
+                if (step.inputs) for (let i = step.inputs.length - 1; i >= 0; i--) todo.push({ part: step.inputs[i] })
+            }
+            return mapped.get(root)
+        }
+        function pendingInput(part) {
+            if (part.split && !part.minimum) {
+                // A growing run has no occupied side to split at issuance.
+                // Its first admitted position opens that split independently
+                // of later entries and the final length.
+                requireDepth(frame, Infinity)
+                return pendingSequence(inRange(part, 0), present => {
+                    if (!present) return empty
+                    const pair = splitSequence(part, ctx)
+                    if (pair) return append(projectInput(pair[0]), projectInput(pair[1]))
+                    const child = part.current
+                    return child ? projectInput(child) : remainder(part)
+                }, ctx)
+            }
+            if (part.awaitSelection) {
+                const choice = Promise.withResolvers()
+                if (part.awaitSelection(() => choice.resolve(part.current))) {
+                    requireDepth(frame, Infinity)
+                    return pendingSequence(choice.promise, next => next ? projectInput(next) : remainder(part), ctx)
+                }
+            }
+            return remainder(part)
+        }
+        function remainder(part) {
+            const head = part.head
+            const shape = receive(part, done => continueGraphTransition(part.ready, ctx, done, undefined, producer))
+            if (!shape.done) requireDepth(frame, 1, shape)
+            return append(map(head, child), pendingSequence(shape.value, node => map(restrict(node, head.length, node.length), child), ctx))
+        }
     }
     function release() {
         args = terminals = deferred = undefined
