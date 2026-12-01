@@ -7,6 +7,7 @@ const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReview
 const loaded = instrumentRuntime([
     ["internal-step.js", [count("function continueGraphTransition(value, operationContext, onFulfilled, onRejected = unexpectedRejection, owner) {", "transitions")]],
     ["array-sequence.js", [count("while (value instanceof PointReference) {", "points"), count("const crop = source.crop", "crops")]],
+    ["array-sequence-layout.js", [["const [part, source] = stack.pop()", '$&\n        if (read) globalThis.__arrayReviewWork("readers")']]],
     ["array-region.js", [count("const [part, first, end] = todo.pop()", "membership")]],
     ["property-versions.js", [["const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured,",
         'globalThis.__arrayReviewWork("overlays"); $&']]],
@@ -18,17 +19,18 @@ const mutation = { mutationScopeDepth: 0 }, tick = () => new Promise(setImmediat
 const sizes = [32, 64, 128], samples = []
 
 for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
-    for (const pattern of ["reverseSplice", "fillSearch", "copyCursor", "slice", "entries", "pointHistory"]) {
+    for (const pattern of ["reverseSplice", "fillSearch", "copyCursor", "slice", "entries", "pointHistory", "managedFront"]) {
         for (const n of sizes) {
             const ctx = { execution: new r.Execution(), errorContext: "Array review work" }
-            let a = new r.Chain(["A", "B", "C"], ctx, mode), model = ["A", "B", "C"]
+            let model = pattern === "managedFront" ? [{ tag: "A" }, { tag: "B" }, "C", "D"] : ["A", "B", "C"]
+            let a = new r.Chain(model.slice(), ctx, mode)
             const controls = [], bodies = [], answers = [], expectedAnswers = []
             const input = value => {
                 const deferred = Promise.withResolvers()
                 controls.push(() => deferred.resolve(value))
                 return deferred.promise
             }
-            counts = { transitions: 0, points: 0, membership: 0, crops: 0, overlays: 0 }
+            counts = { transitions: 0, points: 0, membership: 0, crops: 0, overlays: 0, readers: 0 }
             for (let i = 0; i < n; i++) {
                 if (pattern === "reverseSplice") {
                     r.run(a, [], "reverse", [], ctx, mutation)
@@ -59,10 +61,17 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
                 } else {
                     r.run(a, [], "copyWithin", [input(2), 0, 2], ctx, mutation)
                     model.copyWithin(2, 0, 2)
-                    answers.push(r.lookupPath(a, [0], ctx), r.lookupPath(a, [2], ctx))
-                    expectedAnswers.push(model[0], model[2])
+                    if (pattern === "managedFront") {
+                        const child = new r.Chain(r.lookupPath(a, [0], ctx), ctx, mode)
+                        assert.equal(r.lookupPath(child, ["tag"], ctx), "A")
+                        r.deletePath(child, [], ctx)
+                    } else {
+                        answers.push(r.lookupPath(a, [0], ctx), r.lookupPath(a, [2], ctx))
+                        expectedAnswers.push(model[0], model[2])
+                    }
                 }
             }
+            const frontReaderVisits = pattern === "managedFront" ? counts.readers : 0
             let reader
             if (pattern === "reverseSplice") reader = r.hasError(a, [], ctx)
             if (pattern === "fillSearch") reader = r.run(a, [], "includes", ["C"], ctx, {})
@@ -88,12 +97,12 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
             const measured = { ...counts }; counts = undefined
             verifyRefCounts(ctx, a._state)
             r.deletePath(a, [], ctx)
-            samples.push({ mode, pattern, n, ...measured })
+            samples.push({ mode, pattern, n, ...measured, frontReaderVisits })
         }
     }
 }
 for (const rows of Map.groupBy(samples, row => `${row.mode}:${row.pattern}`).values()) {
-    for (let i = 1; i < rows.length; i++) for (const key of ["transitions", "points", "membership", "crops", "overlays"]) {
+    for (let i = 1; i < rows.length; i++) for (const key of ["transitions", "points", "membership", "crops", "overlays", "frontReaderVisits"]) {
         assert(rows[i][key] < 3 * rows[i - 1][key] + 32,
             `${rows[i].mode}:${rows[i].pattern} ${key} at ${rows[i - 1].n}/${rows[i].n}: ${rows[i - 1][key]}/${rows[i][key]}`)
     }

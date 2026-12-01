@@ -80,10 +80,13 @@ class ArrayRegion extends LayoutRegion {
         if (existing) return placementPresent(existing) ? existing : undefined
         const fixed = this.placements ?? this.fixedHead
         const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : this.sequence.point(index, false))
-        if (established && !isPending(established, ctx) && !established.transition && !established.pendingPresence && !established.ownFailure &&
-            (!isObjectLike(established.value) || !this.indexed?.size && fixedPayloadError(established) ||
-                established.layoutChild && !isTraversable(established.value, ctx)))
-            return established.present ? established : undefined
+        if (established && !isPending(established, ctx) && !established.transition && !established.pendingPresence && !established.ownFailure) {
+            if (!isObjectLike(established.value) || !this.indexed?.size && fixedPayloadError(established) ||
+                established.layoutChild && !isTraversable(established.value, ctx))
+                return established.present ? established : undefined
+            // A ready managed child still needs a backing placement for COW.
+            if (!this.indexed?.size && isTraversable(established.value, ctx)) delivered = established
+        }
         if (delivered && !this.indexed?.size) {
             transferPlacement(delivered, this.producers, String(index), ctx, undefined, undefined, false)
             return getOwnPlacementVersion(this.producers, index, ctx)
