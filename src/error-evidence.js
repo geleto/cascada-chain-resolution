@@ -9,6 +9,14 @@ export function resultEvidence(delivery) {
     return delivery.errorEvidence ??= {}
 }
 
+// A selected value contributes its own evidence. An intermediate placement
+// can prove the result failed only when that placement itself is poisoned.
+export function forwardResultEvidence(operation, delivery) {
+    operation.receiveEvidence = (inspect, terminal, queue) => {
+        if (terminal || inspect === certainPoison) supplyErrorEvidence(resultEvidence(delivery), inspect, queue)
+    }
+}
+
 export function supplyErrorEvidence(evidence, inspect, queue) {
     if (evidence.inspect === inspect) return
     evidence.inspect = inspect

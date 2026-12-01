@@ -8,7 +8,7 @@ import * as conversion from "./language-conversion.js"
 import * as errorUtils from "./error.js"
 import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
 import { OperationOwner } from "./operation-lifecycle.js"
-import { certainPoison, supplyErrorEvidence } from "./error-evidence.js"
+import { certainPoison, forwardResultEvidence, supplyErrorEvidence } from "./error-evidence.js"
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
@@ -297,20 +297,14 @@ function endpointMethod(args, work, finish, reportWrites) {
 
 // pop/shift/at hand this element to the caller: reject a registered mutable
 // identity leaving its context path, then retain what the caller keeps.
-function retainElement(placement, invocationWork) {
-    const result = placement && propertyVersions.resolveVisiblePlacement(placement, invocationWork.operationContext,
-        propertyVersions.placementValue)
-    return internalSteps.continueGraphTransition(
-        result,
-        invocationWork.operationContext,
-        value => {
-            if (invocationWork.operationContext.execution._externalIdentities.has(value))
-                return externalCapabilityEscapeError(invocationWork.operationContext)
-            return invocationWork.retainOutput(value)
-        },
-        undefined,
-        invocationWork,
-    )
+function retainElement(placement, work) {
+    if (!placement) return work.retainOutput(undefined)
+    const ctx = work.operationContext
+    forwardResultEvidence(work, work.delivery)
+    return propertyVersions.observePlacement(placement, ctx, value => {
+        if (ctx.execution._externalIdentities.has(value)) return externalCapabilityEscapeError(ctx)
+        return work.retainOutput(value)
+    }, work)
 }
 
 // Every Array step consumes exact external escapes before its continuation returns

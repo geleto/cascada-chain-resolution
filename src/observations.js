@@ -12,7 +12,7 @@ import { PathOperation } from "./path-operation.js"
 import { ArrayView, isArrayView } from "./array-view.js"
 import { consumeArrayValue, MAX_ARRAY_LENGTH } from "./array-layout.js"
 import { chainFromPlacement } from "./chain.js"
-import { certainPoison, resultEvidence, supplyErrorEvidence } from "./error-evidence.js"
+import { certainPoison, forwardResultEvidence, resultEvidence } from "./error-evidence.js"
 
 const SHALLOW = 0, ANY = 1, COLLECT = 2
 
@@ -150,7 +150,7 @@ function lookupPath(chain, path, operationContext, firstDynamicSegment = path.le
     const operation = new PathOperation(chain, path, operationContext, undefined, false, firstDynamicSegment)
     if (delivery) {
         delivery.carriesEvidence = true
-        forwardLookupEvidence(operation, delivery)
+        forwardResultEvidence(operation, delivery)
     }
     const retain = value => {
         return delivery ? delivery.capture(value, true) : value
@@ -161,7 +161,7 @@ function lookupPath(chain, path, operationContext, firstDynamicSegment = path.le
 
 function capturePath(chain, path, ctx, mode = chain._mode, firstDynamicSegment = path.length) {
     const operation = new PathOperation(chain, path, ctx, undefined, false, firstDynamicSegment)
-    forwardLookupEvidence(operation, operation)
+    forwardResultEvidence(operation, operation)
     let gate
     const receive = placement => {
         if (!gate) return chainFromPlacement(placement, ctx, mode)
@@ -184,15 +184,9 @@ function capturePath(chain, path, ctx, mode = chain._mode, firstDynamicSegment =
     return holder
 }
 
-function forwardLookupEvidence(operation, delivery) {
-    operation.receiveEvidence = (inspect, terminal, queue) => {
-        if (terminal || inspect === certainPoison) supplyErrorEvidence(resultEvidence(delivery), inspect, queue)
-    }
-}
-
 function lookupPathForExpression(chain, path, operationContext, firstDynamicSegment = path.length, evidence) {
     const operation = new PathOperation(chain, path, operationContext, undefined, false, firstDynamicSegment)
-    if (evidence) forwardLookupEvidence(operation, evidence)
+    if (evidence) forwardResultEvidence(operation, evidence)
     const validate = value => {
         if (errorUtils.isPoisonError(value)) return value
         switch (typeof value) {

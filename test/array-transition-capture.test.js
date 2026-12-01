@@ -10,6 +10,29 @@ const methods = [
 ]
 
 describe("Array methods capture unfinished placements", () => {
+    it("passes a selected element's known Error to the result before its cause settles", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["at", "pop", "shift"]) {
+            const ctx = context(), cause = Promise.withResolvers(), source = new r.Chain(["old"], ctx, mode)
+            const error = r.validationError("selected cause", ctx, r.ERROR_KIND.OperationInputFailed)
+            r.poisonPath(source, [0], cause.promise, ctx)
+            const value = method === "at" ? r.run(source, [], method, [0], ctx, {}) :
+                r.run(source, [], method, [], ctx, { mutationScopeDepth: 0 })
+            const receiver = new r.Chain(value, ctx, mode), exact = r.getErrors(receiver, [], ctx)
+            let deep, shallow, reported
+            Promise.resolve(r.hasError(receiver, [], ctx)).then(result => { deep = result })
+            Promise.resolve(r.isPoisoned(receiver, [], ctx)).then(result => { shallow = result })
+            Promise.resolve(exact).then(result => { reported = result })
+            await new Promise(setImmediate)
+            assert.equal(deep, true)
+            assert.equal(shallow, true)
+            assert.equal(reported, undefined)
+            cause.resolve(error)
+            assert.equal(await exact, error)
+            assert.equal(await value, error)
+            assert.equal(await r.lookupPath(source, ["length"], ctx), method === "at" ? 1 : 0)
+        }
+    })
+
     it("preserves the concat result's pending suffix across a lookup and root replacement", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) {
             const ctx = context(), part = Promise.withResolvers()
