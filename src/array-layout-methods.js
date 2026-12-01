@@ -6,7 +6,7 @@ import { CHAIN_MODE } from "./chain.js"
 import { retainPlacement } from "./property-versions.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { readLanguagePlacement } from "./language-properties.js"
-import { capacitySequence, captureSequence, concatSequence, denseSequence, displacedRange, fixed, inRange, publishFixedCopy, publishLayout, publishSequence, reversedSequence,
+import { capacitySequence, captureSequence, captureSequencePoint, concatSequence, denseSequence, displacedRange, fixed, inRange, publishFixedCopy, publishLayout, publishSequence, reversedSequence,
     hasUnmarkedRange, takeSequence, dropSequence } from "./array-sequence.js"
 import { continueGraphTransition } from "./internal-step.js"
 import { anyPresent, MAX_ARRAY_LENGTH, MAX_COUNT, capacityCause, capacityError, captureLayout, denseLayout, individualFixedSlots, layoutFromRemap, join,
@@ -138,8 +138,15 @@ function applyEndpoint(args, work, finish, reportWrites) {
     case "pop": case "shift": {
         const tail = work.method === "pop"
         output = dropSequence(source, 1, tail, ctx)
-        result = () => continueGraphTransition(removed ?? source.point(0, tail), ctx, p =>
-            retainElement(p, work), undefined, work)
+        if (!work.mutation) break
+        const point = removed ? undefined : captureSequencePoint(source, 0, tail, ctx)
+        let releasePoint = point?.release
+        const dropPoint = () => { const drop = releasePoint; releasePoint = undefined; drop?.() }
+        const unregister = releasePoint && releaseOnClose(work, dropPoint)
+        result = () => continueGraphTransition(removed ?? point.placement, ctx, p => {
+            try { return retainElement(p, work) }
+            finally { unregister?.(); dropPoint() }
+        }, undefined, work)
         break
     }
     case "reverse":

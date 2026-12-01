@@ -1,6 +1,6 @@
 ﻿import { ArrayView } from "./array-view.js"
 import { createArrayFromRemap } from "./array-remap.js"
-import { captureWidth, watchWidthIndex } from "./array-width.js"
+import { captureWidth, watchWidthIndex, sumWidths } from "./array-width.js"
 import { compactLayout, fixedPayloadError, fixedPayloads, followFixedChildren, individualFixedSlots, join, layoutAt, LayoutRegion, implicitLayout, MAX_ARRAY_LENGTH,
     resolvedFixedLayout, restrict, span, storedPlacements, visibleLayout } from "./array-layout.js"
 import { PlacementConstruction } from "./parent-placements.js"
@@ -79,8 +79,8 @@ class ArrayRegion extends LayoutRegion {
         const existing = getOwnPlacementVersion(this.producers, index, ctx) ?? this.gates?.get(index)?.version
         if (existing) return placementPresent(existing) ? existing : undefined
         const fixed = this.placements ?? this.fixedHead
-        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : undefined)
-        if (established && !established.transition && !established.pendingPresence && !established.ownFailure &&
+        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : this.sequence.point(index, false))
+        if (established && !isPending(established, ctx) && !established.transition && !established.pendingPresence && !established.ownFailure &&
             (!isObjectLike(established.value) || !this.indexed?.size && fixedPayloadError(established) ||
                 established.layoutChild && !isTraversable(established.value, ctx)))
             return established.present ? established : undefined
@@ -165,7 +165,7 @@ class ArrayRegion extends LayoutRegion {
         const current = this.sequence.current?.node
         if (current) return readSelected(current)
         const readers = this.readers ??= new Set()
-        let unwatch, stopRange, waiting, answer
+        let stopRange, waiting, answer
         const read = (node, terminal) => {
             if (!readers.delete(read)) return
             answer = continueGraphTransition(undefined, ctx, () => terminal ? deliver(node, terminal) : readSelected(node), undefined, work)
@@ -174,33 +174,40 @@ class ArrayRegion extends LayoutRegion {
             remove()
         }
         const remove = () => {
-            stopObserving?.(); unwatch?.(); stopRange?.()
+            stopObserving?.(); stopRange?.()
             readers.delete(read)
             this.suspendPublication()
         }
         const release = releaseOnClose(work, remove)
         readers.add(read)
-        // The first unmasked coordinate decides whether any of this producer
-        // can still contribute to the captured span, including a padded view.
-        // At zero the sequence's own empty-layout decision already wakes us.
-        if (widths && first > 0 && first >= widths.minimum) unwatch = watchWidthIndex(widths, first, present => {
-            unwatch = undefined
-            if (!present) { release?.(); remove(); waiting?.resolve() }
-        })
         this.updatePreservationReaders()
         // A masked suffix or interior interval can stay open after every
         // captured slot is determined. Follow just those spans, preserving
         // their original offsets and any holes between them.
         const sequence = this.sequence
-        if (readers.has(read) && range.count < sequence.maximum) {
-            let selected = fixed(span(0)), offset = 0
+        const observeWindow = limit => {
+            let selected = fixed(span(0)), offset = 0, lastStart
             range.intervals((from, end) => {
+                end = Math.min(end, limit)
+                if (from >= end) return
                 if (from > offset) selected = concatSequence(selected, fixed(span(from - offset)), ctx)
                 selected = concatSequence(selected, edgeWindow(sequence, from, end, false, ctx), ctx)
                 offset = end
+                lastStart = from
             })
-            if (selected !== sequence) stopRange = observeSequenceLayout(selected, ctx, read)
+            if (selected === sequence) return
+            const stopLayout = observeSequenceLayout(selected, ctx, read)
+            let stopTrailing
+            if (readers.has(read) && widths && lastStart > 0 && lastStart >= widths.minimum && lastStart < limit)
+                stopTrailing = watchWidthIndex(widths, lastStart, present => {
+                    stopTrailing = undefined
+                    if (present || !readers.has(read)) return
+                    stopLayout?.()
+                    stopRange = observeWindow(lastStart)
+                })
+            return () => { stopLayout?.(); stopTrailing?.() }
         }
+        if (readers.has(read) && (first > 0 || range.count < sequence.maximum)) stopRange = observeWindow(Infinity)
         return readers.has(read) ? (waiting = Promise.withResolvers()).promise : answer
 
         function readSelected(node) {
@@ -242,8 +249,15 @@ class ArrayRegion extends LayoutRegion {
             else visit(node.placement)
         }
         const inspectRange = (node, first, end) => {
+            if (seen.has(node)) return
             end = Math.min(end, node.length)
             if (first < end) inspect(restrict(node, first, end))
+        }
+        const inspectEdges = (part, first, end) => {
+            inspectRange(part.head, first, end)
+            const tail = part.tail
+            if (tail.length) inspectRange(tail, Math.max(0, first - (part.minimum - tail.length)),
+                end - (part.maximum - tail.length))
         }
         if (placements) {
             range.intervals((first, end) => inspectRange(placements, first, end))
@@ -318,6 +332,30 @@ class ArrayRegion extends LayoutRegion {
                 if (part.node) inspectRange(part.node, first, end)
                 else if (part.capacityInput) {
                     enqueue(part.capacityInput, first, Math.min(end, MAX_ARRAY_LENGTH))
+                } else if (part.mappedInput) {
+                    // Translate the capture through existing geometry instead
+                    // of building another split history for each observer.
+                    const input = part.mappedInput
+                    if (!part.reversed || !first && end >= part.maximum) enqueue(input, first, end)
+                    else {
+                        const include = extend((from, to) => enqueue(input, from, to))
+                        follow(input, () => {
+                            inspectEdges(part, first, end)
+                            include(Math.max(0, input.maximum - end), input.minimum - first)
+                        })
+                    }
+                } else if (part.crop) {
+                    const { source: input, count, back, take } = part.crop
+                    if (!back) enqueue(input, take ? first : sumWidths(first, count), take ? Math.min(end, count) : sumWidths(end, count))
+                    else {
+                        const include = extend((from, to) => enqueue(input, from, to))
+                        follow(input, () => {
+                            inspectEdges(part, first, end)
+                            if (take) include(Math.max(0, input.maximum - count) + first,
+                                Math.max(0, input.minimum - count) + Math.min(end, count))
+                            else include(first, Math.min(end, Math.max(0, input.minimum - count)))
+                        })
+                    }
                 } else if ((parts = part.parts ?? splitSequence(part, ctx))) {
                     const [left, right] = parts
                     if (first <= left.minimum && (end - left.maximum >= right.maximum ||
@@ -341,14 +379,19 @@ class ArrayRegion extends LayoutRegion {
                         oldSlots(...guaranteedOldWindow(first, end, cut, added.length))
                         newSlots(Math.max(0, first - cut.minimum), end - cut.maximum)
                     })
-                } else follow(part, () => {
-                    const child = part.current ?? part.prefix
-                    if (child) { enqueue(child, first, end); return true }
-                    inspectRange(part.head, first, end)
-                    const tail = part.tail
-                    if (tail.length) inspectRange(tail, Math.max(0, first - (part.minimum - tail.length)),
-                        end - (part.maximum - tail.length))
-                }, part.awaitSelection)
+                } else {
+                    follow(part, () => {
+                        const child = part.current ?? part.prefix
+                        if (child) { enqueue(child, first, end); return true }
+                        inspectEdges(part, first, end)
+                    }, part.awaitSelection)
+                    if (!part.awaitSelection) {
+                        const release = observeSequenceLayout(part, ctx, node => {
+                            if (work.open) inspectRange(node, first, end)
+                        })
+                        if (release) releases.add(release)
+                    }
+                }
             }
         }
         if (range) range.intervals((first, end) => enqueue(sequence, first, end))

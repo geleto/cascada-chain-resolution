@@ -12,7 +12,7 @@ import { certainPoison, supplyErrorEvidence } from "./error-evidence.js"
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
-import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, fixed, inRange, publishLayout, publishSequence, retainLayout } from "./array-sequence.js"
+import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, captureSequencePoint, fixed, inRange, publishLayout, publishSequence, retainLayout } from "./array-sequence.js"
 import { CHAIN_MODE } from "./chain.js"
 import { applyEndpoint, reverseFixed, copyDense, fixedEdit, partialEndpoint } from "./array-layout-methods.js"
 import { intervalMethod, prepareInterval } from "./array-interval.js"
@@ -154,10 +154,8 @@ function prepareAtIndex([index = 0], work) {
                 sequence = captureSequence(work.receiver, ctx, { omitEnd: Math.max(0, sequence.minimum + index),
                     limit: end < prefixLength ? end : sequence.maximum, keepExtent: true })
             }
-            const rank = -1 - index, point = sequence.capturePoint?.(rank, true)
-            const placement = point ? propertyVersions.captureObservedPoint(work.receiver, rank, point, ctx, work) :
-                ArrayView.selectPoint(work.receiver, rank, sequence.point(rank, true), ctx, work)
-            return { placement }
+            const rank = -1 - index, point = captureSequencePoint(sequence, rank, true, ctx)
+            return { placement: propertyVersions.captureObservedPoint(work.receiver, rank, point, ctx, work) }
         }
     }
     return runArrayStep(work, () => index < 0

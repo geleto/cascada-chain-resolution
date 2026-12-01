@@ -13,7 +13,7 @@ const substitutions = new Map([
     ['property-versions.js', [
         ['placements.set(key, version)', 'globalThis.__pendingPushCounts().parentRecords++; $&'],
         ['function createVersionFromPlacement(placement) {', '$&\n    globalThis.__pendingPushCounts().versions++;'],
-        ['const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured, destination', 'globalThis.__pendingPushCounts().copiedEntries++; $&'],
+        ['const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured,', 'globalThis.__pendingPushCounts().copiedEntries++; $&'],
         ['function continueCapturedPromiseVersion(promise, promiseVersion, operationContext, onValue, operation, project) {', '$&\n    const measured = globalThis.__pendingPushCounts(); measured.captures++; measured.liveCaptures++; let measuredClosed = false;'],
         ['const complete = () => {\n        unregister?.()', 'const complete = () => {\n        if (!measuredClosed) { measuredClosed = true; measured.liveCaptures-- }\n        unregister?.()'],
         ['subscribed.add(version)', '$&; globalThis.__pendingPushCounts().captureMemberships++'],

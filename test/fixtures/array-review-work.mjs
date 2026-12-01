@@ -1,0 +1,101 @@
+import assert from "node:assert/strict"
+import { instrumentRuntime } from "../runtime-transform.js"
+
+let counts
+globalThis.__arrayReviewWork = key => { if (counts) counts[key]++ }
+const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReviewWork("${key}")`]
+const loaded = instrumentRuntime([
+    ["internal-step.js", [count("function continueGraphTransition(value, operationContext, onFulfilled, onRejected = unexpectedRejection, owner) {", "transitions")]],
+    ["array-sequence.js", [count("while (value instanceof PointReference) {", "points"), count("const crop = source.crop", "crops")]],
+    ["array-region.js", [count("const [part, first, end] = todo.pop()", "membership")]],
+    ["property-versions.js", [["const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured,",
+        'globalThis.__arrayReviewWork("overlays"); $&']]],
+], !process.argv.includes("--no-op-loader"))
+const r = await import("../../src/index.js")
+const { verifyRefCounts } = await import("../verify-refcounts.js")
+loaded("Array review history counters")
+const mutation = { mutationScopeDepth: 0 }, tick = () => new Promise(setImmediate)
+const sizes = [32, 64, 128], samples = []
+
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const pattern of ["reverseSplice", "fillSearch", "copyCursor", "slice", "entries", "pointHistory"]) {
+        for (const n of sizes) {
+            const ctx = { execution: new r.Execution(), errorContext: "Array review work" }
+            let a = new r.Chain(["A", "B", "C"], ctx, mode), model = ["A", "B", "C"]
+            const controls = [], bodies = [], answers = [], expectedAnswers = []
+            const input = value => {
+                const deferred = Promise.withResolvers()
+                controls.push(() => deferred.resolve(value))
+                return deferred.promise
+            }
+            counts = { transitions: 0, points: 0, membership: 0, crops: 0, overlays: 0 }
+            for (let i = 0; i < n; i++) {
+                if (pattern === "reverseSplice") {
+                    r.run(a, [], "reverse", [], ctx, mutation)
+                    r.run(a, [], "splice", [input(1), 1, i], ctx, mutation)
+                    model.reverse(); model.splice(1, 1, i)
+                } else if (pattern === "fillSearch") {
+                    r.run(a, [], "push", [i], ctx, mutation)
+                    r.run(a, [], "fill", [i, input(-1 - i % 3), -1], ctx, mutation)
+                    model.push(i); model.fill(i, -1 - i % 3, -1)
+                } else if (pattern === "copyCursor") {
+                    r.run(a, [], "push", [i], ctx, mutation)
+                    r.run(a, [], "copyWithin", [input(i % 3), 0, 1], ctx, mutation)
+                    model.push(i); model.copyWithin(i % 3, 0, 1)
+                } else if (pattern === "slice") {
+                    r.run(a, [], "push", [i, -i], ctx, mutation)
+                    const previous = a
+                    a = new r.Chain(r.run(a, [], "slice", [input(1)], ctx, {}), ctx, mode)
+                    r.deletePath(previous, [], ctx)
+                    model.push(i, -i); model = model.slice(1)
+                } else if (pattern === "entries") {
+                    r.run(a, [], "push", [input(i)], ctx, mutation); model.push(i)
+                    // Two captures of growing data are linear. Recopying their
+                    // pending overlays on each intervening push is quadratic.
+                    if (i === 0 || i === n / 2) {
+                        const body = Promise.withResolvers(); bodies.push(body)
+                        r.enter(a, [i], ctx, true, () => body.promise)
+                    }
+                } else {
+                    r.run(a, [], "copyWithin", [input(2), 0, 2], ctx, mutation)
+                    model.copyWithin(2, 0, 2)
+                    answers.push(r.lookupPath(a, [0], ctx), r.lookupPath(a, [2], ctx))
+                    expectedAnswers.push(model[0], model[2])
+                }
+            }
+            let reader
+            if (pattern === "reverseSplice") reader = r.hasError(a, [], ctx)
+            if (pattern === "fillSearch") reader = r.run(a, [], "includes", ["C"], ctx, {})
+            if (pattern === "copyCursor") {
+                const cursor = r.iterate(a, [], ctx), values = []
+                reader = (async () => {
+                    for (;;) {
+                        const step = await cursor.next()
+                        if (step.done) return values.sort((a, b) => a.index - b.index).map(item => item.value)
+                        values.push({ index: await (step.index ?? values.length), value: await r.export(step.value, [], ctx) })
+                        r.deletePath(step.value, [], ctx)
+                    }
+                })()
+            }
+            for (const body of bodies.toReversed()) body.resolve()
+            for (const deliver of controls.toReversed()) deliver()
+            await tick()
+            assert.deepEqual(await Promise.all(answers), expectedAnswers)
+            if (pattern === "reverseSplice") assert.equal(await reader, false)
+            if (pattern === "fillSearch") assert.equal(await reader, model.includes("C"))
+            if (pattern === "copyCursor") assert.deepEqual(await reader, model)
+            assert.deepEqual(await r.export(a, [], ctx), model)
+            const measured = { ...counts }; counts = undefined
+            verifyRefCounts(ctx, a._state)
+            r.deletePath(a, [], ctx)
+            samples.push({ mode, pattern, n, ...measured })
+        }
+    }
+}
+for (const rows of Map.groupBy(samples, row => `${row.mode}:${row.pattern}`).values()) {
+    for (let i = 1; i < rows.length; i++) for (const key of ["transitions", "points", "membership", "crops", "overlays"]) {
+        assert(rows[i][key] < 3 * rows[i - 1][key] + 32,
+            `${rows[i].mode}:${rows[i].pattern} ${key} at ${rows[i - 1].n}/${rows[i].n}: ${rows[i - 1][key]}/${rows[i][key]}`)
+    }
+}
+console.log(JSON.stringify(samples))

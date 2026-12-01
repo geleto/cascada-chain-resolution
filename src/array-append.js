@@ -126,7 +126,6 @@ class OpenAppend extends SelectionQuestions {
     seal(placement) {
         this.closed = true
         this.update(placement)
-        this.changed()
     }
 }
 

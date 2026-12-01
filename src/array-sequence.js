@@ -46,7 +46,7 @@ function pointSelection(sequence, selectPoint, ctx) {
             }
             if (source.selectPoint && source.layoutSource?.signal?.pending) {
                 const key = back ? -1 - index : index
-                const waiting = source.waitingPoints?.get(key)
+                const waiting = source.layoutSource.points?.get(key) ?? source.waitingPoints?.get(key)
                 if (waiting) { value = waiting; break }
                 ;(projections ??= []).push({ source, key })
             }
@@ -56,19 +56,28 @@ function pointSelection(sequence, selectPoint, ctx) {
         while (projections?.length) {
             const next = projections.pop()
             if (typeof next === "function") value = continueGraphTransition(value, ctx, next)
-            else if (isPending(value, ctx)) sharePoint(next.source, next.key, value, ctx)
+            else sharePoint(next.source, next.key, value, ctx)
         }
         return value
     }
 }
 
-// Only unanswered coordinates are shared. Rear coordinates use negative keys.
+// Decided points belong to the live captured selection, whose operands already
+// own their payloads. Selection and last-use release discard these receipts.
+// Rear coordinates use negative keys; unanswered coordinates share delivery.
 function sharePoint(source, key, value, ctx) {
+    const layout = source.layoutSource, selection = layout.selection
+    const remember = placement => {
+        if (layout.selection === selection && selection instanceof SelectedOperands && (selection.uses || selection.readUses))
+            (layout.points ??= new Map()).set(key, placement)
+    }
+    if (!isPending(value, ctx)) { remember(value); return }
     const waiting = source.waitingPoints ??= new Map()
     waiting.set(key, value)
-    markPromiseHandled(continueGraphTransition(value, ctx, () => {
+    markPromiseHandled(continueGraphTransition(value, ctx, placement => {
         waiting.delete(key)
         if (!waiting.size) source.waitingPoints = undefined
+        remember(placement)
     }), ctx)
 }
 
@@ -1117,8 +1126,10 @@ function projectEdge(source, count, back, take, ctx, fold = false) {
     let output
     if (source.parts && (!back || !source.cappedEnd || source.maximum < MAX_COUNT)) {
         const first = source.parts[back ? 1 : 0], last = source.parts[back ? 0 : 1]
-        const used = projectedCount(sequenceExtent(first), 0, ctx, 0, count)
-        const choice = valueSignal(used.length, ctx)
+        // A take only needs to know whether the first part fills its budget.
+        // A drop needs the actual remainder. Forwarding at a capped lower
+        // bound repeatedly moves that remainder through unfinished history.
+        const choice = valueSignal(take ? projectedCount(sequenceExtent(first), 0, ctx, 0, count).length : first.length, ctx)
         const select = n => {
             if (!take) {
                 if (n < count) return dropSequence(last, count - n, back, ctx)
@@ -1333,7 +1344,7 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
             next.crop = { source: output, count, back, take }
             if (output.selectPoint !== selectedPoint) {
                 projectEdgePoints(next, output, extent, count, back, take, ctx)
-                next.pointBeforeSelection = true
+                next.pointBeforeSelection = output.pointBeforeSelection
                 if (output.parts || output.split)
                     next.split = () => splitEdge(splitSequence(output, ctx), count, back, take, ctx)
             }
@@ -1518,11 +1529,25 @@ function capacitySequence(input, ctx, cause) {
     return useExtent(output, sequenceExtent(input))
 }
 
+function captureSequencePoint(sequence, index, back, ctx) {
+    const known = sequence.node ?? (back ? sequence.tail : sequence.head)
+    if (sequence.node || index < known.length) {
+        const placement = layoutPoint(known, index, back)
+        return { placement, release: retainPlacement(placement, ctx) }
+    }
+    const point = sequence.capturePoint?.(index, back)
+    if (point) return point
+    // A point selector can prove a coordinate before its layout is selected.
+    // Its candidates remain protected until that captured point is delivered.
+    const release = retainOperands(sequence.operands, ctx)
+    return { placement: sequence.point(index, back), release }
+}
+
 function capturedCapacityPoint(point, overflow, cause, ctx) {
     const project = p => capacityPlacement(p, cause, ctx)
     return { release: point.release, placement: continueGraphTransition(overflow, ctx, lost =>
         lost ? continueGraphTransition(point.placement, ctx, project) : point.placement) }
 }
 
-export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds, growingRange,
+export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureSequencePoint, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds, growingRange,
     takeSequence, padSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent, maskStoredPrefix, narrowRearCandidates }

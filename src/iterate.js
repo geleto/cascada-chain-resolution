@@ -17,6 +17,12 @@ import { unorderedOccurrences } from "./array-occurrences.js"
 import { retainOperands } from "./array-sequence-layout.js"
 
 const done = Object.freeze({ done: true })
+const plusOne = i => i + 1
+const isZero = i => i === 0
+const notPresent = present => !present
+function reverseIndex(length, index, ctx) {
+    return continueGraphTransition(length, ctx, n => continueGraphTransition(index, ctx, i => n - 1 - i))
+}
 
 // The cursor protects unread storage. Once a pull captures a slot, only its
 // exact placement can affect that request, even if the cursor closes.
@@ -153,21 +159,21 @@ class ArrayCursor extends OperationOwner {
         }
         let reverse
         const offset = () => reverse ??= candidate?.fromEnd ? candidate.fromEnd() :
-            continueGraphTransition(length(), ctx, n => continueGraphTransition(index, ctx, i => n - 1 - i))
+            reverseIndex(length(), index, ctx)
         const oneBased = value => candidate?.ranks ? candidate.ranks.shifted(value, 1) :
-            continueGraphTransition(value, ctx, i => i + 1)
+            continueGraphTransition(value, ctx, plusOne)
         for (const name of this.fields) {
             switch (name) {
             case "index0": fields.index0 = index; break
             case "index": fields.index = oneBased(index); break
             case "first": fields.first = candidate?.first ? candidate.first() : candidate?.low > 0 ? false :
-                continueGraphTransition(index, ctx, i => i === 0); break
+                continueGraphTransition(index, ctx, isZero); break
             case "length": fields.length = length(); break
             case "revindex0": fields.revindex0 = offset(); break
             case "revindex": fields.revindex = oneBased(offset()); break
             case "last":
-                fields.last = candidate?.last ? candidate.last() : typeof index === "number" ? continueGraphTransition(ArrayView.captureInRange(this.array, index + 1, ctx), ctx, present => !present) :
-                    candidate?.high < this.length - 1 ? false : continueGraphTransition(offset(), ctx, i => i === 0)
+                fields.last = candidate?.last ? candidate.last() : typeof index === "number" ? continueGraphTransition(ArrayView.captureInRange(this.array, index + 1, ctx), ctx, notPresent) :
+                    candidate?.high < this.length - 1 ? false : continueGraphTransition(offset(), ctx, isZero)
                 break
             }
         }

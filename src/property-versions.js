@@ -312,8 +312,6 @@ function copyPlacement(placement, owner, key, operationContext, writeBack = true
             if (destination) { owner = destination.owner; key = destination.key }
         }
         const version = createCopiedVersion(placement, owner, key, operationContext)
-        if (!languageValues.isPending(version.value, operationContext))
-            return copyPlacement(version, owner, key, operationContext, writeBack)
         // The bounds and topology of a private view are published together.
         // Installing an overlay there consumes no predecessor descriptor.
         if (!writeBack && metadata.metaOf(owner, operationContext)?.construction && isArrayView(owner, operationContext))
@@ -966,12 +964,22 @@ function copyArrayOverlays(
     sourceStart = 0,
     sourceEnd = ArrayView.minimumLength(source, operationContext),
     destinationOffset = 0,
+    shareStorage = false,
 ) {
+    const prefixLength = shareStorage ? ArrayView.prefixLength(source, operationContext) : 0
     for (const [sourceKey, version] of ownPlacementVersionEntries(source, operationContext)) {
         const index = Number(sourceKey)
         if (index < sourceStart || index >= sourceEnd) continue
+        // The source is already registered; the private destination is not.
+        // Pending copies publish their topology through the common transition;
+        // ready copies initialize only a private destination. Borrowed prefixes
+        // keep their local authority rather than publishing into the tail backing.
+        const targetKey = String(index + destinationOffset)
+        const shared = shareStorage && index >= prefixLength && languageValues.isPending(version.value, operationContext) &&
+            !ArrayView.hasOtherStorageUse(source, sourceKey, operationContext) &&
+            ArrayView.placementDestination(destination, targetKey, operationContext)
         const captured = capturePlacementFromVersion(version)
-        copyPlacement(captured, destination, String(index + destinationOffset), operationContext, false)
+        copyPlacement(captured, shared ? shared.owner : destination, shared ? shared.key : targetKey, operationContext, false)
     }
 }
 

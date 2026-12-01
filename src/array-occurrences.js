@@ -272,7 +272,7 @@ class JoinedOccurrences {
                     node.used = node.maximum
                     refresh(node)
                 }
-                if (item) return node === root ? item : occurrence(node, part, low, high, item, root, ctx)
+                if (item) return node === root ? item : occurrence(node, sequenceExtent(part), low, high, item, root, ctx)
                 continue
             }
             // Every comparison in this contribution needs the same earlier
@@ -284,12 +284,18 @@ class JoinedOccurrences {
                 }
                 continue
             }
-            const parts = !node.used && !current?.origins && (current && (current.parts ?? splitSequence(current, ctx)))
+            let parts = !node.used && !current?.origins && (current && (current.parts ?? splitSequence(current, ctx)))
+            const head = node.part?.capacityInput ? node.part.head : current?.head
+            // Related cuts can prove more of the prefix than the independent
+            // widths of their split parts. Keep those guaranteed occurrences.
+            if (parts && head.length > parts[0].minimum + parts[1].minimum)
+                parts = [fixed(head), dropSequence(node.part, head.length, false, ctx)]
             if (!node.used && current?.origins) {
                 const { source, added, cut } = current.origins
                 this.unwatch(node)
                 node.cut = cut
                 node.length = node.part.length
+                node.widths = sequenceExtent(node.part)
                 node.capacityCause = node.part.capacityCause
                 branch(node, this.leaf(source), this.leaf(fixed(added)))
                 const release = watch(cut, () => {
@@ -418,7 +424,7 @@ class JoinedOccurrences {
             }
             const bounds = origin && start !== used ? projectionAt(coordinate, start, origin) : projection
             const position = (delta = 0) => origin ? insertionPosition(coordinate, origin, start + delta, ctx) : start + delta
-            return occurrence(origin ?? coordinate, origin ?? padding?.range.extent ?? part, low, high,
+            return occurrence(origin ?? coordinate, origin?.widths ?? padding?.range.extent ?? sequenceExtent(part), low, high,
                 { low: bounds?.localLow ?? start, high: bounds?.localHigh ?? start, position, group, markers, capturedMarkers, read,
                     operands: part.operands }, root, ctx)
         }
@@ -436,23 +442,38 @@ class JoinedOccurrences {
 
 // Translate a local occurrence once. Prefix and suffix metadata can settle
 // independently, including for an insertion whose precise rank is pending.
+const positiveShape = n => n > 0
+const absentShape = present => !present
+function addShape(a, b, ctx) {
+    return continueGraphTransition(a, ctx, n => continueGraphTransition(b, ctx, i => n + i))
+}
+function noShape(value, ctx) { return continueGraphTransition(value, ctx, absentShape) }
+function laterInShape(position, extent, ctx) {
+    return continueGraphTransition(position, ctx, i => inRange(extent, i + 1))
+}
+function reverseShape(suffix, extent, localIndex, clips, high, absolute, ctx) {
+    return continueGraphTransition(suffix, ctx, n => continueGraphTransition(extent, ctx, width =>
+        continueGraphTransition(localIndex, ctx, i => {
+            const after = add(n, width - i - 1)
+            return !clips || after <= MAX_COUNT - 1 - (high + i) ? after :
+                continueGraphTransition(absolute, ctx, at => Math.min(after, MAX_COUNT - 1 - at))
+        })))
+}
 function occurrence(node, part, low, high, local, root, ctx) {
     const before = () => node.prefix ??= outsideWidth(node, false, ctx)
     const position = !high ? local.position : local.ranks ? delta =>
         local.ranks.shifted(local.position(delta), low === high ? low : before()) :
-        delta => low === high ? continueGraphTransition(local.position(delta), ctx, i => low + i) :
-        continueGraphTransition(before(), ctx, n => continueGraphTransition(local.position(delta), ctx, i => n + i))
-    const none = value => continueGraphTransition(value, ctx, present => !present)
+        delta => addShape(low === high ? low : before(), local.position(delta), ctx)
     return { ...local, low: low + local.low, high: high + local.high, position,
         eligible: local.eligible && ((bound, delta, work) => local.eligible(
             low === high && typeof bound === "number" ? bound - low :
                 node.searchBound ??= relativeSearchBound(node, bound, work), delta, work)),
-        first: () => local.first ? both(local.first(), none(outsidePresent(node, false, ctx)), ctx) :
-            !local.low && none(either(continueGraphTransition(local.position(), ctx, i => i > 0),
-            outsidePresent(node, false, ctx), ctx)),
-        last: () => local.last ? both(local.last(), none(outsidePresent(node, true, ctx)), ctx) :
-            local.high < node.minimum - 1 ? false : none(either(
-            continueGraphTransition(local.position(), ctx, i => inRange(part, i + 1)), outsidePresent(node, true, ctx), ctx)),
+        first: () => local.first ? both(local.first(), noShape(outsidePresent(node, false, ctx), ctx), ctx) :
+            !local.low && noShape(either(continueGraphTransition(local.position(), ctx, positiveShape),
+            outsidePresent(node, false, ctx), ctx), ctx),
+        last: () => local.last ? both(local.last(), noShape(outsidePresent(node, true, ctx), ctx), ctx) :
+            local.high < node.minimum - 1 ? false : noShape(either(
+            laterInShape(local.position(), part, ctx), outsidePresent(node, true, ctx), ctx), ctx),
         fromEnd() {
             // An exact enclosing length and absolute position also determine
             // the reverse index when the two sides share an unresolved cut.
@@ -461,12 +482,7 @@ function occurrence(node, part, low, high, local, root, ctx) {
             const suffix = node.suffix ??= outsideWidth(node, true, ctx)
             if (local.fromEnd) return local.ranks.shifted(local.fromEnd(), suffix)
             const extent = node.minimum === node.maximum ? node.minimum : part.length
-            return continueGraphTransition(suffix, ctx, n => continueGraphTransition(extent, ctx, width =>
-                continueGraphTransition(local.position(), ctx, i => {
-                    const after = add(n, width - i - 1)
-                    return !root.clips || after <= MAX_COUNT - 1 - (high + i) ? after :
-                        continueGraphTransition(position(), ctx, at => Math.min(after, MAX_COUNT - 1 - at))
-                })))
+            return reverseShape(suffix, extent, local.position(), root.clips, high, root.clips ? position() : undefined, ctx)
         } }
 }
 

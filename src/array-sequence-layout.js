@@ -1,11 +1,11 @@
 import { collectInputs, continueGraphTransition } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
+import { watchExactWidth } from "./array-width.js"
 import { join, MAX_COUNT } from "./array-layout.js"
 import { retainPlacement } from "./property-versions.js"
 import { getOrCreateMeta, TYPE } from "./meta.js"
 import { linkRetentionParent, unlinkRetentionParent } from "./parent-placements.js"
-import { watchExactWidth } from "./array-width.js"
 
 // A pending selection can acquire its data after a consumer starts using it.
 // Selecting the same captured input for a second observer adds no new lease.
@@ -154,6 +154,7 @@ class SelectedLayout extends SelectedOperands {
         return this.child
     }
     build(initial) {
+        this.forward.points = undefined
         const child = this.child = this.selectChild(this.choice.value)
         this.unshare()
         this.share = undefined
@@ -185,7 +186,7 @@ class SelectedLayout extends SelectedOperands {
         const share = this.share
         if (share && share.cache.get(share.key) === share.sequence) share.cache.delete(share.key)
     }
-    suspend() { this.unshare(); this.unwatch?.(); this.unwatch = undefined }
+    suspend() { this.forward.points = undefined; this.unshare(); this.unwatch?.(); this.unwatch = undefined }
 }
 
 export function selectSequenceLayout(output, operands, choice, select, ctx) {

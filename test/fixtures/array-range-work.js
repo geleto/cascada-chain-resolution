@@ -21,10 +21,10 @@ const verifyInstrumentation = instrumentRuntime(new Map([['property-versions.js'
     'const [part, first, end] = todo.pop()',
     '$&\n                globalThis.membershipVisits++;',
 ]]], ['array-interval.js', [[
-    'query => selection.observeUnchanged(work, query)',
+    'query =>\n                selection.observeUnchanged((first, end) => work.receiver && query.inspectArrayRange(work.receiver, first, end), query)',
     `query => {
         const registered = globalThis.traceIntervalObservation?.(selection, query)
-        selection.observeUnchanged(work, query)
+        selection.observeUnchanged((first, end) => work.receiver && query.inspectArrayRange(work.receiver, first, end), query)
         registered?.()
     }`,
 ]]], ['array-methods.js', [[

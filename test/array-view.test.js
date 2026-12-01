@@ -32,6 +32,28 @@ import {
 } from "./support.js"
 
 describe("ArrayView", () => {
+    it("preserves indexed parents while a delayed entry appends after replacement", async () => {
+        for (const indexed of [false, true]) for (const order of [[0, 1], [1, 0]]) {
+            const ctx = { execution: new Execution(), errorContext: "indexed entry append" }
+            const chain = new Chain({ a: [{ x: [0, 1], y: 5 }, 2] }, ctx)
+            const holds = [deferred(), deferred()], results = []
+            if (indexed) hasError(chain, [], ctx)
+            results.push(new Chain(enter(chain, ["a", 1], ctx, true, inside =>
+                holds[0].promise.then(() => assignPath(inside, [], { x: [10], y: 0 }, ctx))), ctx))
+            await Promise.resolve()
+            results.push(new Chain(enter(chain, ["a"], ctx, true, inside =>
+                holds[1].promise.then(() => run(inside, [], "push", [{ q: 15 }], ctx, { mutationScopeDepth: 0 }))), ctx))
+            for (const index of order) {
+                holds[index].resolve()
+                for (let turn = 0; turn < 20; turn++) {
+                    await Promise.resolve()
+                    verifyRefCounts(ctx, chain._state, ...results.map(holder => holder._state))
+                }
+            }
+            expect(await exportValue(chain, [], ctx)).to.eql({ a: [{ x: [0, 1], y: 5 }, { x: [10], y: 0 }, { q: 15 }] })
+        }
+    })
+
     for (const method of ["push", "pop"]) for (const protection of ["shared", "leased"]) {
         it(`bounds repeated ${method} storage work with ${protection} backing`, async () => {
             const testContext = { execution: new Execution(), errorContext: "test operation" }
@@ -223,7 +245,7 @@ describe("ArrayView", () => {
         ])
     })
 
-    it("forks retained Promise versions for each derived value", async () => {
+    it("preserves captured Promise values across derived bounds and later writes", async () => {
         const testContext = { execution: new Execution(), errorContext: "test operation" }
         const pending = deferred()
         const source = [pending.promise, 2]
@@ -247,18 +269,19 @@ describe("ArrayView", () => {
             getPromiseVersion(popped, "0", testContext),
         ]
         expect(versions.every(Boolean)).to.be(true)
-        expect(new Set(versions).size).to.be(versions.length)
-
         const arrays = [source, pushed, grown, prepended, shifted, popped]
         for (const array of arrays) buildRefIndex(array, testContext)
+        const beforeWrite = new Chain(grown, testContext)
+        assignPath(grownChain, ["0"], 9, testContext)
         pending.resolve(1)
         expect(await exportValue(new Chain(source, testContext), [], testContext)).to.eql([1, 2])
         expect(exportValue(new Chain(pushed, testContext), [], testContext)).to.eql([1, 2, 3])
-        expect(exportValue(grownChain, [], testContext)).to.eql([1, 2, 3, , 5])
+        expect(exportValue(beforeWrite, [], testContext)).to.eql([1, 2, 3, , 5])
+        expect(exportValue(grownChain, [], testContext)).to.eql([9, 2, 3, , 5])
         expect(exportValue(new Chain(prepended, testContext), [], testContext)).to.eql([0, 1, 2, 3])
         expect(exportValue(new Chain(shifted, testContext), [], testContext)).to.eql([1, 2, 3])
         expect(exportValue(new Chain(popped, testContext), [], testContext)).to.eql([1, 2])
-        verifyRefCounts(testContext, ...arrays)
+        verifyRefCounts(testContext, ...arrays, grownChain._state)
     })
 
     it("cuts a retained Promise that resolves to its indexed view", async () => {

@@ -107,9 +107,10 @@ for (const route of routes) for (const size of [32, 64, 128]) {
             pendingResults: pendingResults.length }
         assert(peakBacking <= 12, `${route}: backing ${peakBacking} exceeds fixed live range allowance`)
         assert(peakOwners <= 7, `${route}: stale backing owners ${peakOwners}`)
-        // Four current slots, at most three four-slot saved readers, and each
-        // independently pending removal result have their own preservation uses.
-        assert(counts.uses <= 32 + 2 * pendingResults.length,
+        // Each current/saved four-slot view can retain its bounded backing's
+        // shared producers plus local overlays. Removed results keep their
+        // independent captures. Count physical capacity separately from history.
+        assert(counts.uses <= (peakBacking + 4) * (1 + retained.length) + 2 * pendingResults.length,
             `${route}: ${counts.uses} active uses after issuance, ${pendingResults.length} pending results`)
         for (let index = signals.length - 1; index >= signals.length / 2; index--)
             signals[index][0].resolve(signals[index][1])

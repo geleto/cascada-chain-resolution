@@ -2,6 +2,7 @@ import { anyPresent, capacityCause, capacityError, captureLayout, join, matching
 import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
     selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates, growingRange } from "./array-sequence.js"
 import { ArrayView } from "./array-view.js"
+import { ArrayRegion } from "./array-region.js"
 import { fixedWidth, LinkedWidth, projectedCount } from "./array-width.js"
 import { combineOperands, deriveSequenceLayout, layoutOperands, observeSequenceLayout, retainOperands, selectSequenceLayout } from "./array-sequence-layout.js"
 import { CHAIN_MODE } from "./chain.js"
@@ -383,12 +384,15 @@ function selfCopyRange(bounds, from, stop) {
 // Source bounds for consecutive destinations are monotone. Stop before the
 // first destination which could select a body from outside the skipped run.
 function copySkipEnd(node, bounds, first, limit) {
+    if (first >= node.length) return first
+    limit = Math.min(limit, node.length)
     const end = first + skippedLength(node, first, limit)
     const window = destinationWindow(bounds, first, end)
     if (!window) return end
     const [start, stop] = window
     const low = copiedIndexes(start, bounds)[0], last = copiedIndexes(stop - 1, bounds)[1]
-    const boundary = low + skippedLength(node, low, last + 1)
+    if (low >= node.length) return start
+    const boundary = low + skippedLength(node, low, Math.min(last + 1, node.length))
     if (boundary > last) return end
     return firstIndex(start, stop, i => copiedIndexes(i, bounds)[1] >= boundary)
 }
@@ -473,7 +477,8 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
         const next = () => refined ??= finishRange(partitionNow(rear))
         if (limits) {
             const undecided = selectedSequence(sequence.operands, size, change, next, ctx)
-            undecided.pointBeforeSelection = true
+            undecided.pointBeforeSelection = selection.method === "copyWithin" &&
+                (!source.head.dense || source.head.skipped || !source.tail.dense || source.tail.skipped)
             pointSelection(undecided, sequence.selectPoint, ctx)
             forwardSkipRange(undecided, sequence, 0, false, ctx)
             return yield* partitionInterval(source, undecided, selection, payload, ctx, limits, splitAt)
@@ -520,6 +525,10 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
     })
     sequence.restrictChoice = (_extent, count, back, take) =>
         (take ? takeSequence : dropSequence)(sequence.current, count, back, ctx)
+    return child => {
+        source = partition = rearPartition = child
+        knownRange = selected = () => child
+    }
 }
 
 class IntervalSelection extends SelectionQuestions {
@@ -547,10 +556,10 @@ class IntervalSelection extends SelectionQuestions {
         return watch(source, (lo, hi, active) => this.extent(lo, hi, active))
     }
 
-    observeUnchanged(work, query) {
+    observeUnchanged(inspect, query) {
         let prefix = 0, suffix = Infinity, seenLength = 0
         const check = () => {
-            if (!query.open || !work.receiver) return
+            if (!query.open) return
             const minimum = this.minimum
             if (minimum > MAX_ARRAY_LENGTH) return query.found()
             let first = minimum, end = 0
@@ -563,8 +572,8 @@ class IntervalSelection extends SelectionQuestions {
             end = Math.max(first, end)
             // Range exclusion grows as controls and length become known.
             const visitNew = (lo, hi) => {
-                query.inspectArrayRange(work.receiver, Math.max(lo, prefix), Math.min(hi, suffix, seenLength))
-                query.inspectArrayRange(work.receiver, Math.max(lo, seenLength), hi)
+                inspect(Math.max(lo, prefix), Math.min(hi, suffix, seenLength))
+                inspect(Math.max(lo, seenLength), hi)
             }
             visitNew(0, first)
             visitNew(end, minimum)
@@ -650,7 +659,19 @@ class IntervalSelection extends SelectionQuestions {
             const release = this.observeExtent(source)
             this.extent(source.minimum, source.maximum)
             const valid = this.read(() => this.done && (!this.failure || this.requiredFailure) || undefined)
+            let evidenceSource = source
+            supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query => {
+                if (!evidenceSource) return
+                this.observeUnchanged((first, end) => {
+                    if (!evidenceSource || !query.open || first >= end) return
+                    const range = { first, end, count: end - first, intervals: visit => visit(first, end) }
+                    const stop = ArrayRegion.observeMembership(evidenceSource, range, query,
+                        p => query.visitPlacement(p), () => query.found())
+                    if (typeof stop === "function") releaseOnClose(query, stop)
+                }, query)
+            })
             return publishAfterValidation(source, valid, ctx, result => {
+                evidenceSource = undefined
                 release?.()
                 return result === true ? this.publishSelected(source, work, finish, reportWrites) : result
             })
@@ -683,9 +704,9 @@ class IntervalSelection extends SelectionQuestions {
         // Numeric controls may live on after every result holder retires.
         // The captured placement belongs to the output's data selection.
         const payload = captureFillPayload(this, ctx)
-        const inputs = combineOperands(source.operands, payload.operands)
+        let inputs = combineOperands(source.operands, payload.operands), retirePartition
         let wrote = false, lost, settled
-        const checkWrites = !safe && work.mutation
+        const checkWrites = () => !safe && work.mutation && (!fill || intervalLimits(this, source).last > MAX_ARRAY_LENGTH)
         const cause = capacityCause(ctx)
         const project = node => {
             if (settled) return settled
@@ -694,10 +715,10 @@ class IntervalSelection extends SelectionQuestions {
             let mapped
             if (marker && !fill) {
                 mapped = uncertainCopy(node, b, marker, ctx)
-                if (checkWrites) wrote = possibleWrites([restrict(node, b.from, b.stop), restrict(node, b.s, b.E)], ctx)
+                if (checkWrites()) wrote = possibleWrites([restrict(node, b.from, b.stop), restrict(node, b.s, b.E)], ctx)
             } else {
                 const range = intervalRange(method, extent, b.t, b.s, b.E, marker ?? payload.placement)
-                const edit = overwriteLayout((lo, hi) => restrict(node, lo, hi), extent, range, checkWrites, ctx)
+                const edit = overwriteLayout((lo, hi) => restrict(node, lo, hi), extent, range, checkWrites(), ctx)
                 mapped = edit.node
                 wrote = edit.writes
             }
@@ -718,7 +739,15 @@ class IntervalSelection extends SelectionQuestions {
             stopSource?.()
             if (this.empty) return chosen = source
             const known = knownRange()
-            if (known) return chosen = known
+            if (known) {
+                chosen = known
+                if (!checkWrites() && (fill || !work.mutation)) {
+                    source = known
+                    inputs = captured = undefined
+                    retirePartition?.(known)
+                }
+                return chosen
+            }
             const select = n => {
                 if (source.node) return fixed(project(source.node))
                 if (safe && (fill || !this.failure)) {
@@ -744,6 +773,7 @@ class IntervalSelection extends SelectionQuestions {
         const point = (index, back) => {
             let question
             const select = proveSkip => {
+                if (chosen && source === chosen) return pointAt(chosen, index, back)
                 if (settled) return layoutPoint(settled, index, back)
                 const lo = source.minimum, hi = source.maximum
                 if (index >= hi) return hole
@@ -802,6 +832,10 @@ class IntervalSelection extends SelectionQuestions {
             })
         }
         let seq = knownRange()
+        if (seq && !checkWrites() && (fill || !work.mutation)) {
+            source = seq
+            inputs = captured = undefined
+        }
         if (!seq && (choice.pending || !source.node)) {
             const head = restrict(source.head, 0, Math.min(source.head.length, initial.from))
             seq = useExtent({ head, tail: empty }, sequenceExtent(source))
@@ -840,7 +874,7 @@ class IntervalSelection extends SelectionQuestions {
                         if (!work.open) return
                         const [self, after] = selfCopyRange(b, from, stop)
                         if (self < after) inspect(node, self, after)
-                        const known = captured ? stop : firstIndex(from, stop, i => copiedIndexes(i, b)[1] < node.length)
+                        const known = captured ? stop : firstIndex(from, stop, i => copiedIndexes(i, b)[1] >= node.length)
                         if (work.open && from < known && hasCopyFailure(node, b, from, known)) fail()
                     }
                     observeSource()
@@ -851,7 +885,7 @@ class IntervalSelection extends SelectionQuestions {
                 }
             }
             const selectionSequence = seq
-            attachIntervalPartition(seq, source, this, payload, choice, knownRange, selected)
+            retirePartition = attachIntervalPartition(seq, source, this, payload, choice, knownRange, selected)
             const { last, suffix } = intervalLimits(this, source)
             seq.tail = restrict(source.tail, Math.max(0, source.tail.length - suffix), source.tail.length)
             if (last < source.maximum) {
@@ -874,13 +908,21 @@ class IntervalSelection extends SelectionQuestions {
         }
         return completeOutput()
         function requiredWrites() {
-            if (fill && (safe || complete)) return selection.read(() => selection.empty ? false : selection.guaranteed ? true :
-                selection.done ? continueGraphTransition(source.length, ctx, n => canSelect(selection.bounds(n))) : undefined)
+            if (fill) return selection.read(() => {
+                if (selection.empty) return false
+                if (safe || complete || !checkWrites()) {
+                    if (selection.guaranteed) return true
+                    if (selection.done) return continueGraphTransition(source.length, ctx, n => canSelect(selection.bounds(n)))
+                } else if (selection.done) return layoutWrites()
+            })
             if (safe) return copyWrites(selection, source, choice, ctx)
-            return continueGraphTransition(choice.pending, ctx, () => continueGraphTransition(source.ready, ctx, node => {
+            return continueGraphTransition(choice.pending, ctx, layoutWrites)
+        }
+        function layoutWrites() {
+            return continueGraphTransition(source.ready, ctx, node => {
                 project(node)
                 return wrote
-            }))
+            })
         }
         function completeOutput() {
             const output = publishSequence(complete ? seq : capacitySequence(seq, ctx, cause), ctx)
@@ -980,9 +1022,10 @@ function prepareInterval(work) {
         selection.payload = payload
         selection.settlePayload()
     }
-    if (work.mode === CHAIN_MODE.Complete && !selection.done && (method !== "slice" || preparedReceiver)) {
+    if (work.mode === CHAIN_MODE.Complete && (!selection.done || selection.failure) && (method !== "slice" || preparedReceiver)) {
         if (method !== "slice" && !preparedReceiver)
-            supplyErrorEvidence(work.resultEvidence, query => selection.observeUnchanged(work, query))
+            supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query =>
+                selection.observeUnchanged((first, end) => work.receiver && query.inspectArrayRange(work.receiver, first, end), query))
         if (minimum !== maximum) {
             const sequence = captureOrder(work.receiver, ctx)
             if (sequence) {

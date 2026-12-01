@@ -623,7 +623,7 @@ class ArrayView {
             }, () => false)) return
             const next = new ArrayView(source, operationContext, 0, logicalLength + count)
             return PlacementConstruction.initializeAndPublish(next, operationContext, next => {
-                copyArrayOverlays(source, next, operationContext)
+                copyArrayOverlays(source, next, operationContext, 0, logicalLength, 0, true)
                 populate?.(next)
             })
         } finally { source = backing = populate = undefined }

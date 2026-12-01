@@ -566,4 +566,30 @@ async function readAfterRetirement(mode, kind) {
     assert.equal(await length, 2)
 }
 
+function boundedFill(mode, deferred, excluded, historical) {
+    const ctx = { execution: new r.Execution(), errorContext: "bounded fill lifetime" }
+    const wrap = value => new r.Chain(value, ctx, mode)
+    const tail = Promise.withResolvers(), end = Promise.withResolvers(), child = { tag: "old" }
+    const base = wrap(r.import([child, "B", "C"], ctx))
+    const result = wrap(r.run(base, [], "concat", [tail.promise], ctx, {}))
+    const saved = historical && r.capturePath(result, [], ctx)
+    const start = excluded ? 0 : 1
+    const direct = r.run(result, [], "fill", ["X", start, deferred ? end.promise : start + 1], ctx, mutate)
+    r.deletePath(base, [], ctx)
+    end.resolve(start + 1)
+    return { ctx, tail, result, saved, direct, child: new WeakRef(child), excluded, historical }
+}
+const fills = []
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const deferred of [false, true]) for (const excluded of [false, true]) for (const historical of [false, true])
+        fills.push(boundedFill(mode, deferred, excluded, historical))
+await collect()
+for (const state of fills) {
+    assert.equal(Boolean(state.child.deref()), !state.excluded || state.historical,
+        "a bounded fill releases its overwritten child while the concat remains open")
+    state.tail.resolve([])
+    await state.direct
+    assert.deepEqual(await r.export(state.result, [], state.ctx), state.excluded ? ["X", "B", "C"] : [{ tag: "old" }, "X", "C"])
+    if (state.saved) assert.deepEqual(await r.export(state.saved, [], state.ctx), [{ tag: "old" }, "B", "C"])
+}
 console.log("Array shape and data lifetimes verified")

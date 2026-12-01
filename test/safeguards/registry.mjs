@@ -1829,7 +1829,7 @@ export const SAFEGUARDS = [
         faults: [edit("src/refcounts.js",
             "    for (const field of [\"parents\", \"frontierCount\", \"errorCount\", \"cycleCuts\", \"sharedCuts\", \"counterChildren\"])\n        delete meta[field]\n")],
         witnesses: [
-            "ArrayView forks retained Promise versions for each derived value",
+            "ArrayView preserves captured Promise values across derived bounds and later writes",
         ],
     },
     {
@@ -2117,7 +2117,7 @@ export const SAFEGUARDS = [
         guards: "A fresh ready output keeps a delivery lease until the next receiving command.",
         faults: [edit("src/ownership.js", "    if (delivery.empty) { delivery.release(); return }\n", "    delivery.release(); return\n")],
         witnesses: [
-            "ArrayView forks retained Promise versions for each derived value",
+            "ArrayView preserves captured Promise values across derived bounds and later writes",
         ],
     },
     {
@@ -2135,7 +2135,7 @@ export const SAFEGUARDS = [
             "delivery.capture = (value, sourceHeld = false) => sourceHeld && !issued ? value : delivery.acquire(value)",
             "delivery.capture = value => value")],
         witnesses: [
-            "ArrayView forks retained Promise versions for each derived value",
+            "ArrayView preserves captured Promise values across derived bounds and later writes",
         ],
     },
     {
