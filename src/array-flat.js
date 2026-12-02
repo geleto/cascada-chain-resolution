@@ -286,7 +286,7 @@ function shiftWord(word, offset) {
 
 function wordHasSymbols(word) {
     return word.flatSymbols ??= word.placement?.flatShift ? wordHasSymbols(word.placement.flatShift.word) :
-        word.left ? wordHasSymbols(word.left) || wordHasSymbols(word.right) : word.placement?.depth !== undefined
+        word.left ? wordHasSymbols(word.left) || wordHasSymbols(word.right) : Boolean(word.placement?.flatNode)
 }
 function wordHasTerms(word) {
     return word.flatTerms ??= word.placement?.flatShift ? wordHasTerms(word.placement.flatShift.word) :
@@ -294,7 +294,7 @@ function wordHasTerms(word) {
 }
 function wordNeedsOffset(word) {
     return word.flatFuture ??= word.placement?.flatShift ? wordNeedsOffset(word.placement.flatShift.word) :
-        word.left ? wordNeedsOffset(word.left) || wordNeedsOffset(word.right) : Boolean(word.placement?.flatTerm)
+        word.left ? wordNeedsOffset(word.left) || wordNeedsOffset(word.right) : Boolean(word.placement?.flatTerm || word.placement?.flatFuture)
 }
 
 function restrictWord(word, first, end) {
@@ -443,7 +443,13 @@ function flatLayout(root, depth, spent = 0, ctx, markers = new Set(), remainingB
             if (!fact.pending) { fact.pending = true; pending.push(parent) }
         }
     }
-    const symbol = node => Object.assign(span(1, node), { flatFuture: Boolean(facts.get(node).pending) })
+    // Adjacent uses of one symbol can coalesce into a repeated leaf. Keep its
+    // pending-reachability fact on the shared placement, which survives that
+    // ordinary rope normalization.
+    const symbol = node => {
+        const fact = facts.get(node)
+        return span(1, fact.symbol ??= { flatNode: node, flatFuture: Boolean(fact.pending) })
+    }
     let transient = 0
     let structure = facts.size
     for (const fact of facts.values()) {
@@ -577,7 +583,7 @@ function flatLayout(root, depth, spent = 0, ctx, markers = new Set(), remainingB
     let word = symbol(root)
     const exponent = subtractDepth(bits, depthDigits(transient))
     for (let i = 0; i < exponent.length; i++) {
-        const memo = new Map(), replace = child => rules.get(child)
+        const memo = new Map(), replace = part => rules.get(part?.flatNode)
         if (exponent[i]) word = substitute(word, replace, memo, true)
         if (i + 1 < exponent.length) {
             const squared = new Map()
@@ -585,7 +591,7 @@ function flatLayout(root, depth, spent = 0, ctx, markers = new Set(), remainingB
             rules = squared
         }
     }
-    return { layout: substitute(word, node => facts.has(node) ? initial(node, transient) : undefined, new Map(), true), markers }
+    return { layout: substitute(word, part => part?.flatNode ? initial(part.flatNode, transient) : undefined, new Map(), true), markers }
 }
 
 export { finiteFlatLayout }

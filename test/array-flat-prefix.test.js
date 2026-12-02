@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import * as r from "../src/index.js"
 import { OrderedThenable } from "./ordered-thenable.js"
+import { assertGraph } from "./graph-oracle.js"
 
 const tick = () => new Promise(setImmediate)
 const watch = value => {
@@ -14,6 +15,31 @@ const watch = value => {
 
 describe("finite flat prefix publication", function () {
     this.timeout(45000)
+
+    for (const mode of Object.values(r.CHAIN_MODE)) for (const ordered of [false, true])
+        it(`preserves descent counts through adjacent repeated references: ${mode}, ordered=${ordered}`, async () => {
+            const ctx = { execution: new r.Execution(), errorContext: "finite repeated references" }
+            const gate = () => ordered ? new OrderedThenable() : Promise.withResolvers()
+            const first = gate(), back = gate(), self = gate()
+            const a = [first.promise ?? first], b = [], c = [b, back.promise ?? back, self.promise ?? self]
+            b.push(c, c)
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const result = wrap(r.run(wrap([a]), [], "flat", [7], ctx, {}))
+            first.resolve(c)
+            await tick()
+            back.resolve(a)
+            await tick()
+            const full = watch(r.export(result, [], ctx))
+            await tick()
+            assert(full.pending)
+            self.resolve(c)
+            await tick()
+            const modelA = [], modelB = [], modelC = [modelB, modelA]
+            modelA.push(modelC); modelB.push(modelC, modelC); modelC.push(modelC)
+            assert(!full.pending)
+            assertGraph(full.value, [modelA].flat(7))
+            assert.equal(ctx.execution.fatalError, null)
+        })
 
     for (const mode of Object.values(r.CHAIN_MODE)) for (const delivery of ["native", "ordered"])
         for (const failed of [false, true]) it(`separates a proved prefix from required discovery: ${mode}, ${delivery}, failed=${failed}`, async () => {
