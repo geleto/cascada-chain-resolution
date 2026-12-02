@@ -1,4 +1,5 @@
-import { captureIdentity, compareIdentities } from "./captured-identity.js"
+import { captureIdentity } from "./captured-identity.js"
+import { activeAncestors, pushAncestor, findAncestor } from "./array-ancestry.js"
 import { finiteFlatLayout } from "./array-flat.js"
 import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, restrict, span, structuralPlacement } from "./array-layout.js"
 import { appendContribution, capacitySequence, captureSequence, fixed, inRange, pendingSequence, publishFixedCopy, publishLayout, publishSequence, splitSequence, takeSequence } from "./array-sequence.js"
@@ -18,22 +19,6 @@ import { numericInput, runArrayStep } from "./array-methods.js"
 
 const empty = fixed(span(0))
 
-// Suspended occurrences keep their own ancestry. Index the active identities
-// by domain so an alias need only compare candidates that could be equal.
-// Each descent copies one path of the binary tree, including across forks.
-function activeAncestors(path, key) {
-    while (path && key) {
-        path = path[key % 2]
-        key = Math.floor(key / 2)
-    }
-    return path?.top
-}
-function pushAncestor(path, key, identity) {
-    if (!key) return { ...path, top: { identity, parent: path?.top } }
-    const bit = key % 2
-    return { ...path, [bit]: pushAncestor(path?.[bit], Math.floor(key / 2), identity) }
-}
-
 // A newly revealed edge can immediately re-enter an earlier branch. Expire
 // all affected depth/ancestry facts before that descent, even when several
 // different roots could have triggered the first change.
@@ -48,16 +33,6 @@ function invalidate(first) {
         change.unlink?.()
         change.signal?.resolve()
         change.signal = undefined
-    }
-}
-
-function findFlatAncestor(ancestry, identity, work) {
-    for (let current = ancestry; current; current = current.parent) {
-        const same = compareIdentities(current.identity, identity, work)
-        if (isPending(same, work.operationContext))
-            return continueGraphTransition(same, work.operationContext,
-                same => same ? current : findFlatAncestor(current.parent, identity, work), undefined, work)
-        if (same) return current
     }
 }
 
@@ -280,7 +255,7 @@ function flatStream(args, work) {
         return expandRecord(record, budget, spent, ancestry)
     }
     function expandRecord(record, budget, spent, ancestry) {
-        const ancestor = budget === Infinity && findFlatAncestor(activeAncestors(ancestry?.path, record.domain), record.identity, producer)
+        const ancestor = budget === Infinity && findAncestor(activeAncestors(ancestry?.path, record.domain), record.identity, producer)
         const pending = isPending(ancestor, ctx)
         if (pending) requireDepth(ancestry, Infinity)
         // Even after Complete discards its output, an undecided back-edge
@@ -548,4 +523,4 @@ function captureFlatInput(array, ctx, inspect) {
     } finally { array = undefined }
 }
 
-export { flatStream, activeAncestors, pushAncestor, findFlatAncestor }
+export { flatStream }

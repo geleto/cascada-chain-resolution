@@ -33,10 +33,12 @@ const verify = instrumentRuntime(new Map([
         ["function substitute(word, replacement, memo, symbols = false) {", "$& globalThis.__flatSubstitution();"],
         ["const record = node.parts[index]", "$&; globalThis.__flatPart();"],
     ]],
-    ["array-flat-stream.js", [
+    ["array-ancestry.js", [
         ["function pushAncestor(path, key, identity) {",
             "$& return globalThis.__flatAncestryNode(makeAncestor(path, key, identity)) }\nfunction makeAncestor(path, key, identity) {"],
         ["const same = compareIdentities(current.identity, identity, work)", "globalThis.__flatCompare(); $&"],
+    ]],
+    ["array-flat-stream.js", [
         ["function select(p, budget, spent, ancestry) {", "$& globalThis.__flatSelection();"],
         ["function captureFlatInput(array, ctx, inspect) {", "$& globalThis.__flatCapture();"],
     ]],

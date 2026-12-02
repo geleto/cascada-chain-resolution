@@ -2,7 +2,7 @@ import { retainOperands } from "./array-sequence-layout.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { captureIdentity } from "./captured-identity.js"
 import { ArrayView, isLogicalArray } from "./array-view.js"
-import { activeAncestors, pushAncestor, findFlatAncestor } from "./array-flat-stream.js"
+import { activeAncestors, pushAncestor, findAncestor } from "./array-ancestry.js"
 import * as internalSteps from "./internal-step.js"
 import * as errorUtils from "./error.js"
 import * as languageProperties from "./language-properties.js"
@@ -119,7 +119,7 @@ function nestedArrayText(array, ancestry, operation) {
         ancestry.path = pushAncestor(ancestry.parentPath, key, ancestry.identity)
     }
     const identity = captureIdentity(array, ctx), key = index.domains.get(identity.domain)
-    const ancestor = key === undefined ? undefined : findFlatAncestor(activeAncestors(ancestry.path, key), identity, operation)
+    const ancestor = key === undefined ? undefined : findAncestor(activeAncestors(ancestry.path, key), identity, operation)
     const child = { identity, index, parentPath: ancestry.path }
     if (!languageValues.isPending(ancestor, ctx)) return ancestor ? "" : joinLogicalArray(array, ",", child, operation)
 
