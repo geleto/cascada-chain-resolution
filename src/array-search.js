@@ -62,16 +62,21 @@ function prepareSearch(work) {
     return inputs
 }
 
-// Failure inside a nested Array conversion is still conditional on a possible
-// match. Only the search can discard its remaining comparisons and receiver.
 function searchInteger(input, work) {
-    if (isNumericPrimitive(input)) return toIntegerOrInfinity(input, work)
-    const ctx = work.operationContext, controls = new OperationOwner(ctx)
-    const number = toIntegerOrInfinity(input, controls)
-    const unregister = isPending(number, ctx) ? releaseOnClose(work, () => controls.close()) : undefined
-    return continueGraphTransition(number, ctx, value => {
+    return isNumericPrimitive(input) ? toIntegerOrInfinity(input, work) :
+        withSearchOwner(work, owner => toIntegerOrInfinity(input, owner))
+}
+
+// A conditional conversion or comparison can finish while the search still
+// needs its other inputs. Link their lifetimes only while both remain open.
+function withSearchOwner(work, read) {
+    const ctx = work.operationContext, owner = new OperationOwner(ctx)
+    const result = read(owner)
+    if (!isPending(result, ctx)) { owner.close(); return result }
+    const unregister = releaseOnClose(work, () => owner.close())
+    return continueGraphTransition(result, ctx, value => {
         unregister?.()
-        controls.close()
+        owner.close()
         return value
     }, undefined, work)
 }
@@ -168,41 +173,48 @@ function search(inputs, work) {
     inputs.needle()
     return deferred.promise
 
-    function compare(placement) {
+    function compare(placement, owner) {
         return consumePlacementTransition(placement, ctx, selected => {
             if (!any && selected.present === false) return false
             const failure = structuralFailure(selected)
             if (failure) return failure
             const needle = inputs.needle()
             if (isPoisonError(needle)) return needle
-            const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx))
+            const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx), owner)
             return decideInputs([needle, identity], ctx, ([value, element], _settled, remaining) =>
-                isPoisonError(value) ? value : !remaining ? compareIdentities(element, value, work, any) : undefined, work)
-        }, work)
+                isPoisonError(value) ? value : !remaining ? compareIdentities(element, value, owner, any) : undefined, owner)
+        }, owner)
     }
 
-    function eligible(low, high, position, within) {
+    function eligible(low, high, position, within, owner = work) {
         bound = inputs.bound()
-        return transition(bound, start => {
+        return continueGraphTransition(bound, ctx, start => {
             if (isPoisonError(start)) return start
             if (backwards ? high <= start : low >= start) return true
             if (backwards ? low > start : high < start) return false
-            if (within) return within(start)
-            return transition(position(), i => backwards ? i <= start : i >= start)
-        })
+            if (within) return within(start, owner)
+            return continueGraphTransition(position(), ctx, i => backwards ? i <= start : i >= start, undefined, owner)
+        }, undefined, owner)
     }
 
     function candidate(low, high, position, read, within, operands) {
         if (typeof bound === "number" && (backwards ? low > bound : high < bound)) return false
         const placement = read()
-        const evaluate = () => {
+        function evaluate() {
+            if (typeof bound === "number") {
+                if (backwards ? low > bound : high < bound) return false
+                if (backwards ? high <= bound : low >= bound) return compareWithin(work)
+            }
+            return withSearchOwner(work, compareWithin)
+        }
+        function compareWithin(owner) {
             const release = operands && isPending(placement, ctx) && retainOperands(operands, ctx)
-            const unregister = release && releaseOnClose(work, release)
-            const matches = transition(placement, release ? p => {
-                try { return compare(p) }
-                finally { release(); unregister?.() }
-            } : compare)
-            return matches === false ? false : conjunction(eligible(low, high, position, within), matches, work)
+            const unregister = release && releaseOnClose(owner, release)
+            const matches = continueGraphTransition(placement, ctx, p => {
+                try { return compare(p, owner) }
+                finally { if (release) { unregister?.(); release() } }
+            }, undefined, owner)
+            return matches === false ? false : conjunction(eligible(low, high, position, within, owner), matches, owner)
         }
         // A ready match ends includes immediately. Capture the other
         // placements now, and subscribe only if this sweep needs their answers.
@@ -253,7 +265,7 @@ function search(inputs, work) {
             const comparison = all && node.errors === node.length ? layoutCause(node, ctx) :
                 candidate(item.low + offset, item.high + offset, () => item.position(offset),
                     () => node.placement ?? { present: false, value: undefined },
-                    item.eligible && (start => item.eligible(start, offset, work)))
+                    item.eligible && ((start, owner) => item.eligible(start, offset, owner)))
             if (anyCandidate(comparison)) return true
         }
     }
@@ -331,7 +343,7 @@ function search(inputs, work) {
                     }
                     comparison = item.capturedMarkers ? structuralRun(item.capturedMarkers, item.low, item.high, item.position) :
                         candidate(item.low, item.high, item.position, item.read,
-                            item.eligible && (start => item.eligible(start, 0, work)), item.operands)
+                            item.eligible && ((start, owner) => item.eligible(start, 0, owner)), item.operands)
                 } else {
                     if (end === undefined) {
                         end = ArrayView.readyLength(source, ctx)

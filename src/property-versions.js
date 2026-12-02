@@ -117,7 +117,7 @@ function visiblePlacement(placement) {
     return placement
 }
 
-function resolveVisiblePlacement(placement, operationContext, onReady) {
+function resolveVisiblePlacement(placement, operationContext, onReady, operation) {
     placement = visiblePlacement(placement)
     if (!languageValues.isPending(placementValue(placement), operationContext)) return onReady(placement)
     let version = placement.sourceVersion
@@ -127,7 +127,7 @@ function resolveVisiblePlacement(placement, operationContext, onReady) {
             if (!languageValues.isPending(captured.value, operationContext)) captured.sourceVersion = undefined
             return onReady(captured, releaseCapture)
         } finally { version = onReady = undefined }
-    }, undefined, placementValue)
+    }, operation, placementValue)
 }
 
 // Sort and flat can transfer an own flag without consuming its cause. Keep

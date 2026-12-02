@@ -7,7 +7,16 @@ globalThis.__directionalResumes = 0
 globalThis.__arrayReviewWork = key => { if (counts) counts[key]++ }
 const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReviewWork("${key}")`]
 const loaded = instrumentRuntime([
-    ["array-search.js", [["markPromiseHandled(transition(comparison, equal => {", "$&\n    globalThis.__directionalResumes++"]]],
+    ["array-search.js", [
+        ["markPromiseHandled(transition(comparison, equal => {", "$&\n    globalThis.__directionalResumes++"],
+        ["ready => captureIdentity(ready.value, ctx)",
+            "ready => { if (globalThis.__searchUses) globalThis.__searchUses.reads++; return captureIdentity(ready.value, ctx) }"],
+    ]],
+    ["captured-identity.js", [
+        ["function waitIdentities(left, right, owner) {",
+            "$&\n    const uses = globalThis.__searchUses; if (uses) uses.queries++"],
+        ["close() {\n            this.detach()", "close() {\n            if (uses) uses.queries--; this.detach()"],
+    ]],
     ["internal-step.js", [count("function continueGraphTransition(value, operationContext, onFulfilled, onRejected = unexpectedRejection, owner) {", "transitions")]],
     ["array-sequence.js", [count("while (value instanceof PointReference) {", "points"), count("const crop = source.crop", "crops"),
         ["const update = () => { if (inspect()) release() }", "const update = () => { globalThis.__arrayWindowChecks++; if (inspect()) release() }"]]],
@@ -143,5 +152,34 @@ for (const method of ["indexOf", "lastIndexOf"]) for (const n of [16, 256]) {
     needle.resolve(at)
     assert.equal(await answer, at)
     assert.equal(globalThis.__directionalResumes, 1)
+}
+// Each search owns its readers, even when another search observes the same
+// unfinished generation. Excluding one candidate can precede the final answer.
+{
+    const ctx = { execution: new r.Execution(), errorContext: "conditional search lifetime" }
+    const original = new r.Chain({ x: 1 }, ctx), fork = r.capturePath(original, [], ctx)
+    const needle = r.lookupPath(original, [], ctx), entry = Promise.withResolvers()
+    const open = r.enter(fork, ["x"], ctx, true, () => entry.promise)
+    const late = Promise.withResolvers(), winner = Promise.withResolvers(), bound = Promise.withResolvers()
+    const array = new r.Chain([r.lookupPath(fork, [], ctx), late.promise, winner.promise], ctx)
+    const uses = globalThis.__searchUses = { queries: 0, reads: 0 }
+    const any = r.run(array, [], "includes", [needle, bound.promise], ctx, {})
+    const first = r.run(array, [], "indexOf", [needle], ctx, {})
+    await tick()
+    assert.equal(uses.queries, 2)
+    bound.resolve(2)
+    await tick()
+    assert.equal(uses.queries, 1)
+    winner.resolve(needle)
+    assert.equal(await any, true)
+    const reads = uses.reads
+    late.resolve({ unrelated: true })
+    await tick()
+    assert.equal(uses.reads, reads)
+    entry.resolve()
+    await open
+    assert.equal(await first, 0)
+    assert.equal(uses.queries, 0)
+    globalThis.__searchUses = undefined
 }
 console.log(JSON.stringify(samples))
