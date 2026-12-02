@@ -15,6 +15,7 @@ import { captureWindowSteps, concatSequence, finishRange, fixed, guaranteedOldWi
 import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
+const WHOLE_MEMBERSHIP = 0, MEMBERSHIP_COMPLETE = 1
 
 // A selected range has one structural frontier while readers need it. Each
 // reader still inspects the discovered placements in its own query context.
@@ -43,8 +44,11 @@ class RangeMembership extends OperationOwner {
 
 function shareMembership(part, first, end, work, receive, queue) {
     const cache = Object.hasOwn(part, "membership") ? part.membership : part.membership = new Map()
-    const key = first + "/" + end
+    const key = !first && end >= part.maximum ? WHOLE_MEMBERSHIP : first + "/" + end
+    if (cache.get(WHOLE_MEMBERSHIP) === true) { receive(MEMBERSHIP_COMPLETE, queue); return }
     let entry = cache.get(key)
+    // A complete range containing only immutable healthy scalars has no
+    // payloads or unfinished facts to retain. Reuse that empty proof.
     const fresh = !entry
     if (fresh) {
         entry = new RangeMembership(work.operationContext)
@@ -56,7 +60,8 @@ function shareMembership(part, first, end, work, receive, queue) {
         if (!entry.open) return
         const range = { first, end, count: end - first, intervals: visit => visit(first, end) }
         const stop = ArrayRegion.observeMembership(part, range, entry, p => entry.publish(p),
-            () => entry.publish(undefined), undefined, true, { part, batch, receive: entry.publish })
+            () => entry.publish(undefined), undefined, true,
+            { part, batch, receive: entry.publish, finish: pending => entry.publish(MEMBERSHIP_COMPLETE, pending) })
         if (typeof stop === "function") {
             if (entry.open) entry.stop = stop
             else stop(batch)
@@ -66,7 +71,8 @@ function shareMembership(part, first, end, work, receive, queue) {
     return pending => {
         entry.listeners.delete(listener)
         if (entry.listeners.size || !entry.open) return
-        cache.delete(key)
+        if (key === WHOLE_MEMBERSHIP && entry.facts.size === 1 && entry.facts.has(MEMBERSHIP_COMPLETE)) cache.set(key, true)
+        else cache.delete(key)
         entry.close()
         entry.facts.clear()
         if (entry.stop) membershipStep(batch => entry.stop(batch), pending)
@@ -287,13 +293,23 @@ class ArrayRegion extends LayoutRegion {
         function evidenceComplete(sequence) {
             if (needsOutput) return false
             stopObserving?.()
-            const stop = ArrayRegion.observeMembership(sequence, range, work, visit, fail)
-            if (stop !== true) { stopObserving = stop; return false }
+            const stop = ArrayRegion.observeMembership(sequence, range, work, visit, fail, undefined, true,
+                { finish: finishEvidence })
+            if (stop !== true) {
+                if (active) stopObserving = stop
+                else stop?.()
+                return !active
+            }
+            finishEvidence()
+            return true
+        }
+
+        function finishEvidence() {
+            stopObserving?.()
             stopObserving = undefined
             remove()
             release?.()
             waiting?.resolve()
-            return true
         }
 
         function readSelected(node) {
@@ -328,6 +344,10 @@ class ArrayRegion extends LayoutRegion {
     static observeMembership(sequence, range, work, visit, fail, placements, subscribe = true, shared) {
         const ctx = work.operationContext
         const seen = new WeakSet(), whole = new WeakSet(), releases = new Set(), todo = []
+        let unfinished = 1, unknown = false
+        const completePart = pending => {
+            if (!--unfinished && !unknown) shared?.finish?.(pending)
+        }
         function inspect(node) {
             if (!work.open || seen.has(node) || !node.stored && !node.poison && !node.shared) return
             seen.add(node)
@@ -358,7 +378,12 @@ class ArrayRegion extends LayoutRegion {
             if (!first && end === part.maximum) whole.add(part)
             if (subscribe && part.awaitSelection && part !== shared?.part) {
                 const receive = shared?.receive ?? (p => p === undefined ? fail() : visit(p))
-                releases.add(shareMembership(part, first, end, work, receive, shared?.batch))
+                unfinished++
+                const stop = shareMembership(part, first, end, work, (p, pending) => {
+                    if (p === MEMBERSHIP_COMPLETE) completePart(pending)
+                    else receive(p, pending)
+                }, shared?.batch)
+                if (stop) releases.add(stop)
                 return
             }
             todo.push([part, first, end])
@@ -366,16 +391,24 @@ class ArrayRegion extends LayoutRegion {
         const follow = (part, update, selection) => {
             const forwarded = update()
             if (!subscribe || !work.open || selection && forwarded) return
+            if (!selection && part.minimum === part.maximum) return
+            unfinished++
             let unwatch, unselect
             const resume = () => {
                 if (!work.open) return
                 // Before selection, tighter bounds may expose a known edge.
                 // Once forwarded, only the child's membership can change.
-                if (update() && selection)
+                const forwarded = update()
+                const complete = selection ? forwarded : part.minimum === part.maximum
+                if (complete)
                     for (const remove of [unwatch, unselect]) if (releases.delete(remove)) remove()
                 scan()
+                if (complete) completePart()
             }
-            unwatch = watch(part, resume)
+            // An unselected child has no new members until its choice is
+            // available. Only an existing rear edge can move into the range
+            // as its width tightens before that choice.
+            unwatch = (!selection || part.tail.length) && watch(part, resume)
             if (unwatch) releases.add(unwatch)
             unselect = selection?.(resume)
             if (unselect) releases.add(unselect)
@@ -402,11 +435,16 @@ class ArrayRegion extends LayoutRegion {
                     const index = Math.max(first, MAX_ARRAY_LENGTH)
                     if (index < end) {
                         if (index < part.minimum) fail()
-                        else if (index < part.maximum) releases.add(watchWidthIndex(sequenceExtent(part), index, present => {
-                            if (present && work.open) fail()
-                        }))
+                        else if (index < part.maximum) {
+                            unfinished++
+                            releases.add(watchWidthIndex(sequenceExtent(part), index, present => {
+                                if (present && work.open) fail()
+                                completePart()
+                            }))
+                        }
                     }
                 } else if (subscribe && part.obstructions) {
+                    unknown = true
                     let checked = first
                     const inspectKnown = () => {
                         const stop = Math.min(end, part.minimum)
@@ -458,11 +496,21 @@ class ArrayRegion extends LayoutRegion {
                         const include = extend((from, to) => enqueue(right, from, to))
                         const observe = () => follow(left, () => include(Math.max(0, first - left.minimum), end - left.maximum))
                         if (left.maximum < end) observe()
-                        else if (subscribe) releases.add(watchWidthIndex(sequenceExtent(left), end - 1, present => {
-                            if (!present && work.open) { observe(); scan() }
-                        }))
+                        else if (subscribe) {
+                            unfinished++
+                            releases.add(watchWidthIndex(sequenceExtent(left), end - 1, present => {
+                                if (!present && work.open) { observe(); scan() }
+                                completePart()
+                            }))
+                        }
                     }
                     enqueue(left, first, end)
+                } else if (part.origins && !first && end >= part.maximum) {
+                    // Every whole splice contains both contributions, even
+                    // when it is nested inside another captured selection.
+                    const { source, added } = part.origins
+                    inspectRange(added, 0, added.length)
+                    enqueue(source, 0, source.maximum)
                 } else if (part.origins) {
                     const { source, added, cut } = part.origins
                     const oldSlots = extend((from, to) => enqueue(source, from, to))
@@ -478,8 +526,10 @@ class ArrayRegion extends LayoutRegion {
                         inspectEdges(part, first, end)
                     }, part.awaitSelection)
                     if (subscribe && !part.awaitSelection) {
+                        unfinished++
                         const release = observeSequenceLayout(part, ctx, node => {
                             if (work.open) inspectRange(node, first, end)
+                            completePart()
                         })
                         if (release) releases.add(release)
                     }
@@ -487,15 +537,11 @@ class ArrayRegion extends LayoutRegion {
             }
         }
         if (range) range.intervals((first, end) => enqueue(sequence, first, end))
-        else if (sequence.origins) {
-            // The whole successful splice contains both contributions regardless of the cut.
-            const { source, added } = sequence.origins
-            inspect(added)
-            enqueue(source, 0, source.maximum)
-        } else enqueue(sequence, 0, sequence.maximum)
+        else enqueue(sequence, 0, sequence.maximum)
         scan()
+        completePart(shared?.batch)
         if (shared) shared.batch = undefined
-        const complete = !subscribe || sequence.origins?.source.node && (!range || range.first === 0 && range.count === sequence.maximum)
+        const complete = !subscribe || !unknown && unfinished === 0
         sequence = undefined
         if (!work.open || complete) {
             for (const release of releases) release()
