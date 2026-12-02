@@ -5,6 +5,30 @@ import * as r from "cascada-chain-resolution"
 
 describe("prepared join failure boundaries", function () {
     this.timeout(15000)
+    it("protects an unread nested Array while its identity may cut the conversion", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "unread join occurrence" }
+        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const read = chain => r.lookupPath(chain, [], ctx)
+        const clear = chain => r.assignPath(chain, [], null, ctx)
+        const owner = wrap(["before", 7]), seed = wrap(read(owner))
+        const publish = Promise.withResolvers(), finish = Promise.withResolvers()
+        const graft = r.enter(seed, [0], ctx, true, slot => { r.assignPath(slot, [], publish.promise, ctx) })
+        const parent = wrap(read(seed))
+        const entry = r.enter(owner, [1], ctx, true, () => finish.promise)
+        const child = wrap(read(owner))
+        publish.resolve(read(child))
+        await graft
+        const root = wrap([read(parent), read(parent)])
+        const text = r.run(root, [], "join", ["|"], ctx, {})
+        for (const holder of [root, parent, seed, owner]) clear(holder)
+        await new Promise(setImmediate)
+        r.assignPath(child, [0], "after", ctx)
+        assert.equal(r.lookupPath(child, [0], ctx), "after")
+        clear(child)
+        finish.resolve()
+        await entry
+        assert.equal(await text, "before,7,7|before,7,7")
+    })
     it("joins the stored text of a maximum-length sparse Array with an empty separator", () => {
         const result = spawnSync(process.execPath, ["--unhandled-rejections=strict", "--input-type=module", "-e", `
             import assert from "node:assert/strict"

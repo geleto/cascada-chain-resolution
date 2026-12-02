@@ -1,5 +1,8 @@
+import { retainOperands } from "./array-sequence-layout.js"
+import { releaseOnClose } from "./operation-lifecycle.js"
 import { captureIdentity } from "./captured-identity.js"
-import { ArrayView, isLogicalArray, hasArrayAncestor } from "./array-view.js"
+import { ArrayView, isLogicalArray } from "./array-view.js"
+import { activeAncestors, pushAncestor, findAncestor } from "./array-ancestry.js"
 import * as internalSteps from "./internal-step.js"
 import * as errorUtils from "./error.js"
 import * as languageProperties from "./language-properties.js"
@@ -53,15 +56,8 @@ function toPrimitiveValue(value, ancestry, operation) {
         resolved => {
             if (errorUtils.isPoisonError(resolved)) return resolved
 
-            if (isLogicalArray(resolved, operation.operationContext)) {
-                return internalSteps.continueGraphTransition(hasArrayAncestor(ancestry, resolved, operation),
-                    operation.operationContext, cycle => {
-                        try {
-                            return cycle ? "" : joinLogicalArray(resolved, ",",
-                                { identity: captureIdentity(resolved, operation.operationContext), parent: ancestry }, operation)
-                        } finally { resolved = undefined }
-                    }, undefined, operation)
-            }
+            if (isLogicalArray(resolved, operation.operationContext))
+                return ancestry ? nestedArrayText(resolved, ancestry, operation) : joinLogicalArray(resolved, ",", undefined, operation)
             if (
                 resolved === null ||
                 (
@@ -112,8 +108,57 @@ function conversionError(operation, message = "Cannot convert object to primitiv
     return errorUtils.intrinsicValidationError(operation, errorUtils.ERROR_KIND.ScalarConversionFailed, message, cause)
 }
 
+// Only actual descents extend the persistent path. Siblings share their parent's extension.
+function nestedArrayText(array, ancestry, operation) {
+    const ctx = operation.operationContext
+    const index = ancestry.index ??= { domains: new WeakMap(), next: 0 }
+    if (!ancestry.path) {
+        const domain = ancestry.identity.domain
+        let key = index.domains.get(domain)
+        if (key === undefined) index.domains.set(domain, key = index.next++)
+        ancestry.path = pushAncestor(ancestry.parentPath, key, ancestry.identity)
+    }
+    const identity = captureIdentity(array, ctx), key = index.domains.get(identity.domain)
+    const ancestor = key === undefined ? undefined : findAncestor(activeAncestors(ancestry.path, key), identity, operation)
+    const child = { identity, index, parentPath: ancestry.path }
+    if (!languageValues.isPending(ancestor, ctx)) return ancestor ? "" : joinLogicalArray(array, ",", child, operation)
+
+    const unread = retainUnreadArray(array, operation)
+    array = undefined
+    return internalSteps.continueGraphTransition(ancestor, ctx, same => {
+        try { return same ? "" : joinLogicalArray(unread.array, ",", child, operation) }
+        finally { if (!--unread.uses) unread.release() }
+    }, undefined, operation)
+}
+
+// A pending identity decision has not yet captured this physical Array's placements.
+// Each occurrence can still read them until its own decision cuts or hands off the read.
+function retainUnreadArray(array, operation) {
+    const pending = operation.unreadArrays ??= new Map()
+    let unread = pending.get(array)
+    if (!unread) {
+        const ctx = operation.operationContext
+        metadata.incrementReadLease(array, ctx)
+        unread = { array, uses: 0, release }
+        pending.set(array, unread)
+        array = undefined
+        let unregister
+        unregister = releaseOnClose(operation, release)
+        function release() {
+            if (!unread.array) return
+            unregister?.()
+            pending.delete(unread.array)
+            metadata.decrementReadLease(unread.array, ctx)
+            unread.array = undefined
+            if (!pending.size) operation.unreadArrays = undefined
+        }
+    }
+    unread.uses++
+    return unread
+}
+
 function joinLogicalArray(array, separator = ",", ancestry = undefined, operation) {
-    ancestry ??= { identity: captureIdentity(array, operation.operationContext), parent: undefined }
+    ancestry ??= { identity: captureIdentity(array, operation.operationContext) }
     return consumeArrayValue(array, operation, selected => joinArrayText(selected, separator, ancestry, operation), error => error)
 }
 
@@ -124,8 +169,13 @@ function joinArrayText(array, separator, ancestry, operation) {
             operationContext, errorUtils.ERROR_KIND.ScalarConversionFailed)
         array = undefined
         if (errorUtils.isPoisonError(capture)) return capture
-        return internalSteps.continueGraphTransition(capture.ready, operationContext,
-            node => joinLayout(node, separator, ancestry, operation), undefined, operation)
+        const layout = capture.ready
+        const release = languageValues.isPending(layout, operationContext) ? retainOperands(capture.operands, operationContext) : undefined
+        const unregister = release && releaseOnClose(operation, release)
+        return internalSteps.continueGraphTransition(layout, operationContext, node => {
+            try { return joinLayout(node, separator, ancestry, operation) }
+            finally { unregister?.(); release?.() }
+        }, undefined, operation)
     }
     const shape = errorUtils.catchExternalThrow(
         () => ({ length: ArrayView.captureLength(array, operationContext, operation) }),
@@ -182,42 +232,51 @@ function joinArrayText(array, separator, ancestry, operation) {
 }
 
 function joinLayout(node, separator, ancestry, operation) {
-    const ctx = operation.operationContext, leaves = new Map(), inputs = [], seen = new Set()
-    function capture(part) {
-        if (!part.length || seen.has(part)) return
-        seen.add(part)
-        if (part.left) { capture(part.left); capture(part.right); return }
-        const placement = part.placement
-        if (!placement) return
-        leaves.set(part, inputs.length)
-        inputs.push(propertyVersions.resolveVisiblePlacement(placement, ctx, selected => {
-            const value = propertyVersions.placementValue(selected)
-            return value == null ? "" : toStringValue(value, ancestry, operation)
-        }))
-    }
-    capture(node)
+    const ctx = operation.operationContext
+    const { parts, inputs } = captureJoinParts(node, ancestry, operation)
+    node = undefined
     return internalSteps.prepareInputs(inputs, ctx, values => {
-        const rendered = new Map()
-        function render(part) {
-            if (!part.length) return ""
-            if (rendered.has(part)) return rendered.get(part)
-            let text
-            if (part.left) text = render(part.left) + separator + render(part.right)
-            else {
-                text = values[leaves.get(part)] ?? ""
-                if (part.length > 1 && (text || separator)) text += (separator + text).repeat(part.length - 1)
+        const text = []
+        try {
+            for (const part of parts) {
+                if (part.left !== undefined) text.push(text[part.left] + separator + text[part.right])
+                else {
+                    let value = values[part.input] ?? ""
+                    if (part.length > 1 && (value || separator)) value += (separator + value).repeat(part.length - 1)
+                    text.push(value)
+                }
             }
-            rendered.set(part, text)
-            return text
-        }
-        // Only build success text after all conversions. A native size
-        // exception therefore cannot hide a required causal Error.
-        try { return render(node) }
-        catch (reason) {
+            return text.at(-1) ?? ""
+        } catch (reason) {
             if (!(reason instanceof RangeError)) throw reason
             return conversionError(operation, "Invalid string length", reason)
         }
     }, operation)
+}
+
+function captureJoinParts(root, ancestry, operation) {
+    const parts = [], inputs = [], seen = new Map(), ctx = operation.operationContext
+    function visit(node) {
+        if (seen.has(node)) return seen.get(node)
+        let part
+        if (node.left) part = { left: visit(node.left), right: visit(node.right) }
+        else {
+            part = { length: node.length }
+            if (node.length && node.placement) {
+                part.input = inputs.length
+                inputs.push(propertyVersions.resolveVisiblePlacement(node.placement, ctx, selected => {
+                    const value = propertyVersions.placementValue(selected)
+                    return value == null ? "" : toStringValue(value, ancestry, operation)
+                }))
+            }
+        }
+        const index = parts.push(part) - 1
+        seen.set(node, index)
+        return index
+    }
+    visit(root)
+    seen.clear()
+    return { parts, inputs }
 }
 
 export {

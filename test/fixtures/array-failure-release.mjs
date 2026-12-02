@@ -49,7 +49,33 @@ async function execute(kind, mode, shape, policy) {
 for(const kind of ['flat-cycle','sort-symbol','join-symbol','numeric-array','with-range','callback-invalid','callback-throw','callback-pending'])
 for(const policy of kind==='flat-cycle' ? [r.CHAIN_MODE.Complete] : Object.values(r.CHAIN_MODE))
 for(const mode of ['ready','sync','native','ordered'])for(const shape of ['array','view'])await execute(kind,mode,shape,policy)
+async function openJoin(keep) {
+    const ctx = { execution: new r.Execution(), errorContext: "join layout" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const read = holder => r.lookupPath(holder, [], ctx)
+    const clear = holder => r.assignPath(holder, [], null, ctx)
+    const child = wrap(["old"]), token = {}, gate = Promise.withResolvers()
+    const left = wrap([read(child), { token }, gate.promise]), suffix = wrap([])
+    const end = Promise.withResolvers()
+    const entry = r.enter(suffix, [], ctx, { mayPoisonScope: false, maximumCount: 1 }, () => end.promise)
+    const source = wrap(r.run(left, [], "concat", [read(suffix)], ctx, {}))
+    const history = keep && r.capturePath(source, [], ctx)
+    const text = r.run(source, [], "join", ["|"], ctx, {})
+    for (const holder of [source, left, suffix]) clear(holder)
+    r.assignPath(child, [0], "later", ctx)
+    clear(child)
+    end.resolve()
+    await entry
+    return { history, text, gate, ref: new WeakRef(token), ctx }
+}
+const openJoins = [await openJoin(false), await openJoin(true)]
 for(let i=0;i<30;i++){await new Promise(setImmediate);global.gc()}
+for (const { history, text, gate, ref, ctx } of openJoins) {
+    assert.equal(Boolean(ref.deref()), Boolean(history))
+    if (history) assert.equal(r.lookupPath(history, [1, "token"], ctx), ref.deref())
+    gate.resolve("tail")
+    assert.equal(await text, "old|[object Object]|tail")
+}
 const failed=rows.filter(row=>[...row.weak,...row.copies].some(ref=>ref.deref())).map(row=>({label:row.label,source:row.weak.map(ref=>Boolean(ref.deref())),copies:row.copies.map(ref=>Boolean(ref.deref()))}))
 console.log(JSON.stringify({cases:rows.length,failed},null,2))
 assert.deepEqual(failed,[],'Failed Array operations retain completed resources')

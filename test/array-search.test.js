@@ -9,6 +9,73 @@ const context = () => ({ execution: new r.Execution(), errorContext: {} })
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 describe("Array searches with unfinished growth", () => {
+    it("keeps a nested numeric-bound Error local to a search that needs it", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const deliver of [value => value, ready, value => Promise.resolve(value)]) {
+            const ctx = context(), cause = r.validationError("bound", ctx, r.ERROR_KIND.OperationInputFailed)
+            const array = new r.Chain(["left", "right"], ctx, mode)
+            assert.equal(await r.run(array, [], "indexOf", ["left", [[deliver(cause)]]], ctx, {}), cause)
+            assert.equal(await r.run(array, [], "indexOf", ["missing", [[deliver(cause)]]], ctx, {}), -1)
+            assert.equal(await r.lookupPath(array, [1], ctx), "right")
+        }
+    })
+
+    it("uses the selected sparse window's first required inspection across bound deliveries", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["includes", "indexOf", "lastIndexOf"])
+        for (const fault of ["wide", "excluded", "hole", "point"]) for (const delayed of [false, true]) {
+            const ctx = context(), backwards = method === "lastIndexOf"
+            const at = backwards ? 1 : 10, raw = Array(12)
+            raw[0] = raw[11] = "other"
+            if (fault === "point" || fault === "excluded") raw[at] = "needle"
+            const slotError = new Error("descriptor"), listError = new Error("keys")
+            let armed = false, lists = 0
+            const source = new Proxy(raw, {
+                ownKeys(target) {
+                    if (armed && (fault === "wide" || fault === "excluded")) {
+                        lists++
+                        throw listError
+                    }
+                    return Reflect.ownKeys(target)
+                },
+                getOwnPropertyDescriptor(target, key) {
+                    if (armed && (fault === "hole" || fault === "point") && key === String(at)) throw slotError
+                    return Reflect.getOwnPropertyDescriptor(target, key)
+                },
+            })
+            const array = new r.Chain(r.import(source, ctx), ctx, mode), gate = Promise.withResolvers()
+            const from = fault === "wide" ? (backwards ? 9 : 2) : at
+            armed = true
+            const answer = r.run(array, [], method, ["needle", delayed ? gate.promise : from], ctx, {})
+            gate.resolve(from)
+            const value = await answer
+            if (fault === "wide") {
+                assert.equal(value.cause, listError)
+                assert.equal(lists, 1)
+            } else if (fault === "point") assert.equal(value.cause, slotError)
+            else if (fault === "excluded") assert.equal(value, method === "includes" ? true : at)
+            else assert.equal(value, method === "includes" ? false : -1)
+        }
+    })
+
+    it("stops dense directional searches at their matching endpoint without listing later slots", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["indexOf", "lastIndexOf"]) {
+            const ctx = context(), raw = Array(256).fill("other"), at = method === "indexOf" ? 0 : raw.length - 1
+            raw[at] = "needle"
+            let armed = false, reads = 0, lists = 0
+            const proxy = new Proxy(raw, {
+                ownKeys(target) { if (armed) lists++; return Reflect.ownKeys(target) },
+                getOwnPropertyDescriptor(target, key) {
+                    if (armed && /^\d+$/.test(String(key))) reads++
+                    return Reflect.getOwnPropertyDescriptor(target, key)
+                },
+            })
+            const array = new r.Chain(r.import(proxy, ctx), ctx, mode)
+            armed = true
+            assert.equal(await r.run(array, [], method, ["needle"], ctx, {}), at)
+            assert.equal(lists, 0)
+            assert.equal(reads, 1)
+        }
+    })
+
     it("returns a failed needle on a present pending slot and ignores it on an empty directional search", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["includes", "indexOf", "lastIndexOf"]) {
             const ctx = context(), pending = Promise.withResolvers()

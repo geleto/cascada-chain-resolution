@@ -6,6 +6,25 @@ const context = () => ({ execution: new r.Execution(), errorContext: "Array iter
 const payload = (step, ctx) => r.lookupPath(step.value, [], ctx)
 
 describe("captured Array iteration", () => {
+    it("credits a permanent marker through a dense copy before its cause arrives", async () => {
+        const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const source = wrap(["survivor"]), diagnostic = Promise.withResolvers()
+        r.appendMissingOutput(source, diagnostic.promise, ctx)
+        const reversed = wrap(r.run(source, [], "toReversed", [], ctx, {}))
+        let credits = 0, item
+        const cursor = r.iterate(reversed, [], ctx, { windowEnd: 1, onSkip(_first, _end, _cause, count) {
+            credits += count
+            cursor.setWindow(credits, credits + 1)
+        } })
+        Promise.resolve(cursor.next()).then(step => { item = step })
+        await new Promise(setImmediate)
+        assert.equal(credits, 1)
+        assert.equal(payload(item, ctx), "survivor")
+        const cause = r.validationError("marker", ctx, r.ERROR_KIND.OperationInputFailed)
+        const terminal = assert.rejects(cursor.next(), error => error === cause)
+        diagnostic.resolve(cause)
+        await terminal
+    })
     it("protects unresolved occurrences after delivering the last ready sibling", async () => {
         for (const close of [false, true]) {
             const ctx = context(), mode = r.CHAIN_MODE.Unordered, start = Promise.withResolvers()

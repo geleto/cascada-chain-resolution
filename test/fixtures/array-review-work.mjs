@@ -3,9 +3,11 @@ import { instrumentRuntime } from "../runtime-transform.js"
 
 let counts
 globalThis.__arrayWindowChecks = 0
+globalThis.__directionalResumes = 0
 globalThis.__arrayReviewWork = key => { if (counts) counts[key]++ }
 const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReviewWork("${key}")`]
 const loaded = instrumentRuntime([
+    ["array-search.js", [["markPromiseHandled(transition(comparison, equal => {", "$&\n    globalThis.__directionalResumes++"]]],
     ["internal-step.js", [count("function continueGraphTransition(value, operationContext, onFulfilled, onRejected = unexpectedRejection, owner) {", "transitions")]],
     ["array-sequence.js", [count("while (value instanceof PointReference) {", "points"), count("const crop = source.crop", "crops"),
         ["const update = () => { if (inspect()) release() }", "const update = () => { globalThis.__arrayWindowChecks++; if (inspect()) release() }"]]],
@@ -129,5 +131,17 @@ for (const n of sizes) {
     const checks = globalThis.__arrayWindowChecks
     assert(checks >= n && (previous === undefined || checks < 3 * previous), `${n} windows: ${checks} observer visits`)
     previous = checks
+}
+// The first pending comparison subscribes. The remainder use the delivered
+// needle in the same transition, even when the only match is the last one.
+for (const method of ["indexOf", "lastIndexOf"]) for (const n of [16, 256]) {
+    const ctx = { execution: new r.Execution(), errorContext: "directional search work" }
+    const array = new r.Chain(Array.from({ length: n }, (_, index) => index), ctx)
+    const at = method === "indexOf" ? n - 1 : 0, needle = Promise.withResolvers()
+    globalThis.__directionalResumes = 0
+    const answer = r.run(array, [], method, [needle.promise], ctx, {})
+    needle.resolve(at)
+    assert.equal(await answer, at)
+    assert.equal(globalThis.__directionalResumes, 1)
 }
 console.log(JSON.stringify(samples))
