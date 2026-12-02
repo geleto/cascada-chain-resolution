@@ -55,7 +55,9 @@ function createVersionFromPlacement(placement) {
         value: placement.value, present: placement.present !== false, ownFailure: placement.ownFailure,
         role: placement.role,
         pendingPresence: placement.pendingPresence,
-        transition: placement.sourceVersion?.transition,
+        // The producer may have settled since capture. Its saved transition
+        // still owns this copy's pending status and presence publication.
+        transition: placement.transition,
         discoveryBlocked: placement.discoveryBlocked,
         position: placement.position,
     }

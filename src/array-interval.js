@@ -906,7 +906,11 @@ class IntervalSelection extends SelectionQuestions {
         const point = (index, back) => {
             let question
             const select = proveSkip => {
-                if (chosen && source === chosen) return pointAt(chosen, index, back)
+                // The outer point reader follows references on its worklist.
+                // A skipped point's cause is a placement selection instead;
+                // resolve its reference before publishing presence and status.
+                const read = (data, index, back) => proveSkip ? pointAt(data, index, back) : data.point(index, back)
+                if (chosen && source === chosen) return read(chosen, index, back)
                 if (settled) return layoutPoint(settled, index, back)
                 const lo = source.minimum, hi = source.maximum
                 if (index >= hi) return hole
@@ -917,8 +921,7 @@ class IntervalSelection extends SelectionQuestions {
                     b[key] = back ? (lower ? max[key] - hi : min[key] - lo) : lower ? min[key] : max[key]
                 }
                 const i = back ? -1 - index : index
-                const at = (j, fromEnd = back) => proveSkip ? pointAt(source, fromEnd ? -1 - j : j, fromEnd) :
-                    source.point(fromEnd ? -1 - j : j, fromEnd)
+                const at = (j, fromEnd = back) => read(source, fromEnd ? -1 - j : j, fromEnd)
                 if (back && index < intervalLimits(this, source).suffix) return at(i)
                 const admitted = read => index < lo ? read() : continueGraphTransition(inRange(source, index), ctx,
                     member => member ? read() : hole)
@@ -953,7 +956,7 @@ class IntervalSelection extends SelectionQuestions {
                         }
                     }
                 }
-                if (this.done) return pointAt(selected(), index, back)
+                if (this.done) return read(selected(), index, back)
             }
             return this.read(() => {
                 const answer = select(true)
