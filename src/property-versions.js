@@ -251,6 +251,7 @@ function captureObservedPoint(array, index, point, ctx, owner) {
 }
 
 function densePlacement(placement, ctx) {
+    if (placement.transition?.structuralError === MARKER_SELECTION) return placement
     return projectPlacement(placement, ctx, p => p.present === false ? { ...p, present: true } : p)
 }
 

@@ -3,6 +3,19 @@ import * as r from "../../src/index.js"
 
 const streaming = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]
 
+function terminalSkip() {
+    const ctx = { execution: new r.Execution(), errorContext: "terminal skip" }
+    const diagnostic = Promise.withResolvers(), source = new r.Chain([], ctx, r.CHAIN_MODE.Unordered)
+    const cause = r.validationError("marker", ctx, r.ERROR_KIND.OperationInputFailed)
+    r.appendMissingOutput(source, diagnostic.promise, ctx)
+    const token = { credits: 0 }
+    const cursor = r.iterate(source, [], ctx, { onSkip() { token.credits++ } })
+    const terminal = cursor.next()
+    assert.equal(token.credits, 1)
+    return { token: new WeakRef(token), terminal, cause, diagnostic }
+}
+const exhausted = terminalSkip()
+
 async function closedWindowPulls() {
     const ctx = { execution: new r.Execution(), errorContext: "closed window" }
     const source = new r.Chain(["A", "B", "optional"], ctx, r.CHAIN_MODE.Unordered)
@@ -160,6 +173,10 @@ const observedPoints = ["lookup", "export", "errors", "capture", "first", "last"
 const interiorPoints = [false, true].flatMap(back => [0, 1, 2].flatMap(count =>
     [false, true].map(keep => interiorSplicePoint(back, count, keep, back ? -2 : 1))))
 for (let i = 0; i < 20; i++) { await new Promise(setImmediate); global.gc() }
+assert.equal(exhausted.token.deref(), undefined)
+const rejection = assert.rejects(exhausted.terminal, error => error === exhausted.cause)
+exhausted.diagnostic.resolve(exhausted.cause)
+await rejection
 for (const { refs, snapshot, tail, pull, ctx } of pulls) {
     for (const ref of refs) assert.equal(Boolean(ref.deref()), Boolean(snapshot))
     tail.resolve(["last"])

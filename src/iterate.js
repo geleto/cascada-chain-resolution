@@ -204,6 +204,7 @@ class ArrayCursor extends OperationOwner {
                 this.uses.delete(use)
             } else if (!this.array) {
                 if (this.uses?.size) return this.waitForChange()
+                this.onSkip = undefined
                 return this.skipped ? collectInputs([...this.skipped], ctx, combineErrors) : done
             } else if (this.occurrences) {
                 candidate = this.occurrences.next(this.windowStart, this.windowEnd)
