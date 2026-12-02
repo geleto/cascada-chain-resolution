@@ -561,7 +561,10 @@ function flatLayout(root, depth, spent = 0, ctx, markers = new Set(), remainingB
     }
     function substitute(word, replacement, memo, symbols = false) {
         if (!word.length) return word
-        if (symbols && !wordHasSymbols(word)) return word
+        // Partial plans repeatedly compose unresolved terms. Their symbol
+        // shortcut avoids revisiting completed branches. A complete plan uses
+        // its ordinary per-pass memo without retaining flags on every rope.
+        if (symbols && ctx && !wordHasSymbols(word)) return word
         if (memo.has(word)) return memo.get(word)
         let result
         const shifted = word.placement?.flatShift
