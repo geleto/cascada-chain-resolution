@@ -712,12 +712,7 @@ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure,
     })
     const records = [...candidates.values()]
     for (const error of failures) records.push({ input: error, count: 1 })
-    const completed = orderEntries(args, records, shape, work, reportWrites, finish)
-    if (!work.mutation || !languageValues.isPending(completed, ctx)) return completed
-    // Exact diagnostics still consume captured inputs after a failed owner
-    // becomes repairable. Receiver publication has a shorter lifetime.
-    const release = retainLayout(node, ctx)
-    return internalSteps.continueGraphTransition(completed, ctx, value => { release(); return value })
+    return orderEntries(args, records, shape, work, reportWrites, finish, node)
 }
 
 function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
@@ -744,7 +739,7 @@ function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
     return finish(publishLayout(projected.node, ctx), undefined, projected.failure)
 }
 
-function orderEntries(args, source, shape, work, reportWrites, finish) {
+function orderEntries(args, source, shape, work, reportWrites, finish, node) {
     const ctx = work.operationContext
     if (!source.length || source.length === 1 && source[0].count === 1) {
         work.discardArgument(0)
@@ -762,12 +757,16 @@ function orderEntries(args, source, shape, work, reportWrites, finish) {
         }, undefined, work)
     }
     const selection = selectSortComparator(args, source, work, shape.noteFailure)
+    // Repair can expose a failed mutating receiver while comparator selection
+    // is pending. Individual inputs take over at the preparation boundary.
+    const release = work.mutation && languageValues.isPending(selection, ctx) && retainLayout(node, ctx)
+    node = undefined
     args = undefined
     return internalSteps.continueGraphTransition(selection, ctx, comparator => {
         try {
             return errorUtils.isPoisonError(comparator) ? comparator :
                 sortCapturedEntries(source, shape, comparator, work, reportWrites, finish)
-        } finally { source = comparator = undefined }
+        } finally { if (release) release(); source = comparator = undefined }
     }, undefined, work)
 }
 
@@ -912,7 +911,9 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
             runArrayStep(work, () => propertyVersions.resolvePresentPlacement(placement, operationContext, p => {
                 if (!errors.size) record.placement = p
                 record.present = p.present !== false
-                record.value = propertyVersions.placementValue(p)
+                record.value = record.present ? propertyVersions.placementValue(p) : undefined
+                if (languageValues.isTraversable(record.value, operationContext))
+                    record.releaseInput = propertyVersions.retainPlacement(p, operationContext)
                 return record
             }))
         waits.push(internalSteps.continueGraphTransition(ready, operationContext, value => {
@@ -945,6 +946,7 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
         internalSteps.collectInputs(waits, operationContext, finish, work), work)
     return internalSteps.continueGraphTransition(result, operationContext, value => {
         discardOutput()
+        first?.releaseInput?.()
         records.length = waits.length = 0
         first = undefined
         errors.clear()
@@ -968,7 +970,7 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
                 if (capture) record.edge = prepared
                 else record.key = prepared
             }))
-        } finally { value = undefined }
+        } finally { record.releaseInput?.(); record.releaseInput = value = undefined }
     }
 
     function finish() {

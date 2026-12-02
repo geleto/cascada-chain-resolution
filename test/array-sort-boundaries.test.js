@@ -36,6 +36,30 @@ describe("Array sort failure boundaries", function () {
         const result = new r.Chain(r.run(a, [], "toSorted", [], ctx, {}), ctx)
         for (let i = 0; i < 3; i++) assert.equal(await r.lookupPath(result, [i], ctx), r.lookupPath(a, [i], ctx))
     })
+    it("captures a sole possible comparison input across repair until the second value decides demand", async () => {
+        for (const second of [undefined, 2]) {
+            const ctx = { execution: new r.Execution(), errorContext: "conditional sort" }
+            const unread = new Error("unread"), old = r.validationError("old", ctx, r.ERROR_KIND.OperationInputFailed)
+            const p = Promise.withResolvers()
+            let armed = false
+            const raw = new Proxy([0, { x: old }, p.promise], {
+                getOwnPropertyDescriptor(target, key) {
+                    if (armed && key === "0") throw unread
+                    return Reflect.getOwnPropertyDescriptor(target, key)
+                },
+            })
+            const a = new r.Chain(raw, ctx)
+            armed = true
+            const result = r.run(a, [], "sort", [() => assert.fail("known failed sort")], ctx, { mutationScopeDepth: 0 })
+            await r.repairPath(a, [], ctx)
+            armed = false
+            await r.assignPath(a, [1, "x"], 10, ctx)
+            p.resolve(second)
+            const failure = await result
+            const causes = (failure.errors ?? [failure]).map(e => e === old ? e : e.cause)
+            assert.deepEqual(new Set(causes), new Set(second === undefined ? [unread] : [unread, old]))
+        }
+    })
     for (const method of ["sort", "toSorted"]) for (const pending of [false, true]) {
         for (const outcome of ["throw", "return Error", "return poison", "invalid", "Promise"]) {
             it(`${method} keeps explicit comparator failure recoverable: ${outcome}, pending=${pending}`, async () => {

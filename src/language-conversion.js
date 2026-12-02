@@ -158,10 +158,10 @@ function joinArrayText(array, separator, ancestry, operation) {
             operationContext, length => {
                 // Candidates are in numeric order. Holes produce no text
                 // with an empty separator, even at the native Array limit.
+                const dense = keys.length === length && (!length || Number(keys[length - 1]) === length - 1)
                 let failure
                 try {
-                    if (keys.length === length && (!length || Number(keys[length - 1]) === length - 1))
-                        return Reflect.apply(arrayJoin, values, [separator])
+                    if (dense) return Reflect.apply(arrayJoin, values, [separator])
                     let text = "", previous = 0
                     for (let i = 0; i < keys.length; i++) {
                         const at = Number(keys[i])

@@ -15,7 +15,9 @@ function arrayPreparation(method, ordered, mutation, failed, comparator = false)
     const causes = [new Error("first failure"), new Error("remaining failure")]
     let payload = { payload: new Array(10000).fill(1) }, source, chain, armed = false, args
     if (method === "sort" || method === "toSorted") {
-        source = new Proxy([0, payload, gate.promise ?? gate], {
+        // Two readable candidates establish comparison demand even when the
+        // descriptor at zero fails. The last input still holds completion.
+        source = new Proxy([0, payload, 2, gate.promise ?? gate], {
             getOwnPropertyDescriptor(target, key) {
                 if (armed && key === "0") throw causes[0]
                 return Reflect.getOwnPropertyDescriptor(target, key)

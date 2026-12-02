@@ -473,9 +473,14 @@ function installPlacementGate(owner, key, operationContext, captured, capturedVe
             const previous = transition, selected = publication
             publication = Promise.withResolvers()
             transition = { selection: true, structuralError: certainty, promise: publication.promise }
+            const live = isLivePlacementVersion(gate.owner, key, gate.version, operationContext)
+            const update = live && refcounts.prepareCounterUpdate(gate.owner, key, refcounts.counterValue(gate.version),
+                refcounts.counterValue({ transition }), operationContext)
             gate.version.transition = transition
             previous.placement = capturePlacementFromVersion(gate.version)
-            previous.structuralError = certainty
+            // Copies of the previous selection still count its pending version
+            // until their own publication. Readers follow its selected placement.
+            if (update) update()
             selected.resolve()
         },
         resolve() {
@@ -997,6 +1002,7 @@ export {
     projectPlacement,
     replacePlacementTransition,
     STRUCTURAL_ERROR,
+    ERROR_PAYLOAD,
     MARKER_SELECTION,
     structuralFailure,
     resolvePlacementPresence,

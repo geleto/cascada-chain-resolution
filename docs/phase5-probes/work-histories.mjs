@@ -23,7 +23,7 @@ globalThis.ReviewHistoryUses = class extends Set {
 const changes = new Map([
     ['property-versions.js', [
         ['const delivery = { uses: new Set() }', 'const delivery = { uses: new globalThis.ReviewHistoryUses() }'],
-        ['function capturePlacement(owner, key, operationContext, capturedVersion, storage) {',
+        ['function capturePlacement(owner, key, operationContext, capturedVersion, storage, readOpenPoint) {',
             '$&\n    globalThis.reviewHistoryCounts().captures++;'],
         ['function createVersionFromPlacement(placement) {',
             '$&\n    globalThis.reviewHistoryCounts().createdVersions++;'],

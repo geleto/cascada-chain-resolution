@@ -185,7 +185,11 @@ function verifyParentGraph(node, states, operationContext) {
 // Recount each property here instead of using the count helpers being checked.
 function recountProperty(node, key, operationContext) {
     const placement = languageProperties.readLanguagePlacement(node, key, operationContext)
-    if (placement.ownFailure) return { child: undefined, frontierCount: 0, errorCount: 1 }
+    // A published selection may prove poison before it can name the cause.
+    // A still-undecided transition remains a frontier even if it covers an old flag.
+    const knownFailure = placement.transition ? placement.transition.structuralError :
+        placement.ownFailure || placement.role === propertyVersions.STRUCTURAL_ERROR || placement.role === propertyVersions.ERROR_PAYLOAD
+    if (knownFailure) return { child: undefined, frontierCount: 0, errorCount: 1 }
     const promiseVersion = getPromiseVersion(node, key, operationContext)
     let child = propertyVersions.placementValue(placement)
     let frontierCount = 0
