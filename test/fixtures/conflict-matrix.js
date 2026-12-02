@@ -1,5 +1,5 @@
 import { concatFromInterior } from "../native-equivalence-support.js"
-import { readShard } from "../generated-settings.js"
+import { caseProgress, readShard } from "../generated-settings.js"
 import assert from "node:assert/strict"
 import * as r from "../../src/index.js"
 import { verifyRefCounts } from "../verify-refcounts.js"
@@ -305,6 +305,7 @@ const [partIndex, partCount] = readShard(process.env.CASCADA_CONFLICT_PART ?? "0
 const policies = Object.entries(r.CHAIN_MODE)
 const coverage = { mode: full ? "full" : "sampled", cases: 0, runs: 0, paired: 0, triples: new Set(), absentTriples: new Set(), dimensions: new Set() }
 const failures = []
+const progress = caseProgress(import.meta.url)
 let position = 0
 for (const testCase of full ? completeCases() : sampledCases()) {
     if (position++ % partCount !== partIndex) continue
@@ -334,6 +335,7 @@ for (const testCase of full ? completeCases() : sampledCases()) {
     coverage.dimensions.add(`target:${testCase.target === "4" || testCase.target === "k2" ? "absent" : "present"}`)
     coverage.dimensions.add(`sibling:${testCase.sibling}`)
     coverage.dimensions.add(`release:${testCase.release}`)
+    progress?.(coverage.cases, position - 1)
 }
 if (coverage.cases === 0) throw new Error("CASCADA_CONFLICT_PART must select at least one case")
 if (failures.length) {

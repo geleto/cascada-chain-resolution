@@ -15,3 +15,17 @@ export function readShard(value, name, total = Infinity) {
         throw new Error(`${name} must be index/count with 0 <= index < count and select at least one case`)
     return [index, count]
 }
+
+// A campaign can tail stderr while stdout remains the fixture's final result.
+export function caseProgress(moduleURL) {
+    const every = readIntegerSetting("CASCADA_SEQUENCE_PROGRESS", 0)
+    if (!every) return
+    const fixture = new URL(moduleURL).pathname.split("/").at(-1)
+    const start = performance.now()
+    return (completed, index, spec) => {
+        if (completed % every) return
+        const elapsed = (performance.now() - start) / 1000
+        console.error(JSON.stringify({ fixture, completed, index, program: spec?.program, seed: spec?.seed,
+            seconds: Number(elapsed.toFixed(2)), casesPerSecond: Number((completed / elapsed).toFixed(2)) }))
+    }
+}
