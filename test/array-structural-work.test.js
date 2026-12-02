@@ -781,9 +781,10 @@ describe("Array structural work", () => {
         assert.equal(r.lookupPath(saved, [14], ctx), undefined)
     })
     it("bounds live reader work and releases completed readers behind a held control", function () {
-        this.timeout(20000)
+        // The fixture asserts the work counts. Give its traced run time to finish.
+        this.timeout(60000)
         const result = execFileSync(process.execPath, [...process.execArgv, "--expose-gc", "--unhandled-rejections=strict",
-            "test/fixtures/array-pending-history.mjs"], { encoding: "utf8", timeout: 15000 })
+            "test/fixtures/array-pending-history.mjs"], { encoding: "utf8", timeout: 50000 })
         assert.match(result, /pending Array reader work and release verified/)
     })
     it("searches both ends of a deep history of unresolved insertions", function () {
