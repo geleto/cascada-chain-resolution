@@ -12,7 +12,7 @@ import { isPending } from "./language-values.js"
 import { isObjectLike } from "./meta.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { createLeaseLedger } from "./ownership.js"
-import { placementValue, resolvePlacementTransition, resolvePresentPlacement, resolveVisiblePlacement, STRUCTURAL_ERROR } from "./property-versions.js"
+import { placementValue, resolvePlacementTransition, resolveVisiblePlacement, STRUCTURAL_ERROR } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { numericInput, runArrayStep } from "./array-methods.js"
 
@@ -370,12 +370,12 @@ function flatStream(args, work) {
             if (!p || isPoisonError(p)) return p
             if (!p.transition && p.present === false) return
             if (!p.transition && !p.sourceVersion && !p.ownFailure && !isObjectLike(p.value)) return p
-            const receipt = captureReceipt({}, done => resolvePresentPlacement(p, ctx, ready => {
-                if (ready.present === false) return done()
-                const value = placementValue(ready)
-                return done(isPoisonError(value) ? { failure: value } : isLogicalArray(value, ctx) ?
-                    { child: sourceRecord(value) } : { terminal: outputPlacement(ready) })
-            }))
+            const receipt = captureReceipt({}, done => resolvePlacementTransition(p, ctx, selected =>
+                selected.present === false ? done() : resolveVisiblePlacement(selected, ctx, ready => {
+                    const value = placementValue(ready)
+                    return done(isPoisonError(value) ? { failure: value } : isLogicalArray(value, ctx) ?
+                        { child: sourceRecord(value) } : { terminal: outputPlacement(ready) })
+                })))
             return { discovery: receipt }
         }
         const transform = layout => mapLayout(layout, part => {

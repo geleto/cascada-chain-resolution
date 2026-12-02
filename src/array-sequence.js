@@ -564,8 +564,14 @@ function sequencePoint(part, index, back, ctx, capture, loss) {
 function reversedSequence(source, ctx, dense = false) { return mappedSequence(source, true, dense, ctx) }
 function denseSequence(source, ctx) { return mappedSequence(source, false, true, ctx) }
 
-function denseCapturedPoint(point, ctx) {
-    return { placement: continueGraphTransition(point.placement, ctx, p => densePlacement(p, ctx)), release: point.release }
+function densePointProjection(extent, index, ctx) {
+    // A pending point retains numeric bounds, not the mapping's whole source.
+    return placement => {
+        if (placement.present !== false) return densePlacement(placement, ctx)
+        // Densification fills holes inside the sequence, never beyond its end.
+        return continueGraphTransition(widthInRange(extent, index), ctx,
+            present => present ? densePlacement(placement, ctx) : placement)
+    }
 }
 
 // Reversal and making holes present commute. Compose them once, stopping
@@ -624,11 +630,15 @@ function mappedSequence(source, reversed, dense, ctx) {
     deriveSequenceLayout(output, source, undefined, map, ctx)
     if (!reversed && hasRearCandidates(source)) output.rearSource = source
     if (!reversed && source.prefixData) output.prefixData = true
+    const extent = dense ? sequenceExtent(source) : undefined
     pointSelection(output, (index, back) => pointAt(source, index, back !== reversed,
-        dense && (p => densePlacement(p, ctx))), ctx)
+        dense && densePointProjection(extent, index, ctx)), ctx)
     if (source.capturePoint) output.capturePoint = (index, back) => {
         const point = source.capturePoint?.(index, back !== reversed)
-        return point && dense ? denseCapturedPoint(point, ctx) : point
+        return point && dense ? {
+            placement: continueGraphTransition(point.placement, ctx, densePointProjection(extent, index, ctx)),
+            release: point.release,
+        } : point
     }
     if (!reversed || source.minimum === source.maximum)
         forwardSkipRange(output, source, reversed ? source.minimum : 0, reversed, ctx)
@@ -1565,11 +1575,7 @@ function afterFailedWidth(sequence, failure, ctx, blocked = false) {
         let selected
         const current = () => !decision.pending && (selected ??= afterFailedWidth(sequence, decision.value, ctx))
         output = { length: sequence.length, head: empty, tail: empty, status: failure,
-            awaitSelection: selectionReceipt(failure, ctx), get current() { return current() } }
-        if (sequence.widthFailure) {
-            const widthFailure = sequence.widthFailure
-            output.widthFailure = continueGraphTransition(failure, ctx, cause => cause ? undefined : widthFailure)
-        }
+            awaitSelection: selectionReceipt(decision.pending, ctx), get current() { return current() } }
         pointSelection(output, (index, back) => continueGraphTransition(decision.pending, ctx,
             () => pointAt(current(), index, back)), ctx)
         deriveSequenceLayout(output, sequence, undefined, node => decision.value ? flagPositions(node, decision.value, ctx) : node, ctx, decision)

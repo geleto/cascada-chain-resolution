@@ -128,10 +128,11 @@ function resolveVisiblePlacement(placement, operationContext, onReady) {
     }, undefined, placementValue)
 }
 
-// Sort and flat observe data presence before consuming the value or its flag.
+// Sort and flat can transfer an own flag without consuming its cause. Keep
+// the underlying placement intact for repair, including a pending payload.
 function resolvePresentPlacement(placement, ctx, consume) {
     return resolvePlacementTransition(placement, ctx, selected =>
-        selected.present === false ? consume(selected) : resolveVisiblePlacement(selected, ctx, consume))
+        selected.present === false || selected.ownFailure ? consume(selected) : resolveVisiblePlacement(selected, ctx, consume))
 }
 
 // Mutation needs a healthy receiver's data. An established blocker ends

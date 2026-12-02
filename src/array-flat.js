@@ -1,6 +1,6 @@
 import { isLogicalArray } from "./array-view.js"
 import { join, mapLayout, placementCounts, span, structuralPlacement } from "./array-layout.js"
-import { placementValue, resolvePlacementPresence, resolvePresentPlacement } from "./property-versions.js"
+import { PendingFailure, placementValue, resolvePlacementPresence, resolvePresentPlacement, resolveVisiblePlacement } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import * as steps from "./internal-step.js"
 import * as values from "./language-values.js"
@@ -115,6 +115,14 @@ class FlatCapture {
                     if (record.present) record.placement = this.output(placement) ?? discarded
                     record.input = undefined
                     if (!record.present) return
+                    // The same captured slot can also occur at depth zero.
+                    // Collect its visible cause without replacing repair data.
+                    if (placement.ownFailure instanceof PendingFailure) {
+                        this.follow(resolveVisiblePlacement(placement, work.operationContext, p => placementValue(p)), error => {
+                            record.error = error
+                        })
+                        return
+                    }
                     const value = placementValue(placement)
                     if (errors.isPoisonError(value)) record.error = value
                     else if (isLogicalArray(value, work.operationContext)) record.child = this.receive(value, node.depth - 1)

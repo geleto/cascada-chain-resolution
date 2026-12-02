@@ -828,7 +828,7 @@ function selectSortComparator(args, source, work, noteFailure) {
         const value = propertyVersions.placementValue(p)
         if (p.present !== false && value !== undefined) {
             defined += count
-            poisoned ||= errorUtils.isPoisonError(value)
+            poisoned ||= knownSortPoison(p) || errorUtils.isPoisonError(value)
         }
         if (defined >= 2) {
             if (poisoned) noteFailure?.()
@@ -925,7 +925,7 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
                 record.defined = record.value !== undefined
                 // A singleton needs no callback; with another candidate this
                 // poison prevents comparison. Required collection still waits.
-                if (errorUtils.isPoisonError(record.value)) comparator = undefined
+                if (errorUtils.isPoisonError(record.value) || record.placement && knownSortPoison(record.placement)) comparator = undefined
             }
             if (errors.size) record.placement = undefined
             if (!record.defined) return
@@ -966,10 +966,10 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
         let value = record.value
         record.value = undefined
         try {
-            waits.push(preparation.read(value, prepared => {
+            waits.push(internalSteps.continueGraphTransition(value, operationContext, ready => preparation.read(ready, prepared => {
                 if (capture) record.edge = prepared
                 else record.key = prepared
-            }))
+            }), undefined, work))
         } finally { record.releaseInput?.(); record.releaseInput = value = undefined }
     }
 

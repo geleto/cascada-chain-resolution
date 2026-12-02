@@ -843,7 +843,9 @@ class IntervalSelection extends SelectionQuestions {
                 if (checkWrites()) wrote = possibleWrites([restrict(node, b.from, b.stop), restrict(node, ...copiedRange(b))], ctx)
             } else {
                 const range = intervalRange(method, extent, b.t, b.s, b.E, marker ?? payload.placement)
-                const edit = overwriteLayout((lo, hi) => restrict(node, lo, hi), extent, range, checkWrites(), ctx)
+                // A fill's constant-time write proof must survive narrowing an
+                // open source to its final, capacity-safe extent.
+                const edit = overwriteLayout((lo, hi) => restrict(node, lo, hi), extent, range, effects && (fill || !safe), ctx)
                 mapped = edit.node
                 wrote = edit.writes
             }
