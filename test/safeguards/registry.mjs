@@ -1926,7 +1926,7 @@ export const SAFEGUARDS = [
         id: "array-backing-keeps-absence-mask",
         guards: "Physical absence cannot detach a local logical absence while a canonical backing producer remains underneath it.",
         faults: [edit("src/property-versions.js",
-            "        !ArrayView.backingVersion(owner, key, operationContext) &&\n        isLivePlacementVersion(owner, key, version, operationContext))",
+            "        !ArrayView.backingVersion(owner, key, operationContext, () => true) &&\n        isLivePlacementVersion(owner, key, version, operationContext))",
             "        isLivePlacementVersion(owner, key, version, operationContext))")],
         witnesses: ["shared Array backing producers keeps an entered deletion masked over a backing producer"],
     },

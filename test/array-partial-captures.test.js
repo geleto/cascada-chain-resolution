@@ -18,6 +18,41 @@ function setup(mode) {
 }
 
 describe("Array captures before a later structural decision", () => {
+    it("answers terminal length status while the numeric width is pending", async () => {
+        for (const mode of streams) {
+            const { ctx, wrap, call } = setup(mode), tail = Promise.withResolvers()
+            const array = wrap(call(wrap([1, 2]), "concat", [tail.promise]))
+            const width = r.lookupPath(array, ["length"], ctx)
+            assert(r.isPending(width, ctx))
+            assert.equal(r.hasError(array, ["length"], ctx), false)
+            assert.equal(r.isPoisoned(array, ["length"], ctx), false)
+            assert.equal(r.getErrors(array, ["length"], ctx), null)
+            const cause = r.validationError("root", ctx, r.ERROR_KIND.InvalidArrayOperation)
+            r.poisonPath(array, [], cause, ctx)
+            assert.equal(r.getErrors(array, ["length"], ctx), cause)
+            tail.resolve([3])
+            assert.equal(await width, 3)
+        }
+    })
+
+    it("removes exactly one known obstruction when a pending marker is overwritten", async () => {
+        for (const mode of streams) for (const indexed of [false, true]) {
+            const { ctx, wrap, call } = setup(mode), cause = Promise.withResolvers(), payload = Promise.withResolvers()
+            const array = wrap([])
+            r.appendMissingOutput(array, cause.promise, ctx)
+            call(array, "push", [42], mutation)
+            if (indexed) assert.equal(r.hasError(array, [], ctx), true)
+            r.assignPath(array, [0], "healthy", ctx)
+            assert.equal(r.hasError(array, [], ctx), false)
+            r.assignPath(array, [1], payload.promise, ctx)
+            const query = r.hasError(array, [], ctx)
+            assert(r.isPending(query, ctx))
+            payload.resolve(42)
+            assert.equal(await query, false)
+            cause.resolve(r.validationError("masked", ctx, r.ERROR_KIND.InvalidArrayOperation))
+            assert.equal(await r.getErrors(array, [], ctx), null)
+        }
+    })
     it("keeps each append's original overflow cause in a balanced cursor", async () => {
         const { ctx, wrap, call } = setup(r.CHAIN_MODE.Unordered)
         const limit = 0xffffffff, p = Promise.withResolvers()

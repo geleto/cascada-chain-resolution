@@ -231,6 +231,19 @@ describe("exact path status repair", () => {
     })
 })
 describe("ordered path poison publication", () => {
+    it("attributes a forbidden computed resource crossing to its reached binding and preserves its host data", async () => {
+        for (const key of ["db", Promise.resolve("db")]) {
+            const ctx = { execution: new r.Execution(), errorContext: "computed branch" }
+            const db = r.externalState({ n: 1 }), chain = new r.ContextChain({ db, tag: 5 }, ctx, { db: {} })
+            const cause = r.validationError("branch", ctx, r.ERROR_KIND.InvalidArrayOperation)
+            const failure = await r.poisonPath(chain, [key], cause, ctx, 0)
+            assert.equal(failure.kind, r.ERROR_KIND.ExternalLocationConflict)
+            assert.equal(r.lookupPath(chain, ["db", "n"], ctx), failure)
+            assert.equal(r.lookupPath(chain, ["tag"], ctx), 5)
+            await r.repairPath(chain, ["db"], ctx)
+            assert.equal(r.lookupPath(chain, ["db", "n"], ctx), 1)
+        }
+    })
     it("protects an earlier capture and orders later writes and exact repair", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "branch" }
         const cause = r.validationError("branch", ctx, r.ERROR_KIND.InvalidArrayOperation)

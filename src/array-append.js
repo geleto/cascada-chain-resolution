@@ -1,14 +1,11 @@
 import { captureIdentity, reserveEntryIdentity } from "./captured-identity.js"
 import { captureLayout, join, MAX_ARRAY_LENGTH, MAX_COUNT, span } from "./array-layout.js"
 import { LinkedWidth } from "./array-width.js"
-import { ArrayView } from "./array-view.js"
-import { captureSequence, concatSequence, fixed, pendingSequence, publishSequence, useExtent, SelectionQuestions, dropSequence, watch } from "./array-sequence.js"
-import { continueGraphTransition } from "./internal-step.js"
-import { createLeaseLedger } from "./ownership.js"
+import { ArrayView, hole } from "./array-view.js"
+import { captureSequence, concatSequence, fixed, pendingSequence, publishSequence, sequenceExtent, useExtent, valueSignal, SelectionQuestions, dropSequence, watch } from "./array-sequence.js"
+import { SelectedOperands, selectSequenceLayout } from "./array-sequence-layout.js"
 import { resolveVisiblePlacement } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-
-const hole = Object.freeze({ value: undefined, present: false })
 
 // Inside the entry each command sees its own prefix. The reserved public
 // version grows from that prefix and closes over the last issued version.
@@ -16,10 +13,9 @@ class OpenAppend extends SelectionQuestions {
     constructor(source, bound, ctx) {
         super()
         this.ctx = ctx
-        this.leases = createLeaseLedger(ctx)
         const range = ArrayView.borrowPrefix(source, ArrayView.readyLength(source, ctx), ctx)
         this.prefix = captureSequence(source, ctx, { omitEnd: range?.length })
-        this.leases.acquire(source)
+        this.prefixOperands = new SelectedOperands(this.prefix.operands)
         this.tail = span(0)
         const maximum = this.prefix.maximum + Math.min(bound ?? MAX_COUNT, MAX_COUNT - this.prefix.maximum)
         useExtent(this, LinkedWidth.pending(this.prefix.minimum, maximum, ctx))
@@ -28,8 +24,8 @@ class OpenAppend extends SelectionQuestions {
             this.bound = bound
         }
         this.completion = Promise.withResolvers()
-        this.ready = continueGraphTransition(this.completion.promise, ctx, final => final.ready)
-        this.output = publishSequence(this, ctx, () => this.leases.release(), range && { source, range })
+        selectSequenceLayout(this, this.prefixOperands, valueSignal(this.completion.promise, ctx), final => final, ctx)
+        this.output = publishSequence(this, ctx, undefined, range && { source, range })
         this.forwardIdentity = reserveEntryIdentity(source, this.output, ctx)
         this.observe(this.prefix)
     }
@@ -59,8 +55,9 @@ class OpenAppend extends SelectionQuestions {
 
     observe(current) {
         this.unwatch?.()
+        this.unwatch = undefined
         const update = (_lo, _hi, pending) => {
-            if (current !== this.prefix) return
+            if (current !== this.prefix || !this.completion) return
             let maximum = this.maximum
             if (this.initial) {
                 // The original width may still vary after every permitted
@@ -71,17 +68,23 @@ class OpenAppend extends SelectionQuestions {
                 if (!this.bound || after.minimum - (before?.maximum ?? 0) >= this.bound) this.final = true
                 maximum = this.initial.maximum + Math.min(this.bound, MAX_COUNT - this.initial.maximum)
             }
-            this.widths.narrow(current.minimum, this.final ? current.maximum : maximum, pending)
-            this.changed()
-            // Further pushes cannot change a full contribution's contents.
-            // The entry still owns its identity decision through closure.
-            if (this.completion && (this.final || this.minimum === this.maximum)) {
+            if (this.final || current.minimum === maximum) {
+                // Numeric observers follow the final width directly. Only
+                // surviving layout consumers need the selected prefix data.
+                this.final = true
+                this.unwatch?.()
+                this.unwatch = undefined
+                this.widths.select(sequenceExtent(current), pending)
+                this.changed()
                 this.completion.resolve(current)
                 this.completion = this.initial = this.remainder = undefined
+            } else {
+                this.widths.narrow(current.minimum, maximum, pending)
+                this.changed()
             }
         }
         update()
-        this.unwatch = watch(current, update)
+        if (this.completion) this.unwatch = watch(current, update)
     }
 
     update(placement) {
@@ -95,14 +98,11 @@ class OpenAppend extends SelectionQuestions {
             const value = selected.value
             if (this.completion) {
                 const prior = this.prefix, length = ArrayView.readyLength(value, ctx)
-                const retained = createLeaseLedger(ctx)
-                retained.acquire(value)
-                this.leases.release()
-                this.leases = retained
                 // A push-only issuer preserves every earlier coordinate.
                 const current = this.prefix = prior.node && length !== undefined && !ArrayView.region(value, ctx)?.pending ?
                     fixed(join(prior.node, captureLayout(value, ctx, length, prior.node.length, length))) :
                     captureSequence(value, ctx, { omitEnd: ArrayView.prefixLength(this.output, ctx) })
+                this.prefixOperands.select(current.operands, ctx)
                 this.remainder = undefined
                 this.final = this.closed
                 this.observe(current)

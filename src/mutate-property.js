@@ -13,7 +13,6 @@ import { walkMutationPath } from "./mutations.js"
 import { exportValue } from "./export.js"
 import { receiveValue } from "./input-preparations.js"
 import { ArrayView, isArrayIndex, isArrayView } from "./array-view.js"
-import { visitParentPlacements } from "./parent-placements.js"
 import { IdentityPublication } from "./captured-identity.js"
 import { CHAIN_MODE } from "./chain.js"
 import { MAX_ARRAY_LENGTH, capacityError, captureLayout, individualFixedSlots, structuralPlacement } from "./array-layout.js"
@@ -274,13 +273,10 @@ function mutatePath(chain, path, placement, operationContext, depth, dynamic, de
                         const length = ArrayView.readyLength(scope, operationContext), index = Number(key)
                         if (length === undefined || index >= length) return
                         return state.preserveBaseline(source => {
-                            if (metadata.hasReadLease(source, operationContext) || metadata.isImported(source, operationContext)) return
-                            let shared = false
-                            visitParentPlacements(source, operationContext, (owner, at) => {
-                                shared = !(owner === parent && at === (state.key ?? "value") || owner === working.holder && at === "value")
-                                return !shared
-                            })
-                            if (!shared) return arrayRemaps.captureRangeBaseline(source, index, index + 1, length, operationContext)
+                            const ownsPlacement = (owner, at) =>
+                                owner === parent && at === (state.key ?? "value") || owner === working.holder && at === "value"
+                            if (!metadata.requiresCopyOnWrite(source, operationContext, ownsPlacement))
+                                return arrayRemaps.captureRangeBaseline(source, index, index + 1, length, operationContext)
                         })
                     }
                 }

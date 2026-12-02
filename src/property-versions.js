@@ -25,8 +25,8 @@ const ERROR_PAYLOAD = 3
 // Capture without consuming an unused old value. A replacement must not wait
 // for the value it replaces merely to preserve current data on failure.
 // Deferred selection supplies its captured version, even if it is now detached.
-function capturePlacement(owner, key, operationContext, capturedVersion, storage) {
-    const version = capturedVersion ?? getPlacementVersion(owner, key, operationContext)
+function capturePlacement(owner, key, operationContext, capturedVersion, storage, readOpenPoint) {
+    const version = capturedVersion ?? getPlacementVersion(owner, key, operationContext, readOpenPoint)
     if (version) return capturePlacementFromVersion(version)
     const descriptor = storage ? storage.descriptor : languageProperties.getLanguagePlacementDescriptor(owner, key, operationContext)
     const present = descriptor?.enumerable === true && "value" in descriptor
@@ -95,6 +95,11 @@ function structuralFailure(placement) {
 function blockedPlacement(placement) {
     return placement.transition ? placement.transition.structuralError :
         placement.ownFailure || placement.role === STRUCTURAL_ERROR || placement.role === ERROR_PAYLOAD
+}
+
+function placementPoisoned(placement) {
+    return Boolean(placement && (blockedPlacement(placement) ||
+        !placement.transition && errorUtils.isPoisonError(placement.value)))
 }
 
 function knownObstruction(placement, certainty = BLOCKED_SELECTION) {
@@ -580,7 +585,7 @@ function detachAbsentVersion(owner, key, version, operationContext) {
     // Present versions can still authorize queued path publication after they
     // settle; matching physical storage alone does not make them disposable.
     if (!placementPresent(version) && version.storageAbsent && !version.writing &&
-        !ArrayView.backingVersion(owner, key, operationContext) &&
+        !ArrayView.backingVersion(owner, key, operationContext, () => true) &&
         isLivePlacementVersion(owner, key, version, operationContext))
         detachPlacementVersion(owner, key, operationContext)
 }
@@ -599,9 +604,9 @@ function ownPlacementVersionEntries(owner, operationContext) {
     return entries
 }
 
-function getPlacementVersion(owner, key, operationContext) {
+function getPlacementVersion(owner, key, operationContext, readOpenPoint) {
     return getOwnPlacementVersion(owner, key, operationContext) ??
-        ArrayView.backingVersion(owner, key, operationContext)
+        ArrayView.backingVersion(owner, key, operationContext, readOpenPoint)
 }
 
 function installPlacementVersion(owner, key, version, operationContext) {
@@ -622,7 +627,7 @@ function detachPlacementVersion(owner, key, operationContext) {
 }
 
 function isLivePlacementVersion(owner, key, version, operationContext) {
-    return getPlacementVersion(owner, key, operationContext) === version
+    return getPlacementVersion(owner, key, operationContext, () => undefined) === version
 }
 
 function continueCapturedPromiseVersion(promise, promiseVersion, operationContext, onValue, operation, project) {
@@ -863,7 +868,7 @@ function replacePlacement(owner, key, placement, operationContext, writeBack = t
             detachPlacementVersion(owner, key, operationContext)
             if (absent === undefined ||
                 placement.promiseBacked || placement.ownFailure || placement.role || placement.discoveryBlocked ||
-                ArrayView.backingVersion(owner, key, operationContext))
+                ArrayView.backingVersion(owner, key, operationContext, () => true))
                 installPlacementVersion(owner, key, placement, operationContext)
         }, writeBack === CACHE_WRITE)()
     } finally { owner = placement = undefined }
@@ -922,7 +927,9 @@ function preparePropertyCommit(owner, key, placement, operationContext, structur
             storage = optionalStorage ? errorUtils.catchExternalThrow(prepare, operationContext,
                 errorUtils.ERROR_KIND.PropertyMutationFailed, () => undefined) : prepare()
         }
-        const before = capturePlacement(owner, key, operationContext, undefined, storage)
+        // The region already owns its unmaterialized positions as a range.
+        // Replacing one removes no individually published edge or counter.
+        const before = capturePlacement(owner, key, operationContext, undefined, storage, () => undefined)
         let commitStructure = preparePlacementStructure(owner, key, placement, structure, operationContext, before)
         return prepareEdgeUpdate(owner, key, before, placement.value, operationContext, () => {
             try {
@@ -945,7 +952,7 @@ function preparePropertyCommit(owner, key, placement, operationContext, structur
 // Prepared placement inspection never consumes values. Storage, shape, and
 // optional counters can therefore be prepared against one stable edge capture.
 function prepareEdgeUpdate(owner, key, before, value, operationContext, commit, visible = value) {
-    const wasOverlay = Boolean(getPlacementVersion(owner, key, operationContext))
+    const wasOverlay = Boolean(getOwnPlacementVersion(owner, key, operationContext))
     let updateCounter = refcounts.prepareCounterUpdate(owner, key, refcounts.counterValue(before), visible, operationContext)
     visible = undefined
     return () => {
@@ -999,6 +1006,7 @@ export {
     PendingFailure,
     knownObstruction,
     blockedPlacement,
+    placementPoisoned,
     placementPresent,
     resolveVisiblePlacement,
     resolveMutationInput,

@@ -59,10 +59,14 @@ function createMutationOutcome(value, result, operationContext, published = true
         failure: errorUtils.isPoisonError(value) ? value : undefined, releasePublication: publication.release }
 }
 
-function transformProperty(target, operationContext, transform, { replace = false, supersede = false, repair = false, consumeRestored = false, beforeWait } = {}) {
+function transformProperty(target, operationContext, transform, { replace = false, supersede = false, repair = false, consumeRestored = false, blindWrite = false, beforeWait } = {}) {
     let { parent, key } = target
+    let unread = false
+    // A blind write can mask an inherited selection immediately. A failure
+    // or a real wait still captures the rollback value before losing access.
+    const deferPoint = blindWrite ? () => { unread = true } : undefined
     let baseline = replace || target.sourceVersion
-        ? propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion)
+        ? propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion, undefined, deferPoint)
         : languageProperties.readLanguagePlacement(parent, key, operationContext)
     if ((!repair && !baseline.ownFailure && languageValues.isPending(baseline.value, operationContext)) || baseline.transition) beforeWait?.()
     let originalPlacement
@@ -110,6 +114,7 @@ function transformProperty(target, operationContext, transform, { replace = fals
         finally { current = undefined }
     }
     if (!languageValues.isPending(readiness, operationContext)) return publish(readiness)
+    readPrevious()
     const failure = errorUtils.catchExternalThrow(() => {
         const captured = propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion)
         gate = propertyVersions.installPlacementGate(parent, key, operationContext, captured, target.sourceVersion)
@@ -155,6 +160,7 @@ function transformProperty(target, operationContext, transform, { replace = fals
         // A private child and its selected owner publish over different baselines.
         // Carry the cause until the owning transition has accepted it.
         if (outcome.failure) {
+            readPrevious()
             outcome.placement = { ...baseline, ownFailure: outcome.failure }
             outcome.published = true
         }
@@ -182,6 +188,7 @@ function transformProperty(target, operationContext, transform, { replace = fals
                 }
             }, operationContext, errorUtils.ERROR_KIND.PropertyMutationFailed)
             if (errorUtils.isPoisonError(failure)) {
+                readPrevious()
                 const poison = propertyVersions.combinePublicationErrors(placement.value, failure)
                 const restoring = repair && (placement === baseline || placement === originalPlacement)
                 outcome = { failure: poison, result: includePublicationFailure(outcome.result, poison, operationContext) }
@@ -198,6 +205,12 @@ function transformProperty(target, operationContext, transform, { replace = fals
             target.publication.record(published)
             return finish(outcome)
         } finally { placement = publication = destinationVersion = structure = undefined }
+    }
+
+    function readPrevious() {
+        if (!unread) return
+        unread = false
+        baseline = originalPlacement = propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion)
     }
 
     function finish(outcome) {

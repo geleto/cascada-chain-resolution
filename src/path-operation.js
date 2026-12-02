@@ -289,6 +289,7 @@ class PathOperation extends OperationOwner {
                     return { placement, result, published }
                 }
             }, { replace: replaceScope && depth === requestedDepth, supersede: replaceScope && depth === requestedDepth, repair: this.repair,
+                blindWrite: replaceScope && depth === requestedDepth && !deleting && !this.repair,
                 consumeRestored: true, beforeWait: this.beforeWait })
             return steps.continueGraphTransition(outcome, operationContext, published => {
                 // The destination has accepted the capture. Detach this private
@@ -370,7 +371,8 @@ function poisonPath(chain, path, cause, operationContext, firstDynamicSegment = 
             return transformProperty(target, operationContext, (_value, state) => {
                 const before = state.baseline
                 if (before.ownFailure) return { placement: before, result: versions.placementValue(before), published: false }
-                const failure = languageValues.isPending(cause, operationContext) ? new versions.PendingFailure(cause, operationContext) : cause
+                const selected = operation.routeFailure ?? cause
+                const failure = languageValues.isPending(selected, operationContext) ? new versions.PendingFailure(selected, operationContext) : selected
                 const placement = { ...before, ownFailure: failure }
                 return { placement, result: versions.placementValue(placement), published: true }
             }, { replace: true })
@@ -484,8 +486,13 @@ function walkObservationValue(
                     operationContext, errors.ERROR_KIND.InvalidExternalSnapshot), false)
             return walkValue(value, index, present)
         }
-        if (properties.classifyLanguageProperty(parent, key, operationContext) === properties.ARRAY_LENGTH)
+        if (properties.classifyLanguageProperty(parent, key, operationContext) === properties.ARRAY_LENGTH) {
+            // A managed width can be unknown, but its intrinsic has no Error
+            // state. The path's earlier placements have already been observed.
+            if (owner.metadataOnly && index === end && ArrayView.hasPendingLength(parent, operationContext))
+                return resolve(undefined, true, index)
             return ArrayView.resolveLength(parent, owner, value => runTraversal(() => walkValue(value, index, true)))
+        }
         const placement = properties.readObservedPlacement(parent, key, operationContext)
         if (onPlacement && index === end && index !== externalDepth) return onPlacement(placement)
         return versions.observePlacement(

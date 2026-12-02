@@ -133,12 +133,16 @@ function requireMeta(value, operationContext) {
     return meta
 }
 
-function requiresCopyOnWrite(value, operationContext) {
+function requiresCopyOnWrite(value, operationContext, ownsPlacement) {
     const meta = metaOf(value, operationContext)
     if (meta?.imported || meta?.readLeaseCount || meta?.retentionParents) return true
     let count = 0
-    visitParentPlacements(value, operationContext, () => ++count < 2)
-    return count > 1
+    const allowed = ownsPlacement ? 0 : 1
+    visitParentPlacements(value, operationContext, (owner, key) => {
+        if (!ownsPlacement?.(owner, key)) count++
+        return count <= allowed
+    })
+    return count > allowed
 }
 
 function isTraversableType(type) {

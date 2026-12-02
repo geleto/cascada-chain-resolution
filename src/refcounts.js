@@ -3,13 +3,13 @@ import * as metadata from "./meta.js"
 import * as languageProperties from "./language-properties.js"
 import * as languageValues from "./language-values.js"
 import { ArrayView } from "./array-view.js"
-import { getOwnPlacementVersion } from "./property-versions.js"
+import { blockedPlacement, getOwnPlacementVersion } from "./property-versions.js"
 
 const COUNT_FIELDS = ["frontierCount", "errorCount"]
 const OWN_FAILURE = Symbol("own placement failure")
 
 // Identifying the cause later cannot change this edge's contribution.
-function counterValue(placement) { return placement.ownFailure ? OWN_FAILURE : placement.value }
+function counterValue(placement) { return blockedPlacement(placement) ? OWN_FAILURE : placement.value }
 
 function getRefCounter(node, operationContext) {
     const meta = metadata.metaOf(node, operationContext)
@@ -190,7 +190,7 @@ function prepareCounterUpdate(
     const counter = getRefCounter(owner, operationContext)
     if (!counter) return
     const backingVersion = !getOwnPlacementVersion(owner, key, operationContext) &&
-        ArrayView.backingVersion(owner, key, operationContext)
+        ArrayView.backingVersion(owner, key, operationContext, () => undefined)
     const cycleCut = prepareRefEdge(
         owner,
         counter,
@@ -205,7 +205,7 @@ function prepareCounterUpdate(
     const nextState = getValueRefState(value, operationContext, cycleCut)
     return () => {
         if (backingVersion && (getOwnPlacementVersion(owner, key, operationContext) ||
-            ArrayView.backingVersion(owner, key, operationContext) !== backingVersion))
+            ArrayView.backingVersion(owner, key, operationContext, () => undefined) !== backingVersion))
             releaseBackingCounter(backingVersion, owner, operationContext)
         updateCycleCut(counter, key, cycleCut)
         removeParentCounterEdge(previousState.childCounter, owner, operationContext)

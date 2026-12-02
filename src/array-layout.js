@@ -3,7 +3,7 @@ import { createArrayFromRemap, readArrayPlacement } from "./array-remap.js"
 import { combineErrors, ERROR_KIND, intrinsicValidationError, isPoisonError, validationError } from "./error.js"
 import { enumerableLanguageKeyCandidates } from "./language-properties.js"
 import { PlacementConstruction } from "./parent-placements.js"
-import { blockedPlacement, densePlacement, knownObstruction, PendingFailure, placementFromSelection, placementPresent, placementValue, projectPlacement, resolvePlacement, resolvePlacementTransition, structuralFailure, visiblePlacement,
+import { densePlacement, knownObstruction, PendingFailure, placementFromSelection, placementPoisoned, placementPresent, placementValue, projectPlacement, resolvePlacement, resolvePlacementTransition, structuralFailure, visiblePlacement,
     MARKER_SELECTION, STRUCTURAL_ERROR, transferPlacement } from "./property-versions.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending, isTraversable } from "./language-values.js"
@@ -28,7 +28,7 @@ function span(length, placement) {
     const implicit = structural || scalar || shared
     const stored = Boolean(placement) && !implicit
     return { length, placement, height: 1, errors: structural ? length : 0,
-        poison: placement && (!placement.transition && payloadFailure || blockedPlacement(placement)) ? length : 0,
+        poison: placementPoisoned(placement) ? length : 0,
         skipped: (placement?.transition ? placement.transition.structuralError : placement?.ownFailure || structural) ? length : 0,
         covered: implicit ? length : 0, selection: placement?.transition, stored, shared,
         fixedPresence: !placement?.transition && !placement?.pendingPresence,

@@ -642,4 +642,35 @@ for (const w of windows) {
         w.method === "copyWithin" ? [{ tag: "copy" }] : ["F"])
     if (w.saved) w.clear(w.saved)
 }
+// An overwrite or an expired entry must not turn a discarded structural
+// selection into a point reader. An actual older reader keeps its value.
+function discardedPoint(mode, entry, keep) {
+    const ctx = { execution: new r.Execution(), errorContext: "discarded selection" }
+    const wrap = value => new r.Chain(value, ctx, mode)
+    const start = Promise.withResolvers(), count = Promise.withResolvers(), body = Promise.withResolvers()
+    const leaf = function capturedLeaf() {}, source = wrap(["A", "B", leaf])
+    const edited = wrap(r.run(source, [], "toSpliced", [start.promise, count.promise], ctx, {}))
+    const earlier = keep && wrap(r.run(edited, [], "at", [2], ctx, {}))
+    const closed = entry ? r.enter(edited, [], ctx, { maximumCount: 1, mayPoisonScope: false }, () => body.promise) :
+        r.assignPath(edited, [2], "replacement", ctx)
+    for (const holder of [source, edited]) r.assignPath(holder, [], null, ctx)
+    start.resolve(2)
+    body.resolve()
+    return { ctx, earlier, closed, count, ref: new WeakRef(leaf) }
+}
+const discarded = []
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const entry of [false, true]) for (const keep of [false, true]) discarded.push(discardedPoint(mode, entry, keep))
+await Promise.all(discarded.map(item => item.closed))
+await collect()
+for (const item of discarded) {
+    assert.equal(Boolean(item.ref.deref()), Boolean(item.earlier))
+    item.count.resolve(0)
+    if (item.earlier) {
+        assert.equal(await r.lookupPath(item.earlier, [], item.ctx), item.ref.deref())
+        r.assignPath(item.earlier, [], null, item.ctx)
+    }
+}
+await collect()
+for (const item of discarded) assert.equal(item.ref.deref(), undefined)
 console.log("Array shape and data lifetimes verified")

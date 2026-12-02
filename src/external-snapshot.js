@@ -202,7 +202,6 @@ function captureSnapshotPlacement(owner, key, operationContext, type = metadata.
         if (ArrayView.region(owner, operationContext)?.pending)
             version = getOwnPlacementVersion(owner, key, operationContext) ??
                 ArrayView.backingVersion(owner, key, operationContext, (region, index) => {
-                    if (index < region.start || index >= region.end) return region.versionAt(index)
                     const window = snapshotWindows(region, operationContext)
                     return layoutAt(window(index, index + 1), 0) ?? hole
                 })

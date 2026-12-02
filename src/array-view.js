@@ -6,7 +6,7 @@ import * as metadata from "./meta.js"
 import { LengthState } from "./array-length.js"
 import { fixedWidth } from "./array-width.js"
 import { addParent, removeParent, PlacementConstruction, activateRelationships, updateBackingOwners } from "./parent-placements.js"
-import { copyArrayOverlays, getOwnPlacementVersion, ownPlacementVersionEntries } from "./property-versions.js"
+import { copyArrayOverlays, getOwnPlacementVersion, ownPlacementVersionEntries, placementPoisoned } from "./property-versions.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
 
@@ -30,14 +30,12 @@ class ArrayBacking {
 
     // Includes the original Array alongside its derived views.
     visitViewPlacements(indexes, operationContext, visit) {
-        return this.visitStoragePlacements(this.producers ? [...indexes].filter(
-            index => typeof index === "object" || !getOwnPlacementVersion(this.producers, index, operationContext)) : indexes,
-            operationContext, visit)
+        return this.visitStoragePlacements(indexes, operationContext, visit, this.producers)
     }
 
     // Both physical slots and shared producers project through these bounds.
     // Owner-local versions replace either projection at their own placement.
-    visitStoragePlacements(indexes, operationContext, visit) {
+    visitStoragePlacements(indexes, operationContext, visit, maskedBy) {
         for (const owner of this.owners) {
             const meta = metadata.requireMeta(owner, operationContext)
             const range = meta.arrayRange
@@ -60,6 +58,7 @@ class ArrayBacking {
                 }
                 const logical = index - start
                 if (logical < 0 || length !== undefined && logical >= length) continue
+                if (maskedBy && getOwnPlacementVersion(maskedBy, index, operationContext)) continue
                 const key = String(logical)
                 if (!getOwnPlacementVersion(owner, key, operationContext) && visit(owner, key) === false) return false
             }
@@ -393,7 +392,7 @@ class ArrayView {
         return shared
     }
 
-    static backingVersion(owner, key, operationContext, readRegion) {
+    static backingVersion(owner, key, operationContext, readOpenPoint) {
         const meta = metadata.metaOf(owner, operationContext)
         if (meta?.type !== metadata.TYPE.Array || !isArrayIndex(key) && !ArrayView.mayHaveVirtualIndex(owner, key, operationContext)) return
         const range = meta.arrayRange
@@ -405,8 +404,11 @@ class ArrayView {
         const borrowed = range?.borrowed
         if (borrowed && index < borrowed.length)
             return getOwnPlacementVersion(borrowed.record.producers, borrowed.start + index, operationContext)
-        return getOwnPlacementVersion(record?.producers, index, operationContext) ??
-            (record?.region && (readRegion ? readRegion(record.region, index) : record.region.versionAt(index)))
+        const stored = getOwnPlacementVersion(record?.producers, index, operationContext), region = record?.region
+        if (stored || !region) return stored
+        if (readOpenPoint && region.pending && index >= region.start && index < region.end && !region.holes?.has(String(index)))
+            return readOpenPoint(region, index)
+        return region.versionAt(index)
     }
 
     static capturePoint(owner, key, operationContext) {
@@ -488,7 +490,7 @@ class ArrayView {
             const member = region.layout && region.versionAt(index)
             if (region.layout && !member) continue
             ;(masked ??= new Set()).add(index)
-            if (!region.pending && (member?.ownFailure || errorUtils.isPoisonError(member?.value))) errors--
+            if (!region.pending && placementPoisoned(member)) errors--
         }
         if (region.pending) for (const index of region.pointKeys(first, end)) (masked ??= new Set()).add(index)
         const count = (counts?.covered ?? end - first) - (masked?.size ?? 0)

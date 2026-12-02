@@ -9,6 +9,20 @@ const context = () => ({ execution: new r.Execution(), errorContext: "partial sp
 const mutation = { mutationScopeDepth: 0 }
 
 describe("captured splice regions", () => {
+    it("preserves an Array retained only by a pending edit across a scoped point write", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = context(), start = Promise.withResolvers()
+            const source = new r.Chain([10, 20, 30], ctx, mode)
+            r.run(source, [], "push", [40], ctx, mutation)
+            const receiver = new r.Chain(["X"], ctx, mode)
+            const result = new r.Chain(r.run(receiver, [], "splice",
+                [start.promise, 0, r.lookupPath(source, [], ctx)], ctx, {}), ctx, mode)
+            r.assignPath(source, [1], 999, ctx, 0)
+            start.resolve(1)
+            assert.deepEqual(await r.export(result, [], ctx), ["X", [10, 20, 30, 40]])
+            assert.deepEqual(await r.export(source, [], ctx), [10, 999, 30, 40])
+        }
+    })
     it("preserves the selected slot's exact flag through an outstanding at() read", async () => {
         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
         for (const schedule of ["ready", "sync", "start-first", "count-first"]) {
