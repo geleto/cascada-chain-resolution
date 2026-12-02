@@ -66,7 +66,7 @@ function flatStream(args, work) {
     const sequential = work.mode === CHAIN_MODE.Sequential
     const append = (left, right) => appendContribution(left, right, sequential, ctx)
     const sources = new WeakMap(), receipts = new WeakMap(), domains = new WeakMap()
-    const sharedDomains = new Set()
+    const sharedPrefixes = new Map()
     let nextSource = 0
     const complete = work.mode === CHAIN_MODE.Complete
     const leases = createLeaseLedger(ctx)
@@ -263,7 +263,7 @@ function flatStream(args, work) {
             const index = nextSource++
             let domain = domains.get(identity.domain)
             if (domain === undefined) domains.set(identity.domain, domain = index)
-            else sharedDomains.add(domain)
+            else markSharedDomain(domain)
             record = { identity, index, domain, source: array }
             sources.set(array, record)
         }
@@ -307,13 +307,29 @@ function flatStream(args, work) {
         }
         return record.input
     }
+    function markSharedDomain(domain) {
+        // A leading bit encodes the prefix length. A complete domain can
+        // also be a prefix of another, so preserve existing true markers.
+        let bit = 1
+        for (; bit <= domain; bit *= 2) {
+            const prefix = bit + domain % bit
+            if (!sharedPrefixes.has(prefix)) sharedPrefixes.set(prefix, false)
+        }
+        sharedPrefixes.set(bit + domain, true)
+    }
     // Distinct physical Arrays in one lineage can have different fallible
     // reads. Cutting a logical back-edge must precede any cached descendant.
     function sameAncestry(left, right) {
+        return !sharedPrefixes.size || comparePaths(left, right)
+    }
+    // Visit only divergent active paths that can lead to a shared domain.
+    function comparePaths(left, right, key = 0, bit = 1) {
         if (left === right) return true
-        for (const domain of sharedDomains)
-            if (activeAncestors(left, domain) !== activeAncestors(right, domain)) return false
-        return true
+        const shared = sharedPrefixes.get(bit + key)
+        if (shared === undefined) return true
+        if (shared && left?.top !== right?.top) return false
+        return comparePaths(left?.[0], right?.[0], key, bit * 2) &&
+            comparePaths(left?.[1], right?.[1], key + bit, bit * 2)
     }
     function project(record, budget, spent, ancestry) {
         const key = typeof budget === "number" && budget !== Infinity ?

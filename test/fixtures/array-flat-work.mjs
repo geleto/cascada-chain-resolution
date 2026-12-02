@@ -3,6 +3,14 @@ import { instrumentRuntime } from "../runtime-transform.js"
 
 let frames = 0, parts = 0, substitutions = 0, selections = 0, joins = 0, comparisons = 0, captures = 0
 let builtRules = 0
+let ancestryReads
+const countAncestryReads = {
+    get(node, key) {
+        if (ancestryReads !== undefined) ancestryReads++
+        return node[key]
+    },
+}
+globalThis.__flatAncestryNode = node => ancestryReads === undefined ? node : new Proxy(node, countAncestryReads)
 let large
 let selectionLimit = Infinity
 globalThis.__flatCandidate = () => { if (large) assert(++large.candidates < 2048, "Search unfolded shared candidates") }
@@ -26,6 +34,8 @@ const verify = instrumentRuntime(new Map([
         ["for (const record of node.parts) {", "$& globalThis.__flatPart();"],
     ]],
     ["array-flat-stream.js", [
+        ["function pushAncestor(path, key, identity) {",
+            "$& return globalThis.__flatAncestryNode(makeAncestor(path, key, identity)) }\nfunction makeAncestor(path, key, identity) {"],
         ["const same = compareIdentities(current.identity, identity, work)", "globalThis.__flatCompare(); $&"],
         ["function select(p, budget, spent, ancestry) {", "$& globalThis.__flatSelection();"],
         ["function captureFlatInput(array, ctx, inspect) {", "$& globalThis.__flatCapture();"],
@@ -196,6 +206,41 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
             `stream selected ${selections} placements and joined ${joins} contributions for ${size} nodes`)
         rows.push({ mode, depth: String(depth), size, kind, issued, selections, joins, comparisons })
     }
+}
+for (const shape of ["many families", "one family and a nested branch"]) {
+    // Charge neither unrelated shared domains nor ordinary ancestors that
+    // cannot affect whether the common leaf is a logical back-edge.
+    const reads = []
+    for (const size of [16, 32, 64]) {
+        const ctx = { execution: new r.Execution(), errorContext: "flat cache ancestry work" }
+        const mode = r.CHAIN_MODE.Unordered, chain = value => new r.Chain(value, ctx, mode)
+        const leaf = ["L"], items = [], expected = [], entries = [], held = Promise.withResolvers()
+        const families = shape === "many families" ? size : 1
+        for (let i = 0; i < families; i++) {
+            const source = chain([leaf, i]), before = r.capturePath(source, [], ctx, mode)
+            items.push(r.lookupPath(before, [], ctx))
+            entries.push(r.enter(source, [1], ctx, true, () => held.promise))
+            items.push(r.lookupPath(source, [], ctx))
+            expected.push("L", i, "L", i)
+        }
+        if (families === 1) {
+            let branch = []
+            for (let i = 0; i < size; i++) branch = [leaf, branch]
+            items.push(branch)
+            expected.push(...Array(size).fill("L"))
+        }
+        const root = chain(items)
+        ancestryReads = 0
+        const result = chain(r.run(root, [], "flat", [Infinity], ctx, {}))
+        reads.push(ancestryReads)
+        ancestryReads = undefined
+        held.resolve()
+        await Promise.all(entries)
+        assert.deepEqual(await r.export(result, [], ctx), expected)
+    }
+    assert(reads[0] > 16, "The ancestry counter must observe the live cache path")
+    assert(reads.slice(1).every((n, i) => n <= 3 * reads[i]), `Flat ancestry work per doubling for ${shape}: ${reads}`)
+    rows.push({ shape, ancestryReads: reads })
 }
 for (const openPrefix of [false, true]) {
     const ctx = { execution: new r.Execution(), errorContext: "shared splice insertion" }, cut = Promise.withResolvers()
