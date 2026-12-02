@@ -1,4 +1,3 @@
-import { captureIdentity, compareIdentities } from "./captured-identity.js"
 import { continueGraphTransition, decideInputs } from "./internal-step.js"
 import * as errorUtils from "./error.js"
 import * as languageValues from "./language-values.js"
@@ -788,22 +787,4 @@ function isArrayIndex(key) {
     return Number.isInteger(key) && key >= 0 && key < 0xffffffff
 }
 
-function hasArrayAncestor(ancestry, array, operation) {
-    const identity = captureIdentity(array, operation.operationContext)
-    return next(ancestry)
-
-    function next(current) {
-        for (; current; current = current.parent) {
-            const equal = compareIdentities(current.identity, identity, operation)
-            if (languageValues.isPending(equal, operation.operationContext)) {
-                const parent = current.parent
-                return continueGraphTransition(equal, operation.operationContext,
-                    equal => equal || next(parent), undefined, operation)
-            }
-            if (equal) return true
-        }
-        return false
-    }
-}
-
-export { ArrayView, ArrayBacking, ArrayBackingProducers, isArrayView, isLogicalArray, isArrayIndex, hasArrayAncestor, hole }
+export { ArrayView, ArrayBacking, ArrayBackingProducers, isArrayView, isLogicalArray, isArrayIndex, hole }

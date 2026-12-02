@@ -548,4 +548,4 @@ function captureFlatInput(array, ctx, inspect) {
     } finally { array = undefined }
 }
 
-export { flatStream }
+export { flatStream, activeAncestors, pushAncestor, findFlatAncestor }
