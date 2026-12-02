@@ -9,7 +9,7 @@ import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, ERROR_KIND, isPoisonError, intrinsicValidationError } from "./error.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
-import { isObjectLike } from "./meta.js"
+import { decrementReadLease, incrementReadLease, isObjectLike } from "./meta.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { createLeaseLedger } from "./ownership.js"
 import { placementValue, resolvePlacementTransition, resolveVisiblePlacement, STRUCTURAL_ERROR } from "./property-versions.js"
@@ -270,21 +270,25 @@ function flatStream(args, work) {
         return record
     }
     function expand(array, budget, spent, ancestry) {
-        return expandRecord(sourceRecord(array), budget, spent, ancestry, array)
-    }
-    function expandRecord(record, budget, spent, ancestry, array = record.source) {
+        const record = sourceRecord(array)
         // Finite depth counts physical expansions. Logical identity is a
         // dependency only for the unlimited-depth cycle marker.
         if (budget !== Infinity && budget > spent && activeAncestors(ancestry?.path, record.index)) {
             requireDepth(ancestry, Infinity)
             return finiteCycle(array, budget, spent)
         }
+        return expandRecord(record, budget, spent, ancestry)
+    }
+    function expandRecord(record, budget, spent, ancestry) {
         const ancestor = budget === Infinity && findFlatAncestor(activeAncestors(ancestry?.path, record.domain), record.identity, producer)
         const pending = isPending(ancestor, ctx)
         if (pending) requireDepth(ancestry, Infinity)
-        const unread = pending && !record.input ? createLeaseLedger(ctx) : undefined
-        if (record.input) array = undefined
-        unread?.acquire(array)
+        // Even after Complete discards its output, an undecided back-edge
+        // may still need the old source. All occurrences share its one read.
+        if (pending && !record.input) {
+            if (!record.unreadWaiters) incrementReadLease(record.source, ctx)
+            record.unreadWaiters = (record.unreadWaiters ?? 0) + 1
+        }
         return pendingDiscovery(ancestor, cycle => {
             try {
                 if (cycle) {
@@ -294,16 +298,24 @@ function flatStream(args, work) {
                 }
                 readRecord(record, budget)
                 return isPoisonError(record.input) ? marker(record.input) : project(record, budget, spent, ancestry)
-            } finally { unread?.release(); record = array = undefined }
+            } finally {
+                if (pending && record.unreadWaiters && --record.unreadWaiters === 0)
+                    decrementReadLease(record.source, ctx)
+                record = undefined
+            }
         })
     }
     function readRecord(record, budget) {
         if (!record.input) {
             leases.acquire(record.source)
             record.input = captureFlatInput(record.source, ctx, inspect)
-            record.source = undefined
             if (complete && budget === Infinity && !isPoisonError(record.input))
                 record.input = unlimitedInput(record.input)
+            if (record.unreadWaiters) {
+                record.unreadWaiters = 0
+                decrementReadLease(record.source, ctx)
+            }
+            record.source = undefined
         }
         return record.input
     }

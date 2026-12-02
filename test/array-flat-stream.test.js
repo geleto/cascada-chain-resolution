@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
+import { metaOf } from "../src/meta.js"
 import { watch } from "../src/array-sequence.js"
 import { captureOrder } from "../src/array-sequence.js"
 import { ready } from "./ordered-thenable.js"
@@ -9,6 +10,37 @@ const flatten = (value, depth, ctx, mode) => new r.Chain(r.run(new r.Chain(value
     "flat", [depth], ctx, {}), ctx, mode)
 
 describe("streaming flat contributions", () => {
+    for (const captureEarly of [false, true])
+        it(`protects one unread flat child after Complete discards output, independent capture=${captureEarly}`, async () => {
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+            const error = message => r.validationError(message, ctx, r.ERROR_KIND.OperationInputFailed)
+            const old = error("old"), outer = error("outer"), later = error("later")
+            const owner = wrap([old, 7]), seed = wrap(r.lookupPath(owner, [], ctx))
+            const publication = Promise.withResolvers(), held = Promise.withResolvers(), sibling = Promise.withResolvers()
+            const graft = r.enter(seed, [0], ctx, true, slot => { r.assignPath(slot, [], publication.promise, ctx) })
+            const parent = wrap(r.lookupPath(seed, [], ctx))
+            const entry = r.enter(owner, [1], ctx, true, () => held.promise)
+            const child = wrap(r.lookupPath(owner, [], ctx)), value = r.lookupPath(child, [], ctx)
+            publication.resolve(value)
+            await graft
+
+            const occurrences = Array(16).fill(r.lookupPath(parent, [], ctx))
+            const root = new r.Chain([...occurrences, sibling.promise, outer], ctx, r.CHAIN_MODE.Complete)
+            const result = r.run(root, [], "flat", [Infinity], ctx, {})
+            for (const source of [seed, parent, root, owner]) r.assignPath(source, [], null, ctx)
+            await new Promise(setImmediate)
+            assert(r.isPending(result, ctx))
+            assert((metaOf(value, ctx).readLeaseCount ?? 0) <= 1, "Occurrences share protection of an unread source")
+            if (captureEarly) {
+                sibling.resolve(r.lookupPath(child, [], ctx))
+                await new Promise(setImmediate)
+                assert.equal(metaOf(value, ctx).readLeaseCount ?? 0, 0, "Capturing the source ends its unread lease")
+            } else sibling.resolve(null)
+            r.assignPath(child, [0], later, ctx)
+            held.resolve()
+            await entry
+            assert.deepEqual(new Set((await result).errors), new Set([old, outer]))
+        })
     for (const mode of Object.values(r.CHAIN_MODE)) for (const compact of [false, true])
         it(`collects every nested descriptor failure in mode ${mode}, compact=${compact}`, async () => {
             const ctx = context(), causes = [0, 1, 2].map(i => new Error(String(i)))
