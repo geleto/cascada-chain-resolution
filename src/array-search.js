@@ -132,7 +132,7 @@ function search(inputs, work) {
     const prefix = ArrayView.prefixLength(source, ctx)
     // An ordinary Array and a sparse borrowed prefix share a stored-key scan.
     // When the prefix ends, resume at the first position in the suffix.
-    const physicalEnd = !region ? length : ArrayView.hasSparsePrefix(source, prefix, ctx) ? prefix : 0
+    const physicalEnd = !region ? length ?? 0 : ArrayView.hasSparsePrefix(source, prefix, ctx) ? prefix : 0
     // A fully occupied physical Array already supplies its numeric key order.
     const densePhysical = physicalEnd > 0 && !region && !isArrayView(source, ctx) &&
         ArrayView.storedIndexes(source, ctx) === length
@@ -303,9 +303,9 @@ function search(inputs, work) {
             let placement
             try { placement = readLanguagePlacement(source, at, ctx) }
             catch (failure) {
-                // A narrow coordinate walk and a sparse key walk must agree
-                // on holes. An absent key needs no descriptor to supply it.
-                if (densePhysical || at >= physicalEnd || !isActionThrowError(failure)) throw failure
+                // The known physical prefix admits both a coordinate walk and
+                // a sparse key walk. Only there can its keys establish a hole.
+                if (at >= physicalEnd || densePhysical || !isActionThrowError(failure)) throw failure
                 const absent = runArrayStep(work, () => enumerableLanguageKeyCandidates(
                     source, ctx, at, at + 1, undefined, false, true, listKeys)[Symbol.iterator]().next().done)
                 if (absent !== true) throw failure
