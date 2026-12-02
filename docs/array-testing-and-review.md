@@ -1,6 +1,20 @@
 # Array testing and review strategy
 
-Each reviewer covers the whole standalone Array kernel on the same immutable revision. Give both the same prompt and prior evidence. The implementation and initial verification are at `97cb4093`. This handoff adds a public regression and three fault controls. [Implementation results](array-structural-follow-up.md#implementation-results) · [Prior audit](array-interaction-audit.md#coverage-reconciliation) · [Release checks](array-iteration-robustness.md#merge-criteria)
+Give independent reviewers the same immutable revision, contracts and coverage obligations. Let each design its own first probes. The examples below are shared calibration evidence. [Implementation results](array-structural-follow-up.md#implementation-results) · [Prior audit](array-interaction-audit.md#coverage-reconciliation) · [Release checks](array-iteration-robustness.md#merge-criteria)
+
+## Prompt for the next audit
+
+Send the following block with the full target SHA to Claude, Gemini or a manually invoked Codex reviewer. For a pair, have one start with host effects and the other start with progress or lifetime. Both still cover the whole inventory. For the background reviewer, the controller supplies the SHA and requires reading prior evidence at intake.
+
+> Audit the standalone Cascada Array kernel on the supplied commit in a clean independent checkout. Read the governing contracts and cover the public routes in this strategy. Keep probes and receipts outside the target. For a manual audit, save dated fresh notes before opening prior reports or the ledger, then reconcile at the end. If prior evidence was visible or required at intake, identify what it suggested.
+>
+> Choose an interaction where a fact crosses a boundary. Name its producer, the representation that must carry it and the consumer that first needs it. Pick one public observer the preceding work did little to exercise. Promising starting points include an alias write during a pending conversion observed by a host call, a bounded cursor across a sparse or dense copy and repair, or a branching capture shared by readers with different remaining depths. Design your own program and predicted trace before running it.
+>
+> Derive the all-ready result, identities, host effects and first post-repair read. At the first held input, name the exact observation already owed. For a required wait, give two legal completions with different observations or identify the outstanding ordered effect or mode gate. Change one input, owner, range or effect so the opposite becomes mandatory. Replay with the same issuance order and supported synchronous and deferred delivery. A fixed number of Promise turns cannot establish a stall. Observe the first decisive checkpoint.
+>
+> For a scaling claim, hold logical output constant and vary one independent quantity at three sizes. Count work before the first answer, during settlement and at release as applicable. Give the counter a positive control. For lifetime, pair collectible state with a genuinely owed historical value, callback or effect. For a proposed shared rule, identify the code it could remove and run a case where applying it more broadly would be wrong.
+>
+> If the first investigation finds nothing new, switch both the mechanism and the observable before concluding the round, for example from returned values to external effects, retained sources or work to the first answer. Account for the rest of the route inventory and record gaps. Reconcile by first divergence and root repair. Label fresh findings, independent corroborations, learned reproductions and regressions. Supply the frozen SHA, runnable witness, opposite, measured results and coverage limits. Put unresolved contract choices to the implementer.
 
 ## Establish the expected observations
 
@@ -10,7 +24,7 @@ Each reviewer covers the whole standalone Array kernel on the same immutable rev
 
 ## Turn recurring failures into discriminating tests
 
-For each recurring failure, look for the smallest change of program or schedule that makes the opposite outcome correct. Reuse that distinction when adding a caller to the same mechanism. [Repair families and ratings](array-iteration-retrospective.md#post-refactor-assessment) · [Latest review pair](array-iteration-retrospective.md#independent-reviews-of-c35b001e)
+For each recurring failure, look for the smallest change of program or schedule that makes the opposite outcome correct. Reuse that distinction when adding a caller to the same mechanism. [Repair families and ratings](array-iteration-retrospective.md#post-refactor-assessment) · [December 2 audit assessment](array-iteration-retrospective.md#december-2-audit-assessment-through-d2dcfcf)
 
 | Recurring pattern | Design principle and test |
 | --- | --- |
@@ -30,7 +44,7 @@ The 48 cases cross both methods, three receiving modes, two tail outcomes and fo
 
 ## Probe priorities within a whole-surface audit
 
-Start fresh probes at these three interactions, then cover the rest of the route inventory.
+Rotate the first investigation across reviewers. The following interactions extend the shared calibration cases. Select further probes from a coverage gap or a different consumer of the same fact, then cover the rest of the route inventory.
 
 1. **Pending validation and ownership.** Extend the checked handoff to a different reader or producer. Across the applicable producer and receiver modes, pair a discarded copy with a historical holder that must survive an alias write. Also follow a lookup Error into a new Chain and through repair using the public kernel API. [Handoff evidence](array-iteration-retrospective.md#independent-reviews-of-e82c6da)
 2. **Sparse and whole reads across failure and repair.** Compare a fixed sparse range with the same range behind an open `concat`. Check point, whole and Error observations independently. An earlier possible whole-Array or strict-ancestor failure must gate every item and order dependent effects, including writes visible after repair. Hold it open, then exercise both success and failure. Use regional failure, an older healthy snapshot and a disjoint effect as controls. [Failure and ordered repair](../poison-policy-plan.md#whole-array-failure-and-ordered-repair)
