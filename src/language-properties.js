@@ -233,11 +233,11 @@ function deleteLanguageProperty(parent, key, operationContext, descriptor) {
 // Capture candidates at the call, before descriptor checks, so one failing
 // Proxy descriptor cannot hide later siblings from complete Error collection.
 function enumerableLanguageKeyCandidates(value, operationContext, start = 0, end,
-    type = metadata.metaOf(value, operationContext)?.type, separateRegion = false, sparse = false) {
+    type = metadata.metaOf(value, operationContext)?.type, separateRegion = false, sparse = false, listKeys) {
     try {
         const array = type === metadata.TYPE.Array
         let keys = array
-            ? ArrayView.physicalKeyCandidates(value, operationContext, start, end, sparse)
+            ? ArrayView.physicalKeyCandidates(value, operationContext, start, end, sparse, listKeys)
             : errorUtils.runExternalAction(operationContext, () => Reflect.ownKeys(value))
         const meta = metadata.metaOf(value, operationContext)
         const region = array && ArrayView.region(value, operationContext)

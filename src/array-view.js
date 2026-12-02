@@ -633,7 +633,7 @@ class ArrayView {
     }
 
     // Capture sparse or broad key sets now, and stream narrow coordinates.
-    static physicalKeyCandidates(array, operationContext, start = 0, end, sparse = false) {
+    static physicalKeyCandidates(array, operationContext, start = 0, end, sparse = false, listKeys = Reflect.ownKeys) {
         let backing
         try {
             const range = metadata.metaOf(array, operationContext)?.arrayRange
@@ -644,15 +644,15 @@ class ArrayView {
             if (borrowed) {
                 const cut = Math.max(0, borrowed.length - offset)
                 const prefix = start < cut ? ArrayView.#storageKeys(borrowed.record.array, borrowed.start + offset, Math.min(extent, cut),
-                    start, Math.min(end ?? extent, cut), sparse, operationContext) : []
-                const suffix = ArrayView.#storageKeys(backing, offset, extent, Math.max(start, cut), end, sparse, operationContext)
+                    start, Math.min(end ?? extent, cut), sparse, operationContext, listKeys) : []
+                const suffix = ArrayView.#storageKeys(backing, offset, extent, Math.max(start, cut), end, sparse, operationContext, listKeys)
                 return (function* () { yield* prefix; yield* suffix })()
             }
-            return ArrayView.#storageKeys(backing, offset, extent, start, end, sparse, operationContext)
+            return ArrayView.#storageKeys(backing, offset, extent, start, end, sparse, operationContext, listKeys)
         } finally { backing = undefined }
     }
 
-    static #storageKeys(backing, offset, extent, start, end, sparse, operationContext) {
+    static #storageKeys(backing, offset, extent, start, end, sparse, operationContext, listKeys) {
         try {
             // Indexed overlays can extend beyond the admitted storage. An
             // empty physical window needs neither its length nor its keys.
@@ -667,7 +667,7 @@ class ArrayView {
             const stored = (meta?.storedIndexes ?? 0) + (metadata.metaOf(record?.producers, operationContext)?.outgoingPlacements?.size ?? 0)
             if (sparse || meta?.placementsInitialized && width > 64 && width > 4 * stored || (record?.region ? end - start >= backingLength / 2 :
                 extent >= backingLength && offset === 0 && end - start >= extent / 2)) {
-                const ownKeys = errorUtils.runExternalAction(operationContext, () => Reflect.ownKeys(backing))
+                const ownKeys = errorUtils.runExternalAction(operationContext, () => listKeys(backing))
                 // Proxies may list indexes out of order; logical Arrays use index order.
                 const keys = Object.create(null)
                 for (const key of ownKeys) {

@@ -356,6 +356,7 @@ export {
     createPoisonError,
     failExecution,
     declarationValidationError,
+    isActionThrowError,
     isFatalError,
     isPoisonError,
     pathAccessError,

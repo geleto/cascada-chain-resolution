@@ -1,13 +1,13 @@
-import { ArrayView } from "./array-view.js"
+import { ArrayView, isArrayView } from "./array-view.js"
 import { captureLayout, layoutAt, layoutCause, MAX_ARRAY_LENGTH, MAX_COUNT, restrict, searchRuns, skippedCause, span } from "./array-layout.js"
 import { captureIdentity, compareIdentities } from "./captured-identity.js"
-import { combineErrors, isPoisonError } from "./error.js"
+import { combineErrors, isActionThrowError, isPoisonError } from "./error.js"
 import { continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isNumericPrimitive, toIntegerOrInfinity } from "./language-conversion.js"
 import { enumerableLanguageKeyCandidates, readLanguagePlacement } from "./language-properties.js"
 import { isPending } from "./language-values.js"
 import { consumePlacementTransition, placementValue, resolvePlacementTransition, resolveVisiblePlacement, structuralFailure } from "./property-versions.js"
-import { releaseOnClose } from "./operation-lifecycle.js"
+import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { runArrayStep } from "./array-methods.js"
 import { unorderedOccurrences } from "./array-occurrences.js"
@@ -18,47 +18,62 @@ import { retainOperands } from "./array-sequence-layout.js"
 // and capture any still-possible input before a search suspends.
 function prepareSearch(work) {
     const ctx = work.operationContext, backwards = work.method === "lastIndexOf"
-    let args = work.args, needle, bound
-    let hasNeedle = false, hasBound = false
+    let args = work.args
+    const captured = new Array(2)
+    function read(index, prepare) {
+        if (Object.hasOwn(captured, index)) return captured[index]
+        captured[index] = undefined
+        return captured[index] = continueGraphTransition(prepare(), ctx,
+            value => captured[index] = value, undefined, work)
+    }
+    function prepareNeedle() {
+        const result = continueGraphTransition(work.prepareArgument(0, args), ctx,
+            value => isPoisonError(value) ? value : captureIdentity(value, ctx), undefined, work)
+        work.releaseArgument(0)
+        if (args.length) args[0] = undefined
+        return result
+    }
+    function prepareBound() {
+        if (args.length < 2) return backwards ? Infinity : 0
+        const number = searchInteger(work.prepareArgument(1, args), work)
+        args[1] = undefined
+        work.releaseArgument(1)
+        const relative = isPending(number, ctx) || typeof number === "number" && number < 0
+        const shape = relative && (work.arrayLength ?? ArrayView.captureLength(work.receiver, ctx, work))
+        return continueGraphTransition(number, ctx, index => {
+            if (isPoisonError(index) || index >= 0) { shape?.release?.(); return index }
+            const floor = backwards ? -1 : 0
+            if (index < -MAX_COUNT) { shape?.release?.(); return floor }
+            return continueGraphTransition(shape.read ? shape.read(floor - index) : shape, ctx,
+                length => Math.max(floor, length + index), undefined, work)
+        }, undefined, work)
+    }
     const inputs = {
         simpleBound: isNumericPrimitive(args[1]),
         // A ready comparison can exclude its position without consuming an
         // expensive bound. If the needle also needs preparation, try range first.
         prepareRangeFirst: args[0] !== null && (typeof args[0] === "object" || typeof args[0] === "function"),
         unrestricted: args.length < 2 || args[1] == null || args[1] === 0 || args[1] === -Infinity,
-        needle() {
-            if (hasNeedle) return needle
-            hasNeedle = true
-            needle = continueGraphTransition(work.prepareArgument(0, args), ctx,
-                value => isPoisonError(value) ? value : captureIdentity(value, ctx), undefined, work)
-            work.releaseArgument(0)
-            if (args.length) args[0] = undefined
-            return needle
-        },
-        bound() {
-            if (hasBound) return bound
-            hasBound = true
-            if (args.length < 2) return bound = backwards ? Infinity : 0
-            const number = toIntegerOrInfinity(work.prepareArgument(1, args), work)
-            args[1] = undefined
-            work.releaseArgument(1)
-            const relative = isPending(number, ctx) || typeof number === "number" && number < 0
-            const shape = relative && (work.arrayLength ?? ArrayView.captureLength(work.receiver, ctx, work))
-            bound = continueGraphTransition(number, ctx, index => {
-                if (isPoisonError(index) || index >= 0) { shape?.release?.(); return index }
-                const floor = backwards ? -1 : 0
-                if (index < -MAX_COUNT) { shape?.release?.(); return floor }
-                return continueGraphTransition(shape.read ? shape.read(floor - index) : shape, ctx,
-                    length => Math.max(floor, length + index), undefined, work)
-            }, undefined, work)
-            if (isPending(bound, ctx)) markPromiseHandled(continueGraphTransition(bound, ctx,
-                value => { bound = value }, undefined, work), ctx)
-            return bound
-        },
+        needle: () => read(0, prepareNeedle),
+        bound: () => read(1, prepareBound),
     }
-    work.discardPreparedOutput = () => { args = needle = bound = undefined }
+    work.discardPreparedOutput = () => { args = undefined; captured.fill(undefined) }
     if (work.receiverCapture) work.prepareArgumentFrontier(2, args)
     return inputs
+}
+
+// Failure inside a nested Array conversion is still conditional on a possible
+// match. Only the search can discard its remaining comparisons and receiver.
+function searchInteger(input, work) {
+    if (isNumericPrimitive(input)) return toIntegerOrInfinity(input, work)
+    const ctx = work.operationContext, controls = new OperationOwner(ctx)
+    const number = toIntegerOrInfinity(input, controls)
+    const unregister = isPending(number, ctx) ? releaseOnClose(work, () => controls.close()) : undefined
+    return continueGraphTransition(number, ctx, value => {
+        unregister?.()
+        controls.close()
+        return value
+    }, undefined, work)
 }
 
 // Either negative proof discharges the other operand, including its failure.
@@ -108,7 +123,7 @@ function openSearchRange(part, index, backwards, prefix) {
 function search(inputs, work) {
     const ctx = work.operationContext, any = work.method === "includes", backwards = work.method === "lastIndexOf"
     const miss = any ? false : -1
-    let source = work.receiver, awaiting = false
+    let source = work.receiver, awaiting = false, listingStart, failedListings
     let occurrences = any && unorderedOccurrences(source, ctx, () => {
         if (awaiting) { awaiting = false; scan() }
     }, inputs.unrestricted)
@@ -118,6 +133,9 @@ function search(inputs, work) {
     // An ordinary Array and a sparse borrowed prefix share a stored-key scan.
     // When the prefix ends, resume at the first position in the suffix.
     const physicalEnd = !region ? length : ArrayView.hasSparsePrefix(source, prefix, ctx) ? prefix : 0
+    // A fully occupied physical Array already supplies its numeric key order.
+    const densePhysical = physicalEnd > 0 && !region && !isArrayView(source, ctx) &&
+        ArrayView.storedIndexes(source, ctx) === length
     let index = 0, end, keys, runs, resumeIndex, searched, keyIndex = 0, remaining = 1, errors, result, deferred, unavailable
     const transition = (value, next) => continueGraphTransition(value, ctx, next, undefined, work)
     const maximum = length ?? ArrayView.maximumLength(source, ctx)
@@ -240,8 +258,29 @@ function search(inputs, work) {
         }
     }
 
+    // A narrower window may avoid a listing. If it still needs the same
+    // backing's keys, the original host outcome already supplies that fact.
+    function listKeys(backing) {
+        if (failedListings?.has(backing)) throw failedListings.get(backing)
+        try { return Reflect.ownKeys(backing) }
+        catch (failure) {
+            ;(failedListings ??= new WeakMap()).set(backing, failure)
+            throw failure
+        } finally { backing = undefined }
+    }
+
+    function physicalKeys(first, stop, sparse = false) {
+        // Includes probes its first coordinate before listing the remaining runs.
+        // Keep the originating coordinate through a throw so a narrowed range
+        // can choose its own first inspection on the captured source.
+        listingStart = backwards ? stop - 1 : sparse ? first - 1 : first
+        const keys = enumerableLanguageKeyCandidates(source, ctx, first, stop, undefined, false, sparse, listKeys)
+        listingStart = undefined
+        return keys
+    }
+
     function* sparseRuns(first, stop) {
-        const candidates = enumerableLanguageKeyCandidates(source, ctx, first, stop, undefined, false, true)
+        const candidates = physicalKeys(first, stop, true)
         for (const key of candidates) {
             const at = Number(key)
             if (first < at) yield { first, node: span(at - first) }
@@ -261,7 +300,17 @@ function search(inputs, work) {
         let inspecting
         const readPoint = at => {
             inspecting = at
-            const placement = readLanguagePlacement(source, at, ctx)
+            let placement
+            try { placement = readLanguagePlacement(source, at, ctx) }
+            catch (failure) {
+                // A narrow coordinate walk and a sparse key walk must agree
+                // on holes. An absent key needs no descriptor to supply it.
+                if (densePhysical || at >= physicalEnd || !isActionThrowError(failure)) throw failure
+                const absent = runArrayStep(work, () => enumerableLanguageKeyCandidates(
+                    source, ctx, at, at + 1, undefined, false, true, listKeys)[Symbol.iterator]().next().done)
+                if (absent !== true) throw failure
+                placement = { present: false, value: undefined }
+            }
             inspecting = undefined
             return placement
         }
@@ -321,8 +370,8 @@ function search(inputs, work) {
                         }
                     }
                     if (!keys && !runs) {
-                        if (!any && index >= 0 && index < physicalEnd) {
-                            keys = Array.from(enumerableLanguageKeyCandidates(source, ctx,
+                        if (!any && !densePhysical && index >= 0 && index < physicalEnd) {
+                            keys = Array.from(physicalKeys(
                                 backwards ? 0 : index, backwards ? index + 1 : physicalEnd), Number)
                             if (backwards) keys.reverse()
                             keyIndex = 0
@@ -386,17 +435,21 @@ function search(inputs, work) {
             exhausted()
         })
         if (isPoisonError(failed)) {
-            // Inspection of a possible candidate can fail before its range is
-            // known. Preserve that failure only if the search reaches it.
-            const required = inspecting === undefined ? transition(inputs.bound(), from => !excludesAll(from)) :
-                eligible(inspecting, inspecting, () => inspecting)
-            markPromiseHandled(transition(required, needed => {
-                if (!needed) {
-                    if (inspecting === undefined || excludesAll(inputs.bound())) finish(miss)
-                    else scan()
-                    return
+            const start = listingStart
+            listingStart = undefined
+            const proof = inspecting === undefined ? inputs.bound() : eligible(inspecting, inspecting, () => inspecting)
+            markPromiseHandled(transition(proof, value => {
+                if (inspecting === undefined) {
+                    if (excludesAll(value)) return finish(miss)
+                    if (start !== undefined && typeof value === "number" && (backwards ? value < start : value > start)) {
+                        bound = index = value
+                        runs = keys = resumeIndex = undefined
+                        return scan()
+                    }
+                } else if (!value) {
+                    return excludesAll(inputs.bound()) ? finish(miss) : scan()
                 }
-                const failure = isPoisonError(needed) ? combineErrors([needed, failed]) : failed
+                const failure = inspecting !== undefined && isPoisonError(value) ? combineErrors([value, failed]) : failed
                 if (!any) return finish(failure)
                 ;(errors ??= new Set()).add(failure)
                 // An earlier match would have stopped the all-ready scan
@@ -415,7 +468,7 @@ function search(inputs, work) {
     function releaseSource() {
         if (occurrences) occurrences.close()
         source = occurrences = order = keys = undefined
-        runs = searched = unavailable = undefined
+        runs = searched = unavailable = failedListings = undefined
         work.releaseReceiverLeases()
     }
     function exhausted() {
