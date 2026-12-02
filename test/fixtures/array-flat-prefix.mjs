@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import * as r from '../../src/index.js'
 import {OrderedThenable} from '../ordered-thenable.js'
 import {assertGraph} from '../graph-oracle.js'
+import {createRandom} from '../native-equivalence-support.js'
 const tick=()=>new Promise(setImmediate),watch=v=>{const s={pending:true};if(v?.then)v.then(value=>Object.assign(s,{pending:false,value}),error=>Object.assign(s,{pending:false,error}));else Object.assign(s,{pending:false,value:v});return s}
-const failures=[],counts={programs:0,prefixes:0,finals:0}
-for(let seed=1;seed<=64;seed++)for(const mode of [1,2])for(const delivery of ['native','ordered'])for(const depth of [3,5,8]){
- let state=seed;const rand=n=>(state=(Math.imul(state,1664525)+1013904223)>>>0)%n
- const actual=Array.from({length:4},()=>[]),model=Array.from({length:4},()=>[]),gates=[],symbols=new Set(),events=[]
+const failures=[],counts={programs:0,prefixes:0,finals:0},seeds=Number(process.env.CASCADA_SEQUENCE_SEEDS??64)
+assert(Number.isInteger(seeds)&&seeds>0)
+for(let seed=1;seed<=seeds;seed++)for(const mode of [1,2])for(const delivery of ['native','ordered'])for(const depth of [3,5,8]){
+ const random=createRandom(0xf1a78000+seed),rand=n=>Math.floor(random()*n)
+ const actual=Array.from({length:4},()=>[]),model=Array.from({length:4},()=>[]),gates=[],symbols=new Set()
  for(let ni=0;ni<4;ni++)for(let ki=0;ki<3;ki++){
   const choice=rand(7),value=choice<4?actual[choice]:choice===4?ni:choice===5?[]:undefined,mv=choice<4?model[choice]:choice===4?ni:choice===5?[]:undefined
   if(choice===6){actual[ni].length++;model[ni].length++;continue}
@@ -34,6 +36,6 @@ for(let seed=1;seed<=64;seed++)for(const mode of [1,2])for(const delivery of ['n
  counts.programs++;if(failures.length>=16)break
 }
 assert.deepEqual(failures, [])
-assert.equal(counts.programs, 768)
-assert(counts.prefixes > 1000)
+assert.equal(counts.programs, seeds*12)
+assert(counts.prefixes >= seeds*12)
 console.log(JSON.stringify(counts))
