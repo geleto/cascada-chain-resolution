@@ -2,7 +2,7 @@ import { fork } from "node:child_process"
 import { fileURLToPath } from "node:url"
 import { inspect } from "node:util"
 import * as trace from "./trace-state.js"
-import { readIntegerSetting } from "./generated-settings.js"
+import { caseProgress, readIntegerSetting } from "./generated-settings.js"
 
 function verifyInstrumentation() {
     if (process.env.CASCADA_SEQUENCE_EXPECT_TRACE === "1" &&
@@ -37,6 +37,7 @@ export async function runGeneratedCases({ moduleURL, cases, runCase, onPass = ()
     }
 
     const totals = { attempted: 0, passed: 0, failed: 0, skipped: 0 }
+    const progress = caseProgress(moduleURL)
     const failureLimit = readIntegerSetting("CASCADA_SEQUENCE_CONTINUE", 0)
     if (failureLimit === 0) {
         for (const [index, spec] of cases.entries()) {
@@ -45,6 +46,7 @@ export async function runGeneratedCases({ moduleURL, cases, runCase, onPass = ()
             verifyInstrumentation()
             onPass(result, spec, index)
             totals.passed++
+            progress?.(totals.attempted, index, spec)
         }
         return totals
     }
@@ -113,6 +115,7 @@ export async function runGeneratedCases({ moduleURL, cases, runCase, onPass = ()
                 // the coordinator, and never continue in the failed worker.
                 await discardWorker()
             }
+            progress?.(totals.attempted, index, spec)
         }
     } finally {
         await discardWorker()
