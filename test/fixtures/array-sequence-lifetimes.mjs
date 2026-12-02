@@ -673,4 +673,42 @@ for (const item of discarded) {
 }
 await collect()
 for (const item of discarded) assert.equal(item.ref.deref(), undefined)
+
+function flatHistory(mode, nested, keep, discover) {
+    const ctx = { execution: new r.Execution(), errorContext: "consumed flat input" }
+    const wrap = value => new r.Chain(value, ctx, mode), count = Promise.withResolvers()
+    const leaf = function original() {}, alias = wrap({ tag: "old", leaf })
+    const base = wrap(["A", "B"]), inner = wrap(r.run(base, [], "toSpliced", [1, count.promise], ctx, {}))
+    const next = discover && Promise.withResolvers()
+    const pair = [r.lookupPath(alias, [], ctx), r.lookupPath(inner, [], ctx)]
+    if (next) pair.push(next.promise)
+    const source = wrap(nested ? [pair] : pair)
+    const output = wrap(r.run(source, [], "flat", [nested ? 2 : 1], ctx, {}))
+    const history = keep && r.capturePath(output, [0], ctx)
+    assert.equal(r.lookupPath(output, [0, "tag"], ctx), "old")
+    for (const holder of [source, inner, base, output]) r.assignPath(holder, [], null, ctx)
+    r.assignPath(alias, ["tag"], "later", ctx)
+    r.deletePath(alias, ["leaf"], ctx)
+    r.assignPath(alias, [], null, ctx)
+    if (next) next.resolve("terminal")
+    return { ctx, history, count, ref: new WeakRef(leaf) }
+}
+const flat = []
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const nested of [false, true]) for (const keep of [false, true]) for (const discover of [false, true])
+        flat.push(flatHistory(mode, nested, keep, discover))
+await collect()
+for (const { ctx, history, ref } of flat) {
+    assert.equal(Boolean(ref.deref()), Boolean(history))
+    if (history) {
+        assert.equal(r.lookupPath(history, ["tag"], ctx), "old")
+        assert.equal(r.lookupPath(history, ["leaf"], ctx), ref.deref())
+        r.assignPath(history, [], null, ctx)
+    }
+}
+await collect()
+for (const { count, ref } of flat) {
+    assert.equal(ref.deref(), undefined, "A numeric selector cannot retain the consumed child")
+    count.resolve(1)
+}
 console.log("Array shape and data lifetimes verified")

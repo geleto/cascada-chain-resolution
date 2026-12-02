@@ -2,6 +2,7 @@ import { captureIdentity, compareIdentities } from "./captured-identity.js"
 import { finiteFlatLayout } from "./array-flat.js"
 import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, restrict, span, structuralPlacement } from "./array-layout.js"
 import { appendContribution, capacitySequence, captureSequence, fixed, inRange, pendingSequence, publishFixedCopy, publishLayout, publishSequence, splitSequence, takeSequence } from "./array-sequence.js"
+import { layoutOperands, SelectedOperands } from "./array-sequence-layout.js"
 import { ArrayView, isLogicalArray } from "./array-view.js"
 import { sliceOutput } from "./array-remap.js"
 import { CHAIN_MODE } from "./chain.js"
@@ -64,10 +65,16 @@ function flatStream(args, work) {
     const ctx = work.operationContext, producer = new OperationOwner(ctx)
     const sequential = work.mode === CHAIN_MODE.Sequential
     const append = (left, right) => appendContribution(left, right, sequential, ctx)
-    const leases = createLeaseLedger(ctx), sources = new WeakMap(), receipts = new WeakMap(), domains = new WeakMap()
+    const sources = new WeakMap(), receipts = new WeakMap(), domains = new WeakMap()
     const sharedDomains = new Set()
     let nextSource = 0
     const complete = work.mode === CHAIN_MODE.Complete
+    const leases = createLeaseLedger(ctx)
+    // A not-yet-classified input can deliver an earlier physical Array as a
+    // back-edge. Preserve those sources through the last such discovery. The
+    // initial use covers synchronous expansion and publication of its operands.
+    let discoveries = 1
+    const finishDiscovery = () => { if (!--discoveries) leases.release() }
     let terminals = complete ? [] : undefined
     // Complete has to release successful input even while another branch is
     // collecting Errors. Hand deferred captures to their remaining discovery
@@ -165,19 +172,33 @@ function flatStream(args, work) {
         unregister = releaseOnClose(producer, change.unlink)
         return change
     }
+    function pendingDiscovery(input, project, minimum = 0, maximum, openForRead) {
+        if (!isPending(input, ctx)) return project(input)
+        if (!complete) discoveries++
+        const onSelection = select => complete ? select : value => {
+            try { return select(value) } finally { finishDiscovery() }
+        }
+        return pendingSequence(input, onSelection(project), ctx, minimum, maximum,
+            openForRead && { openForRead: onSelection(openForRead) })
+    }
     // Without any remaining depth, each present slot contributes one placement.
     // Learning that fact can release a later occurrence before presence settles.
-    function pendingContribution(input, project, maximum, budget, spent) {
+    function pendingContribution(input, project, maximum, budget, spent, operands) {
         if (!isPending(input, ctx)) return project(input)
         const limit = budget ?? readDepth()
         const exhausted = depth => typeof depth === "number" && depth <= spent
-        const bounded = () => pendingSequence(input, project, ctx, 0, maximum, { canFailWidth: false })
-        if (!isPending(limit, ctx)) return exhausted(limit) ? bounded() : pendingSequence(input, project, ctx)
+        // At the depth boundary only geometry remains. A live reader owns the
+        // possible placements until selection hands it the chosen operands.
+        const bounded = () => pendingSequence(input, project, ctx, 0, maximum, {
+            canFailWidth: false,
+            operands: !complete && operands ? new SelectedOperands(operands) : undefined,
+        })
+        if (!isPending(limit, ctx)) return exhausted(limit) ? bounded() : pendingDiscovery(input, project)
         const choice = decideInputs([input, limit], ctx, ([value, depth]) => {
             if (!isPending(value, ctx)) return project(value)
             if (exhausted(depth)) return bounded()
         }, producer)
-        return pendingSequence(choice, part => part, ctx)
+        return pendingDiscovery(choice, part => part)
     }
     function select(p, budget, spent, ancestry) {
         if (isPoisonError(p)) return marker(p)
@@ -195,7 +216,8 @@ function flatStream(args, work) {
             resolved = presence.value
             if (!presence.done) {
                 requireDepth(ancestry, typeof budget === "number" && budget > spent ? 1 : Infinity, presence)
-                return pendingContribution(resolved, item => select(item, budget, spent, ancestry), 1, budget, spent)
+                return pendingContribution(resolved, item => select(item, budget, spent, ancestry), 1, budget, spent,
+                    layoutOperands(span(1, p)))
             }
         }
         if (resolved.present === false) return empty
@@ -222,17 +244,17 @@ function flatStream(args, work) {
             return expand(value, limit ?? 1, spent + 1, ancestry)
         }
         if (!isPending(d, ctx) && !isPoisonError(d) && (d ?? 1) <= spent) return leaf()
-        if (!isPending(root, ctx)) return pendingSequence(d, limit => descend(root, limit), ctx)
+        if (!isPending(root, ctx)) return pendingDiscovery(d, limit => descend(root, limit))
         const receipt = prior ?? receive(resolved, done => resolveVisiblePlacement(resolved, ctx, item => done(placementValue(item))))
         if (!receipt.done) requireDepth(ancestry, 1, receipt)
-        if (!isPending(d, ctx)) return pendingSequence(receipt.value, value => descend(value, d), ctx)
+        if (!isPending(d, ctx)) return pendingDiscovery(receipt.value, value => descend(value, d))
         // Depth zero retains the payload immediately. A classified healthy
         // scalar also settles this occurrence at every depth.
         const choice = decideInputs([d, receipt.value], ctx, ([limit, value], _settled, remaining) => {
             if (typeof limit === "number" && limit <= spent || !isPending(value, ctx) && scalar(value)) return leaf()
             if (!remaining) return descend(value, limit)
         }, producer)
-        return pendingSequence(choice, part => part, ctx)
+        return pendingDiscovery(choice, part => part)
     }
     function sourceRecord(array) {
         let record = sources.get(array)
@@ -263,7 +285,7 @@ function flatStream(args, work) {
         const unread = pending && !record.input ? createLeaseLedger(ctx) : undefined
         if (record.input) array = undefined
         unread?.acquire(array)
-        return pendingSequence(ancestor, cycle => {
+        return pendingDiscovery(ancestor, cycle => {
             try {
                 if (cycle) {
                     requireDepth(ancestry, Infinity)
@@ -273,7 +295,7 @@ function flatStream(args, work) {
                 readRecord(record, budget)
                 return isPoisonError(record.input) ? marker(record.input) : project(record, budget, spent, ancestry)
             } finally { unread?.release(); record = array = undefined }
-        }, ctx)
+        })
     }
     function readRecord(record, budget) {
         if (!record.input) {
@@ -320,8 +342,7 @@ function flatStream(args, work) {
             const open = () => resume(build)
             if (complete && budget !== Infinity) (deferred ??= new Set()).add(open)
             const changed = deep.change.value ?? (deep.change.signal ??= Promise.withResolvers()).promise
-            const part = pendingSequence(changed, () => resume(project),
-                ctx, deep.minimum, deep.maximum, { openForRead: deep.minimum ? open : undefined })
+            const part = pendingDiscovery(changed, () => resume(project), deep.minimum, deep.maximum, deep.minimum ? open : undefined)
             part.head = deep.output.head
             part.tail = deep.output.tail
             if (isPoisonError(deep.output.widthFailure)) part.widthFailure = deep.output.widthFailure
@@ -368,16 +389,16 @@ function flatStream(args, work) {
             const input = readRecord(sourceRecord(array), budget)
             return input.ready ?? input
         }, outputPlacement)
-        return pendingSequence(ready, ({ layout, markers }) => {
+        return pendingDiscovery(ready, ({ layout, markers }) => {
             if (!markers.size) return fixed(layout)
             const causes = new Set(markers.values())
             if (complete) return marker(combineErrors([...causes].map(p => p.value), ctx))
             return map(layout, p => causes.has(p) ? marker(p.value) : fixed(span(1, p)))
-        }, ctx)
+        })
     }
     function flattenInput(input, child, budget, spent, frame) {
         const mapped = new WeakMap()
-        const defer = (input, project, maximum) => pendingContribution(input, project, maximum, budget, spent)
+        const defer = (input, project, maximum, operands) => pendingContribution(input, project, maximum, budget, spent, operands)
         try {
             if (input.node) return map(input.node, child)
             if (budget === undefined) readDepth()
@@ -403,7 +424,8 @@ function flatStream(args, work) {
                     step.inputs = [takeSequence(part.capacityInput, MAX_ARRAY_LENGTH, false, ctx)]
                     const lost = Math.max(0, part.maximum - MAX_ARRAY_LENGTH)
                     step.tail = defer(inRange(part, MAX_ARRAY_LENGTH), over => over ?
-                        defer(part.ready, node => map(restrict(node, MAX_ARRAY_LENGTH, node.length), child), lost) : empty, lost)
+                        defer(part.ready, node => map(restrict(node, MAX_ARRAY_LENGTH, node.length), child), lost, part.operands) :
+                        empty, lost, part.operands)
                 } else {
                     const selected = part.current
                     step.inputs = selected ? [selected] : part.widths && splitSequence(part, ctx)
@@ -425,13 +447,13 @@ function flatStream(args, work) {
                     if (pair) return append(projectInput(pair[0]), projectInput(pair[1]))
                     const child = part.current
                     return child ? projectInput(child) : remainder(part)
-                }, part.maximum)
+                }, part.maximum, part.operands)
             }
             if (part.awaitSelection) {
                 const choice = Promise.withResolvers()
                 if (part.awaitSelection(() => choice.resolve(part.current))) {
                     requireDepth(frame, Infinity)
-                    return defer(choice.promise, next => next ? projectInput(next) : remainder(part), part.maximum)
+                    return defer(choice.promise, next => next ? projectInput(next) : remainder(part), part.maximum, part.operands)
                 }
             }
             return remainder(part)
@@ -441,7 +463,7 @@ function flatStream(args, work) {
             const shape = receive(part, done => continueGraphTransition(part.ready, ctx, done, undefined, producer))
             if (!shape.done) requireDepth(frame, 1, shape)
             return append(map(head, child), defer(shape.value, node => map(restrict(node, head.length, node.length), child),
-                Math.max(0, part.maximum - head.length)))
+                Math.max(0, part.maximum - head.length), part.operands))
         }
     }
     function release() {
@@ -468,7 +490,9 @@ function flatStream(args, work) {
                 try { return failure ?? (node.length > MAX_ARRAY_LENGTH ? capacityError(ctx) : work.retainOutput(publishLayout(node, ctx))) }
                 finally { release() }
             }, work)
-        return work.retainOutput(publishSequence(capacitySequence(result, ctx), ctx, release))
+        const output = work.retainOutput(publishSequence(capacitySequence(result, ctx), ctx, release))
+        finishDiscovery()
+        return output
     } catch (failure) { release(); throw failure }
 }
 

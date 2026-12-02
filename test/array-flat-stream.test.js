@@ -28,6 +28,36 @@ describe("streaming flat contributions", () => {
             assert.deepEqual(new Set(failure.errors.map(error => error.cause)), new Set(causes))
         })
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        it(`preserves an unread nested child while flat depth is pending in mode ${mode}`, async () => {
+            for (const limit of [0, 1]) {
+                const ctx = context(), depth = Promise.withResolvers()
+                const wrap = value => new r.Chain(value, ctx, mode)
+                const alias = wrap({ tag: "old" }), source = wrap([[r.lookupPath(alias, [], ctx)]])
+                const result = wrap(r.run(source, [], "flat", [depth.promise], ctx, {}))
+                r.assignPath(source, [], null, ctx)
+                r.assignPath(alias, ["tag"], "later", ctx)
+                depth.resolve(limit)
+                const expected = { tag: "old" }
+                assert.deepEqual(await r.export(result, [], ctx), limit ? [expected] : [[expected]])
+                assert.equal(r.lookupPath(alias, ["tag"], ctx), "later")
+            }
+        })
+
+        it(`preserves the placements a numeric cut can select at the flat depth boundary in mode ${mode}`, async () => {
+            for (const remove of [0, 1]) {
+                const ctx = context(), count = Promise.withResolvers()
+                const wrap = value => new r.Chain(value, ctx, mode)
+                const alias = wrap({ tag: "old" }), base = wrap(["A", r.lookupPath(alias, [], ctx), "C"])
+                const inner = wrap(r.run(base, [], "toSpliced", [1, count.promise], ctx, {}))
+                const source = wrap([r.lookupPath(inner, [], ctx)])
+                const output = wrap(r.run(source, [], "flat", [1], ctx, {}))
+                for (const holder of [source, inner, base]) r.assignPath(holder, [], null, ctx)
+                r.assignPath(alias, ["tag"], "later", ctx)
+                count.resolve(remove)
+                assert.deepEqual(await r.export(output, [], ctx), remove ? ["A", "C"] : ["A", { tag: "old" }, "C"])
+            }
+        })
+
         it(`bounds optional ranges and pending placements when the remaining flat depth reaches zero in mode ${mode}`, async () => {
             for (const indexed of [false, true]) for (const nested of [false, true]) for (const heldDepth of [false, true]) {
                 const ctx = context(), width = Promise.withResolvers(), depth = Promise.withResolvers()
