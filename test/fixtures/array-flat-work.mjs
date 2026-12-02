@@ -30,8 +30,8 @@ const verify = instrumentRuntime(new Map([
     ["array-flat.js", [
         ["function initial(node, n) {", "$& globalThis.__flatFrame();"],
         ["if (uses.has(n)) return uses.get(n)", "$&\n        globalThis.__flatRule();"],
-        ["function substitute(word, replacement, memo) {", "$& globalThis.__flatSubstitution();"],
-        ["for (const record of node.parts) {", "$& globalThis.__flatPart();"],
+        ["function substitute(word, replacement, memo, symbols = false) {", "$& globalThis.__flatSubstitution();"],
+        ["const record = node.parts[index]", "$&; globalThis.__flatPart();"],
     ]],
     ["array-flat-stream.js", [
         ["function pushAncestor(path, key, identity) {",

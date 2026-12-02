@@ -413,20 +413,31 @@ function flatStream(args, work) {
         return { head: transform(input.head), ready: continueGraphTransition(input.ready, ctx, transform) }
     }
     function finiteCycle(array, budget, spent) {
-        const ready = finiteFlatLayout(array, budget, spent, producer, array => {
+        const capture = finiteFlatLayout(array, budget, spent, producer, array => {
             const input = readRecord(sourceRecord(array), budget)
-            return input.ready ?? input
+            if (complete || input.node || isPoisonError(input)) return input.ready ?? input
+            return { ready: input.ready, partialOrder: (slot, suspend) =>
+                flattenInput(input, p => fixed(span(1, slot(p))), budget, spent, undefined,
+                    (signal, select) => fixed(suspend(signal, value => select(value).node))).node }
         }, outputPlacement)
-        return pendingDiscovery(ready, ({ layout, markers }) => {
+        function publish(layout, markers) {
             if (!markers.size) return fixed(layout)
-            const causes = new Set(markers.values())
-            if (complete) return marker(combineErrors([...causes].map(p => p.value), ctx))
-            return map(layout, p => causes.has(p) ? marker(p.value) : fixed(span(1, p)))
-        })
+            if (complete) return marker(combineErrors([...markers].map(p => p.value), ctx))
+            return map(layout, p => markers.has(p) ? marker(p.value) : fixed(span(1, p)))
+        }
+        function rest(offset) {
+            const part = !complete && capture.prefix?.(offset)
+            const count = offset + (part ? part.layout.length : 0)
+            const tail = part?.wait ? pendingDiscovery(part.wait, () => rest(count)) :
+                pendingDiscovery(capture.ready, ({ layout, markers }) =>
+                    publish(restrict(layout, count, layout.length), markers))
+            return part ? append(publish(part.layout, part.markers), tail) : tail
+        }
+        return rest(0)
     }
-    function flattenInput(input, child, budget, spent, frame) {
+    function flattenInput(input, child, budget, spent, frame, suspend) {
         const mapped = new WeakMap()
-        const defer = (input, project, maximum, operands) => pendingContribution(input, project, maximum, budget, spent, operands)
+        const defer = suspend ?? ((input, project, maximum, operands) => pendingContribution(input, project, maximum, budget, spent, operands))
         try {
             if (input.node) return map(input.node, child)
             if (budget === undefined) readDepth()

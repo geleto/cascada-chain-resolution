@@ -4,6 +4,31 @@ import * as r from "cascada-chain-resolution"
 
 describe("Array sort failure boundaries", function () {
     this.timeout(15000)
+    for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["sort", "toSorted"])
+        for (const two of [false, true]) it(`publishes a pending singleton before value preparation: ${mode}, ${method}, two=${two}`, async () => {
+            const ctx = { execution: new r.Execution(), errorContext: "singleton transfer" }
+            const payload = Promise.withResolvers(), comparator = Promise.withResolvers()
+            const source = new r.Chain([payload.promise, two ? 1 : undefined, ,], ctx, mode)
+            const result = new r.Chain(r.run(source, [], method, [comparator.promise], ctx, {}), ctx, mode)
+            const cursor = r.iterate(result, [], ctx, { bindingMode: r.CHAIN_MODE.Sequential })
+            let item, suffix, itemReady = false, suffixReady = false
+            const step = cursor.next().then(value => { item = value; itemReady = true })
+            Promise.resolve(r.lookupPath(result, [1], ctx)).then(value => { suffix = value; suffixReady = true })
+            await new Promise(setImmediate)
+            assert.equal(itemReady, !two)
+            assert.equal(suffixReady, !two)
+            if (!two) { assert.equal(item.done, false); assert.equal(suffix, undefined) }
+            assert.equal((await cursor.return()).done, true)
+            assert.equal((await cursor.next()).done, true)
+            payload.resolve(3)
+            comparator.resolve((a, b) => a - b)
+            await step
+            const expected = method === "toSorted" ? (two ? [1, 3, undefined] : [3, undefined, undefined]) :
+                (two ? [1, 3, ,] : [3, undefined, ,])
+            assert.deepEqual(await r.export(result, [], ctx), expected)
+            assert.equal(ctx.execution.fatalError, null)
+        })
+
     it("collects sort diagnostics from the version captured before repair", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) {
             const ctx = { execution: new r.Execution(), errorContext: "historical sort" }
