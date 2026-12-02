@@ -84,4 +84,55 @@ describe("Array copies retain captured writer status", () => {
             assert.equal(await r.isPoisoned(a, [1], ctx), false)
         })
     }
+
+    for (const mode of Object.values(r.CHAIN_MODE)) for (const crop of [false, true])
+    for (const reader of ["hasError", "getErrors"]) for (const first of ["reader", "export", "neither"])
+    for (const overwrite of [false, true]) {
+        it(`reads a retained ${crop ? "crop" : "copy"}: ${mode}/${reader}/first=${first}/overwrite=${overwrite}`, async () => {
+            const ctx = { execution: new r.Execution(), errorContext: "read retained copy" }
+            const writer = { execution: ctx.execution, errorContext: "write through pending element" }
+            const payload = Promise.withResolvers(), start = new OrderedThenable()
+            const source = new r.Chain(["L", payload.promise, "R"], ctx, mode)
+            r.assignPath(source, [1, "v"], "write", writer)
+            r.run(source, [], "fill", ["new", start, 2], ctx, mutation)
+            const view = new r.Chain(r.run(source, [], "slice", crop ? [1, 2] : [], ctx, {}), ctx, mode)
+            const index = crop ? 0 : 1
+            const pending = Symbol("pending")
+            const poll = value => Promise.race([value, Promise.resolve(pending)])
+            const read = () => r[reader](view, [], ctx)
+            const early = first === "reader" ? read() : first === "export" ? r.export(view, [], ctx) : undefined
+            payload.resolve("A")
+            await tick()
+            // The still-open bound can either preserve the failed writer or replace its slot.
+            if (first !== "neither") assert.equal(await poll(early), pending)
+            start.resolve(overwrite ? 1 : 2)
+            await tick()
+            if (first !== "neither") assert.notEqual(await poll(early), pending, "early observation must finish alone")
+            r.assignPath(source, [], ["replacement"], ctx)
+            const answer = first === "reader" ? early : read()
+            await tick()
+            const observed = await poll(answer)
+            assert.notEqual(observed, pending, "the reader must finish before issuing another observation")
+            if (reader === "hasError") assert.equal(observed, !overwrite)
+            else if (!overwrite) assert.equal(observed?.kind, r.ERROR_KIND.ScalarLookup)
+
+            const cause = await r.getErrors(view, [index], ctx)
+            if (overwrite) assert.equal(cause, null)
+            else {
+                assert.equal(cause?.kind, r.ERROR_KIND.ScalarLookup)
+                assert.equal(cause.errorContext, writer.errorContext)
+            }
+            if (reader === "getErrors") assert.equal(observed, cause)
+            const retained = overwrite ? "new" : "A"
+            const expected = crop ? [retained] : ["L", retained, "R"]
+            if (first === "export") {
+                if (overwrite) assert.deepEqual(await early, expected)
+                else assert.equal(await early, cause)
+            }
+            await r.repairPath(view, [index], ctx)
+            assert.deepEqual(await r.export(view, [], ctx), expected)
+            assert.deepEqual(await r.export(source, [], ctx), ["replacement"])
+            assert.equal(ctx.execution.fatalError, null)
+        })
+    }
 })
