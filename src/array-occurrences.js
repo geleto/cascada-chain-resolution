@@ -55,12 +55,28 @@ class InsertionOccurrences {
         const { groups, length } = this.run
         const ranks = !search || !this.unrestrictedSearch ? this.run.coordinates() : undefined
         const use = search && !this.unrestrictedSearch && (this.searchUse ??= {})
-        if (first !== this.first || end !== this.end) this.window(first, end)
-        while (this.scan < groups.length) {
+        let single
+        if (!search && end === first + 1 && first >= 0 && first < length) {
+            this.lower?.close(); this.upper?.close()
+            this.lower = this.upper = this.first = this.end = undefined
+            single = ranks.groupAt(first)
+            if (this.pointCut !== single.cut) {
+                this.unwatchPoint?.()
+                this.pointCut = single.cut
+                this.unwatchPoint = single.cut && watch(single.cut, this.changed)
+            }
+            if (single.cut) return
+            this.scan = single.group
+        } else {
+            this.unwatchPoint?.()
+            this.pointCut = this.unwatchPoint = undefined
+            if (first !== this.first || end !== this.end) this.window(first, end)
+        }
+        while (this.scan < (single ? single.group + 1 : groups.length)) {
             const i = this.scan, { node, width, cut } = groups[i], local = this.used[i] ?? 0
             if (local === width) { this.scan++; continue }
-            const start = Math.max(0, this.lower?.edge(i, true) ?? 0)
-            const stop = Math.min(width, this.upper?.edge(i, false) ?? width)
+            const start = single?.local ?? Math.max(0, this.lower?.edge(i, true) ?? 0)
+            const stop = single ? start + 1 : Math.min(width, this.upper?.edge(i, false) ?? width)
             if (!node) {
                 const item = this.base.next(start, stop, search, !this.unrestrictedSearch)
                 if (this.base.done(Math.max(0, this.lower?.edge(i, false) ?? 0))) {
@@ -103,6 +119,8 @@ class InsertionOccurrences {
     }
     done() { return this.firstGroup === this.run.groups.length }
     close() {
+        this.unwatchPoint?.()
+        this.pointCut = this.unwatchPoint = undefined
         this.lower?.close()
         this.upper?.close()
         this.base?.close()
@@ -192,7 +210,9 @@ class JoinedOccurrences {
         // A shared contribution can represent exponentially many occurrences.
         // Open each occurrence only when demand reaches it. Rebalance unique
         // command history iteratively so it cannot deepen the delivery stack.
-        this.shared ??= sharedBranches(source)
+        this.branches ??= new WeakSet()
+        this.shared ??= new WeakSet()
+        indexBranches(current ?? source, parts, this.branches, this.shared)
         node.capacityCause = source.capacityCause
         node.width = source.length
         // Cropped and padded siblings can have correlated widths. Keep an
@@ -235,6 +255,20 @@ class JoinedOccurrences {
         while (todo.length) {
             const [node, from, to, low, high, origin] = todo.pop()
             if (!node.available || to <= 0 || (node.padding?.range.extent.maximum ?? node.maximum) <= from) continue
+            if (search === true && this.unrestrictedSearch && node.part && !origin && low >= this.prefixLength &&
+                root.maximum <= MAX_ARRAY_LENGTH && from <= 0 && to >= node.maximum) {
+                // An unrestricted Boolean search owes one comparison per
+                // distinct choice. Repeated occurrences have identical causes.
+                const seen = this.searched ??= new WeakMap(), prior = seen.get(node.part)
+                if (prior && prior !== node) {
+                    this.unwatch(node)
+                    node.width = node.part.length
+                    node.used = node.maximum
+                    refresh(node)
+                    continue
+                }
+                if (!prior) seen.set(node.part, node)
+            }
             const current = currentPart(node.part)
             if (current?.awaitSelection && !current.pointBeforeSelection && !current.origins && !current.parts && !current.split &&
                 node.used >= current.head.length && !current.tail.length) {
@@ -436,7 +470,7 @@ class JoinedOccurrences {
         for (const release of this.releases) release()
         for (const inner of this.inners ?? []) inner.close()
         this.inners = undefined
-        this.root = this.releases = this.wake = this.shared = this.source = this.prefixLayout = undefined
+        this.root = this.releases = this.wake = this.shared = this.branches = this.searched = this.source = this.prefixLayout = undefined
     }
 }
 
@@ -598,8 +632,10 @@ function projectionAt(node, used, origin) {
     return { end: used + room, cause, uncertain, localLow, localHigh, crossesCut }
 }
 
-function sharedBranches(root) {
-    const visited = new Set(), shared = new WeakSet(), todo = [root]
+function indexBranches(root, parts, visited, shared) {
+    if (visited.has(root)) return
+    visited.add(root)
+    const todo = [...parts]
     // Count materialized branches. A deferred occurrence opens only when
     // the cursor reaches it, including when it already has a known prefix.
     while (todo.length) {
@@ -608,7 +644,6 @@ function sharedBranches(root) {
         if (visited.has(part)) shared.add(part)
         else { visited.add(part); todo.push(...children) }
     }
-    return shared
 }
 function contribution(part, used = 0) {
     return { part, used, minimum: part.minimum, maximum: part.maximum, available: used < part.minimum,

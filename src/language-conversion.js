@@ -158,19 +158,19 @@ function joinArrayText(array, separator, ancestry, operation) {
             operationContext, length => {
                 // Candidates are in numeric order. Holes produce no text
                 // with an empty separator, even at the native Array limit.
-                const compact = separator === ""
-                const joined = new Array(compact ? Math.min(keys.length, length) : length)
-                for (let index = 0; index < keys.length; index++) {
-                    const key = keys[index]
-                    if (Number(key) >= length) break
-                    joined[compact ? index : key] = values[index]
-                }
-                // Entries and separator are converted strings; no host code remains.
-                // No standard API exposes the engine's string-size limit. The native
-                // join's only expected exception here is a string-size RangeError.
                 let failure
                 try {
-                    return Reflect.apply(arrayJoin, joined, [separator])
+                    if (keys.length === length && (!length || Number(keys[length - 1]) === length - 1))
+                        return Reflect.apply(arrayJoin, values, [separator])
+                    let text = "", previous = 0
+                    for (let i = 0; i < keys.length; i++) {
+                        const at = Number(keys[i])
+                        if (at >= length) break
+                        if (separator && at > previous) text += separator.repeat(at - previous)
+                        text += values[i]
+                        previous = at
+                    }
+                    return separator && length > previous + 1 ? text + separator.repeat(length - previous - 1) : text
                 } catch (reason) {
                     failure = reason
                 }

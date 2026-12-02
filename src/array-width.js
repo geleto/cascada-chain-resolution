@@ -180,6 +180,7 @@ class CutBlock {
         const block = new CutBlock()
         block.left = left; block.right = right
         block.compose()
+        if (left.fixed && right.fixed) block.seal()
         return block
     }
     compose(pending) {
@@ -485,6 +486,9 @@ export class LinkedWidth {
     }
     watch(update) {
         const reader = { width: this, update, low: this.minimum, high: this.maximum }
+        reader.deliver = (lo, hi, pending) => {
+            if (lo === reader.low && hi === reader.high) reader.update?.(lo, hi, pending)
+        }
         attachReader(reader)
         return () => { reader.remove?.(); reader.update = undefined }
     }
@@ -550,7 +554,7 @@ function notifyReader(reader, active) {
     reader.low = low
     reader.high = high
     if (low === high) reader.remove?.()
-    if (active) active.push([reader.update, low, high])
+    if (active) active.push([reader.deliver, low, high])
     else reader.update(low, high)
 }
 
@@ -577,6 +581,7 @@ export function publishWidthLength(width, length, ctx) {
 }
 
 export function watchExactWidth(width, deliver) {
+    if (width.observeExact) return width.observeExact(deliver)
     if (typeof width.length === "number") { deliver(width.length); return }
     const receipt = width.exact
     if (receipt.value !== undefined) { deliver(receipt.value); return }
@@ -638,14 +643,20 @@ export function projectedCount(source, offset, ctx, floor = 0, ceiling = MAX_COU
     const width = new LinkedWidth(minimum, maximum)
     width.source = source
     width.offset = offset
-    if (affine) publishWidthLength(width, continueGraphTransition(source.length, ctx, n => n + offset), ctx)
-    else {
-        const { promise, resolve } = Promise.withResolvers()
-        publishWidthLength(width, promise, ctx)
-        // A clipped result can finish at either plateau before the source
-        // is exact. Interior answers need only its final value.
-        watchProjectedLength(source, offset, floor, ceiling, resolve)
+    width.observeExact = deliver => {
+        const lo = width.minimum, hi = width.maximum
+        if (lo === hi) { deliver(lo); return }
+        return watchProjectedLength(width.root(), width.offset, width.low, width.high, deliver)
     }
+    Object.defineProperty(width, "length", { configurable: true, get() {
+        const lo = width.minimum
+        if (lo === width.maximum) return lo
+        const { promise, resolve } = Promise.withResolvers()
+        Object.defineProperty(width, "length", { value: promise, writable: true, configurable: true })
+        publishWidthLength(width, promise, ctx)
+        width.observeExact(resolve)
+        return promise
+    } })
     return width
 }
 
@@ -712,13 +723,14 @@ class ConcatWidths {
     watch(update) {
         const removes = []
         let low = this.minimum, high = this.maximum
-        const release = () => { while (removes.length) removes.pop()() }
+        const release = () => { update = undefined; while (removes.length) removes.pop()() }
         const changed = (_lo, _hi, active) => {
             const minimum = this.minimum, maximum = this.maximum
-            if (low === minimum && high === maximum) return
+            if (!update || low === minimum && high === maximum) return
             low = minimum; high = maximum
+            const notify = update
             if (low === high) release()
-            update(low, high, active)
+            notify(low, high, active)
         }
         for (let block = this.blocks; block && low !== high; block = block.rest) {
             const remove = block.width.watch(changed)

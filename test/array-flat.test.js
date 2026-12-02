@@ -7,6 +7,22 @@ import { verifyRefCounts } from "./verify-refcounts.js"
 describe("finite cyclic Array flattening", function () {
     this.timeout(15000)
 
+    it("preserves Complete width failures after a repeated finite layout saturates", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "saturated flat" }
+        const left = r.validationError("left", ctx, r.ERROR_KIND.OperationInputFailed)
+        const right = r.validationError("right", ctx, r.ERROR_KIND.OperationInputFailed)
+        const cycle = []
+        cycle.push(cycle, cycle)
+        for (const depth of [32, 60]) {
+            const a = new r.Chain([left, cycle, right], ctx, r.CHAIN_MODE.Complete)
+            assert.deepEqual(new Set((await r.run(a, [], "flat", [depth], ctx, {})).errors), new Set([left, right]))
+        }
+        const stream = new r.Chain([], ctx, r.CHAIN_MODE.Unordered)
+        r.appendMissingOutput(stream, left, ctx)
+        const copy = new r.Chain(r.run(stream, [], "flat", [right], ctx, {}), ctx)
+        assert.equal(await r.lookupPath(copy, [0], ctx), left)
+    })
+
     it("bounds finite expansion by captured structure and output", () => {
         const child = spawnSync(process.execPath, [...process.execArgv,
             "--unhandled-rejections=strict", "--max-old-space-size=128",

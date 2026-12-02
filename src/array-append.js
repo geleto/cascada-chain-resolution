@@ -19,10 +19,8 @@ class OpenAppend extends SelectionQuestions {
         this.tail = span(0)
         const maximum = this.prefix.maximum + Math.min(bound ?? MAX_COUNT, MAX_COUNT - this.prefix.maximum)
         useExtent(this, LinkedWidth.pending(this.prefix.minimum, maximum, ctx))
-        if (bound !== undefined && this.minimum !== this.prefix.maximum) {
-            this.initial = this.prefix
-            this.bound = bound
-        }
+        this.bound = bound
+        if (bound !== undefined && this.minimum !== this.prefix.maximum) this.initial = this.prefix
         this.completion = Promise.withResolvers()
         selectSequenceLayout(this, this.prefixOperands, valueSignal(this.completion.promise, ctx), final => final, ctx)
         this.output = publishSequence(this, ctx, undefined, range && { source, range })
@@ -53,6 +51,18 @@ class OpenAppend extends SelectionQuestions {
         return remaining
     }
 
+    remainingCount() {
+        if (this.bound === undefined) return
+        if (this.final) return 0
+        if (!this.initial) return Math.max(0, this.maximum - this.prefix.minimum)
+        // Cancel the common predecessor even if its width is still open.
+        let appended = this.prefix
+        while (appended instanceof OpenAppend) appended = appended.prefix
+        const [before, after] = relativeParts(this.initial, appended)
+        const used = Math.max(0, after.minimum - (before?.maximum ?? 0))
+        return Math.max(0, this.bound - used)
+    }
+
     observe(current) {
         this.unwatch?.()
         this.unwatch = undefined
@@ -60,12 +70,7 @@ class OpenAppend extends SelectionQuestions {
             if (current !== this.prefix || !this.completion) return
             let maximum = this.maximum
             if (this.initial) {
-                // The original width may still vary after every permitted
-                // append has arrived. Cancel the shared prefix for this proof.
-                let appended = current
-                while (appended instanceof OpenAppend) appended = appended.prefix
-                const [before, after] = relativeParts(this.initial, appended)
-                if (!this.bound || after.minimum - (before?.maximum ?? 0) >= this.bound) this.final = true
+                if (!this.remainingCount()) this.final = true
                 maximum = this.initial.maximum + Math.min(this.bound, MAX_COUNT - this.initial.maximum)
             }
             if (this.final || current.minimum === maximum) {

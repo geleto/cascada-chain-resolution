@@ -37,7 +37,7 @@ function pointEdit(parent, key, deleting, operation, baseline, ordinary, target)
     while ((gate = metadata.metaOf(parent, ctx)?.entryGate)) parent = gate.owner
     if (!ArrayView.region(parent, ctx) || ArrayView.maximumLength(parent, ctx) <= MAX_ARRAY_LENGTH) return ordinary()
     if (operation.mode === CHAIN_MODE.Complete) {
-        const over = ArrayView.captureInRange(parent, MAX_ARRAY_LENGTH, ctx)
+        const over = ArrayView.captureInRange(parent, MAX_ARRAY_LENGTH, ctx, operation)
         const present = !deleting || propertyVersions.resolvePlacementTransition(
             baseline ?? propertyVersions.capturePlacement(parent, key, ctx), ctx, propertyVersions.placementPresent)
         const exceeds = internalSteps.decideInputs([over, present], ctx, ([large, writes], _, remaining) =>

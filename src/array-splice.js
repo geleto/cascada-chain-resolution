@@ -12,7 +12,7 @@ import { ArrayRegion } from "./array-region.js"
 import { broadRange, normalizeIndex } from "./array-interval.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, isPoisonError } from "./error.js"
-import { supplyErrorEvidence } from "./error-evidence.js"
+import { supplySuccessorEvidence } from "./error-evidence.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { isNumericPrimitive, toIntegerOrInfinity } from "./language-conversion.js"
@@ -34,11 +34,6 @@ function cannotFitInsertion(length, start, count, width, maximum) {
     const cut = isPoisonError(start) || isPoisonError(count) ? 0 :
         Math.min(length - at, typeof count === "number" ? count : length)
     return width > maximum - (length - cut)
-}
-
-function supplySuccessorEvidence(work, inspect) {
-    supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query => inspect?.(query))
-    return () => { inspect = undefined }
 }
 
 function inspectInsertions(inserted, query) {
@@ -425,10 +420,7 @@ function spliceSequence(start, count, values, controls, work, finish) {
         const stopInspecting = !isPoisonError(failure) && capacity !== true &&
             (isPending(failure, ctx) || isPending(capacity, ctx)) && supplySuccessorEvidence(work, query => {
                 if (borrowed) query.inspectArrayRange(borrowed.source, 0, borrowed.range.length)
-                if (!query.open) return
-                const stop = ArrayRegion.observeMembership(output, undefined, query,
-                    p => query.visitPlacement(p), () => query.found())
-                if (typeof stop === "function") releaseOnClose(query, stop)
+                ArrayRegion.inspectEvidence(output, undefined, query)
             })
         return decideInputs([failure, capacity], ctx, ([error, over]) => {
             if (!isPoisonError(error) && over !== true && (isPending(error, ctx) || isPending(over, ctx))) return

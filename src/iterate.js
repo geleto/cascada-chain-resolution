@@ -235,8 +235,8 @@ class ArrayCursor extends OperationOwner {
                 index = this.index++
                 placement = readLanguagePlacement(this.array, index, ctx)
             }
-            if (!use && !candidate?.markers && !candidate?.capturedMarkers) metadata = this.project(index, candidate)
             if (!use && (isPending(placement, ctx) || placement.transition && !placement.transition.structuralError)) {
+                if (!candidate?.markers && !candidate?.capturedMarkers) metadata = this.project(index, candidate)
                 use = { index, metadata, cursor: this, markers: candidate?.markers }
                 if (isPending(placement, ctx)) use.release = retainOperands(candidate?.operands, ctx)
                 ;(this.uses ??= new Set()).add(use)
@@ -257,6 +257,7 @@ class ArrayCursor extends OperationOwner {
                 continue
             }
             if (!placement.transition?.structuralError && !structuralFailure(placement)) {
+                if (!use) metadata = this.project(index, candidate)
                 let item
                 try { item = this.item(placement, this.bindingContext, metadata) } finally { use?.release?.() }
                 if (this.occurrences ? this.occurrences.done() : this.index === this.length) this.releaseSource()

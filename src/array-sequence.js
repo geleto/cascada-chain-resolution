@@ -1,6 +1,6 @@
 import { ArrayRegion } from "./array-region.js"
 import { ArrayView, hole } from "./array-view.js"
-import { captureWidth, fixedWidth, LinkedWidth, projectedCount, sumExtent, sumWidths, widthInRange } from "./array-width.js"
+import { captureWidth, fixedWidth, LinkedWidth, projectedCount, sumExtent, sumWidths, watchExactWidth, widthInRange } from "./array-width.js"
 import { capacityCause, capacityPlacement, captureLayout, compactLayout, denseLayout, flagPositions, hasUnmarkedPlacement, join, layoutAt, LayoutBuilder, MAX_ARRAY_LENGTH, MAX_COUNT,
     fixedPayloads, individualFixedSlots, missingOutputMarker, missingOutputMarkers, projectCapacity, closedLayout, resolvedFixedLayout, restrict, reverseLayout, span, structuralPlacement } from "./array-layout.js"
 import { combineErrors, isPoisonError } from "./error.js"
@@ -421,8 +421,8 @@ function replacePrefix(order, node, ctx) {
 
 function useExtent(output, widths) {
     output.widths = widths
-    output.length = widths.length
     Object.defineProperties(output, {
+        length: { configurable: true, get: () => widths.length },
         minimum: { configurable: true, get: () => widths.minimum },
         maximum: { configurable: true, get: () => widths.maximum },
     })
@@ -833,6 +833,12 @@ export function* rangeSteps(source, count, back, take, ctx, uncapped) {
             source = crop.source
             continue
         }
+        if (take && crop && !crop.take && crop.back === back) {
+            // A take after a drop from the same edge is one bounded window.
+            // The far end of the dropped view is irrelevant to that window.
+            result = yield windowSteps(crop.source, crop.count, sumWidths(crop.count, count), back, ctx)
+            break
+        }
         const follow = source.restrictChoice || take && (!back || source.mappedInput && source.minimum === source.maximum)
         const current = follow && (yield* currentPartition(source, take ? count : undefined, back))
         if (current && (source.restrictChoice || (back ? current.minimum === source.maximum && current.maximum === current.minimum :
@@ -1037,7 +1043,9 @@ function growingRange(node, fromHead, extent, ctx) {
         head: { get: () => fromHead ? pick(part.minimum) : empty },
         tail: { get: () => fromHead ? empty : pick(part.minimum) },
     })
-    deriveSequenceLayout(part, fixed(node), undefined, () => part.current.node, ctx, valueSignal(count.length, ctx))
+    const choice = { get pending() { return count.minimum !== count.maximum },
+        watch: wake => watchExactWidth(count, wake) }
+    selectSequenceLayout(part, layoutOperands(node), choice, () => part.current, ctx)
     function point(index, back, capture) {
         if (index >= count.maximum) return capture ? { placement: hole } : hole
         if (back === fromHead) {
@@ -1567,25 +1575,26 @@ function afterFailedWidth(sequence, failure, ctx, blocked = false) {
         deriveSequenceLayout(output, sequence, undefined, node => decision.value ? flagPositions(node, decision.value, ctx) : node, ctx, decision)
     } else {
         const flag = node => flagPositions(node, failure, ctx)
-        const ready = continueGraphTransition(sequence.ready, ctx, flag)
-        if (!isPending(ready, ctx)) return fixed(ready)
-        output = { operands: sequence.operands,
-            head: flag(sequence.head), tail: flag(sequence.tail), ready, status: ready }
+        if (sequence.node) return fixed(flag(sequence.node))
+        let selected
+        output = { head: flag(sequence.head), tail: flag(sequence.tail),
+            get current() {
+                if (!this.layoutSource.signal?.pending) return selected ??= fixed(readSequenceLayout(this.layoutSource))
+            } }
+        deriveSequenceLayout(output, sequence, undefined, flag, ctx)
         pointSelection(output, (index, back) => continueGraphTransition(inRange(sequence, index), ctx,
             present => present ? pointAt(sequence, index, back, p => flag(span(1, p)).placement) : hole), ctx)
-        // Every selected position fails. An any-match search can collect the
-        // compact causes together while it compares independent contributions.
-        markPromiseHandled(continueGraphTransition(ready, ctx, node => {
-            output.current = fixed(node)
-            output.status = undefined
-        }), ctx)
     }
+    // Flagging preserves coordinates. Select only the requested range even
+    // if the prefix outcome or an unrelated part of the source is pending.
+    output.restrictChoice = (_extent, count, back, take) =>
+        afterFailedWidth(selectEdge(sequence, count, back, take, ctx), failure, ctx, blocked)
     if (hasWindowInputs(sequence)) output.captureWindow = function* (first, end, back) {
         const selected = yield captureWindowSteps(sequence, first, end, back, ctx)
         return afterFailedWidth(selected, failure, ctx, blocked)
     }
     useExtent(output, sequenceExtent(sequence))
-    return blocked && pending ? blockedPositions(output, ctx) : output
+    return blocked || !pending ? blockedPositions(output, ctx) : output
 }
 
 function combineWidthFailures(left, right, ctx) {
@@ -1595,9 +1604,14 @@ function combineWidthFailures(left, right, ctx) {
 
 function appendContribution(output, part, sequential, ctx) {
     const joined = concatSequence(output, sequential ? afterFailedWidth(part, output.widthFailure, ctx) : part, ctx)
-    if ((output.widthFailure || part.widthFailure) && joined !== output && joined !== part)
-        joined.widthFailure = combineWidthFailures(output.widthFailure, part.widthFailure, ctx)
-    return joined
+    if (joined === output && !part.widthFailure || joined === part && !output.widthFailure) return joined
+    const failure = combineWidthFailures(output.widthFailure, part.widthFailure, ctx)
+    if (!failure || failure === joined.widthFailure) return joined
+    // Saturation can select a predecessor's layout without discharging the
+    // other branch's required discovery. Preserve the predecessor's snapshot.
+    const result = joined === output || joined === part ? Object.create(joined) : joined
+    result.widthFailure = failure
+    return result
 }
 
 // Concat flags later operands only for a failed argument root of this call.

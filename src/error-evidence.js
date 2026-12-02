@@ -9,6 +9,20 @@ export function resultEvidence(delivery) {
     return delivery.errorEvidence ??= {}
 }
 
+export function supplySuccessorEvidence(work, inspect) {
+    supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query => inspect?.(query))
+    return () => { inspect = undefined }
+}
+
+// A push-only gate preserves the old prefix on every successful path. Readers
+// of a later intrinsic may restrict the proof to positions they also preserve.
+export function supplyArrayPrefixEvidence(evidence, array) {
+    const inspect = query => inspect.range(query, 0, Infinity)
+    inspect.range = (query, first, end) => { if (array) query.inspectArrayRange(array, first, end) }
+    supplyErrorEvidence(evidence, inspect)
+    return () => { array = undefined }
+}
+
 // A selected value contributes its own evidence. An intermediate placement
 // can prove the result failed only when that placement itself is poisoned.
 export function forwardResultEvidence(operation, delivery) {

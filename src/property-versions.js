@@ -143,7 +143,7 @@ function resolveMutationInput(placement, ctx, consume) {
 
 function resolvePlacementPresence(placement, ctx, consume) {
     const version = placement.sourceVersion
-    return placement.pendingPresence || version?.pendingPresence || version?.present === false
+    return placement.transition?.selection || placement.pendingPresence || version?.pendingPresence || version?.present === false
         ? resolvePlacementTransition(placement, ctx, consume) : consume(placement)
 }
 

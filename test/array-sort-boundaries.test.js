@@ -4,6 +4,38 @@ import * as r from "cascada-chain-resolution"
 
 describe("Array sort failure boundaries", function () {
     this.timeout(15000)
+    it("collects sort diagnostics from the version captured before repair", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) {
+            const ctx = { execution: new r.Execution(), errorContext: "historical sort" }
+            const e = r.validationError("before", ctx, r.ERROR_KIND.OperationInputFailed)
+            const later = r.validationError("after", ctx, r.ERROR_KIND.OperationInputFailed)
+            const cmp = Promise.withResolvers(), a = new r.Chain([e, { x: 1 }], ctx, mode)
+            const sorting = r.run(a, [], "sort", [cmp.promise], ctx, { mutationScopeDepth: 0 })
+            await r.repairPath(a, [], ctx)
+            await r.assignPath(a, [1, "x"], later, ctx)
+            cmp.resolve(() => 0)
+            assert.equal(await sorting, e)
+            assert.equal(await r.lookupPath(a, [1, "x"], ctx), later)
+        }
+    })
+
+    it("counts only inspected candidates and preserves stable ties between repeated placements", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "sort candidates" }
+        const cause = new Error("unread"), nested = Promise.withResolvers()
+        let active = false
+        const source = new r.Chain(r.import(new Proxy([1, { x: nested.promise }], {
+            getOwnPropertyDescriptor(target, key) {
+                if (active && key === "0") throw cause
+                return Reflect.getOwnPropertyDescriptor(target, key)
+            },
+        }), ctx), ctx)
+        active = true
+        for (const comparator of [() => 0, Promise.resolve(() => 0), 42])
+            assert.equal((await r.run(source, [], "toSorted", [comparator], ctx, {})).cause, cause)
+        const first = [1], second = [1], a = new r.Chain([first, second, first], ctx)
+        const result = new r.Chain(r.run(a, [], "toSorted", [], ctx, {}), ctx)
+        for (let i = 0; i < 3; i++) assert.equal(await r.lookupPath(result, [i], ctx), r.lookupPath(a, [i], ctx))
+    })
     for (const method of ["sort", "toSorted"]) for (const pending of [false, true]) {
         for (const outcome of ["throw", "return Error", "return poison", "invalid", "Promise"]) {
             it(`${method} keeps explicit comparator failure recoverable: ${outcome}, pending=${pending}`, async () => {

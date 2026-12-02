@@ -8,6 +8,24 @@ const access = { mayPoisonScope: false, maximumCount: 2 }
 const push = (chain, value, ctx) => r.run(chain, [], "push", [value], ctx, { mutationScopeDepth: 0 })
 
 describe("ordered open append contributions", () => {
+    it("shares the remaining append budget across nested issuers on a variable-width prefix", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = context(), start = Promise.withResolvers(), close = Promise.withResolvers()
+            const base = new r.Chain([1, 2], ctx, mode)
+            const a = new r.Chain(r.run(base, [], "slice", [start.promise], ctx, {}), ctx, mode)
+            const entry = r.enter(a, [], ctx, access, outer => {
+                push(outer, 10, ctx)
+                return r.enter(outer, [], ctx, true, inner => { push(inner, 20, ctx); return close.promise })
+            })
+            const length = r.lookupPath(a, ["length"], ctx), output = r.export(a, [], ctx)
+            assert.equal(r.lookupPath(a, [4], ctx), undefined)
+            start.resolve(0)
+            assert.equal(await length, 4)
+            assert.deepEqual(await output, [1, 2, 10, 20])
+            close.resolve()
+            await entry
+        }
+    })
     for (const mode of Object.values(r.CHAIN_MODE)) it(`keeps a later push after shifting an empty open entry in mode ${mode}`, async () => {
         const ctx = context(), close = Promise.withResolvers(), chain = new r.Chain([], ctx, mode)
         const entry = r.enter(chain, [], ctx, access, () => close.promise)

@@ -1,4 +1,4 @@
-import { anyPresent, join, MAX_ARRAY_LENGTH, restrict, span } from "./array-layout.js"
+import { anyPresent, join, layoutAt, matchingLength, MAX_ARRAY_LENGTH, replaceLayoutRange, restrict, span } from "./array-layout.js"
 import { possibleOldBounds, inRange, sequenceExtent, watch } from "./array-sequence.js"
 import { continueGraphTransition } from "./internal-step.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
@@ -62,35 +62,64 @@ class InsertionRanks {
         }
     }
     projectPending() {
-        let low = this.free, high = low
-        this.projected = []
-        const releases = this.releases = []
+        const p = this.projection ??= { next: this.next, low: this.free, high: this.free, bounds: [], releases: [] }
         const changed = () => {
-            if (this.releases !== releases) return
-            for (const release of releases) release()
-            this.releases = this.projected = undefined
+            if (this.projection !== p) return
+            this.projection = undefined
+            for (const release of p.releases) release()
             this.advance()
         }
-        for (let i = this.next; i >= this.target; i--) {
+        // A new reader can extend this unchanged projection toward older
+        // groups. Only a changed cut invalidates the bounds already visited.
+        while (p.next >= this.target) {
+            const i = p.next--, { low, high } = p
             const record = this.records[i], { cut, width, before } = record
             const minimum = cut?.minimum ?? 0, maximum = cut?.maximum ?? 0
             if (minimum !== maximum) {
-                this.releases.push(watch(cut, changed))
+                p.releases.push(watch(cut, changed))
                 // Every real predecessor occurrence can still be on either
                 // side. Nothing earlier needs a subscription until this cut
                 // narrows, even when the predecessor's own length is open.
-                if (!minimum && maximum === before) { this.barrier = i; return }
+                if (!minimum && maximum === before) { p.next = -1; return }
             }
-            const bounds = this.projected[i] = { low, high, minimum, maximum }
+            const bounds = p.bounds[i] = { low, high, minimum, maximum }
             for (const [local, question] of record.questions ?? []) {
                 const [a, b] = limits(bounds, local)
                 if (a === b) { record.questions.delete(local); question.resolve(a) }
             }
-            if (i) { low = occupy(low, maximum, width); high = occupy(high, minimum, width) }
+            if (i) { p.low = occupy(low, maximum, width); p.high = occupy(high, minimum, width) }
         }
-        this.barrier = undefined
     }
     at(record, local) { return record.free ? freeSlot(record.free, record.rank + local) : record.start + local }
+    // With one authorised coordinate the only eligible occurrence is its
+    // actual owner. Index each decided suffix once, keeping intervening runs
+    // intact when an older insertion's free positions are no longer adjacent.
+    groupAt(index) {
+        const order = this.order ??= { next: this.records.length - 1, slots: span(this.length) }
+        while (order.next >= 0) {
+            const { cut, width } = this.records[order.next]
+            if (cut && cut.minimum !== cut.maximum) break
+            const start = cut?.minimum ?? 0
+            for (let local = 0; local < width;) {
+                const slots = order.slots, at = freeSlot(slots, start)
+                const count = matchingLength(slots, at, Math.min(slots.length, at + width - local), part => part.length - part.covered)
+                const run = span(count, { present: true, value: order.next, offset: local - at })
+                order.slots = replaceLayoutRange((a, b) => restrict(slots, a, b), slots.length, at, count, run)
+                local += count
+            }
+            order.next--
+        }
+        const slot = layoutAt(order.slots, index)
+        if (slot) return { group: slot.value, local: index + slot.offset }
+        let at = index - restrict(order.slots, 0, index).covered
+        for (let i = order.next; i >= 0; i--) {
+            const { cut, width } = this.records[i]
+            const lo = cut?.minimum ?? 0, hi = cut?.maximum ?? 0
+            if (at < lo) continue
+            if (at >= hi + width) { at -= width; continue }
+            return lo === hi ? { group: i, local: at - lo } : { cut }
+        }
+    }
     contiguous(group, local, count) {
         const record = this.records[group]
         if (group === this.records.length - 1 || record.start !== undefined && !record.free) return count
@@ -107,15 +136,12 @@ class InsertionRanks {
     position(group, local) {
         if (group < this.target) {
             this.target = group
-            if (!this.releases) this.advance()
-            else if (this.barrier === undefined) {
-                for (const release of this.releases) release()
-                this.projectPending()
-            }
+            if (this.projection) this.projectPending()
+            else this.advance()
         }
         const record = this.records[group]
         if (record.start !== undefined) return this.at(record, local)
-        const bounds = this.projected?.[group]
+        const bounds = this.projection?.bounds[group]
         if (bounds) {
             const [low, high] = limits(bounds, local)
             if (low === high) return low
@@ -272,7 +298,8 @@ class InsertionThreshold {
         if (low !== high) markPromiseHandled(continueGraphTransition(position(), this.ctx, local => {
             if (!questions.has(q)) return
             q.low = q.high = local
-            this.update(i)
+            const answer = this.answer(i, local, local)
+            if (answer !== undefined) { questions.delete(q); q.resolve(answer) }
         }, undefined, work), this.ctx)
         return promise
     }

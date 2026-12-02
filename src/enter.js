@@ -17,6 +17,7 @@ import { markPromiseHandled } from "./thenable-subscription.js"
 import { receiveValue } from "./input-preparations.js"
 import { IdentityPublication } from "./captured-identity.js"
 import { enterMetadata } from "./external-metadata.js"
+import { resultEvidence, supplyArrayPrefixEvidence } from "./error-evidence.js"
 
 // Selection consumes no unavailable suffix. The same anchor/rebased reference
 // represents missing, poisoned, pending, intrinsic, and native destinations.
@@ -85,8 +86,11 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
     chain._assertOperationContext(operationContext)
     if (mutable && chain._readOnly) throw new Error("Cannot mutate through a read-only Chain")
     if (mutable && chain._appendOnly && path.length) throw new Error("Cannot mutate a descendant of a push-only reference")
-    const append = mutable && (typeof mutable === "object" ? { ...mutable } : chain._appendOnly)
+    let append = mutable && (typeof mutable === "object" ? { ...mutable } : chain._appendOnly)
     let enclosing = chain._openAppend
+    const remaining = append && enclosing?.remainingCount()
+    if (append && remaining !== undefined && (append.maximumCount === undefined || append.maximumCount > remaining))
+        append = { ...append, maximumCount: remaining }
     let route = captureRoute(chain, path, firstDynamicSegment)
     let { key, placement, depth, node, gate } = captureReference(chain, route, mutable, operationContext)
     let effect = node ? new ExternalEffect(node, mutable, chain._externalReservationView, operationContext) : undefined
@@ -102,7 +106,7 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
     entered._externalReservationView = node ? createExternalReservationView(node) : chain._externalReservationView
     entered._externalMetadataView = metadataEntry?.view ?? chain._externalMetadataView
     chain = route = path = undefined
-    let leasedValue, appendPublication
+    let leasedValue, appendPublication, releasePrefix
     return versions.resolvePlacementTransition(placement, operationContext, captured => {
         // The private root holder has one placement, whose publication
         // authority is already captured by the entry's gate.
@@ -115,7 +119,10 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
                 metadata.metaOf(captured.value, operationContext)?.type === metadata.TYPE.Array) {
                 const open = errors.catchExternalThrow(() => {
                     if (entered._mode === CHAIN_MODE.Complete && (append.mayEmitMissingOutput ||
-                        !(append.maximumCount <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(captured.value, operationContext)))) return
+                        !(append.maximumCount <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(captured.value, operationContext)))) {
+                        releasePrefix = supplyArrayPrefixEvidence(resultEvidence(gate.version.transition), captured.value)
+                        return
+                    }
                     return new OpenAppend(captured.value, append.maximumCount, operationContext)
                 }, operationContext, errors.ERROR_KIND.LookupReflectionFailed, () => undefined)
                 if (open) {
@@ -157,6 +164,7 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
             entered._openAppend = undefined
             appendPublication?.finish()
             const publication = gate && versions.completePlacementGate(gate, final, operationContext)
+            releasePrefix?.()
             const external = node ? pendingExternalEffects(entered._externalReservationView) : undefined
             metadataEntry?.close()
             metadataEntry = node = undefined

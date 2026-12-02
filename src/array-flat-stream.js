@@ -5,13 +5,13 @@ import { appendContribution, capacitySequence, captureSequence, fixed, inRange, 
 import { ArrayView, isLogicalArray } from "./array-view.js"
 import { sliceOutput } from "./array-remap.js"
 import { CHAIN_MODE } from "./chain.js"
-import { ERROR_KIND, isPoisonError, intrinsicValidationError } from "./error.js"
+import { combineErrors, ERROR_KIND, isPoisonError, intrinsicValidationError } from "./error.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { isObjectLike } from "./meta.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { createLeaseLedger } from "./ownership.js"
-import { placementValue, resolvePlacementTransition, resolvePresentPlacement, resolveVisiblePlacement } from "./property-versions.js"
+import { placementValue, resolvePlacementTransition, resolvePresentPlacement, resolveVisiblePlacement, STRUCTURAL_ERROR } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { numericInput, runArrayStep } from "./array-methods.js"
 
@@ -200,6 +200,9 @@ function flatStream(args, work) {
         }
         if (resolved.present === false) return empty
         const leaf = () => fixed(span(1, outputPlacement(resolved)))
+        // Every depth selects this same permanent missing occurrence. Only
+        // ordered streams can flag later positions because of failed discovery.
+        if (work.mode === CHAIN_MODE.Unordered && resolved.role === STRUCTURAL_ERROR && !resolved.ownFailure) return leaf()
         if (typeof budget === "number" && budget <= spent) {
             requireDepth(ancestry, Infinity)
             return leaf()
@@ -368,6 +371,7 @@ function flatStream(args, work) {
         return pendingSequence(ready, ({ layout, markers }) => {
             if (!markers.size) return fixed(layout)
             const causes = new Set(markers.values())
+            if (complete) return marker(combineErrors([...causes].map(p => p.value), ctx))
             return map(layout, p => causes.has(p) ? marker(p.value) : fixed(span(1, p)))
         }, ctx)
     }

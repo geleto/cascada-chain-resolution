@@ -119,7 +119,6 @@ function search(inputs, work) {
     // When the prefix ends, resume at the first position in the suffix.
     const physicalEnd = !region ? length : ArrayView.hasSparsePrefix(source, prefix, ctx) ? prefix : 0
     let index = 0, end, keys, runs, resumeIndex, searched, keyIndex = 0, remaining = 1, errors, result, deferred, unavailable
-    let inspectionFailure
     const transition = (value, next) => continueGraphTransition(value, ctx, next, undefined, work)
     const maximum = length ?? ArrayView.maximumLength(source, ctx)
     if (!maximum) return miss
@@ -157,11 +156,10 @@ function search(inputs, work) {
             const failure = structuralFailure(selected)
             if (failure) return failure
             const needle = inputs.needle()
-            return resolveVisiblePlacement(selected, ctx, ready => {
-                const identity = captureIdentity(ready.value, ctx)
-                return transition(needle, value => isPoisonError(value) ? value :
-                    compareIdentities(identity, value, work, any))
-            })
+            if (isPoisonError(needle)) return needle
+            const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx))
+            return decideInputs([needle, identity], ctx, ([value, element], _settled, remaining) =>
+                isPoisonError(value) ? value : !remaining ? compareIdentities(element, value, work, any) : undefined, work)
         }, work)
     }
 
@@ -198,9 +196,11 @@ function search(inputs, work) {
     }
 
     function structuralRun(node, first, last = first, position) {
-        const causes = (low = 0, high = node.length) => node.ready ?
-            transition(captureSkippedRange(node, low, high, ctx), range => skippedCause(range, ctx)) :
-            layoutCause(restrict(node, low, high), ctx)
+        const causes = (low = 0, high = node.length) => {
+            if (!any) return resolvePlacementTransition(layoutAt(node, backwards ? high - 1 : low), ctx, structuralFailure)
+            return node.ready ? transition(captureSkippedRange(node, low, high, ctx), range => skippedCause(range, ctx)) :
+                layoutCause(restrict(node, low, high), ctx)
+        }
         return transition(inputs.bound(), bound => {
             if (isPoisonError(bound)) return transition(causes(), cause => combineErrors([bound, cause]))
             if (any && bound <= first) return causes()
@@ -210,8 +210,7 @@ function search(inputs, work) {
                 const low = backwards ? 0 : Math.max(0, bound - start)
                 const high = backwards ? Math.min(node.length, bound - start + 1) : node.length
                 if (low >= high) return false
-                return any ? causes(low, high) :
-                    resolvePlacementTransition(layoutAt(node, backwards ? high - 1 : low), ctx, structuralFailure)
+                return causes(low, high)
             }
         })
     }
@@ -397,8 +396,9 @@ function search(inputs, work) {
                     else scan()
                     return
                 }
-                inspectionFailure = isPoisonError(needed) ? combineErrors([needed, failed]) : failed
-                if (!any) return finish(inspectionFailure)
+                const failure = isPoisonError(needed) ? combineErrors([needed, failed]) : failed
+                if (!any) return finish(failure)
+                ;(errors ??= new Set()).add(failure)
                 // An earlier match would have stopped the all-ready scan
                 // before this failed inspection. Only those comparisons remain.
                 if (checkUnavailable()) finish(true)
@@ -427,7 +427,7 @@ function search(inputs, work) {
         if (result !== undefined) return
         if (equal === true) return finish(true)
         if (isPoisonError(equal)) (errors ??= new Set()).add(equal)
-        if (!--remaining) finish(inspectionFailure ?? (errors ? combineErrors(errors) : false))
+        if (!--remaining) finish(errors ? combineErrors(errors) : false)
     }
     function finish(value) {
         releaseSource()

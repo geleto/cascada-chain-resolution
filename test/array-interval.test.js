@@ -3,6 +3,49 @@ import * as r from "../src/index.js"
 import { ready } from "./ordered-thenable.js"
 
 describe("captured Array interval selection", () => {
+    it("ignores a failed copy control when every reachable source and destination is a clean hole", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const failedStart of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "copy holes" }
+            const cause = r.validationError("control", ctx, r.ERROR_KIND.OperationInputFailed)
+            const raw = failedStart ? [, , "X"] : new Array(4)
+            if (!failedStart) raw[1] = "B"
+            const a = new r.Chain(raw, ctx, mode), before = r.capturePath(a, [], ctx)
+            const args = failedStart ? [0, cause, 2] : [3, 0, cause]
+            assert.equal(r.isPoisonError(await r.run(a, [], "copyWithin", args, ctx, { mutationScopeDepth: 0 })), false)
+            assert.equal(await r.isPoisoned(a, [], ctx), false)
+            assert.equal(await r.lookupPath(a, [], ctx), r.lookupPath(before, [], ctx))
+        }
+    })
+
+    it("uses only untouched positions to prove Boolean failure across a Complete append gate", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "append evidence" }
+        const e = r.validationError("stored", ctx, r.ERROR_KIND.OperationInputFailed), hold = Promise.withResolvers()
+        const a = new r.Chain([0, 1, e], ctx, r.CHAIN_MODE.Complete)
+        const entry = r.enter(a, [], ctx, { mayPoisonScope: false }, () => hold.promise)
+        const fill = end => new r.Chain(r.run(a, [], "fill", [9, 0, end], ctx, {}), ctx)
+        const kept = fill(2), erased = fill(3)
+        const cat = new r.Chain(r.run(new r.Chain([e], ctx, r.CHAIN_MODE.Complete), [], "concat",
+            [r.lookupPath(a, [], ctx)], ctx, {}), ctx)
+        const tail = Promise.withResolvers(), middle = Promise.withResolvers()
+        const suffix = new r.Chain(r.run(new r.Chain([], ctx, r.CHAIN_MODE.Complete), [], "concat",
+            [middle.promise, tail.promise], ctx, {}), ctx)
+        const fromSuffix = r.hasError(suffix, [], ctx)
+        tail.resolve([e])
+        assert.equal(await r.hasError(kept, [], ctx), true)
+        assert.equal(await r.hasError(cat, [], ctx), true)
+        assert.equal(await fromSuffix, true)
+        assert.equal(await r.hasError(suffix, [], ctx), true)
+        const collected = r.getErrors(suffix, [], ctx)
+        assert(collected instanceof Promise)
+        middle.resolve([])
+        assert.equal(await collected, e)
+        const healthy = r.hasError(erased, [], ctx), root = r.isPoisoned(kept, [], ctx)
+        assert(healthy instanceof Promise && root instanceof Promise)
+        hold.resolve()
+        await entry
+        assert.equal(await healthy, false)
+        assert.equal(await root, false)
+    })
     it("validates Complete interval failures against all still-possible lengths", async () => {
         for (const method of ["fill", "copyWithin"]) for (const mutate of [false, true])
         for (const initial of [2, 4]) {

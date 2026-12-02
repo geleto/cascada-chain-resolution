@@ -4,12 +4,13 @@ import { instrumentRuntime } from '../runtime-transform.js'
 let visits = 0
 let sortCopies
 globalThis.membershipVisits = globalThis.overlayVisits = 0
+globalThis.occurrenceLeaves = globalThis.insertionVisits = 0
 globalThis.countRangePlacement = () => { visits++ }
 globalThis.countSortCopy = () => {
     if (sortCopies !== undefined) assert(++sortCopies < 100, "Sort expanded a counted undefined run")
 }
 const verifyInstrumentation = instrumentRuntime(new Map([['property-versions.js', [[
-    'function capturePlacement(owner, key, operationContext, capturedVersion, storage) {',
+    'function capturePlacement(owner, key, operationContext, capturedVersion, storage, readOpenPoint) {',
     '$&\n    globalThis.countRangePlacement();',
 ], [
     'if (index < sourceStart || index >= sourceEnd) continue',
@@ -20,6 +21,11 @@ const verifyInstrumentation = instrumentRuntime(new Map([['property-versions.js'
 ]]], ['array-region.js', [[
     'const [part, first, end] = todo.pop()',
     '$&\n                globalThis.membershipVisits++;',
+]]], ['array-occurrences.js', [[
+    'leaf(part) {', '$& globalThis.occurrenceLeaves++;',
+], [
+    'const i = this.scan, { node, width, cut } = groups[i], local = this.used[i] ?? 0',
+    '$&; globalThis.insertionVisits++;',
 ]]], ['array-interval.js', [[
     'query =>\n                selection.observeUnchanged((first, end) => work.receiver && query.inspectArrayRange(work.receiver, first, end), query)',
     `query => {
@@ -130,8 +136,54 @@ const samples = []
     assert.equal(r.lookupPath(sorted, [sparse.length - 1], ctx), undefined)
     assert.equal(r.run(sorted, [], 'indexOf', [undefined, sparse.length - 1], ctx, {}), sparse.length - 1)
     assert.equal(r.lookupPath(sorted, ['length'], ctx), sparse.length)
-    assert(sortCopies > 0)
+    assert.equal(sortCopies, 0)
+    const pair = new r.Chain(Array(512), ctx)
+    r.run(pair, [], 'fill', ['b', 0, 256], ctx, { mutationScopeDepth: 0 })
+    r.run(pair, [], 'fill', ['a', 256], ctx, { mutationScopeDepth: 0 })
+    const compact = new r.Chain(r.run(pair, [], 'toSorted', [], ctx, {}), ctx)
+    assert.equal(r.lookupPath(compact, [255], ctx), 'a')
+    assert.equal(r.lookupPath(compact, [256], ctx), 'b')
+    assert.equal(sortCopies, 0)
+    r.run(new r.Chain([3, 4, 2, 1], ctx), [], 'toSorted', [(a, b) => a - b], ctx, {})
+    assert(sortCopies > 0, 'a real comparator still consumes individual occurrences')
     sortCopies = undefined
+}
+for (const delayed of [false, true]) for (const depth of [4, 8]) {
+    const ctx = { execution: new r.Execution(), errorContext: 'shared concat membership' }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const cut = Promise.withResolvers(), operand = Promise.withResolvers()
+    let source = wrap(r.run(wrap([1]), [], 'toSpliced', [cut.promise, 0, 2], ctx, {}))
+    for (let i = 0; i < depth; i++)
+        source = wrap(r.run(source, [], 'concat', [r.lookupPath(source, [], ctx)], ctx, {}))
+    const selected = r.lookupPath(source, [], ctx)
+    const result = wrap(r.run(wrap([0]), [], 'concat', [delayed ? operand.promise : selected], ctx, {}))
+    globalThis.occurrenceLeaves = 0
+    const miss = r.run(result, [], 'includes', [9], ctx, {})
+    operand.resolve(selected)
+    cut.resolve(0)
+    assert.equal(await miss, false)
+    assert(globalThis.occurrenceLeaves > 0 && globalThis.occurrenceLeaves <= 4 * depth + 8)
+    assert.equal(await r.lookupPath(result, ['length'], ctx), 1 + 2 * 2 ** depth)
+}
+for (const n of [16, 32]) {
+    const ctx = { execution: new r.Execution(), errorContext: 'single-credit insertion window' }
+    const a = new r.Chain(['start'], ctx), cuts = []
+    for (let i = 0; i < n; i++) {
+        const cut = Promise.withResolvers()
+        cuts.push(cut)
+        r.run(a, [], 'splice', [cut.promise, 0, i], ctx, { mutationScopeDepth: 0 })
+    }
+    const cursor = r.iterate(a, [], ctx, { windowEnd: 1 })
+    globalThis.insertionVisits = 0
+    for (let i = n - 1; i >= 0; i--) {
+        const item = cursor.next()
+        cuts[i].resolve(0)
+        assert.equal(await r.lookupPath((await item).value, [], ctx), i)
+        cursor.setWindow(n - i, n - i + 1)
+    }
+    assert.equal(await r.lookupPath((await cursor.next()).value, [], ctx), 'start')
+    assert((await cursor.next()).done)
+    assert(globalThis.insertionVisits >= n && globalThis.insertionVisits <= 3 * n)
 }
 for (const method of ['fill', 'copyWithin', 'splice']) for (const size of [64, 128, 256]) {
     const ctx = { execution: new r.Execution(), errorContext: 'range work' }

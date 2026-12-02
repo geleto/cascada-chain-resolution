@@ -18,6 +18,15 @@ function setup(mode) {
 }
 
 describe("Array captures before a later structural decision", () => {
+    it("composes a front drop followed by a take without waiting for an excluded tail", async () => {
+        for (const mode of streams) {
+            const { ctx, wrap, call } = setup(mode), tail = Promise.withResolvers()
+            const list = wrap(call(wrap([0]), "concat", [[10, 20], tail.promise]))
+            const crop = wrap(call(wrap(call(list, "slice", [2])), "slice", [0, 1]))
+            assert.deepEqual(await r.export(crop, [], ctx), [20])
+            tail.resolve([30])
+        }
+    })
     it("answers terminal length status while the numeric width is pending", async () => {
         for (const mode of streams) {
             const { ctx, wrap, call } = setup(mode), tail = Promise.withResolvers()

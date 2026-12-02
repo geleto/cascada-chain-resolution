@@ -9,6 +9,41 @@ const context = () => ({ execution: new r.Execution(), errorContext: {} })
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 describe("Array searches with unfinished growth", () => {
+    it("returns a failed needle on a present pending slot and ignores it on an empty directional search", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["includes", "indexOf", "lastIndexOf"]) {
+            const ctx = context(), pending = Promise.withResolvers()
+            const cause = r.validationError("needle", ctx, r.ERROR_KIND.OperationInputFailed)
+            for (const needle of [cause, ready(cause), Promise.resolve(cause)]) {
+                assert.equal(await r.run(new r.Chain([pending.promise], ctx, mode), [], method, [needle], ctx, {}), cause)
+                if (method !== "includes") assert.equal(await r.run(new r.Chain(Array(1), ctx, mode), [], method, [needle], ctx, {}), -1)
+            }
+        }
+    })
+
+    it("keeps earlier search failures when a later descriptor throws, and attributes a failed at length read", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) {
+            const ctx = context(), descriptor = new Error("descriptor"), length = new Error("length")
+            let armed, readLength
+            const proxy = new Proxy([1, 2], {
+                get(target, key, receiver) {
+                    if (readLength && key === "length") throw length
+                    return Reflect.get(target, key, receiver)
+                },
+                getOwnPropertyDescriptor(target, key) {
+                    if (armed && key === "1") throw descriptor
+                    return Reflect.getOwnPropertyDescriptor(target, key)
+                },
+            })
+            const a = new r.Chain(r.import(proxy, ctx), ctx, mode)
+            const earlier = r.validationError("earlier", ctx, r.ERROR_KIND.OperationInputFailed)
+            armed = true
+            const result = await r.run(a, [], "includes", [earlier], ctx, {})
+            assert.deepEqual(new Set(result.errors.map(e => e === earlier ? e : e.cause)), new Set([earlier, descriptor]))
+            readLength = true
+            for (const index of ["0", -1, Symbol("index")]) assert.equal((await r.run(a, [], "at", [index], ctx, {})).cause, length)
+            assert.equal(ctx.execution.fatalError, null)
+        }
+    })
     it("compares the captured child identity after the source and its last ready sibling are exhausted", async () => {
         const ctx = context(), mode = r.CHAIN_MODE.Unordered, start = Promise.withResolvers()
         const owner = new r.Chain({ tag: "initial" }, ctx, mode)

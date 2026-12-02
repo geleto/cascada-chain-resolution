@@ -30,6 +30,48 @@ function measured(size, mode, data = Array.from({ length: size }, (_, i) => i)) 
 }
 
 describe("Array structural work", () => {
+    it("releases discarded capped-width readers while a saved slice and pending length still work", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "discarded caps" }, entry = Promise.withResolvers()
+        const source = new r.Chain(["A"], ctx)
+        const writing = r.enter(source, [120], ctx, true, child => entry.promise.then(() => r.assignPath(child, [], "Z", ctx)))
+        const state = requireMeta(r.lookupPath(source, [], ctx), ctx).arrayRange.lengthState
+        for (let i = 2; i < 36; i++) {
+            const slice = new r.Chain(r.run(source, [], "slice", [0, i], ctx, {}), ctx)
+            r.assignPath(slice, [], null, ctx)
+        }
+        await new Promise(setImmediate)
+        let captures = 0
+        for (let node = state.head; node; node = node.next) if (node.width) captures++
+        assert(captures <= 1)
+        assert.equal(state.widths.exact.waiting?.size ?? 0, 0)
+        assert.equal(state.widths.questions, undefined)
+        const saved = r.capturePath(new r.Chain(r.run(source, [], "slice", [0, 5], ctx, {}), ctx), [], ctx)
+        const length = r.lookupPath(saved, ["length"], ctx)
+        entry.resolve()
+        await writing
+        assert.equal(await length, 5)
+        assert.equal(await r.lookupPath(saved, [0], ctx), "A")
+    })
+
+    it("keeps a shared membership query active after a sibling query finishes independently", async () => {
+        for (const count of [0, 1]) for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = { execution: new r.Execution(), errorContext: "membership consumers" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const end = Promise.withResolvers(), sibling = Promise.withResolvers(), data = Promise.withResolvers()
+            const e = r.validationError("child", ctx, r.ERROR_KIND.OperationInputFailed)
+            const a = wrap(r.run(wrap([0, { x: data.promise }, 2]), [], "toSpliced", [1, end.promise], ctx, {}))
+            const value = r.lookupPath(a, [], ctx)
+            const first = r.hasError(wrap([value, sibling.promise]), [], ctx)
+            const second = r.hasError(wrap([value]), [], ctx)
+            sibling.resolve(e)
+            assert.equal(await first, true)
+            assert(second instanceof Promise)
+            r.assignPath(a, [], null, ctx)
+            end.resolve(count)
+            if (!count) data.resolve(e)
+            assert.equal(await second, count === 0)
+        }
+    })
     it("publishes a deferred length through a resolved root and a later-selected key", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "selected length" }
         const key = Promise.withResolvers(), length = Promise.withResolvers()

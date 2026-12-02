@@ -1,4 +1,5 @@
 import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
+import { ArrayRegion } from "./array-region.js"
 import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
 import { JoinedOccurrences } from "./array-occurrences.js"
 import * as internalSteps from "./internal-step.js"
@@ -8,7 +9,7 @@ import * as conversion from "./language-conversion.js"
 import * as errorUtils from "./error.js"
 import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
 import { OperationOwner } from "./operation-lifecycle.js"
-import { certainPoison, forwardResultEvidence, supplyErrorEvidence } from "./error-evidence.js"
+import { certainPoison, forwardResultEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
@@ -106,7 +107,7 @@ function prepareEndpoint(args, work) {
             }
             return args
         })
-        if (work.mode !== CHAIN_MODE.Complete || work.missingOutput) return args
+        if (work.mode !== CHAIN_MODE.Complete) return args
         const limit = grows ? MAX_ARRAY_LENGTH - args.length : work.method === "reverse" ? MAX_ARRAY_LENGTH : MAX_ARRAY_LENGTH + 1
         return checkArrayCapacity(limit, work, () => args)
     })
@@ -127,12 +128,16 @@ function prepareAtArguments(work) {
     // An absolute Number cannot fail conversion and needs no length read.
     const nonempty = typeof raw === "number" && raw >= 0 ||
         runArrayStep(work, () => resolveArrayInRange(0, work, present => present))
-    if (nonempty === false) { work.discardArgument(0); return [] }
+    if (nonempty === false || errorUtils.isPoisonError(nonempty)) {
+        work.discardArgument(0)
+        return nonempty === false ? [] : nonempty
+    }
     // A failed conversion matters only on a nonempty receiver. A successful
     // one can name (or exclude) its point before the first slot is known.
     const controls = new OperationOwner(ctx)
     const index = numericInput(work.takeArgument(0, work.args), controls, 0)
     return internalSteps.decideInputs([index, nonempty], ctx, ([at, present]) => {
+        if (errorUtils.isPoisonError(present)) { controls.close(); return present }
         if (present !== false && (languageValues.isPending(at, ctx) ||
             errorUtils.isPoisonError(at) && languageValues.isPending(present, ctx))) return
         controls.close()
@@ -141,7 +146,8 @@ function prepareAtArguments(work) {
 }
 
 function prepareAtIndex([index = 0], work) {
-    if (index < 0) {
+    if (index >= 0) return index
+    return runArrayStep(work, () => {
         const ctx = work.operationContext
         if (-index > (work.arrayLength ?? ArrayView.maximumLength(work.receiver, ctx))) return
         let sequence = captureOrder(work.receiver, ctx)
@@ -157,11 +163,9 @@ function prepareAtIndex([index = 0], work) {
             const rank = -1 - index, point = captureSequencePoint(sequence, rank, true, ctx)
             return { placement: propertyVersions.captureObservedPoint(work.receiver, rank, point, ctx, work) }
         }
-    }
-    return runArrayStep(work, () => index < 0
-        ? resolveArrayInRange(-index - 1, work, present => present
+        return resolveArrayInRange(-index - 1, work, present => present
             ? resolveArrayLength(work, length => length + index) : undefined)
-        : index)
+    })
 }
 
 function prepareWithArguments(work) {
@@ -343,11 +347,11 @@ function prepareConcatArguments(work) {
     }
     let args = work.args
     work.prepareArgumentFrontier()
-    work.discardPreparedOutput = () => work.releaseArgumentLeases()
-    const inputs = []
+    let inputs = []
+    work.discardPreparedOutput = () => { inputs = undefined; work.releaseArgumentLeases() }
     for (let i = 0; i < args.length; i++) inputs.push(concatInput(args[i], work))
     args = undefined
-    return internalSteps.prepareInputs(inputs, ctx, parts => runArrayStep(work, () => {
+    const prepared = internalSteps.prepareInputs(inputs, ctx, parts => runArrayStep(work, () => {
         let remaining = MAX_ARRAY_LENGTH
         // An open argument can narrow independently of the receiver. Their
         // combined sequence below owns that capacity question.
@@ -363,6 +367,27 @@ function prepareConcatArguments(work) {
             } finally { parts = undefined }
         }, undefined, work)
     }), work)
+    if (languageValues.isPending(prepared, ctx)) {
+        const stop = supplySuccessorEvidence(work, query => {
+            // Failed preparation drops every success-only part immediately.
+            // Otherwise every captured part survives, or the entire result fails.
+            if (!inputs) return query.found()
+            if (work.receiver && !work.receiverCapture) query.inspectArrayRange(work.receiver, 0, MAX_COUNT)
+            for (const input of inputs) {
+                if (!query.open) break
+                query.wait(internalSteps.continueGraphTransition(input, ctx, part => {
+                    if (errorUtils.isPoisonError(part)) return query.found()
+                    if (!Array.isArray(part)) return ArrayRegion.inspectEvidence(part, undefined, query)
+                    for (const key of Object.keys(part)) {
+                        query.visitPlacement(part[key])
+                        if (!query.open) break
+                    }
+                }, undefined, query))
+            }
+        })
+        markPromiseHandled(internalSteps.continueGraphTransition(prepared, ctx, () => { stop(); inputs = undefined }), ctx)
+    } else inputs = undefined
+    return prepared
 }
 
 function concatenate(args, work) {
@@ -401,9 +426,16 @@ function concatenate(args, work) {
         const sequence = concatSequence(receiver, suffix, ctx, { trackPrefix: streaming })
         const borrowed = prefix && { source: work.receiver, range: prefix }
         const publish = sequence => work.retainOutput(publishSequence(sequence, ctx, undefined, borrowed))
-        return streaming ? publish(capacitySequence(sequence, ctx)) : internalSteps.continueGraphTransition(
-            inRange(sequence, MAX_ARRAY_LENGTH), ctx, over => over ? capacityError(ctx) :
-                runArrayStep(work, () => publish(sequence)), undefined, work)
+        if (streaming) return publish(capacitySequence(sequence, ctx))
+        const capacity = inRange(sequence, MAX_ARRAY_LENGTH)
+        const stop = languageValues.isPending(capacity, ctx) && supplySuccessorEvidence(work, query => {
+            if (borrowed) query.inspectArrayRange(borrowed.source, 0, borrowed.range.length)
+            ArrayRegion.inspectEvidence(sequence, undefined, query)
+        })
+        return internalSteps.continueGraphTransition(capacity, ctx, over => {
+            if (stop) stop()
+            return over ? capacityError(ctx) : runArrayStep(work, () => publish(sequence))
+        }, undefined, work)
     } finally {
         args = parts = prefix = operands = undefined
     }
@@ -499,13 +531,15 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
     let { defined: headCount, failures, poisoned, symbol } = sortableFacts(placementCounts(sequence.head), ctx)
     let validate = args[0] !== undefined && typeof args[0] !== "function", defaultKeys = args[0] === undefined
     let defined = 0, selecting = false, scanning = false, done = false, layout, occurrences, stop, resume, immediate
-    let candidates, preparation, failedOwner = false
+    let candidates, preparation, releaseLayout, failedOwner = false
 
     function releaseReader() { occurrences?.close(); occurrences = candidates = undefined }
     function complete(value) {
         done = true
         stop?.()
         releaseReader()
+        releaseLayout?.()
+        releaseLayout = undefined
         stop = args = layout = failures = noteFailure = preparation = undefined
         if (resume) { resume(value); resume = undefined }
         else immediate = value
@@ -602,7 +636,12 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
     if (!done) stop = observeSequenceLayout(sequence, ctx, node => {
         layout = node
         if (!selecting) useLayout()
-        else scan()
+        else {
+            // The numeric selection may outlive both this subscription and
+            // an early failure at the mutation scope.
+            releaseLayout = retainLayout(node, ctx)
+            scan()
+        }
     })
     if (!done) return new Promise(resolve => { resume = resolve })
     const result = immediate
@@ -673,7 +712,12 @@ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure,
     })
     const records = [...candidates.values()]
     for (const error of failures) records.push({ input: error, count: 1 })
-    return orderEntries(args, records, shape, work, reportWrites, finish)
+    const completed = orderEntries(args, records, shape, work, reportWrites, finish)
+    if (!work.mutation || !languageValues.isPending(completed, ctx)) return completed
+    // Exact diagnostics still consume captured inputs after a failed owner
+    // becomes repairable. Receiver publication has a shorter lifetime.
+    const release = retainLayout(node, ctx)
+    return internalSteps.continueGraphTransition(completed, ctx, value => { release(); return value })
 }
 
 function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
@@ -688,6 +732,7 @@ function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
         const tail = mapLayout(sourceHoles, part => {
             if (part.left) return
             if (!part.placement) return part
+            if (part.placement.transition?.structuralError === propertyVersions.MARKER_SELECTION) return span(0)
             return propertyVersions.resolvePlacementTransition(part.placement, ctx,
                 p => p.present === false ? span(part.length, p) : span(0))
         })
@@ -872,8 +917,8 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
             }))
         waits.push(internalSteps.continueGraphTransition(ready, operationContext, value => {
             if (errorUtils.isPoisonError(value)) {
-                record.error = value
                 preparation.fail(value)
+                return
             } else if (!record.present) return
             else {
                 record.defined = record.value !== undefined
@@ -882,7 +927,7 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
                 if (errorUtils.isPoisonError(record.value)) comparator = undefined
             }
             if (errors.size) record.placement = undefined
-            if (!record.error && !record.defined) return
+            if (!record.defined) return
             // Native sort needs no comparison for fewer than two defined
             // elements. Once needed, consume each value as it arrives.
             if (preparing) prepare(record)
@@ -916,7 +961,6 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
     }
 
     function prepare(record) {
-        if (record.error) return
         let value = record.value
         record.value = undefined
         try {
@@ -949,7 +993,22 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
             const only = sortable[0]
             return publishOrder(span(only?.count ?? 0, only?.placement))
         }
-        return sortUsing(comparePreparedKeys)
+        // Default keys are pure prepared strings. A span is sorted once;
+        // distinct placements with equal keys keep their original order.
+        Reflect.apply(arraySort, sortable, [comparePreparedKeys])
+        const ties = new Set()
+        for (let i = 1; i < sortable.length; i++)
+            if (sortable[i].key === sortable[i - 1].key) ties.add(sortable[i].key)
+        const stable = ties.size && tiedSortRuns(shape.order, ties)
+        const ordered = new LayoutBuilder()
+        for (const record of sortable) {
+            if (!ties.has(record.key)) ordered.append(span(record.count, record.placement))
+            else if (stable.has(record.key)) {
+                ordered.append(stable.get(record.key))
+                stable.delete(record.key)
+            }
+        }
+        return publishOrder(ordered.finish())
 
         function sortUsing(compare) {
             const empty = span(0)
@@ -999,6 +1058,24 @@ function comparePreparedKeys(left, right) {
     if (left.key < right.key) return -1
     if (left.key > right.key) return 1
     return 0
+}
+
+function tiedSortRuns(root, keys, cache = new Map()) {
+    if (cache.has(root)) return cache.get(root)
+    let runs
+    if (root.left) {
+        runs = new Map(tiedSortRuns(root.left, keys, cache))
+        for (const [key, right] of tiedSortRuns(root.right, keys, cache)) {
+            const left = runs.get(key)
+            runs.set(key, left ? joinLayout(left, right) : right)
+        }
+    } else {
+        runs = new Map()
+        const record = root.placement
+        if (record?.defined && keys.has(record.key)) runs.set(record.key, span(root.length, record.placement))
+    }
+    cache.set(root, runs)
+    return runs
 }
 
 function compareExported(comparator, left, right, operationContext) {

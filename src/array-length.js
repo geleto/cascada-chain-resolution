@@ -166,9 +166,10 @@ class LengthState {
             node.minimum = minimum
             node.maximum = maximum
             if (node.width) {
-                const low = Math.min(minimum, node.limit), high = Math.min(maximum, node.limit)
+                const low = minimum, high = maximum
                 const width = node.width
-                if (low !== width.low || high !== width.high) ready.push(() => width.narrow(low, high))
+                if (low !== width.low || high !== width.high) ready.push(() =>
+                    width.narrow(Math.max(low, width.low), Math.min(high, width.high)))
                 if (low === high) this.remove(node)
             } else if (node.deliver) {
                 const answer = LengthState.lengthAnswer(minimum, maximum, node.index, node.limit, node.floor)
@@ -209,10 +210,12 @@ class LengthState {
         if (this.widths) return projectedCount(this.widths, 0, ctx, 0, limit)
         const minimum = Math.min(this.minimum, limit), maximum = Math.min(this.maximum, limit)
         if (minimum === maximum) return fixedWidth(minimum)
-        if (this.tail?.width && this.tail.limit === limit) return this.tail.width
-        const width = LinkedWidth.pending(minimum, maximum, ctx)
-        this.append({ width, limit })
-        return width
+        // Promote this issued prefix once. Further growth forks the numeric
+        // width, and each crop subscribes only while something reads its shape.
+        const width = LinkedWidth.pending(this.minimum, this.maximum, ctx)
+        this.append({ width })
+        this.widths = width
+        return projectedCount(width, 0, ctx, 0, limit)
     }
 
     // Shape has its own completion: deletion can remove a pending placement

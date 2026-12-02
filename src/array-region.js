@@ -8,13 +8,70 @@ import { collectInputs, continueGraphTransition } from "./internal-step.js"
 import { isPending, isTraversable } from "./language-values.js"
 import { isObjectLike, requireMeta } from "./meta.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { releaseOnClose } from "./operation-lifecycle.js"
+import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
 import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
 import { captureWindowSteps, concatSequence, finishRange, fixed, guaranteedOldWindow, readySequenceWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
 import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
+
+// A selected range has one structural frontier while readers need it. Each
+// reader still inspects the discovered placements in its own query context.
+// Deliveries and releases across a chain of shared ranges use a local queue.
+function membershipStep(step, queue) {
+    if (queue) { queue.push(step); return }
+    const pending = [step]
+    for (let i = 0; i < pending.length; i++) {
+        const run = pending[i]
+        pending[i] = undefined
+        run(pending)
+    }
+}
+
+class RangeMembership extends OperationOwner {
+    listeners = new Set()
+    facts = new Set()
+    publish = (fact, pending) => {
+        if (!this.open || this.facts.has(fact)) return
+        this.facts.add(fact)
+        membershipStep(batch => {
+            for (const listen of this.listeners) listen(fact, batch)
+        }, pending)
+    }
+}
+
+function shareMembership(part, first, end, work, receive, queue) {
+    const cache = Object.hasOwn(part, "membership") ? part.membership : part.membership = new Map()
+    const key = first + "/" + end
+    let entry = cache.get(key)
+    const fresh = !entry
+    if (fresh) {
+        entry = new RangeMembership(work.operationContext)
+        cache.set(key, entry)
+    }
+    const listener = (fact, pending) => { if (work.open) receive(fact, pending) }
+    entry.listeners.add(listener)
+    if (fresh) membershipStep(batch => {
+        if (!entry.open) return
+        const range = { first, end, count: end - first, intervals: visit => visit(first, end) }
+        const stop = ArrayRegion.observeMembership(part, range, entry, p => entry.publish(p),
+            () => entry.publish(undefined), undefined, true, { part, batch, receive: entry.publish })
+        if (typeof stop === "function") {
+            if (entry.open) entry.stop = stop
+            else stop(batch)
+        }
+    }, queue)
+    else for (const fact of entry.facts) listener(fact, queue)
+    return pending => {
+        entry.listeners.delete(listener)
+        if (entry.listeners.size || !entry.open) return
+        cache.delete(key)
+        entry.close()
+        entry.facts.clear()
+        if (entry.stop) membershipStep(batch => entry.stop(batch), pending)
+    }
+}
 
 function finishPoint(gate, placement, ctx) {
     const region = gate.owner.backing.region
@@ -211,7 +268,7 @@ class ArrayRegion extends LayoutRegion {
             if (evidenceComplete(selected)) return
             const stopLayout = observeSequenceLayout(selected, ctx, read)
             let stopTrailing
-            if (active && widths && lastStart > 0 && lastStart >= widths.minimum && lastStart < limit)
+            if (active && widths && lastStart > 0 && lastStart >= widths.minimum && lastStart < Math.min(limit, widths.maximum))
                 stopTrailing = watchWidthIndex(widths, lastStart, present => {
                     stopTrailing = undefined
                     if (present || !active) return
@@ -268,7 +325,7 @@ class ArrayRegion extends LayoutRegion {
 
     // Deep queries need membership, independently of numeric order. Only
     // inspect an occurrence if every possible coordinate is in this capture.
-    static observeMembership(sequence, range, work, visit, fail, placements, subscribe = true) {
+    static observeMembership(sequence, range, work, visit, fail, placements, subscribe = true, shared) {
         const ctx = work.operationContext
         const seen = new WeakSet(), whole = new WeakSet(), releases = new Set(), todo = []
         function inspect(node) {
@@ -296,8 +353,14 @@ class ArrayRegion extends LayoutRegion {
         // contribution fully covered once has no additional membership facts.
         const enqueue = (part, first, end) => {
             end = Math.min(end, part.maximum)
-            if (first >= end || whole.has(part)) return
+            // Uniform padding contains only clean holes or ordinary undefined.
+            if (first >= end || whole.has(part) || part.uniform && !part.obstructions && !part.status && !part.capacityInput) return
             if (!first && end === part.maximum) whole.add(part)
+            if (subscribe && part.awaitSelection && part !== shared?.part) {
+                const receive = shared?.receive ?? (p => p === undefined ? fail() : visit(p))
+                releases.add(shareMembership(part, first, end, work, receive, shared?.batch))
+                return
+            }
             todo.push([part, first, end])
         }
         const follow = (part, update, selection) => {
@@ -431,17 +494,24 @@ class ArrayRegion extends LayoutRegion {
             enqueue(source, 0, source.maximum)
         } else enqueue(sequence, 0, sequence.maximum)
         scan()
+        if (shared) shared.batch = undefined
         const complete = !subscribe || sequence.origins?.source.node && (!range || range.first === 0 && range.count === sequence.maximum)
         sequence = undefined
         if (!work.open || complete) {
             for (const release of releases) release()
             return true
         }
-        if (releases.size) return () => { for (const release of releases) release(); releases.clear() }
+        if (releases.size) return pending => { for (const release of releases) release(pending); releases.clear() }
     }
 
     visitReadyMembers(range, work, visit) {
         ArrayRegion.observeMembership(this.sequence, range, work, visit, undefined, this.placements, false)
+    }
+
+    static inspectEvidence(sequence, range, query) {
+        if (!query.open) return
+        const stop = ArrayRegion.observeMembership(sequence, range, query, p => query.visitPlacement(p), () => query.found())
+        if (typeof stop === "function") releaseOnClose(query, stop)
     }
 
     restrictRange(range, limit = this.end) {
