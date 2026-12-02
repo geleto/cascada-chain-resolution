@@ -354,15 +354,20 @@ describe("captured splice regions", () => {
         }
     })
     it("releases an indexed splice position when its captured source proves to be a hole", async () => {
-        const ctx = context(), start = Promise.withResolvers()
+        const ctx = context(), start = Promise.withResolvers(), count = Promise.withResolvers()
         const chain = new r.Chain([1, , 3], ctx)
-        const removed = r.run(chain, [], "splice", [start.promise, 0, "X"], ctx, mutation)
-        const errors = r.hasError(chain, [], ctx), selected = r.lookupPath(chain, [1], ctx)
-        start.resolve(3)
-        await removed
+        const removed = r.run(chain, [], "splice", [start.promise, count.promise, "X"], ctx, mutation)
+        const errors = r.hasError(chain, [], ctx), view = r.lookupPath(chain, [], ctx)
+        const slot = ArrayView.region(view, ctx).versionAt(1), selected = r.lookupPath(chain, [1], ctx)
+        assert.equal(slot.counterProjections.get(view), "1")
+        start.resolve(2)
         assert.equal(await selected, undefined)
+        assert.equal(slot.counterProjections?.has(view) ?? false, false)
+        assert.equal(requireMeta(view, ctx).backingCounterVersions?.has(slot) ?? false, false)
+        count.resolve(0)
+        await removed
         assert.equal(await errors, false)
-        assert.deepEqual(r.export(chain, [], ctx), [1, , 3, "X"])
+        assert.deepEqual(r.export(chain, [], ctx), [1, , "X", 3])
         verifyRefCounts(ctx, chain._state)
     })
     it("retires an unowned splice backing while a selected position is pending", async () => {

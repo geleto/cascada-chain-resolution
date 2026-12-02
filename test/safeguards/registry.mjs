@@ -1903,8 +1903,9 @@ export const SAFEGUARDS = [
     {
         id: "regional-hole-releases-counter-projection",
         guards: "When a pending Array selection proves absent, its counter projection ends with the backing placement.",
-        faults: [edit("src/array-region.js", " ?? this.gates?.get(index)?.version")],
-        witnesses: ["distinguishes historical, blocked and surviving writes after a splice"],
+        faults: [edit("src/refcounts.js", "function releaseBackingCounter(version, owner, operationContext) {",
+            "function releaseBackingCounter(version, owner, operationContext) {\n    if (version.present === false) return")],
+        witnesses: ["releases an indexed splice position when its captured source proves to be a hole"],
     },
     {
         id: "retirement-detaches-backing-counter-memberships",
