@@ -139,14 +139,15 @@ describe("Array review regressions", () => {
     }
 
     it("waits before skipping copyWithin destinations outside the available prefix", async () => {
-        for (const open of [false, true]) {
+        for (const open of [false, true]) for (const indexed of [false, true]) {
             const { ctx, wrap, call, error } = setup(r.CHAIN_MODE.Unordered)
             const start = Promise.withResolvers(), tail = Promise.withResolvers(), cause = error("marker")
             const base = wrap([])
             r.appendMissingOutput(base, cause, ctx); r.appendMissingOutput(base, cause, ctx)
             const source = open ? wrap(call(base, "concat", [tail.promise])) : base
             const copy = wrap(call(source, "copyWithin", [0, start.promise, open ? 4 : 2]))
-            const skips = [], cursor = r.iterate(copy, [], ctx, { onSkip(first, end) { skips.push([first, end]) } })
+            const skips = [], cursor = r.iterate(copy, [], ctx, { metadata: indexed ? ["index0"] : [],
+                onSkip(first, end) { skips.push([first, end]) } })
             const first = cursor.next()
             first.catch(() => {})
             await tick()
@@ -155,13 +156,14 @@ describe("Array review regressions", () => {
             start.resolve(open ? 2 : 1)
             if (!open) await assert.rejects(first, e => e === cause)
             else {
-                const values = [r.lookupPath((await first).value, [], ctx)]
-                for (;;) {
-                    const step = await cursor.next()
-                    if (step.done) break
-                    values.push(r.lookupPath(step.value, [], ctx))
-                }
-                assert.deepEqual(values, ["G1", "G2", "G1", "G2"])
+                const items = []
+                for (let step = await first; !step.done; step = await cursor.next())
+                    items.push(Promise.all([step.metadata?.index0, r.lookupPath(step.value, [], ctx)]))
+                const delivered = await Promise.all(items)
+                assert.deepEqual(skips, [])
+                if (indexed) assert.deepEqual(delivered.sort(([a], [b]) => a - b),
+                    [[0, "G1"], [1, "G2"], [2, "G1"], [3, "G2"]])
+                else assert.deepEqual(delivered.map(([, value]) => value).sort(), ["G1", "G1", "G2", "G2"])
             }
         }
     })
