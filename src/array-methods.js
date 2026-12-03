@@ -365,7 +365,10 @@ function prepareConcatArguments(work) {
         return work.args
     }
     work.prepareArgumentFrontier()
-    let inputs = work.args.map(value => concatInput(value, work))
+    // Reflection can fail while capturing a part. A native map frame would
+    // keep the entire argument list alive through the unformatted Error.
+    let inputs = new Array(work.args.length)
+    for (let i = 0; i < inputs.length; i++) inputs[i] = concatInput(work.args[i], work)
     let subscriptions, receiverExtent, failedWidths
     function stopWidths() {
         if (!subscriptions) return
