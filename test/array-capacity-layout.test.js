@@ -7,6 +7,43 @@ const MAX = 0xffffffff, K = Number.MAX_SAFE_INTEGER
 const mutate = { mutationScopeDepth: 0 }
 
 describe("capacity projection of a captured slot", () => {
+    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const [length, grow] of [[MAX - 1, false], [MAX - 1, true], [MAX, false]])
+    for (const marked of [false, true]) {
+        it(`collects the selected suffix cause across the native limit: ${mode}/${length}/grow=${grow}/marked=${marked}`, async () => {
+            const ctx = { execution: new r.Execution(), errorContext: "suffix capacity" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const prefix = wrap([]), suffix = wrap(marked ? [] : ["tail"])
+            const original = r.validationError("tail", ctx, r.ERROR_KIND.OperationInputFailed)
+            if (marked) r.appendMissingOutput(suffix, original, ctx)
+            const body = Promise.withResolvers(), release = Promise.withResolvers()
+            let inside
+            const entry = r.enter(prefix, [], ctx, { maximumCount: 1, mayPoisonScope: false }, chain => {
+                inside = chain
+                return release.promise
+            })
+            const joined = wrap(r.run(prefix, [], "concat", [body.promise, r.lookupPath(suffix, [], ctx)], ctx, {}))
+            const last = wrap(r.run(joined, [], "slice", [-1], ctx, {}))
+            const early = r.getErrors(last, [], ctx)
+            body.resolve(new Array(length))
+            await new Promise(setImmediate)
+            if (!marked && length === MAX - 1) {
+                const pending = Symbol("pending")
+                assert.equal(await Promise.race([early, Promise.resolve(pending)]), pending)
+            }
+            if (grow) r.run(inside, [], "push", [0], ctx, mutate)
+            release.resolve()
+            await entry
+
+            const actual = await early
+            if (marked) assert.equal(actual, original)
+            else if (length + Number(grow) >= MAX) assert.equal(actual?.kind, r.ERROR_KIND.InvalidArrayLength)
+            else assert.equal(actual, null)
+            assert.equal(await r.getErrors(last, [], ctx), actual)
+            assert.equal(await r.getErrors(last, [0], ctx), actual)
+        })
+    }
+
     it("proves a cropped virtual slot obstructed with its original cause still undecided", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "cropped capacity" }
         const wrap = value => new r.Chain(value, ctx), unknown = Promise.withResolvers()

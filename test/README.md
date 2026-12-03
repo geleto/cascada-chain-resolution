@@ -219,6 +219,7 @@ The old 400-seed ceiling reaches only 2,400 Array/external programs. Array progr
 | `CASCADA_SEQUENCE_START=i` | First program to run in the Array, nested, external or Promise-key fixture; must be a nonnegative integer below the selected program count. Use it with the index a failure reports. The Promise-key fixture reports seed `i + 1` and always runs its fixed witnesses. |
 | `CASCADA_SEQUENCE_CONTINUE=n` | Positive maximum number of failed comparison cases before stopping. Unset or zero keeps ordinary fail-fast execution. Available in all six fixtures and both differentials. |
 | `CASCADA_SEQUENCE_TIMEOUT_MS=n` | Integer per-case isolated worker deadline from 1 through 2,147,483,647 ms, including startup; default 30,000 ms. Used by continuation mode. |
+| `CASCADA_SEQUENCE_PROGRESS=n` | Print one JSON progress record to stderr every n completed cases in a sequence or conflict-matrix process. The record includes elapsed seconds, average cases per second and the last case index. Sequence records include the program or seed when supplied by the fixture. The matrix index is global across shards. Unset or zero keeps progress silent. |
 | `CASCADA_CONFLICT_MATRIX=full` | The complete conflict product in all three Chain policies and all three harness modes, with checks after every microtask turn in the instrumented runs. |
 | `CASCADA_CONFLICT_PART=i/n` | Runs every n-th case starting at i, to split a full matrix across processes. Both must be integers with `0 <= i < n`, and the shard must select at least one case. |
 

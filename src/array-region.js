@@ -341,10 +341,16 @@ class ArrayRegion extends LayoutRegion {
 
     // Deep queries need membership, independently of numeric order. Only
     // inspect an occurrence if every possible coordinate is in this capture.
-    static observeMembership(sequence, range, work, visit, fail, placements, subscribe = true, shared) {
+    static observeMembership(sequence, range, work, visit, reportFailure, placements, subscribe = true, shared) {
         const ctx = work.operationContext
         const seen = new WeakSet(), whole = new WeakSet(), releases = new Set(), todo = []
         let unfinished = 1, unknown = false
+        const fail = () => {
+            // A Boolean reader can use the obstruction immediately. Collectors
+            // still need the placement that supplies its exact Error.
+            unknown = true
+            reportFailure()
+        }
         const completePart = pending => {
             if (!--unfinished && !unknown) shared?.finish?.(pending)
         }
