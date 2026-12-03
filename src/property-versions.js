@@ -606,9 +606,21 @@ function getOwnPlacementVersion(owner, key, operationContext) {
     return placement?.present === undefined ? undefined : placement
 }
 
-function ownPlacementVersionEntries(owner, operationContext) {
+function ownPlacementVersionEntries(owner, operationContext, first, end = Infinity) {
     const meta = metadata.metaOf(owner, operationContext)
-    const entries = [...(meta?.outgoingPlacements ?? [])].filter(([, placement]) => placement.present !== undefined)
+    const placements = meta?.outgoingPlacements, entries = []
+    if (!placements?.size) return entries
+    if (first !== undefined && end - first < placements.size) {
+        for (let index = first; index < end; index++) {
+            const key = String(index), placement = placements.get(key)
+            if (placement?.present !== undefined) entries.push([key, placement])
+        }
+        return entries
+    }
+    for (const [key, placement] of placements) {
+        if (placement.present !== undefined && (first === undefined || Number(key) >= first && Number(key) < end))
+            entries.push([key, placement])
+    }
     if (meta?.type === metadata.TYPE.Array || meta?.backingOwners) entries.sort(([a], [b]) => Number(a) - Number(b))
     return entries
 }

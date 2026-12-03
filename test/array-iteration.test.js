@@ -6,6 +6,29 @@ const context = () => ({ execution: new r.Execution(), errorContext: "Array iter
 const payload = (step, ctx) => r.lookupPath(step.value, [], ctx)
 
 describe("captured Array iteration", () => {
+    it("delivers an independently eligible occurrence before its payload and final rank", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const bounded of [true, false]) {
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const cut = Promise.withResolvers(), last = Promise.withResolvers(), data = Promise.withResolvers()
+            const earlier = bounded ? r.run(wrap([data.promise]), [], "slice", [0, cut.promise], ctx, {}) : cut.promise
+            const source = wrap(r.run(wrap(["prefix"]), [], "concat", [earlier, last.promise], ctx, {}))
+            const cursor = r.iterate(r.capturePath(source, [], ctx, mode), [], ctx, { metadata: ["index0", "last"] })
+            assert.equal(payload(await cursor.next(), ctx), "prefix")
+            let delivered
+            const pull = Promise.resolve(cursor.next()).then(step => delivered = step)
+            last.resolve([data.promise])
+            await new Promise(setImmediate)
+            // Unbounded earlier input can still push this occurrence beyond native capacity.
+            assert.equal(Boolean(delivered), mode === r.CHAIN_MODE.Unordered && bounded)
+            cut.resolve(bounded ? 0 : [])
+            const step = await pull
+            data.resolve("value")
+            assert.equal(await payload(step, ctx), "value")
+            assert.equal(await step.metadata.index0, 1)
+            assert.equal(await step.metadata.last, true)
+            assert((await cursor.next()).done)
+        }
+    })
     it("credits a permanent marker through a dense copy before its cause arrives", async () => {
         const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
         const source = wrap(["survivor"]), diagnostic = Promise.withResolvers()

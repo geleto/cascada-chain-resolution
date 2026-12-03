@@ -4,7 +4,7 @@ import * as languageValues from "./language-values.js"
 import * as metadata from "./meta.js"
 import { LengthState } from "./array-length.js"
 import { fixedWidth } from "./array-width.js"
-import { addParent, removeParent, PlacementConstruction, activateRelationships, updateBackingOwners } from "./parent-placements.js"
+import { addParent, removeParent, PlacementConstruction, initializePlacements, activateRelationships, updateBackingOwners } from "./parent-placements.js"
 import { copyArrayOverlays, getOwnPlacementVersion, ownPlacementVersionEntries, placementPoisoned } from "./property-versions.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
@@ -122,24 +122,14 @@ class ArrayView {
         return retainedLength(metadata.metaOf(owner, ctx)?.arrayRange, length)
     }
 
-    // A cursor past the borrowed prefix still needs the tail's versions,
-    // shape and COW protection at their original coordinates.
-    static captureAfterPrefix(owner, first, ctx) {
-        const meta = metadata.requireMeta(owner, ctx)
-        const cached = meta.cursorSuffix
-        if (cached?.first === first) {
-            const view = cached.view.deref()
-            if (view) return view
-        }
-        const range = meta.arrayRange
+    // Keep the shape and independent backing at their original coordinates.
+    // A cursor holds its captured owner-local edits separately.
+    static captureAfterPrefix(owner, ctx) {
+        const range = metadata.requireMeta(owner, ctx).arrayRange
         const view = new ArrayView(range.backing, ctx, range.start, range.start)
         ArrayView.prepareShapeCopy(owner, view, ctx)()
-        const result = PlacementConstruction.initializeAndPublish(view, ctx, output =>
-            copyArrayOverlays(owner, output, ctx, first, ArrayView.maximumLength(owner, ctx)))
-        // Another reader can use this cut while the source stays protected.
-        // The source alone must never keep a discarded suffix alive.
-        if (meta.readLeaseCount > 1) meta.cursorSuffix = { first, view: new WeakRef(result) }
-        return result
+        initializePlacements(view, ctx)
+        return view
     }
 
     static borrowPrefix(owner, length, ctx) {
@@ -518,12 +508,12 @@ class ArrayView {
     static captureSkippedRuns(owner, operationContext) {
         const offset = metadata.requireMeta(owner, operationContext).arrayRange?.start ?? 0
         let overrides
-        return index => {
+        return (index, before = Infinity) => {
             let region = ArrayView.region(owner, operationContext)
             const at = offset + index
             if (region?.prefix && at < region.start) region = region.prefix
             if (!region?.layout || at < region.start || at >= region.end || getOwnPlacementVersion(owner, index, operationContext)) return
-            const end = Math.min(region.end, offset + ArrayView.retainedLength(owner, operationContext,
+            const end = Math.min(region.end, offset + before, offset + ArrayView.retainedLength(owner, operationContext,
                 ArrayView.minimumLength(owner, operationContext)))
             if (at >= end) return
             const run = region.skippedRun(at, end)

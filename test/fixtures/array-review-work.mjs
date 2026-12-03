@@ -3,6 +3,8 @@ import { instrumentRuntime } from "../runtime-transform.js"
 
 let counts
 let sortWork
+let cursorWork
+globalThis.__cursorWork = key => { if (cursorWork) cursorWork[key]++ }
 globalThis.__sortProofVisit = key => { if (sortWork) sortWork[key]++ }
 globalThis.__arrayWindowChecks = 0
 globalThis.__withWidthQuestions = 0
@@ -32,8 +34,12 @@ const loaded = instrumentRuntime([
     ["array-sequence-layout.js", [["const [part, source] = stack.pop()", '$&\n        if (read) globalThis.__arrayReviewWork("readers")']]],
     ["array-region.js", [count("const [part, first, end] = todo.pop()", "membership")]],
     ["array-width.js", [["function registerQuestion(questions, index, deliver) {", "$&\n    globalThis.__withWidthQuestions++"]]],
-    ["property-versions.js", [["const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured,",
-        'globalThis.__arrayReviewWork("overlays"); $&']]],
+    ["property-versions.js", [
+        ["const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured,",
+            'globalThis.__arrayReviewWork("overlays"); $&'],
+        ["placements.set(key, version)", '$&\n    globalThis.__cursorWork("installed")'],
+        ["function capturePlacementFromVersion(version) {", '$&\n    globalThis.__cursorWork("captured")'],
+    ]],
 ], !process.argv.includes("--no-op-loader"))
 const r = await import("../../src/index.js")
 const { verifyRefCounts } = await import("../verify-refcounts.js")
@@ -197,14 +203,15 @@ for (const readers of [1, 8]) {
     const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
     const tail = Promise.withResolvers(), payload = Promise.withResolvers(), size = 32
     const source = wrap(r.run(wrap(["first"]), [], "concat", [Array(size).fill(0), tail.promise], ctx, {}))
+    cursorWork = { installed: 0, captured: 0 }
     for (let i = 1; i <= size; i++) r.assignPath(source, [i], payload.promise, ctx)
+    assert.equal(cursorWork.installed, size)
+    cursorWork = { installed: 0, captured: 0 }
     const cursors = Array.from({ length: readers }, () => r.iterate(source, [], ctx, { windowEnd: 1 }))
-    counts = { transitions: 0, points: 0, membership: 0, crops: 0, overlays: 0, readers: 0 }
     for (const cursor of cursors) assert.equal(r.lookupPath((await cursor.next()).value, [], ctx), "first")
     const waiting = cursors.map(cursor => cursor.next())
-    const copies = counts.overlays
-    counts = undefined
-    assert.equal(copies, size, `suffix versions copied for ${readers} bounded readers`)
+    assert.deepEqual(cursorWork, { installed: 0, captured: size }, `unread edits for ${readers} bounded readers`)
+    cursorWork = undefined
     r.assignPath(source, [1], "new", ctx)
     for (const cursor of cursors) cursor.setWindow(1, 2)
     const old = await Promise.all(waiting)

@@ -83,6 +83,37 @@ async function closeBeforeSelection(pull) {
     return { gate, ctx, step, ref: new WeakRef(cursor) }
 }
 
+async function consumedCursorEdit(mode, deferred, lagging, outOfOrder = false) {
+    const ctx = { execution: new r.Execution(), errorContext: "consumed cursor edit" }
+    const wrap = value => new r.Chain(value, ctx, mode)
+    const tail = Promise.withResolvers(), input = Promise.withResolvers(), earlier = Promise.withResolvers()
+    const token = () => 42, child = { token }
+    const parts = [[0, 0, 0, 0], tail.promise], index = outOfOrder ? 2 : 1
+    if (outOfOrder) parts.unshift(r.run(wrap([0]), [], "slice", [0, earlier.promise], ctx, {}))
+    const source = wrap(r.run(wrap(["prefix"]), [], "concat", parts, ctx, {}))
+    r.assignPath(source, [index], deferred ? input.promise : child, ctx)
+    r.assignPath(source, [index + 1], { next: true }, ctx)
+    const marker = r.validationError("marker", ctx, r.ERROR_KIND.OperationInputFailed)
+    // A pending poison operation owns its receiver until it has captured the
+    // old value for repair. Complete those writes before measuring the cursor.
+    r.assignPath(source, [index + 2], "third", ctx)
+    r.assignPath(source, [index + 3], "fourth", ctx)
+    r.poisonPath(source, [index + 2], marker, ctx)
+    r.poisonPath(source, [index + 3], marker, ctx)
+    const cursor = r.iterate(source, [], ctx, { windowEnd: 1 })
+    const other = lagging && r.iterate(source, [], ctx, { windowEnd: 1 })
+    for (const reader of other ? [cursor, other] : [cursor]) {
+        assert.equal(r.lookupPath((await reader.next()).value, [], ctx), "prefix")
+        if (mode === r.CHAIN_MODE.Unordered) reader.setWindow(1, index + 1)
+    }
+    r.assignPath(source, [], null, ctx)
+    if (deferred) input.resolve(child)
+    const step = await cursor.next()
+    assert.equal(await r.lookupPath(step.value, ["token"], ctx), token)
+    r.assignPath(step.value, [], null, ctx)
+    return { ref: new WeakRef(token), cursor, other, ctx, mode, tail, earlier, index, deferred }
+}
+
 function pendingSplice(mode, method, keep) {
     const ctx = { execution: new r.Execution(), errorContext: "pending splice" }
     const values = [{ n: 0 }, { n: 1 }, { n: 2 }], refs = values.map(value => new WeakRef(value))
@@ -172,6 +203,9 @@ async function failedRange(mode, method) {
 const selections = await Promise.all([false, true].map(closeBeforeSelection))
 const pulls = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(keep =>
     ["paused", "waiting", "close"].map(demand => pendingPull(mode, keep, demand)))))
+const edits = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(deferred =>
+    [false, true].flatMap(lagging => (mode === r.CHAIN_MODE.Unordered ? [false, true] : [false])
+        .map(outOfOrder => consumedCursorEdit(mode, deferred, lagging, outOfOrder))))))
 const failed = await Promise.all(Object.values(r.CHAIN_MODE).flatMap(mode =>
     ["splice", "fill", "copyWithin"].map(method => failedRange(mode, method))))
 const pending = streaming.flatMap(mode => ["splice", "toSpliced"].flatMap(method =>
@@ -185,6 +219,18 @@ const interiorPoints = [false, true].flatMap(back => [0, 1, 2].flatMap(count =>
     [false, true].map(keep => interiorSplicePoint(back, count, keep, back ? -2 : 1))))
 for (let i = 0; i < 20; i++) { await new Promise(setImmediate); global.gc() }
 assert.equal(exhausted.token.deref(), undefined)
+for (const { ref, cursor, other, ctx, mode, tail, earlier, index, deferred } of edits) {
+    assert.equal(Boolean(ref.deref()), Boolean(other), `consumed cursor edit: mode ${mode}, index ${index}, deferred ${deferred}`)
+    if (other) {
+        assert.equal(await r.lookupPath((await other.next()).value, ["token"], ctx), ref.deref())
+        await other.return()
+    }
+    if (mode === r.CHAIN_MODE.Unordered) cursor.setWindow(index + 1, index + 2)
+    assert.equal(await r.lookupPath((await cursor.next()).value, ["next"], ctx), true)
+    await cursor.return()
+    earlier.resolve(0)
+    tail.resolve([])
+}
 const rejection = assert.rejects(exhausted.terminal, error => error === exhausted.cause)
 exhausted.diagnostic.resolve(exhausted.cause)
 await rejection

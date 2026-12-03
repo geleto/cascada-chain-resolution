@@ -237,21 +237,38 @@ function possibleOldBounds(low, high, cut, width) {
     return [beforeInsertion(low, cut.minimum, width), beforeInsertion(high, cut.maximum, width)]
 }
 
+// The coordinates distinguish an explicit hole from a gap between edits.
+// Both cursor protection and occurrence order can restrict this same layout.
+function captureEdits(owner, first, end, ctx) {
+    const versions = ownPlacementVersionEntries(owner, ctx, first, end)
+    if (!versions.length) return { first, keys: [], layout: empty }
+    const keys = [], builder = new LayoutBuilder()
+    let next = first
+    for (const [key, version] of versions) {
+        const index = Number(key)
+        if (index > next) builder.append(span(index - next))
+        builder.append(span(1, capturePlacementFromVersion(version)))
+        keys.push(index)
+        next = index + 1
+    }
+    return { first, keys, layout: builder.finish() }
+}
+
 // Borrowed prefix data stays in storage. Point writes in the open region
 // replace numeric slots without changing disjoint occurrence identities.
-function captureOrder(owner, ctx) {
+function captureOrder(owner, ctx, capturedEdits) {
     const sequence = ArrayView.region(owner, ctx)?.sequence
     if (!sequence) return
     const start = requireMeta(owner, ctx).arrayRange?.start ?? 0
     const minimum = ArrayView.minimumLength(owner, ctx), maximum = ArrayView.maximumLength(owner, ctx)
     const source = takeSequence(dropSequence(sequence, start, false, ctx), ArrayView.retainedLength(owner, ctx, maximum), false, ctx)
     const prefix = ArrayView.prefixLength(owner, ctx)
-    const entries = ownPlacementVersionEntries(owner, ctx).filter(([key]) => Number(key) >= prefix)
-    if (!entries.length && minimum === source.minimum && maximum === source.maximum) return source
+    const { first: offset, keys, layout } = capturedEdits ?? captureEdits(owner, prefix, maximum, ctx)
+    if (!keys.length && minimum === source.minimum && maximum === source.maximum) return source
     // A still-conditional index write can extend the Array independently of
     // the old end. Capture its bounded length questions before handoff.
     const growth = maximum > Math.max(minimum, source.maximum) ||
-        entries.length && Number(entries.at(-1)[0]) >= minimum
+        keys.length && keys.at(-1) >= minimum
     const width = (n, first, end) => Math.max(0, Math.min(end, n) - first)
     let ownerWidth
     function extent(first, end) {
@@ -272,16 +289,13 @@ function captureOrder(owner, ctx) {
             lo > part.minimum ? projectedCount(sequenceExtent(part), 0, ctx, lo) : undefined
         append(size ? padSequence(part, size, ctx) : part, first)
     }
-    for (let i = 0; i < entries.length;) {
-        const index = Number(entries[i][0]), run = new LayoutBuilder()
+    for (let i = 0; i < keys.length;) {
+        const index = keys[i++]
         gap(index)
-        first = index
-        do {
-            run.append(span(1, capturePlacementFromVersion(entries[i++][1])))
-            first++
-        } while (i < entries.length && Number(entries[i][0]) === first)
+        first = index + 1
+        while (keys[i] === first) { i++; first++ }
         const low = width(minimum, index, first), high = width(maximum, index, first)
-        const node = restrict(run.finish(), 0, high)
+        const node = restrict(layout, index - offset, index - offset + high)
         append(low === high ? fixed(node) : growingRange(node, true, extent(index, first), ctx), index)
     }
     gap(maximum)
@@ -1743,5 +1757,5 @@ function capturedCapacityPoint(point, size, index, cause, ctx) {
         placement => capacityAtRear(placement, size, index, cause, ctx)) }
 }
 
-export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureSequencePoint, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds, growingRange,
+export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureSequencePoint, captureEdits, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds, growingRange,
     takeSequence, padSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent, maskStoredPrefix, narrowRearCandidates }

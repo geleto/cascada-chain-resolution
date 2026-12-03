@@ -1,20 +1,20 @@
-import { ArrayView, isLogicalArray } from "./array-view.js"
-import { skippedCause, missingOutputMarkers, span } from "./array-layout.js"
+import { ArrayView, hole, isLogicalArray } from "./array-view.js"
+import { layoutAt, missingOutputMarkers, replaceLayoutRange, restrict, skippedCause, span } from "./array-layout.js"
 import { CHAIN_MODE, chainFromPlacement } from "./chain.js"
 import { catchExternalThrow, combineErrors, ERROR_KIND, isPoisonError, validationError } from "./error.js"
 import { collectInputs, continueGraphTransition } from "./internal-step.js"
 import { readLanguagePlacement } from "./language-properties.js"
 import { isPending } from "./language-values.js"
-import { decrementReadLease, incrementReadLease } from "./meta.js"
+import { decrementReadLease, incrementReadLease, requireMeta } from "./meta.js"
 import { OperationOwner } from "./operation-lifecycle.js"
 import { returnIteratorResult } from "./operation-result.js"
 import { runOutsideGraphTransition, runReceivingCommand } from "./ownership.js"
 import { PathOperation } from "./path-operation.js"
 import { blockedPlacement, capturePlacementFromVersion, consumePlacementTransition, getPlacementVersion, resolvePlacementTransition, retainPlacement, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { fixed } from "./array-sequence.js"
+import { captureEdits, captureOrder, fixed } from "./array-sequence.js"
 import { unorderedOccurrences } from "./array-occurrences.js"
-import { retainOperands } from "./array-sequence-layout.js"
+import { layoutOperands, retainOperands } from "./array-sequence-layout.js"
 
 const done = Object.freeze({ done: true })
 const plusOne = i => i + 1
@@ -22,6 +22,16 @@ const isZero = i => i === 0
 const notPresent = present => !present
 function reverseIndex(length, index, ctx) {
     return continueGraphTransition(length, ctx, n => continueGraphTransition(index, ctx, i => n - 1 - i))
+}
+
+// Readers at the same cut share exact versions. Each can then release a
+// delivered range independently, even while an earlier contribution waits.
+function cursorSuffix(owner, first, ctx) {
+    const meta = requireMeta(owner, ctx), cached = meta.cursorSuffix?.deref()
+    if (cached?.first === first) return cached
+    const suffix = captureEdits(owner, first, ArrayView.maximumLength(owner, ctx), ctx)
+    meta.cursorSuffix = new WeakRef(suffix)
+    return suffix
 }
 
 // The cursor protects unread storage. Once a pull captures a slot, only its
@@ -64,10 +74,17 @@ class ArrayCursor extends OperationOwner {
             return validationError("Iteration requires a managed Array", this.operationContext, ERROR_KIND.NotIterable)
         this.length = ArrayView.readyLength(value, this.operationContext)
         if (this.length === 0) return
-        if (this.unordered) this.occurrences = unorderedOccurrences(value,
-            this.operationContext, () => this.wake())
         incrementReadLease(value, this.operationContext)
         this.array = value
+        if (this.unordered) {
+            const ctx = this.operationContext, first = ArrayView.prefixLength(value, ctx)
+            let order
+            if (first && ArrayView.region(value, ctx)?.sequence) {
+                const suffix = this.suffix = cursorSuffix(value, first, ctx)
+                order = suffix.order ??= captureOrder(value, ctx, suffix)
+            }
+            this.occurrences = unorderedOccurrences(value, ctx, () => this.wake(), false, order)
+        }
     }
 
     [Symbol.asyncIterator]() { return this }
@@ -99,6 +116,8 @@ class ArrayCursor extends OperationOwner {
             const ctx = this.operationContext, index = this.index
             const member = this.length === undefined ? ArrayView.captureInRange(this.array, index, ctx) : index < this.length
             if (member === false) return done
+            const edit = this.editedAt(index)
+            if (edit) return this.bindSlot(edit, member)
             const point = ArrayView.capturePoint(this.array, index, ctx)
             if (point) return this.bindSlot(point.placement, member, point.release)
             if (isPending(member, ctx)) {
@@ -115,7 +134,7 @@ class ArrayCursor extends OperationOwner {
 
     readSlot() {
         const ctx = this.operationContext
-        const selected = catchExternalThrow(() => readLanguagePlacement(this.array, this.index, ctx),
+        const selected = catchExternalThrow(() => this.editedAt(this.index) ?? readLanguagePlacement(this.array, this.index, ctx),
             ctx, ERROR_KIND.LookupReflectionFailed)
         if (isPoisonError(selected)) return selected
         return this.bindSlot(selected, true)
@@ -238,7 +257,7 @@ class ArrayCursor extends OperationOwner {
                     return this.waitForChange()
                 }
                 index = this.index++
-                placement = readLanguagePlacement(this.array, index, ctx)
+                placement = this.editedAt(index) ?? readLanguagePlacement(this.array, index, ctx)
             }
             if (!use && (isPending(placement, ctx) || placement.transition && !placement.transition.structuralError)) {
                 if (!candidate?.markers && !candidate?.capturedMarkers) metadata = this.project(index, candidate)
@@ -266,12 +285,13 @@ class ArrayCursor extends OperationOwner {
                 let item
                 try { item = this.item(placement, this.bindingContext, metadata) } finally { use?.release?.() }
                 if (this.occurrences ? this.occurrences.done() : this.index === this.length) this.releaseSource()
-                else this.releaseConsumedPrefix()
+                else this.releaseConsumedPrefix(index)
                 return { ...item, index }
             }
             const linear = !use && !candidate
+            const nextEdit = this.editKeys?.[this.editRank]
             const skipped = use?.markers ?? candidate?.markers ??
-                (linear ? (this.skippedRun ??= ArrayView.captureSkippedRuns(this.array, ctx))(index) : undefined)
+                (linear && nextEdit !== index ? (this.skippedRun ??= ArrayView.captureSkippedRuns(this.array, ctx))(index, nextEdit) : undefined)
             const range = skipped ?? span(1, placement)
             const markers = candidate?.capturedMarkers ?? (this.onSkip && fixed(missingOutputMarkers(range, ctx)))
             const count = markers?.length ?? range.length
@@ -280,6 +300,7 @@ class ArrayCursor extends OperationOwner {
             use?.release?.()
             if (linear) this.index = index + count
             ;(this.skipped ??= new Set()).add(cause)
+            this.releaseConsumedPrefix(index, count)
             // Containment proves this credit even when its coordinate is pending.
             if (this.onSkip) {
                 const end = continueGraphTransition(index, ctx, i => i + count)
@@ -288,16 +309,58 @@ class ArrayCursor extends OperationOwner {
         }
     }
 
-    releaseConsumedPrefix() {
+    releaseConsumedPrefix(delivered, count = 1) {
         const ctx = this.operationContext, prefix = this.array && ArrayView.prefixLength(this.array, ctx)
-        if (prefix && (this.occurrences?.firstUnread ?? this.index) >= prefix) {
-            const remaining = ArrayView.captureAfterPrefix(this.array, prefix, ctx)
+        const first = this.occurrences?.firstUnread ?? this.index
+        if (prefix && first >= prefix) {
+            const suffix = this.suffix ?? cursorSuffix(this.array, prefix, ctx)
+            const remaining = suffix.view ??= ArrayView.captureAfterPrefix(this.array, ctx)
+            if (suffix.keys.length) {
+                this.editKeys = suffix.keys
+                this.editOffset = prefix
+                this.editRank = 0
+                this.holdEdits(suffix.layout)
+            }
             incrementReadLease(remaining, ctx)
             decrementReadLease(this.array, ctx)
             this.array = remaining
-            this.skippedRun = undefined
+            this.suffix = this.skippedRun = undefined
             this.occurrences?.releasePrefix()
         }
+        if (!this.edits) return
+        const keys = this.editKeys
+        while (keys[this.editRank] < first) this.editRank++
+        if (this.editRank === keys.length) {
+            this.holdEdits()
+            this.editKeys = undefined
+            return
+        }
+        const start = keys[this.editRank]
+        let unread = this.edits
+        if (start > this.editOffset) unread = restrict(unread, start - this.editOffset, unread.length)
+        // A known rank can cross an earlier undecided slot. Drop that range
+        // as soon as its binding or skip credit has captured the outcome.
+        if (typeof delivered === "number") {
+            const from = Math.max(0, delivered - start), end = Math.min(unread.length, delivered + count - start)
+            if (from < end && (end - from > 1 || layoutAt(unread, from))) {
+                const range = unread
+                unread = replaceLayoutRange((a, b) => restrict(range, a, b), range.length, from, end - from, span(end - from))
+            }
+        }
+        this.editOffset = start
+        this.holdEdits(unread)
+    }
+
+    holdEdits(layout) {
+        if (layout === this.edits) return
+        const keep = layout && retainOperands(layoutOperands(layout), this.operationContext)
+        this.releaseEdits?.()
+        this.edits = layout
+        this.releaseEdits = keep
+    }
+
+    editedAt(index) {
+        if (this.editKeys?.[this.editRank] === index) return layoutAt(this.edits, index - this.editOffset) ?? hole
     }
 
     waitForChange() {
@@ -315,7 +378,8 @@ class ArrayCursor extends OperationOwner {
         this.occurrences?.close()
         this.occurrences = undefined
         if (this.array) decrementReadLease(this.array, this.operationContext)
-        this.array = this.skippedRun = undefined
+        this.holdEdits()
+        this.array = this.skippedRun = this.suffix = this.editKeys = undefined
     }
 
     release() {

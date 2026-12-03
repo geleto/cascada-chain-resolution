@@ -13,8 +13,7 @@ const add = (a, b) => a + Math.min(MAX_COUNT - a, b)
 const empty = span(0)
 const COUNTED_GROUPS = 2
 
-function unorderedOccurrences(source, ctx, wake, unrestrictedSearch = false) {
-    const sequence = captureOrder(source, ctx)
+function unorderedOccurrences(source, ctx, wake, unrestrictedSearch = false, sequence = captureOrder(source, ctx)) {
     const part = currentPart(sequence)
     if (part?.parts || part?.split || part?.origins || part?.obstructions || part?.awaitSelection || part && !part.node && part.tail.length)
         return new JoinedOccurrences(sequence, ctx, wake, source, unrestrictedSearch)
@@ -317,6 +316,17 @@ class JoinedOccurrences {
                     markPromiseHandled(continueGraphTransition(current.status, ctx, () => this.wake?.()), ctx)
                 }
                 continue
+            }
+            const fixedLayout = !search && !origin && low + node.used >= this.prefixLength &&
+                (root.maximum <= MAX_ARRAY_LENGTH || high <= MAX_ARRAY_LENGTH - node.maximum) && node.part?.node
+            if (fixedLayout?.left && (fixedLayout.stored || fixedLayout.shared) && fixedLayout.skipped < fixedLayout.length) {
+                // A cursor only needs the unread side of a fixed data branch.
+                // Split on demand so a paused pull cannot keep a spent child.
+                this.unwatch(node)
+                node.width = node.part.length
+                const [left, right] = cursorBranches(fixedLayout), used = node.used
+                branch(node, contribution(fixed(left), Math.min(used, left.length)),
+                    contribution(fixed(right), Math.max(0, used - left.length)))
             }
             let parts = !node.used && !current?.origins && (current && (current.parts ?? splitSequence(current, ctx)))
             const head = node.part?.capacityInput ? node.part.head : current?.head
@@ -646,8 +656,23 @@ function indexBranches(root, parts, visited, shared) {
     }
 }
 function contribution(part, used = 0) {
-    return { part, used, minimum: part.minimum, maximum: part.maximum, available: used < part.minimum,
+    return { part: used < part.maximum ? part : undefined, used, minimum: part.minimum, maximum: part.maximum, available: used < part.minimum,
         frontier: used < part.maximum ? used : MAX_COUNT, remainingEnd: used < part.maximum ? part.maximum : 0 }
+}
+const skippedPositions = node => node.skipped
+function cursorBranches(layout) {
+    const { left, right } = layout
+    if (left.skipped && right.skipped) {
+        // One contiguous skip keeps its credit and ordered causes even if it
+        // straddles this storage boundary. Split beside it on either side.
+        const before = matchingLength(left, 0, left.length, skippedPositions, true)
+        const after = before && matchingLength(right, 0, right.length, skippedPositions)
+        if (after) {
+            const at = after < right.length ? left.length + after : left.length - before
+            return [restrict(layout, 0, at), restrict(layout, at, layout.length)]
+        }
+    }
+    return [left, right]
 }
 function branch(node, left, right) {
     node.left = left
