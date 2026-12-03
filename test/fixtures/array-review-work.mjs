@@ -182,4 +182,30 @@ for (const method of ["indexOf", "lastIndexOf"]) for (const n of [16, 256]) {
     assert.equal(uses.queries, 0)
     globalThis.__searchUses = undefined
 }
+for (const readers of [1, 8]) {
+    const ctx = { execution: new r.Execution(), errorContext: "shared cursor suffix" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const tail = Promise.withResolvers(), payload = Promise.withResolvers(), size = 32
+    const source = wrap(r.run(wrap(["first"]), [], "concat", [Array(size).fill(0), tail.promise], ctx, {}))
+    for (let i = 1; i <= size; i++) r.assignPath(source, [i], payload.promise, ctx)
+    const cursors = Array.from({ length: readers }, () => r.iterate(source, [], ctx, { windowEnd: 1 }))
+    counts = { transitions: 0, points: 0, membership: 0, crops: 0, overlays: 0, readers: 0 }
+    for (const cursor of cursors) assert.equal(r.lookupPath((await cursor.next()).value, [], ctx), "first")
+    const waiting = cursors.map(cursor => cursor.next())
+    const copies = counts.overlays
+    counts = undefined
+    assert.equal(copies, size, `suffix versions copied for ${readers} bounded readers`)
+    r.assignPath(source, [1], "new", ctx)
+    for (const cursor of cursors) cursor.setWindow(1, 2)
+    const old = await Promise.all(waiting)
+    const fresh = r.iterate(source, [], ctx, { windowEnd: 1 })
+    await fresh.next()
+    fresh.setWindow(1, 2)
+    const changed = await fresh.next()
+    assert.equal(r.lookupPath(changed.value, [], ctx), "new")
+    payload.resolve("old")
+    for (const step of old) assert.equal(await r.lookupPath(step.value, [], ctx), "old")
+    for (const cursor of [...cursors, fresh]) await cursor.return()
+    tail.resolve([])
+}
 console.log(JSON.stringify(samples))

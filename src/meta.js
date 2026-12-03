@@ -171,8 +171,11 @@ function decrementReadLease(value, operationContext) {
     if (count < 1) {
         throw new Error("Read lease underflow")
     }
-    if (count === 1) delete meta.readLeaseCount
-    else meta.readLeaseCount = count - 1
+    if (count === 1) {
+        delete meta.readLeaseCount
+        // A later write can now reuse the source in place.
+        delete meta.cursorSuffix
+    } else meta.readLeaseCount = count - 1
     reconsider(value, operationContext)
 }
 

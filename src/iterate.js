@@ -44,10 +44,14 @@ class ArrayCursor extends OperationOwner {
         this.windowStart = 0
         this.windowEnd = windowEnd
         const selection = this.selection = new PathOperation(chain, path, operationContext, undefined, false, firstDynamicSegment)
-        const capture = value => this.capture(value)
+        // Selection can outlive an idle cursor, including an ordered native read.
+        // An outstanding pull keeps this destination until it receives its result.
+        selection.cursor = this
+        const capture = value => selection.cursor?.capture(value)
         const selected = selection.observe(capture, access => access.read(false, capture))
         this.ready = continueGraphTransition(selection.finish(selected), operationContext, failure => {
-            this.selection = undefined
+            if (selection.cursor) selection.cursor.selection = undefined
+            selection.cursor = undefined
             return failure
         })
         markPromiseHandled(this.ready, operationContext)
@@ -132,7 +136,7 @@ class ArrayCursor extends OperationOwner {
         const result = !release ? step : continueGraphTransition(step, ctx, result => { release(); return result })
         this.reading = false
         if (this.stopped || this.index === this.length) this.stop()
-        if (this.array && isPending(result, ctx)) this.releaseConsumedPrefix()
+        this.releaseConsumedPrefix()
         return result
     }
 
@@ -262,6 +266,7 @@ class ArrayCursor extends OperationOwner {
                 let item
                 try { item = this.item(placement, this.bindingContext, metadata) } finally { use?.release?.() }
                 if (this.occurrences ? this.occurrences.done() : this.index === this.length) this.releaseSource()
+                else this.releaseConsumedPrefix()
                 return { ...item, index }
             }
             const linear = !use && !candidate
@@ -323,6 +328,7 @@ class ArrayCursor extends OperationOwner {
         this.uses = this.available = this.skipped = this.onSkip = undefined
         // A native observation that already started owns its reservation through
         // completion. A suspended managed selection can release its path now.
+        if (this.selection) this.selection.cursor = undefined
         if (this.selection && !this.selection.reachedExternal) {
             this.selection.completeExternalEffect()
             this.selection.close()

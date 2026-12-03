@@ -125,11 +125,21 @@ class ArrayView {
     // A cursor past the borrowed prefix still needs the tail's versions,
     // shape and COW protection at their original coordinates.
     static captureAfterPrefix(owner, first, ctx) {
-        const range = metadata.requireMeta(owner, ctx).arrayRange
+        const meta = metadata.requireMeta(owner, ctx)
+        const cached = meta.cursorSuffix
+        if (cached?.first === first) {
+            const view = cached.view.deref()
+            if (view) return view
+        }
+        const range = meta.arrayRange
         const view = new ArrayView(range.backing, ctx, range.start, range.start)
         ArrayView.prepareShapeCopy(owner, view, ctx)()
-        return PlacementConstruction.initializeAndPublish(view, ctx, output =>
+        const result = PlacementConstruction.initializeAndPublish(view, ctx, output =>
             copyArrayOverlays(owner, output, ctx, first, ArrayView.maximumLength(owner, ctx)))
+        // Another reader can use this cut while the source stays protected.
+        // The source alone must never keep a discarded suffix alive.
+        if (meta.readLeaseCount > 1) meta.cursorSuffix = { first, view: new WeakRef(result) }
+        return result
     }
 
     static borrowPrefix(owner, length, ctx) {
