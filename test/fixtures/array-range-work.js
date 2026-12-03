@@ -16,8 +16,11 @@ const verifyInstrumentation = instrumentRuntime(new Map([['property-versions.js'
     'if (index < sourceStart || index >= sourceEnd) continue',
     '$&\n        globalThis.countRangePlacement();',
 ], [
-    'const entries = [...(meta?.outgoingPlacements ?? [])].filter',
-    'globalThis.overlayVisits += meta?.outgoingPlacements?.size ?? 0;\n    $&',
+    'for (const [key, placement] of placements) {',
+    '$&\n        globalThis.overlayVisits++;',
+], [
+    'const key = String(index), placement = placements.get(key)',
+    '$&\n            globalThis.overlayVisits++;',
 ]]], ['array-region.js', [[
     'const [part, first, end] = todo.pop()',
     '$&\n                globalThis.membershipVisits++;',
