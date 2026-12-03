@@ -2,7 +2,7 @@ import { collectInputs, continueGraphTransition } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { watchExactWidth } from "./array-width.js"
-import { join, MAX_COUNT } from "./array-layout.js"
+import { join, layoutAt, MAX_COUNT, replaceLayoutRange, restrict, skippedRun, span } from "./array-layout.js"
 import { retainPlacement } from "./property-versions.js"
 import { getOrCreateMeta, TYPE } from "./meta.js"
 import { linkRetentionParent, unlinkRetentionParent } from "./parent-placements.js"
@@ -214,6 +214,67 @@ export function retainOperands(root, ctx, parent) {
     updateOperands(root, ctx, true, parent)
     return () => {
         if (root) { updateOperands(root, ctx, false, parent); root = parent = undefined }
+    }
+}
+
+// Disjoint subtrees in reverse numeric order. A forward scan opens each
+// branch once. Independent deliveries can remove an interior range without
+// rebuilding the path to the next sequential item. A cursor protecting edits
+// leases each unread part. An occurrence enumerator borrows that protection.
+export class UnreadLayout {
+    constructor(node, first, ctx) {
+        this.ctx = ctx
+        this.parts = [this.part(node, first)]
+    }
+    part(node, first) {
+        return { node, first, release: this.ctx && retainOperands(layoutOperands(node), this.ctx) }
+    }
+    dropBefore(first) {
+        const parts = this.parts
+        while (parts.length) {
+            const last = parts.at(-1), node = last.node
+            if (first <= last.first) return
+            if (first >= last.first + node.length) parts.pop()
+            else {
+                if (!node.left) return
+                const middle = last.first + node.left.length
+                parts.pop()
+                parts.push(this.part(node.right, middle))
+                if (first < middle) parts.push(this.part(node.left, last.first))
+            }
+            last.release?.()
+        }
+    }
+    point(index) {
+        const part = this.parts.at(-1)
+        return layoutAt(part.node, index - part.first)
+    }
+    skipped(first, end) {
+        let markers
+        for (let i = this.parts.length - 1; i >= 0 && first < end; i--) {
+            const { first: at, node } = this.parts[i]
+            const run = node.skipped && skippedRun(node, first - at, Math.min(end - at, node.length))
+            if (!run) break
+            markers = markers ? join(markers, run) : run
+            first += run.length
+            if (first < at + node.length) break
+        }
+        return markers
+    }
+    discard(first, end) {
+        for (let i = this.parts.length - 1; i >= 0; i--) {
+            const part = this.parts[i], { first: at, node } = part
+            if (end <= at) break
+            const a = Math.max(first - at, 0), b = Math.min(end - at, node.length)
+            if (a >= b || b === a + 1 && !layoutAt(node, a)) continue
+            const unread = replaceLayoutRange((x, y) => restrict(node, x, y), node.length, a, b - a, span(b - a))
+            this.parts[i] = this.part(unread, at)
+            part.release?.()
+        }
+    }
+    close() {
+        for (const part of this.parts) part.release?.()
+        this.parts.length = 0
     }
 }
 

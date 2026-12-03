@@ -225,6 +225,27 @@ for (const readers of [1, 8]) {
     for (const cursor of [...cursors, fresh]) await cursor.return()
     tail.resolve([])
 }
+// Forward delivery over edited children releases each captured subtree at
+// most once. Rebuilding the remaining tree after every pull adds log N work.
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const size of [32, 128]) {
+    const ctx = { execution: new r.Execution(), errorContext: "cursor edit release work" }
+    const wrap = value => new r.Chain(value, ctx, mode), tail = Promise.withResolvers()
+    const source = wrap(r.run(wrap(["prefix"]), [], "concat", [Array(size).fill(0), tail.promise], ctx, {}))
+    for (let i = 1; i <= size; i++) r.assignPath(source, [i], { i }, ctx)
+    const cursor = r.iterate(source, [], ctx)
+    assert.equal(r.lookupPath((await cursor.next()).value, [], ctx), "prefix")
+    r.assignPath(source, [], null, ctx)
+    counts = { transitions: 0, points: 0, membership: 0, crops: 0, overlays: 0, readers: 0 }
+    for (let i = 1; i <= size; i++) {
+        const item = await cursor.next()
+        assert.equal(r.lookupPath(item.value, ["i"], ctx), i)
+        r.assignPath(item.value, [], null, ctx)
+    }
+    assert(counts.readers <= 6 * size, `reader operand visits for ${size} edits: ${counts.readers}`)
+    counts = undefined
+    tail.resolve([])
+    assert((await cursor.next()).done)
+}
 {
     const ctx = { execution: new r.Execution(), errorContext: "fixed comparator demand" }
     const late = Promise.withResolvers(), keys = Array.from({ length: 32 }, (_, i) => i)

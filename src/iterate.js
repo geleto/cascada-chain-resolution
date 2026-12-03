@@ -1,5 +1,5 @@
 import { ArrayView, hole, isLogicalArray } from "./array-view.js"
-import { layoutAt, missingOutputMarkers, replaceLayoutRange, restrict, skippedCause, span } from "./array-layout.js"
+import { missingOutputMarkers, skippedCause, span } from "./array-layout.js"
 import { CHAIN_MODE, chainFromPlacement } from "./chain.js"
 import { catchExternalThrow, combineErrors, ERROR_KIND, isPoisonError, validationError } from "./error.js"
 import { collectInputs, continueGraphTransition } from "./internal-step.js"
@@ -14,7 +14,7 @@ import { blockedPlacement, capturePlacementFromVersion, consumePlacementTransiti
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { captureEdits, captureOrder, fixed } from "./array-sequence.js"
 import { unorderedOccurrences } from "./array-occurrences.js"
-import { layoutOperands, retainOperands } from "./array-sequence-layout.js"
+import { retainOperands, UnreadLayout } from "./array-sequence-layout.js"
 
 const done = Object.freeze({ done: true })
 const plusOne = i => i + 1
@@ -317,9 +317,8 @@ class ArrayCursor extends OperationOwner {
             const remaining = suffix.view ??= ArrayView.captureAfterPrefix(this.array, ctx)
             if (suffix.keys.length) {
                 this.editKeys = suffix.keys
-                this.editOffset = prefix
                 this.editRank = 0
-                this.holdEdits(suffix.layout)
+                this.edits = new UnreadLayout(suffix.layout, prefix, ctx)
             }
             incrementReadLease(remaining, ctx)
             decrementReadLease(this.array, ctx)
@@ -331,36 +330,20 @@ class ArrayCursor extends OperationOwner {
         const keys = this.editKeys
         while (keys[this.editRank] < first) this.editRank++
         if (this.editRank === keys.length) {
-            this.holdEdits()
-            this.editKeys = undefined
+            this.edits.close()
+            this.edits = this.editKeys = undefined
             return
         }
         const start = keys[this.editRank]
-        let unread = this.edits
-        if (start > this.editOffset) unread = restrict(unread, start - this.editOffset, unread.length)
+        this.edits.dropBefore(start)
         // A known rank can cross an earlier undecided slot. Drop that range
         // as soon as its binding or skip credit has captured the outcome.
-        if (typeof delivered === "number") {
-            const from = Math.max(0, delivered - start), end = Math.min(unread.length, delivered + count - start)
-            if (from < end && (end - from > 1 || layoutAt(unread, from))) {
-                const range = unread
-                unread = replaceLayoutRange((a, b) => restrict(range, a, b), range.length, from, end - from, span(end - from))
-            }
-        }
-        this.editOffset = start
-        this.holdEdits(unread)
-    }
-
-    holdEdits(layout) {
-        if (layout === this.edits) return
-        const keep = layout && retainOperands(layoutOperands(layout), this.operationContext)
-        this.releaseEdits?.()
-        this.edits = layout
-        this.releaseEdits = keep
+        if (typeof delivered === "number" && delivered + count > start)
+            this.edits.discard(Math.max(start, delivered), delivered + count)
     }
 
     editedAt(index) {
-        if (this.editKeys?.[this.editRank] === index) return layoutAt(this.edits, index - this.editOffset) ?? hole
+        if (this.editKeys?.[this.editRank] === index) return this.edits.point(index) ?? hole
     }
 
     waitForChange() {
@@ -378,8 +361,8 @@ class ArrayCursor extends OperationOwner {
         this.occurrences?.close()
         this.occurrences = undefined
         if (this.array) decrementReadLease(this.array, this.operationContext)
-        this.holdEdits()
-        this.array = this.skippedRun = this.suffix = this.editKeys = undefined
+        this.edits?.close()
+        this.array = this.skippedRun = this.suffix = this.editKeys = this.edits = undefined
     }
 
     release() {
