@@ -1,13 +1,171 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
 import { captureOrder } from "../src/array-sequence.js"
-import { ready, rejected } from "./ordered-thenable.js"
+import { OrderedThenable, ready, rejected } from "./ordered-thenable.js"
 
 const context = () => ({ execution: new r.Execution(), errorContext: "open append" })
 const access = { mayPoisonScope: false, maximumCount: 2 }
 const push = (chain, value, ctx) => r.run(chain, [], "push", [value], ctx, { mutationScopeDepth: 0 })
 
 describe("ordered open append contributions", () => {
+    it("lets a length-dependent host close an entry after its deferred receiver spends the last slot", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const maximumCount of [1, 2]) {
+            const ctx = context(), receiver = Promise.withResolvers(), close = Promise.withResolvers()
+            const source = new r.Chain(receiver.promise, ctx, mode), old = r.capturePath(source, [], ctx)
+            let added
+            const entry = r.enter(source, [], ctx, { ...access, maximumCount }, inner => {
+                added = push(inner, "B", ctx)
+                return close.promise
+            })
+            const capture = r.capturePath(source, [], ctx, r.CHAIN_MODE.Complete)
+            const calls = [], host = new r.ContextChain({ sink: r.externalState({ finish(length) {
+                calls.push(length)
+                close.resolve()
+            } }) }, ctx, { sink: {} })
+            const effect = r.run(host, ["sink"], "finish", [r.lookupPath(capture, ["length"], ctx)], ctx, { mutationScopeDepth: 1 })
+            receiver.resolve(["A"])
+            assert.equal(await added, 2)
+            await new Promise(setImmediate)
+            assert.deepEqual(calls, maximumCount === 1 ? [2] : [])
+            if (maximumCount === 2) close.resolve()
+            await Promise.all([entry, effect])
+            assert.deepEqual(calls, [2])
+            assert.deepEqual(await r.export(capture, [], ctx), ["A", "B"])
+            assert.deepEqual(await r.export(old, [], ctx), ["A"])
+        }
+    })
+
+    it("preserves a deferred receiver's original rejection through a bounded entry", async () => {
+        for (const receiver of [new OrderedThenable(), Promise.withResolvers()]) {
+            const ctx = context(), close = Promise.withResolvers(), cause = new Error("receiver")
+            const source = new r.Chain(receiver.promise ?? receiver, ctx), old = r.capturePath(source, [], ctx)
+            const entry = r.enter(source, [], ctx, access, inner => { push(inner, "B", ctx); return close.promise })
+            const length = r.lookupPath(source, ["length"], ctx)
+            receiver.reject(cause)
+            close.resolve()
+            await entry
+            const failure = await r.lookupPath(old, [], ctx)
+            assert.equal(failure.cause, cause)
+            assert.equal(await length, failure)
+            assert.equal(ctx.execution.fatalError, null)
+        }
+    })
+
+    it("uses each sibling's captured allowance when the selected Array still has an open prefix", async () => {
+        for (const spent of [false, true]) for (const outerCloses of [false, true]) {
+            const ctx = context(), prefix = new r.Chain(["A"], ctx), select = Promise.withResolvers()
+            const initial = Promise.withResolvers(), hold = Promise.withResolvers()
+            const base = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, () => initial.promise)
+            const source = new r.Chain(select.promise, ctx, r.CHAIN_MODE.Complete)
+            let first, second, last
+            const outer = r.enter(source, [], ctx, access, ref => {
+                push(ref, "O", ctx)
+                first = r.enter(ref, [], ctx, true, x => { if (spent) push(x, "I", ctx); return hold.promise })
+                second = r.enter(ref, [], ctx, true, x => { last = x; return hold.promise })
+                if (!outerCloses) return hold.promise
+            })
+            const capture = r.capturePath(source, [], ctx)
+            const rear = () => r.run(capture, [], "at", [-1], ctx, {})
+            const seen = []
+            const observe = () => Promise.resolve(rear()).then(value => seen.push(value))
+            const early = observe()
+            const later = push(source, "P", ctx)
+            select.resolve(r.lookupPath(prefix, [], ctx))
+            await new Promise(setImmediate)
+            const fresh = observe()
+            await new Promise(setImmediate)
+            assert.deepEqual(seen, spent ? ["I", "I"] : [])
+            if (!spent) push(last, "L", ctx)
+            hold.resolve(); initial.resolve()
+            await Promise.all([base, first, second, outer, later, early, fresh])
+            assert.deepEqual(await r.export(source, [], ctx), ["A", "O", spent ? "I" : "L", "P"])
+        }
+    })
+
+    it("keeps the later private push visible when an earlier child selects its receiver", async () => {
+        const ctx = context(), receiver = Promise.withResolvers(), hold = Promise.withResolvers()
+        const root = new r.Chain(receiver.promise, ctx)
+        let inner, child, parentPush
+        const entry = r.enter(root, [], ctx, access, ref => {
+            child = r.enter(ref, [], ctx, { ...access, maximumCount: 1 }, x => { inner = x; return hold.promise })
+            parentPush = push(ref, "P", ctx)
+            return hold.promise
+        })
+        const seen = []
+        const output = Promise.resolve(r.export(root, [], ctx)).then(value => seen.push(value))
+        receiver.resolve(["A"])
+        await new Promise(setImmediate)
+        assert.deepEqual(seen, [])
+        push(inner, "I", ctx)
+        await new Promise(setImmediate)
+        assert.deepEqual(seen, [["A", "I", "P"]])
+        hold.resolve()
+        await Promise.all([entry, child, parentPush, output])
+    })
+
+    it("publishes an ordinary child gate's successful push and refines an already-issued sibling", async () => {
+        for (const withSibling of [false, true]) {
+            const ctx = context(), source = new r.Chain(["A"], ctx)
+            const first = Promise.withResolvers(), hold = Promise.withResolvers()
+            let ordinary, sibling
+            const outer = r.enter(source, [], ctx, access, ref => {
+                push(ref, "O", ctx)
+                ordinary = r.enter(ref, [], ctx, { maximumCount: 1, mayPoisonScope: true }, x => {
+                    push(x, "I", ctx)
+                    return first.promise
+                })
+                if (withSibling) sibling = r.enter(ref, [], ctx, true, () => hold.promise)
+                return hold.promise
+            })
+            const seen = []
+            const output = Promise.resolve(r.export(source, [], ctx)).then(value => seen.push(value))
+            await new Promise(setImmediate)
+            assert.deepEqual(seen, [])
+            first.resolve()
+            await new Promise(setImmediate)
+            assert.deepEqual(seen, [["A", "O", "I"]])
+            hold.resolve()
+            await Promise.all([outer, ordinary, sibling, output])
+        }
+    })
+
+    it("bounds nested append prefix reads during batched and separate entry closure", async () => {
+        for (const separate of [false, true]) for (const innerFirst of [false, true]) {
+            let previous = 0
+            for (const depth of [12, 24, 48]) {
+                const ctx = context(), root = new r.Chain(["A"], ctx), entries = [], gates = []
+                let reads = 0, inner = root
+                for (let i = 0; i <= depth; i++) {
+                    const gate = Promise.withResolvers()
+                    gates.push(gate)
+                    entries.push(r.enter(i <= 1 ? root : inner, [], ctx, { ...access, maximumCount: 1 }, ref => {
+                        inner = ref
+                        const region = ref._openAppend
+                        for (const key of ["prefix", "sealedPrefix"]) {
+                            let part = region[key]
+                            Object.defineProperty(region, key, {
+                                configurable: true,
+                                get() { reads++; return part },
+                                set(value) { part = value },
+                            })
+                        }
+                        return gate.promise
+                    }))
+                }
+                reads = 0
+                for (const gate of innerFirst ? gates.toReversed() : gates) {
+                    gate.resolve()
+                    if (separate) await new Promise(setImmediate)
+                }
+                await Promise.all(entries)
+                assert(reads >= depth)
+                if (previous) assert(reads <= 3 * previous + 16, [separate, innerFirst, depth, previous, reads].join(", "))
+                previous = reads
+                assert.deepEqual(await r.export(root, [], ctx), ["A"])
+            }
+        }
+    })
+
     it("shares the remaining append budget across nested issuers on a variable-width prefix", async () => {
         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
             const ctx = context(), start = Promise.withResolvers(), close = Promise.withResolvers()

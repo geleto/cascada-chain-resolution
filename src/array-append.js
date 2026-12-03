@@ -2,7 +2,7 @@ import { captureIdentity, reserveEntryIdentity } from "./captured-identity.js"
 import { captureLayout, join, MAX_ARRAY_LENGTH, MAX_COUNT, span } from "./array-layout.js"
 import { LinkedWidth } from "./array-width.js"
 import { ArrayView, hole } from "./array-view.js"
-import { captureSequence, concatSequence, fixed, pendingSequence, publishSequence, sequenceExtent, useExtent, valueSignal, SelectionQuestions, dropSequence, watch } from "./array-sequence.js"
+import { captureOrder, captureSequence, concatSequence, fixed, pendingSequence, publishSequence, sequenceExtent, useExtent, valueSignal, SelectionQuestions, dropSequence, watch } from "./array-sequence.js"
 import { SelectedOperands, selectSequenceLayout } from "./array-sequence-layout.js"
 import { resolveVisiblePlacement } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
@@ -51,13 +51,18 @@ class OpenAppend extends SelectionQuestions {
         return remaining
     }
 
-    remainingCount() {
+    // A child issued before selection supplies its captured start. Later
+    // commands on the enclosing holder cannot spend that earlier allowance.
+    remainingCount(source, pending) {
         if (this.bound === undefined) return
-        if (this.final) return 0
-        if (!this.initial) return Math.max(0, this.maximum - this.prefix.minimum)
+        if (!source && this.final) return 0
+        if (!this.initial || this.initial.minimum === this.initial.maximum) {
+            const start = source ? ArrayView.minimumLength(source, this.ctx) : this.prefix.minimum
+            return Math.max(0, this.initial ? this.bound - (start - this.initial.minimum) : this.maximum - start)
+        }
         // Cancel the common predecessor even if its width is still open.
-        let appended = this.prefix
-        while (appended instanceof OpenAppend) appended = appended.prefix
+        let appended = source ? captureOrder(source, this.ctx) ?? ArrayView.captureExtent(source, this.ctx, MAX_COUNT) : this.prefix
+        if (appended instanceof OpenAppend) appended = budgetPrefix(appended, pending)
         const [before, after] = relativeParts(this.initial, appended)
         const used = Math.max(0, after.minimum - (before?.maximum ?? 0))
         return Math.max(0, this.bound - used)
@@ -70,7 +75,7 @@ class OpenAppend extends SelectionQuestions {
             if (current !== this.prefix || !this.completion) return
             let maximum = this.maximum
             if (this.initial) {
-                if (!this.remainingCount()) this.final = true
+                if (!this.remainingCount(undefined, pending)) this.final = true
                 maximum = this.initial.maximum + Math.min(this.bound, MAX_COUNT - this.initial.maximum)
             }
             if (this.final || current.minimum === maximum) {
@@ -113,6 +118,10 @@ class OpenAppend extends SelectionQuestions {
                 this.observe(current)
             }
             if (this.closed) {
+                // The final private placement fixes this link. Stop at any
+                // nested issuer that can still select a different prefix.
+                const part = this.prefix
+                this.sealedPrefix = part instanceof OpenAppend ? part.sealedPrefix ?? part : part
                 this.forwardIdentity(captureIdentity(value, ctx))
                 this.forwardIdentity = this.placement = this.output = undefined
             }
@@ -132,6 +141,21 @@ class OpenAppend extends SelectionQuestions {
         this.closed = true
         this.update(placement)
     }
+}
+
+// Numeric readers in one width update visit the inner issuers first. During
+// that propagation the captures share the same innermost contribution.
+function budgetPrefix(append, pending) {
+    const cache = pending && (pending.appendPrefixes ??= new WeakMap())
+    const visited = cache && []
+    while (append instanceof OpenAppend) {
+        const saved = cache?.get(append)
+        if (saved) { append = saved; break }
+        visited?.push(append)
+        append = append.sealedPrefix ?? append.prefix
+    }
+    if (visited) for (const item of visited) cache.set(item, append)
+    return append
 }
 
 // Push preserves its predecessor. A shared left operand cancels even before

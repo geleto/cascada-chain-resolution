@@ -16,6 +16,7 @@ import * as versions from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { receiveValue } from "./input-preparations.js"
 import { IdentityPublication } from "./captured-identity.js"
+import { OperationOwner } from "./operation-lifecycle.js"
 import { enterMetadata } from "./external-metadata.js"
 import { resultEvidence, supplyArrayPrefixEvidence } from "./error-evidence.js"
 
@@ -87,7 +88,7 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
     if (mutable && chain._readOnly) throw new Error("Cannot mutate through a read-only Chain")
     if (mutable && chain._appendOnly && path.length) throw new Error("Cannot mutate a descendant of a push-only reference")
     let append = mutable && (typeof mutable === "object" ? { ...mutable } : chain._appendOnly)
-    let enclosing = chain._openAppend
+    let enclosing = append && chain._openAppend
     const remaining = append && enclosing?.remainingCount()
     if (append && remaining !== undefined && (append.maximumCount === undefined || append.maximumCount > remaining))
         append = { ...append, maximumCount: remaining }
@@ -114,30 +115,35 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
             const holderMeta = metadata.requireMeta(entered._state, operationContext)
             holderMeta.entryGate = gate
             holderMeta.entryPublication = gate.publication
-            if (append && append.mayPoisonScope === false && !node && !entered._rootPath.length &&
-                !captured.ownFailure &&
-                metadata.metaOf(captured.value, operationContext)?.type === metadata.TYPE.Array) {
-                const open = errors.catchExternalThrow(() => {
-                    if (entered._mode === CHAIN_MODE.Complete && (append.mayEmitMissingOutput ||
-                        !(append.maximumCount <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(captured.value, operationContext)))) {
-                        releasePrefix = supplyArrayPrefixEvidence(resultEvidence(gate.version.transition), captured.value)
-                        return
+            if (append && append.mayPoisonScope === false && !node && !entered._rootPath.length && !captured.ownFailure) {
+                function promote(selected) {
+                    const value = selected.value
+                    if (selected.present === false || selected.ownFailure ||
+                        metadata.metaOf(value, operationContext)?.type !== metadata.TYPE.Array) return
+                    const open = errors.catchExternalThrow(() => {
+                        let limit = append.maximumCount
+                        // An earlier private gate can reveal spent slots
+                        // after the child inherited its issuance-time bound.
+                        const available = enclosing?.remainingCount(value)
+                        if (available !== undefined) limit = Math.min(limit ?? available, available)
+                        if (entered._mode === CHAIN_MODE.Complete && (append.mayEmitMissingOutput ||
+                            !(limit <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(value, operationContext)))) {
+                            releasePrefix = supplyArrayPrefixEvidence(resultEvidence(gate.version.transition), value)
+                            return
+                        }
+                        return new OpenAppend(value, limit, operationContext)
+                    }, operationContext, errors.ERROR_KIND.LookupReflectionFailed, () => undefined)
+                    if (open) {
+                        appendPublication = new IdentityPublication(operationContext, gate.publication)
+                        publishGate({ value: open.output, present: true })
+                        holderMeta.entryGate = undefined
+                        holderMeta.entryPublication = appendPublication
                     }
-                    return new OpenAppend(captured.value, append.maximumCount, operationContext)
-                }, operationContext, errors.ERROR_KIND.LookupReflectionFailed, () => undefined)
-                if (open) {
-                    entered._openAppend = open
-                    appendPublication = new IdentityPublication(operationContext, gate.publication)
-                    const placement = { value: open.output, present: true }
-                    versions.completePlacementGate(gate, placement, operationContext)
-                    holderMeta.entryGate = undefined
-                    holderMeta.entryPublication = appendPublication
-                    enclosing?.update(placement)
-                    gate = undefined
+                    return open
                 }
+                entered._openAppend = selectAppend(captured, operationContext, promote)
             }
         }
-        enclosing = undefined
         if (!mutable && !values.isPending(captured.value, operationContext) &&
             metadata.incrementReadLease(captured.value, operationContext)) leasedValue = captured.value
         captured = undefined
@@ -160,11 +166,18 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
             if (leasedValue !== undefined) metadata.decrementReadLease(leasedValue, operationContext)
             leasedValue = undefined
             const final = (gate || entered._openAppend) && versions.capturePlacement(entered._state, "value", operationContext)
-            entered._openAppend?.seal(final)
-            entered._openAppend = undefined
-            appendPublication?.finish()
-            const publication = gate && versions.completePlacementGate(gate, final, operationContext)
-            releasePrefix?.()
+            // A closed issuer can still own an earlier child's unselected
+            // placement. Keep its allowance available until that selection.
+            const publication = gate && entered._openAppend ?
+                versions.resolvePlacementTransition(final, operationContext, publish) : publish(final)
+            function publish(selected) {
+                entered._openAppend?.seal(selected)
+                entered._openAppend = undefined
+                appendPublication?.finish()
+                const published = gate && publishGate(selected)
+                releasePrefix?.()
+                return published
+            }
             const external = node ? pendingExternalEffects(entered._externalReservationView) : undefined
             metadataEntry?.close()
             metadataEntry = node = undefined
@@ -180,6 +193,46 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
             return result
         }
     })
+
+    function publishGate(selected) {
+        const current = gate, parent = enclosing
+        gate = enclosing = undefined
+        // Only the live private version can advance the enclosing prefix.
+        // Later commands already follow the publication they captured.
+        const latest = parent && versions.getOwnPlacementVersion(current.owner, current.key, operationContext) === current.version
+        const publication = versions.completePlacementGate(current, selected, operationContext)
+        if (latest) parent.update(versions.capturePlacementFromVersion(current.version))
+        return publication
+    }
+}
+
+// Private commands can issue before receiver classification. Forward their
+// latest placement when the captured receiver admits an append region.
+function selectAppend(placement, ctx, promote) {
+    if (!values.isPending(placement.value, ctx)) return promote(placement)
+    const selection = new OperationOwner(ctx)
+    let current, latest
+    const pending = versions.resolveVisiblePlacement(placement, ctx, selected => {
+        current = promote(selected)
+        promote = undefined
+        if (current && latest) current.update(latest)
+        latest = undefined
+        selection.close()
+    }, selection)
+    markPromiseHandled(pending, ctx)
+    return {
+        get maximum() { return current?.maximum },
+        remainingCount(source) { return current?.remainingCount(source) },
+        update(placement) {
+            if (current) current.update(placement)
+            else if (selection.open) latest = placement
+        },
+        seal(placement) {
+            selection.close()
+            current?.seal(placement)
+            current = latest = promote = undefined
+        },
+    }
 }
 
 export { enter }
