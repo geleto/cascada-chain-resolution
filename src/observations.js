@@ -31,6 +31,7 @@ class ErrorQueryWork extends PathOperation {
                 ;(this.inspectedEvidence ??= new WeakSet()).add(inspect)
                 inspect(this)
             }
+            if (this.open) inspect.root?.()
         }
     }
     release() {

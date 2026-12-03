@@ -2,11 +2,19 @@ import assert from "node:assert/strict"
 import { instrumentRuntime } from "../runtime-transform.js"
 
 let counts
+let sortWork
+globalThis.__sortProofVisit = key => { if (sortWork) sortWork[key]++ }
 globalThis.__arrayWindowChecks = 0
 globalThis.__directionalResumes = 0
 globalThis.__arrayReviewWork = key => { if (counts) counts[key]++ }
 const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReviewWork("${key}")`]
 const loaded = instrumentRuntime([
+    ["array-methods.js", [
+        ["    function classify(p, n) {", "$&\n        globalThis.__sortProofVisit('groups')"],
+        ["function knownSortPoison(p) {", "$&\n    globalThis.__sortProofVisit('classified')"],
+    ]],
+    ["language-conversion.js", [["function joinArrayText(array, separator, ancestry, operation) {",
+        "$&\n    globalThis.__sortProofVisit('keys')"]]],
     ["array-search.js", [
         ["markPromiseHandled(transition(comparison, equal => {", "$&\n    globalThis.__directionalResumes++"],
         ["ready => captureIdentity(ready.value, ctx)",
@@ -207,5 +215,43 @@ for (const readers of [1, 8]) {
     for (const step of old) assert.equal(await r.lookupPath(step.value, [], ctx), "old")
     for (const cursor of [...cursors, fresh]) await cursor.return()
     tail.resolve([])
+}
+{
+    const ctx = { execution: new r.Execution(), errorContext: "fixed comparator demand" }
+    const late = Promise.withResolvers(), keys = Array.from({ length: 32 }, (_, i) => i)
+    const array = new r.Chain([...keys, late.promise], ctx)
+    sortWork = { keys: 0, groups: 0, classified: 0 }
+    const failed = await r.run(array, [], "toSorted", [42], ctx, {})
+    assert.equal(failed.kind, r.ERROR_KIND.NotAFunction)
+    assert.equal(sortWork.classified, keys.length + 1)
+    sortWork = undefined
+    late.resolve("last")
+}
+// Opening a copy costs no speculative key conversions. Concurrent Boolean
+// readers share one proof, and successful sorting reuses its prepared keys.
+for (const separate of [false, true]) {
+    const size = 32, costs = []
+    for (const readers of [0, 1, 8]) {
+        const ctx = { execution: new r.Execution(), errorContext: "demand for sort certainty" }
+        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+        const tail = Promise.withResolvers(), key = ["key"]
+        const source = wrap(Array.from({ length: size }, () => separate ? ["key"] : key))
+        const open = wrap(r.run(source, [], "concat", [tail.promise], ctx, {}))
+        sortWork = { keys: 0, groups: 0, classified: 0 }
+        const sorted = wrap(r.run(open, [], "toSorted", [], ctx, {}))
+        await tick()
+        assert.deepEqual(sortWork, { keys: 0, groups: 0, classified: 0 })
+        const waiting = Array.from({ length: readers }, () => r.isPoisoned(sorted, [], ctx))
+        await tick()
+        costs.push({ ...sortWork })
+        tail.resolve([])
+        assert((await Promise.all(waiting)).every(poisoned => poisoned === false))
+        assert.equal(await r.lookupPath(sorted, ["length"], ctx), size)
+        assert.equal(sortWork.keys, separate ? size : 1)
+        sortWork = undefined
+    }
+    assert(costs[1].groups > costs[0].groups)
+    assert.equal(costs[1].keys, separate ? size : 1)
+    assert.deepEqual(costs[2], costs[1])
 }
 console.log(JSON.stringify(samples))

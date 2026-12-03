@@ -4,6 +4,121 @@ import * as r from "cascada-chain-resolution"
 
 describe("Array sort failure boundaries", function () {
     this.timeout(15000)
+    it("publishes certain copying-sort failure before the last diagnostic arrives", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["sort", "toSorted"]) {
+            const ctx = { execution: new r.Execution(), errorContext: "sort certainty" }
+            const pending = Promise.withResolvers(), wrap = value => new r.Chain(value, ctx, mode)
+            const source = wrap([Symbol("key"), 1, pending.promise])
+            const result = wrap(r.run(source, [], method, [], ctx, {}))
+            const late = r.validationError("last input", ctx, r.ERROR_KIND.OperationInputFailed)
+            let root, exact
+            Promise.resolve(r.isPoisoned(result, [], ctx)).then(value => { root = value })
+            const report = Promise.resolve(r.getErrors(result, [], ctx)).then(value => { exact = value })
+            await new Promise(setImmediate)
+            assert.equal(root, true)
+            assert.equal(exact, undefined)
+            pending.resolve(late)
+            await report
+            assert(exact.errors.includes(late))
+            assert(exact.errors.some(e => e.kind === r.ERROR_KIND.ScalarConversionFailed))
+        }
+    })
+
+    it("publishes a nested sort failure only at the scope that owns it", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) {
+            const ctx = { execution: new r.Execution(), errorContext: "nested sort scope" }
+            const receiver = Promise.withResolvers(), payload = Promise.withResolvers()
+            const source = new r.Chain({ items: receiver.promise, other: "untouched" }, ctx, mode)
+            const sorting = r.run(source, ["items"], "sort", [], ctx, { mutationScopeDepth: 0 })
+            const query = () => Promise.all([r.isPoisoned(source, [], ctx), r.isPoisoned(source, ["items"], ctx),
+                r.hasError(source, ["other"], ctx), r.hasError(source, [], ctx)])
+            let historical
+            const early = query().then(status => { historical = status })
+            receiver.resolve([Symbol("key"), 1, payload.promise])
+            await new Promise(setImmediate)
+            const outer = mode === r.CHAIN_MODE.Complete
+            assert.deepEqual(historical, [outer, true, outer, true])
+            payload.resolve(2)
+            assert.equal((await sorting).kind, r.ERROR_KIND.ScalarConversionFailed)
+            await early
+            assert.deepEqual(await query(), historical)
+            await r.repairPath(source, outer ? [] : ["items"], ctx)
+            assert.equal(await r.lookupPath(source, ["other"], ctx), "untouched")
+            assert.equal(await r.isPoisoned(source, ["items"], ctx), false)
+        }
+    })
+
+    it("activates the open sort's failure proof through a captured point and a later overwrite", async () => {
+        for (const point of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "forwarded sort proof" }
+            const tail = Promise.withResolvers(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const open = wrap(r.run(wrap([Symbol("key"), 1]), [], "concat", [tail.promise], ctx, {}))
+            const sorted = wrap(r.run(open, [], "toSorted", [], ctx, {}))
+            const receiver = r.capturePath(sorted, point ? [0] : [], ctx, r.CHAIN_MODE.Complete)
+            const result = point ? receiver : wrap(r.run(receiver, [], "fill", ["clean"], ctx, {}))
+            let failed
+            Promise.resolve(r.isPoisoned(result, [], ctx)).then(value => { failed = value })
+            await new Promise(setImmediate)
+            assert.equal(failed, true)
+            tail.resolve([])
+            assert.equal((await r.getErrors(result, [], ctx)).kind, r.ERROR_KIND.ScalarConversionFailed)
+        }
+    })
+
+    it("carries a push-only prefix through nested permutations without assigning it an output position", async () => {
+        for (const mutating of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "sort membership" }
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
+            const source = wrap({ items: [{ mark: 0 }] }), gate = Promise.withResolvers()
+            const error = r.validationError("retained child", ctx, r.ERROR_KIND.OperationInputFailed)
+            r.poisonPath(source, ["items", 0, "mark"], error, ctx)
+            let child
+            const entry = r.enter(source, ["items"], ctx, { maximumCount: 1, mayPoisonScope: false, mayEmitMissingOutput: true },
+                ref => { child = ref; return gate.promise })
+            const initial = r.run(source, ["items"], "sort", [], ctx, mutating ? { mutationScopeDepth: 1 } : {})
+            const first = mutating ? r.capturePath(source, ["items"], ctx) : wrap(initial)
+            const sorted = wrap(r.run(first, [], "toSorted", [], ctx, {}))
+            const joined = wrap(r.run(sorted, [], "concat", [["z"]], ctx, {}))
+            const overwritten = wrap(r.run(joined, [], "fill", ["clean"], ctx, {}))
+            let member, position, removed
+            const read = (owner, path, save) => Promise.resolve(r.hasError(owner, path, ctx)).then(save)
+            const reads = [read(joined, [], v => { member = v }), read(joined, [0], v => { position = v }),
+                read(overwritten, [], v => { removed = v })]
+            await new Promise(setImmediate)
+            assert.equal(member, true)
+            assert.equal(position, undefined)
+            assert.equal(removed, undefined)
+            r.run(child, [], "push", ["!"], ctx, { mutationScopeDepth: 0 })
+            gate.resolve()
+            await entry
+            await initial
+            await Promise.all(reads)
+            assert.equal(position, false)
+            assert.equal(removed, false)
+            assert.equal(await r.getErrors(joined, [], ctx), error)
+        }
+    })
+
+    it("keeps a sorted child's membership evidence relative to the child", async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "parent range" }
+        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
+        const tail = Promise.withResolvers(), source = wrap(["safe", [{ flag: 0 }]])
+        const cause = r.validationError("child marker", ctx, r.ERROR_KIND.OperationInputFailed)
+        r.poisonPath(source, [1, 0, "flag"], cause, ctx)
+        const gate = r.enter(source, [1], ctx, { maximumCount: 1, mayPoisonScope: false }, () => tail.promise)
+        const sorting = r.run(source, [1], "sort", [], ctx, { mutationScopeDepth: 0 })
+        const cleared = wrap(r.run(source, [], "fill", ["clear", 1], ctx, {}))
+        const observed = []
+        const checks = [r.hasError(source, [], ctx), r.hasError(source, [0], ctx), r.hasError(cleared, [], ctx)]
+            .map((result, i) => Promise.resolve(result).then(value => { observed[i] = value }))
+        await new Promise(setImmediate)
+        assert.deepEqual(observed, [true])
+        tail.resolve()
+        await Promise.all([gate, sorting, ...checks])
+        assert.deepEqual(observed, [true, false, false])
+        assert.equal(await r.getErrors(source, [], ctx), cause)
+    })
+
     for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["sort", "toSorted"])
         for (const two of [false, true]) it(`publishes a pending singleton before value preparation: ${mode}, ${method}, two=${two}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "singleton transfer" }

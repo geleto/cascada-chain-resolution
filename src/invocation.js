@@ -8,7 +8,7 @@ import { createLeaseLedger, releaseDetached } from "./ownership.js"
 import { PathOperation } from "./path-operation.js"
 import { CHAIN_MODE } from "./chain.js"
 import { receiveValue } from "./input-preparations.js"
-import { resultEvidence } from "./error-evidence.js"
+import { enclosingErrorEvidence, resultEvidence } from "./error-evidence.js"
 
 // One preparation is shared by receiver discovery and selected dispatch. The
 // invocation retains it until capture; a pending delivery then has its own
@@ -53,12 +53,18 @@ class InvocationWork extends PathOperation {
     receiverReached = false
     get resultEvidence() { return resultEvidence(this.delivery) }
     get scopeEvidence() {
+        if (this.method === "sort") return this.resultEvidence
         if (this.mode !== CHAIN_MODE.Complete) return
         if (this.method === "fill" || this.method === "copyWithin") return this.resultEvidence
         // splice! returns the removed elements. A retained Error belongs to its successor.
         if (this.method === "splice") return this.spliceReceiverEvidence ??= {}
     }
     get receiverOwnsFailure() { return this.controlledArray && this.mode !== CHAIN_MODE.Complete }
+    publicationEvidence(depth) {
+        const evidence = this.scopeEvidence
+        if (!evidence || depth === this.receiverDepth) return evidence
+        return enclosingErrorEvidence(evidence, this, this.mode === CHAIN_MODE.Complete)
+    }
     #inputs
     #receiverLeases
     #outputLeases

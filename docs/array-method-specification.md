@@ -210,6 +210,8 @@ Witness: after [A,B,C].splice(2,p), successful p=1 gives length two and copyWith
 
 ## 7. sort and toSorted
 
+A copying or mutating sort can establish whole-result failure before it knows every cause. A Boolean Error query may use that certainty while exact diagnostics and the permutation still wait. A guaranteed retained member with an Error also proves deep `hasError` on the whole result, including through a pending push-only receiver or another permutation. Its output position can remain unknown. A query on one index or after an overwrite needs evidence that the Error survives at a position it observes. For a nested mutation, the receiver's Error also establishes deep Error presence in the enclosing scope. Shallow and sibling observations follow the mode's ordinary failure ownership.
+
 ### Successful production
 
 Capture source data presence and occurrence order before consuming sortable roots. A pending value keeps its original payload producer. Both sorts place present non-`undefined` values first, then present `undefined` values, then the captured holes in their original relative order. Carry each hole's own status through that partition. A count suffices for a run of clean holes. Sparse sort preserves absence. `toSorted` makes each hole a present `undefined` with its captured status.

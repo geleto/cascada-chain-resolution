@@ -10,7 +10,7 @@ import * as conversion from "./language-conversion.js"
 import * as errorUtils from "./error.js"
 import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
 import { OperationOwner } from "./operation-lifecycle.js"
-import { certainPoison, forwardResultEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+import { certainPoison, forwardResultEvidence, permutedArrayEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
@@ -583,15 +583,16 @@ function retainControlArgument(work) {
 }
 
 function sortArray(args, work, finish, reportWrites) {
-    if (!work.mutation) return captureSort(args, work, finish, reportWrites)
     const ctx = work.operationContext
     let certain = false, publishFailure
     const completed = captureSort(args, work, finish, reportWrites, () => {
+        work.releaseSortMembership?.()
         certain = true
         publishFailure?.()
         publishFailure = undefined
+        supplyErrorEvidence(work.resultEvidence, certainPoison)
     })
-    if (!languageValues.isPending(completed, ctx)) return completed
+    if (!work.mutation || !languageValues.isPending(completed, ctx)) return completed
     // The owner can be repaired once failure is certain, while the operation's
     // original result still collects its exact cause.
     const failed = () => new propertyVersions.PendingFailure(completed, ctx).outcome(work)
@@ -610,24 +611,42 @@ function captureSort(args, work, finish, reportWrites, noteFailure) {
     const region = ArrayView.region(work.receiver, ctx)
     if (region?.pending && !region.placements) {
         const sequence = captureSequence(work.receiver, ctx, { inspect: action => runArrayStep(work, action) })
-        if (!sequence.node && (noteFailure || args[0] !== undefined && typeof args[0] !== "function"))
-            return sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure)
-        return internalSteps.continueGraphTransition(sequence.ready, ctx, node =>
-            sortLayout(node, args, work, node.length, finish, reportWrites, noteFailure), undefined, work)
+        const sorted = sequence.node
+            ? internalSteps.continueGraphTransition(sequence.ready, ctx, node =>
+                sortLayout(node, args, work, node.length, finish, reportWrites, noteFailure), undefined, work)
+            : sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure)
+        return exposeSortMembership(sorted, sequence, work)
     }
     // An open entry can change length after all surviving placements have
     // been captured. Only a successful permutation consumes the final length.
     const length = ArrayView.captureLength(work.receiver, ctx, work)
     const maximum = ArrayView.maximumLength(work.receiver, ctx)
     const node = captureLayout(work.receiver, ctx, maximum, 0, maximum, action => runArrayStep(work, action))
-    return sortLayout(node, args, work, length, finish, reportWrites, noteFailure)
+    const sorted = sortLayout(node, args, work, length, finish, reportWrites, noteFailure)
+    return exposeSortMembership(sorted, fixed(node), work)
+}
+
+function exposeSortMembership(sorted, sequence, work) {
+    const ctx = work.operationContext
+    if (languageValues.isPending(sorted, ctx) && work.resultEvidence.inspect !== certainPoison) {
+        const members = permutedArrayEvidence(query => ArrayRegion.inspectEvidence(sequence, undefined, query))
+        const stop = supplySuccessorEvidence(work, members,
+            work.requestSortProof && (() => work.requestSortProof?.()))
+        // A previously waiting reader can establish failure during registration.
+        if (work.resultEvidence.inspect === certainPoison) stop()
+        else {
+            work.releaseSortMembership = stop
+            markPromiseHandled(internalSteps.continueOperation(sorted, ctx, stop), ctx)
+        }
+    }
+    return sorted
 }
 
 // The same surviving occurrences establish comparator demand and an owner's
 // certain failure. The exact cause and a successful permutation can need more.
 function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure) {
     const ctx = work.operationContext
-    let { defined: headCount, failures, poisoned, symbol } = sortableFacts(placementCounts(sequence.head), ctx)
+    let headCount, failures, poisoned, symbol
     let validate = args[0] !== undefined && typeof args[0] !== "function", defaultKeys = args[0] === undefined
     let defined = 0, selecting = false, scanning = false, done = false, layout, occurrences, stop, resume, immediate
     let candidates, preparation, releaseLayout, failedOwner = false
@@ -635,6 +654,7 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
     function releaseReader() { occurrences?.close(); occurrences = candidates = undefined }
     function complete(value) {
         done = true
+        work.requestSortProof = undefined
         stop?.()
         releaseReader()
         releaseLayout?.()
@@ -727,11 +747,20 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
         }
         scanning = false
     }
-    update()
-    if (validate || noteFailure) {
-        occurrences = new JoinedOccurrences(sequence, ctx, scan, undefined, true)
-        scan()
+    function start() {
+        work.requestSortProof = undefined
+        ;({ defined: headCount, failures, poisoned, symbol } = sortableFacts(placementCounts(sequence.head), ctx))
+        update()
+        if (validate || noteFailure) {
+            occurrences = new JoinedOccurrences(sequence, ctx, scan, undefined, true)
+            scan()
+        }
     }
+    // Mutation needs the earliest repair gate. Comparator selection can also
+    // depend on the open input. A copying sort with a selected comparator
+    // needs this scan only if a Boolean reader asks before the layout arrives.
+    if (work.mutation || validate) start()
+    else work.requestSortProof = start
     if (!done) stop = observeSequenceLayout(sequence, ctx, node => {
         layout = node
         if (!selecting) useLayout()
@@ -753,8 +782,9 @@ function knownSortPoison(p) {
         p.present !== false && (p.ownFailure || p.role === propertyVersions.STRUCTURAL_ERROR)
 }
 
-function sortableFacts(leaves, ctx) {
-    let defined = 0, undefs = 0, unknown = false, poisoned = false, symbol = false, single
+function sortableFacts(leaves, ctx, trackDemand) {
+    let defined = 0, undefs = 0, unknown = false, poisoned = false, symbol = false, single, possible = 0
+    const pending = trackDemand ? [] : undefined
     const failures = []
     for (const [p, count] of leaves) {
         if (errorUtils.isPoisonError(p)) { failures.push(p); continue }
@@ -764,8 +794,13 @@ function sortableFacts(leaves, ctx) {
             defined += count
             single = p
             poisoned = true
-        } else if (p.transition || languageValues.isPending(value, ctx)) unknown = true
-        else if (value === undefined) undefs += count
+        } else if (p.transition || languageValues.isPending(value, ctx)) {
+            unknown = true
+            if (pending) {
+                possible += count
+                pending.push({ input: p, count })
+            }
+        } else if (value === undefined) undefs += count
         else {
             defined += count
             single = p
@@ -773,7 +808,7 @@ function sortableFacts(leaves, ctx) {
             symbol ||= typeof value === "symbol"
         }
     }
-    return { defined, undefs, unknown, poisoned, symbol, single, failures }
+    return { defined, undefs, unknown, poisoned, symbol, single, failures, possible, pending }
 }
 
 function sortLayout(node, args, work, length, finish, reportWrites, noteFailure, preparation) {
@@ -783,7 +818,8 @@ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure,
         work.releaseReceiverLeases()
         work.releaseCapturedReceiver = release
     }
-    const { defined, undefs, unknown, single, failures, poisoned } = sortableFacts(leaves, ctx)
+    const facts = sortableFacts(leaves, ctx, args[0] !== undefined && typeof args[0] !== "function")
+    const { defined, undefs, unknown, single, failures, poisoned } = facts
     const shape = { length, undefs, noteFailure, preparation }
     if (failures.length || defined >= 2 && poisoned) noteFailure?.()
     for (const p of leaves.keys()) if (p?.transition || p?.present === false && p.ownFailure) {
@@ -811,7 +847,7 @@ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure,
     })
     const records = [...candidates.values()]
     for (const error of failures) records.push({ input: error, count: 1 })
-    return orderEntries(args, records, shape, work, reportWrites, finish, node)
+    return orderEntries(args, records, shape, work, reportWrites, finish, node, facts)
 }
 
 function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
@@ -838,7 +874,7 @@ function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
     return finish(publishLayout(projected.node, ctx), undefined, projected.failure)
 }
 
-function orderEntries(args, source, shape, work, reportWrites, finish, node) {
+function orderEntries(args, source, shape, work, reportWrites, finish, node, facts) {
     const ctx = work.operationContext
     if (!source.length || source.length === 1 && source[0].count === 1) {
         work.discardArgument(0)
@@ -855,7 +891,7 @@ function orderEntries(args, source, shape, work, reportWrites, finish, node) {
                 length => publishSorted(span(present ? 1 : 0, placement), shape.undefs, length, shape.holes, work, finish), undefined, work)
         }, undefined, work)
     }
-    const selection = selectSortComparator(args, source, work, shape.noteFailure)
+    const selection = selectSortComparator(args, facts, work, shape.noteFailure)
     // Repair can expose a failed mutating receiver while comparator selection
     // is pending. Individual inputs take over at the preparation boundary.
     const release = work.mutation && languageValues.isPending(selection, ctx) && retainLayout(node, ctx)
@@ -880,25 +916,13 @@ function requiredComparator(args, work, failures) {
         undefined, work)
 }
 
-function selectSortComparator(args, source, work, noteFailure) {
+function selectSortComparator(args, facts, work, noteFailure) {
     const ctx = work.operationContext
     if (!args.length || args[0] === undefined || typeof args[0] === "function")
         return work.prepareArgument(0, args)
-    let defined = 0, possible = 0, poisoned = false
-    const pending = [], errors = []
-    for (const record of source) {
-        const { input, count } = record
-        if (errorUtils.isPoisonError(input)) errors.push(input)
-        else if (knownSortPoison(input)) { defined += count; poisoned = true }
-        else if (input.transition || languageValues.isPending(propertyVersions.placementValue(input), ctx)) {
-            pending.push(record)
-            possible += count
-        } else if (input.present !== false && propertyVersions.placementValue(input) !== undefined) {
-            defined += count
-            poisoned ||= errorUtils.isPoisonError(propertyVersions.placementValue(input))
-        }
-    }
-    source = undefined
+    let { defined, possible, poisoned } = facts
+    const { pending, failures: errors } = facts
+    facts = undefined
     if (defined >= 2) {
         const comparator = select(true)
         if (poisoned) noteFailure?.()
@@ -967,14 +991,20 @@ class SortPreparation {
         this.noteFailure = undefined
     }
     discard() {
-        this.output = undefined
+        this.output = null
         this.capture?.discard()
     }
     read(value, save) {
-        const work = this.work, ctx = work.operationContext, cached = this.started?.get(value)
+        const work = this.work, ctx = work.operationContext
+        if (!this.capture && isLogicalArray(value, ctx)) this.start(value)
+        const cached = this.started?.get(value)
         if (cached) return internalSteps.continueGraphTransition(cached.ready, ctx, () => {
             if (this.output) save(this.output.get(cached))
         }, undefined, work)
+        return this.prepare(value, save)
+    }
+    prepare(value, save) {
+        const work = this.work, ctx = work.operationContext
         if (this.capture) return this.capture.walk(value, save)
         return internalSteps.continueGraphTransition(conversion.toStringValue(value, undefined, work), ctx, key => {
             if (errorUtils.isPoisonError(key)) this.fail(key)
@@ -984,9 +1014,9 @@ class SortPreparation {
     start(value) {
         this.started ??= new WeakMap()
         if (this.started.has(value)) return
-        this.output ??= new WeakMap()
+        if (this.output === undefined) this.output = new WeakMap()
         const receipt = {}, ctx = this.work.operationContext
-        receipt.ready = this.read(value, key => this.output?.set(receipt, key))
+        receipt.ready = this.prepare(value, key => this.output?.set(receipt, key))
         this.started.set(value, receipt)
         if (languageValues.isPending(receipt.ready, ctx)) {
             (this.pending ??= new Set()).add(receipt)
