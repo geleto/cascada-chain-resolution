@@ -5,6 +5,7 @@ let counts
 let sortWork
 globalThis.__sortProofVisit = key => { if (sortWork) sortWork[key]++ }
 globalThis.__arrayWindowChecks = 0
+globalThis.__withWidthQuestions = 0
 globalThis.__directionalResumes = 0
 globalThis.__arrayReviewWork = key => { if (counts) counts[key]++ }
 const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReviewWork("${key}")`]
@@ -30,6 +31,7 @@ const loaded = instrumentRuntime([
         ["const update = () => { if (inspect()) release() }", "const update = () => { globalThis.__arrayWindowChecks++; if (inspect()) release() }"]]],
     ["array-sequence-layout.js", [["const [part, source] = stack.pop()", '$&\n        if (read) globalThis.__arrayReviewWork("readers")']]],
     ["array-region.js", [count("const [part, first, end] = todo.pop()", "membership")]],
+    ["array-width.js", [["function registerQuestion(questions, index, deliver) {", "$&\n    globalThis.__withWidthQuestions++"]]],
     ["property-versions.js", [["const captured = capturePlacementFromVersion(version)\n        copyPlacement(captured,",
         'globalThis.__arrayReviewWork("overlays"); $&']]],
 ], !process.argv.includes("--no-op-loader"))
@@ -253,5 +255,17 @@ for (const separate of [false, true]) {
     assert(costs[1].groups > costs[0].groups)
     assert.equal(costs[1].keys, separate ? size : 1)
     assert.deepEqual(costs[2], costs[1])
+}
+// Knowing the signed index already selects the only necessary width threshold.
+{
+    const ctx = { execution: new r.Execution(), errorContext: "with width demand" }
+    const a = new r.Chain([], ctx, r.CHAIN_MODE.Sequential), gate = Promise.withResolvers()
+    const entry = r.enter(a, [], ctx, { maximumCount: 3, mayPoisonScope: false }, () => gate.promise)
+    globalThis.__withWidthQuestions = 0
+    const copies = Array.from({ length: 16 }, (_, i) => r.run(a, [], "with", [i % 2 ? -2.8 : 1.8, "x"], ctx, {}))
+    assert.equal(globalThis.__withWidthQuestions, copies.length)
+    gate.resolve()
+    await entry
+    for (const copy of copies) assert.equal((await copy).kind, r.ERROR_KIND.InvalidArrayOperation)
 }
 console.log(JSON.stringify(samples))

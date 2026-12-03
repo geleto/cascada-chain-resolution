@@ -9,14 +9,14 @@ export function resultEvidence(delivery) {
     return delivery.errorEvidence ??= {}
 }
 
-// A permutation keeps every member but cannot promise a particular position.
-function wholePermutation(query, first, end) {
+// Some retained members prove a deep Error without identifying a position.
+function wholeRange(query, first, end) {
     if (first === 0 && end === Infinity) this(query)
 }
-export function permutedArrayEvidence(inspect) {
-    if (inspect.range === wholePermutation) return inspect
+export function wholeArrayEvidence(inspect) {
+    if (inspect.range === wholeRange) return inspect
     const proof = query => inspect(query)
-    proof.range = wholePermutation
+    proof.range = wholeRange
     if (inspect.root) proof.root = inspect.root
     return proof
 }
@@ -41,7 +41,7 @@ export function enclosingErrorEvidence(source, owner, ownsFailure) {
 
 export function supplySuccessorEvidence(work, inspect, requestRoot) {
     const proof = query => inspect?.(query)
-    if (inspect.range === wholePermutation) proof.range = wholePermutation
+    if (inspect.range === wholeRange) proof.range = wholeRange
     if (requestRoot) {
         // A narrowed path can still fail at this root. Its root-only proof
         // survives further handoffs without exposing an unrelated member.

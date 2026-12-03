@@ -132,6 +132,8 @@ Ordinary edits move/copy/remove Error slots and positional flags with their logi
 
 ## 5. Endpoint and copying families
 
+A successful `with` installs the captured replacement and overwrites one position. A deep Error in that replacement, an Error outside every possible overwrite position, or Errors at two distinct source positions each establish whole-result `hasError` while the index is pending. Two positions may hold the same child. Several causes inside one removable child count as one position. When a tighter length bound excludes a position, earlier readers can use the same proof as newly issued readers. Positions, shallow poison and exact causes keep their own dependencies.
+
 Mutating `push`, `unshift`, `pop`, `shift`, and `splice` prescribe a length write even when the successor length equals the predecessor length. On success they advance receiver identity once, including `push()` on an empty Array. Apply the candidate-length and direct-result rules to that same write decision. A proved self-copy prescribes no write. [Capacity by mode](../iterate-plan.md#capacity-by-mode) · [Managed identity](data-limitations.md#managed-identity)
 
 | Methods | Mapping and failure behavior |

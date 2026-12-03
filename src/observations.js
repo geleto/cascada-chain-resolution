@@ -1,5 +1,6 @@
 import { captureIdentity, visitRepresentation } from "./captured-identity.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
+import { releaseOnClose } from "./operation-lifecycle.js"
 import * as errorUtils from "./error.js"
 import { exportValue } from "./export.js"
 import * as internalSteps from "./internal-step.js"
@@ -110,6 +111,29 @@ class ErrorQueryWork extends PathOperation {
             return inspect(value)
         }
         this.wait(propertyVersions.observePlacement(placement, ctx, inspect, this))
+    }
+    countErrorPositions(needed) {
+        const ctx = this.operationContext
+        const matched = count => { if ((needed -= count) <= 0) this.found() }
+        return (placement, count = 1) => {
+            if (!this.open || !placement) return
+            if (errorUtils.isPoisonError(placement)) return matched(count)
+            const value = propertyVersions.placementValue(placement)
+            if (propertyVersions.blockedPlacement(placement) || errorUtils.isPoisonError(value)) return matched(count)
+            if (!placement.transition && !languageValues.isPending(value, ctx) && !languageValues.isTraversable(value, ctx)) return
+            // A nested graph answers once for this position, even if it holds
+            // several Errors. Its captured placement outlives the private root.
+            const source = chainFromPlacement(placement, ctx, this.mode)
+            const child = new ErrorQueryWork(source, [], ctx, 0, ANY)
+            let result
+            try { result = child.run() }
+            finally { propertyVersions.releaseHolder(source._state, ctx) }
+            const remove = child.open && releaseOnClose(this, () => child.close())
+            this.wait(internalSteps.continueGraphTransition(result, ctx, has => {
+                if (remove) remove()
+                if (has) matched(count)
+            }, undefined, this))
+        }
     }
     found(error) {
         if (!this.open) return

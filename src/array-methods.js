@@ -1,6 +1,6 @@
 import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
 import { ArrayRegion } from "./array-region.js"
-import { fixedWidth, sumExtent } from "./array-width.js"
+import { fixedWidth, sumExtent, widthInRange } from "./array-width.js"
 import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
 import { JoinedOccurrences } from "./array-occurrences.js"
 import * as internalSteps from "./internal-step.js"
@@ -9,8 +9,8 @@ import * as arrayRemaps from "./array-remap.js"
 import * as conversion from "./language-conversion.js"
 import * as errorUtils from "./error.js"
 import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
-import { OperationOwner } from "./operation-lifecycle.js"
-import { certainPoison, forwardResultEvidence, permutedArrayEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
+import { certainPoison, forwardResultEvidence, wholeArrayEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
@@ -176,10 +176,11 @@ function prepareWithArguments(work) {
     if (args.length > 2) args.length = 2
     const invalidIndex = () => errorUtils.validationError(
         "Array index is out of range", ctx, errorUtils.ERROR_KIND.InvalidArrayOperation)
-    const shape = resolveArrayInRange(0, work, present => present)
-    if (shape === false || errorUtils.isPoisonError(shape)) {
+    const extent = work.arrayLength === undefined
+        ? ArrayView.captureExtent(work.receiver, ctx, MAX_COUNT) : fixedWidth(work.arrayLength)
+    if (!extent.maximum) {
         args = undefined
-        return shape === false ? invalidIndex() : shape
+        return invalidIndex()
     }
     const discardReplacement = () => {
         if (args.length > 1) {
@@ -189,8 +190,9 @@ function prepareWithArguments(work) {
     }
     // A nested conversion can report its first failure while its other
     // required causes are still pending. Only the empty-shape question lives on.
-    let failedConversion = false, remainingShape
+    let failedConversion = false, stopEvidence
     work.discardPreparedOutput = () => {
+        stopEvidence?.()
         if (!failedConversion) supplyErrorEvidence(work.resultEvidence, certainPoison)
         failedConversion = true
         discardReplacement()
@@ -198,35 +200,31 @@ function prepareWithArguments(work) {
     const index = numericInput(work.prepareArgument(0, args), work, 0)
     work.releaseArgument(0)
     if (args.length) args[0] = undefined
-    const checked = internalSteps.decideInputs([shape, index], ctx, ([nonempty, at]) => {
-        if (errorUtils.isPoisonError(nonempty)) return nonempty
-        if (nonempty === false) return invalidIndex()
+    const rankOf = at => at < 0 ? -at - 1 : at
+    const initialRank = typeof index === "number" ? rankOf(index) : 0
+    const inBounds = widthInRange(extent, initialRank, work)
+    const checked = internalSteps.decideInputs([inBounds, index], ctx, ([present, at]) => {
+        if (errorUtils.isPoisonError(present)) return present
+        if (present === false) return invalidIndex()
         if (languageValues.isPending(at, ctx)) return
         if (errorUtils.isPoisonError(at)) {
             work.preparationFailed()
-            if (nonempty === true) return at
+            if (present === true) return at
             return
         }
-        const rank = at < 0 ? -at - 1 : at
-        if (rank === 0) return nonempty === true ? at : undefined
+        const rank = rankOf(at)
+        if (rank === initialRank) return present === true ? at : undefined
         const validate = valid => errorUtils.isPoisonError(valid) ? valid : valid ? at : invalidIndex()
-        return runArrayStep(work, () => remainingShape ? internalSteps.continueGraphTransition(
-            inRange(remainingShape, rank), ctx, validate, undefined, work) : resolveArrayInRange(rank, work, validate))
+        return internalSteps.continueGraphTransition(widthInRange(extent, rank, work), ctx, validate, undefined, work)
     }, work)
     if (errorUtils.isPoisonError(checked)) {
         work.discardPreparedOutput = undefined
         args = undefined
         return checked
     }
-    const capacity = !failedConversion && work.mode === CHAIN_MODE.Complete && resolveArrayInRange(MAX_ARRAY_LENGTH, work, over => over)
+    const capacity = !failedConversion && work.mode === CHAIN_MODE.Complete && widthInRange(extent, MAX_ARRAY_LENGTH, work)
     const result = internalSteps.decideInputs([checked, capacity], ctx, ([at, over]) => {
-        if ((over === true || errorUtils.isPoisonError(over)) && !failedConversion) {
-            // Only index validation can change the diagnostic. Capture its
-            // length independently before dropping the receiver and replacement.
-            if (work.arrayLength === undefined && languageValues.isPending(at, ctx))
-                remainingShape = captureSequence(work.receiver, ctx, { limit: 0, keepExtent: true })
-            work.preparationFailed()
-        }
+        if ((over === true || errorUtils.isPoisonError(over)) && !failedConversion) work.preparationFailed()
         if (languageValues.isPending(at, ctx)) return
         if (errorUtils.isPoisonError(at)) return at
         if (languageValues.isPending(over, ctx)) return
@@ -234,12 +232,98 @@ function prepareWithArguments(work) {
         return over ? capacityError(ctx) : [at, work.prepareArgument(1, args)]
     }, work)
     // While a copy is still possible, capture its replacement at issuance.
-    if (languageValues.isPending(result, ctx) && args.length > 1) work.prepareArgument(1, args)
+    if (languageValues.isPending(result, ctx) && !failedConversion) {
+        const replacement = args.length > 1 ? work.prepareArgument(1, args) : undefined
+        stopEvidence = supplySuccessorEvidence(work, wholeArrayEvidence(withEvidence(work, extent, index, replacement)))
+    }
     return internalSteps.continueGraphTransition(result, ctx, value => {
+        stopEvidence?.()
         work.discardPreparedOutput = undefined
         args = undefined
         return value
     }, undefined, work)
+}
+
+function withEvidence(work, extent, index, replacement) {
+    const ctx = work.operationContext
+    return query => {
+        if (languageValues.isPending(replacement, ctx))
+            propertyVersions.observePlacementEvidence({ value: replacement }, query, true)
+        if (query.open) query.wait(internalSteps.continueGraphTransition(replacement, ctx,
+            value => query.visitPlacement({ value, present: true }), undefined, query))
+        if (query.open && work.receiver && !work.receiverCapture) observeWithSource(query, work, extent, index)
+    }
+}
+
+function observeWithSource(query, work, extent, index) {
+    const ctx = work.operationContext
+    if (languageValues.isPending(index, ctx) && extent.maximum >= 2) inspectWithPositions(query, work, extent)
+    if (!query.open) return
+    query.wait(internalSteps.continueGraphTransition(index, ctx, at => {
+        if (!query.open || !work.receiver || typeof at !== "number") return
+        if (at >= 0) {
+            query.inspectArrayRange(work.receiver, 0, at)
+            query.inspectArrayRange(work.receiver, at + 1, MAX_COUNT)
+            return
+        }
+        let left = 0, right = MAX_COUNT
+        const narrow = (minimum, maximum) => {
+            if (!query.open || !work.receiver) return
+            const first = Math.max(0, minimum + at), after = Math.max(0, maximum + at + 1)
+            query.inspectArrayRange(work.receiver, left, first)
+            query.inspectArrayRange(work.receiver, after, right)
+            left = first
+            right = after
+        }
+        narrow(extent.minimum, extent.maximum)
+        if (query.open && extent.minimum !== extent.maximum) releaseOnClose(query, extent.watch(narrow))
+    }, undefined, query))
+}
+
+// Any one overwrite leaves one of two erroneous positions. Dense storage can
+// stop at the second match. An open or compressed capture supplies occurrences
+// in groups, independently of their eventual coordinates.
+function inspectWithPositions(query, work, extent) {
+    const ctx = work.operationContext, visit = query.countErrorPositions(2)
+    if (extent.minimum === extent.maximum && !ArrayView.region(work.receiver, ctx) &&
+        ArrayView.denseStorage(work.receiver, extent.minimum, ctx, 0, 0, false)) {
+        for (let i = 0; i < extent.minimum && query.open; i++) {
+            const slot = errorUtils.catchExternalThrow(() => readLanguagePlacement(work.receiver, String(i), ctx),
+                ctx, errorUtils.ERROR_KIND.QueryReflectionFailed)
+            if (!errorUtils.isPoisonError(slot)) visit(slot)
+        }
+        return
+    }
+    const sequence = errorUtils.catchExternalThrow(() => captureSequence(work.receiver, ctx),
+        ctx, errorUtils.ERROR_KIND.QueryReflectionFailed)
+    if (errorUtils.isPoisonError(sequence)) return
+    function group(node) {
+        for (const [slot, count] of placementCounts(node)) {
+            if (!query.open) break
+            visit(slot, count)
+        }
+    }
+    if (sequence.node) return group(sequence.node)
+    let occurrences, unregister, scanning = false
+    occurrences = new JoinedOccurrences(sequence, ctx, scan, undefined, true)
+    unregister = releaseOnClose(query, close)
+    scan()
+    function close() {
+        unregister?.()
+        occurrences?.close()
+        occurrences = undefined
+    }
+    function scan() {
+        if (!occurrences || scanning) return
+        scanning = true
+        let item
+        while (query.open && (item = occurrences.nextGroup())) {
+            if (item.group) group(item.group)
+            else query.wait(internalSteps.continueGraphTransition(item.read(), ctx, slot => visit(slot), undefined, query))
+        }
+        scanning = false
+        if (occurrences?.done()) close()
+    }
 }
 
 function observeAt(index, invocationWork) {
@@ -629,7 +713,7 @@ function captureSort(args, work, finish, reportWrites, noteFailure) {
 function exposeSortMembership(sorted, sequence, work) {
     const ctx = work.operationContext
     if (languageValues.isPending(sorted, ctx) && work.resultEvidence.inspect !== certainPoison) {
-        const members = permutedArrayEvidence(query => ArrayRegion.inspectEvidence(sequence, undefined, query))
+        const members = wholeArrayEvidence(query => ArrayRegion.inspectEvidence(sequence, undefined, query))
         const stop = supplySuccessorEvidence(work, members,
             work.requestSortProof && (() => work.requestSortProof?.()))
         // A previously waiting reader can establish failure during registration.

@@ -30,6 +30,98 @@ function unreadableArray(cause, ctx) {
 }
 
 describe("Array copy placement capture", () => {
+    it("with uses a guaranteed replacement or two surviving positions while its index is held", async () => {
+        for (const mode of Object.values(runtime.CHAIN_MODE)) for (const open of [false, true])
+            for (const proof of ["pair", "replacement", "removable"]) {
+                const ctx = context(), index = Promise.withResolvers(), tail = Promise.withResolvers()
+                const wrap = (value, receiving = mode) => new runtime.Chain(value, ctx, receiving)
+                const error = runtime.validationError("member", ctx, runtime.ERROR_KIND.OperationInputFailed)
+                const member = { first: error, second: error }
+                const source = wrap([member, proof === "pair" ? member : "safe"], runtime.CHAIN_MODE.Sequential)
+                const input = open ? wrap(runtime.run(source, [], "concat", [tail.promise], ctx, {})) : source
+                const replacement = proof === "replacement" ? member : "clean"
+                const result = wrap(runtime.run(input, [], "with", [index.promise, replacement], ctx, {}))
+                let deep, shallow
+                const reads = [Promise.resolve(runtime.hasError(result, [], ctx)).then(v => { deep = v }),
+                    Promise.resolve(runtime.isPoisoned(result, [], ctx)).then(v => { shallow = v })]
+                await new Promise(setImmediate)
+                assert.equal(deep, proof === "removable" ? undefined : true)
+                assert.equal(shallow, undefined)
+                index.resolve(0)
+                tail.resolve([])
+                await Promise.all(reads)
+                assert.equal(shallow, false)
+                assert.equal(deep, proof !== "removable")
+                assert.equal(await runtime.getErrors(result, [], ctx), proof === "removable" ? null : error)
+            }
+    })
+
+    it("keeps the exact replacement producer's evidence through argument preparation", async () => {
+        const ctx = context(), pending = Promise.withResolvers(), index = Promise.withResolvers()
+        const wrap = value => new runtime.Chain(value, ctx)
+        const failed = runtime.run(wrap([Symbol("key"), 1, pending.promise]), [], "toSorted", [], ctx, {})
+        const indexResult = replacement => wrap(runtime.run(wrap([1, 2]), [], "with", [index.promise, replacement], ctx, {}))
+        const outputs = [indexResult(failed), indexResult(failed.then(() => "clean"))]
+        const seen = [], reads = outputs.map((output, i) => Promise.resolve(runtime.hasError(output, [], ctx))
+            .then(value => { seen[i] = value }))
+        await new Promise(setImmediate)
+        assert.deepEqual(seen, [true])
+        index.resolve(0)
+        pending.resolve(2)
+        await Promise.all(reads)
+        assert.deepEqual(seen, [true, false])
+    })
+
+    it("forwards a with result's guaranteed Error through permutations and concat", async () => {
+        for (const mode of Object.values(runtime.CHAIN_MODE)) {
+            const ctx = context(), index = Promise.withResolvers(), wrap = v => new runtime.Chain(v, ctx, mode)
+            const e = runtime.validationError("replacement", ctx, runtime.ERROR_KIND.OperationInputFailed)
+            const copy = wrap(runtime.run(wrap([1, 2]), [], "with", [index.promise, { e }], ctx, {}))
+            const seen = [], reads = ["toSorted", "toReversed", "concat", "fill"].map((method, i) => {
+                const output = wrap(runtime.run(copy, [], method, method === "fill" ? ["clean"] : [], ctx, {}))
+                return Promise.resolve(runtime.hasError(output, [], ctx)).then(v => { seen[i] = v })
+            })
+            await new Promise(setImmediate)
+            assert.deepEqual(seen, [true, true, true])
+            index.resolve(1)
+            await Promise.all(reads)
+            assert.deepEqual(seen, [true, true, true, false])
+        }
+    })
+
+    it("updates a waiting with reader when a narrower width excludes its Error", async () => {
+        for (const flag of [0, 1]) {
+            const ctx = context(), wrap = value => new runtime.Chain(value, ctx, runtime.CHAIN_MODE.Sequential)
+            const prefix = wrap([{ n: 0 }, { n: 1 }])
+            const error = runtime.validationError("old position", ctx, runtime.ERROR_KIND.OperationInputFailed)
+            runtime.poisonPath(prefix, [flag, "n"], error, ctx)
+            const gates = [Promise.withResolvers(), Promise.withResolvers()]
+            const suffixes = gates.map(g => {
+                const source = wrap([])
+                const entry = runtime.enter(source, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => {
+                    g.ref = ref
+                    return g.promise
+                })
+                return { captured: runtime.lookupPath(source, [], ctx), entry }
+            })
+            const joined = wrap(runtime.run(prefix, [], "concat", suffixes.map(x => x.captured), ctx, {}))
+            const output = wrap(runtime.run(joined, [], "with", [-3, "new"], ctx, {}))
+            let seen
+            const read = Promise.resolve(runtime.hasError(output, [], ctx)).then(v => { seen = v })
+            await new Promise(setImmediate)
+            assert.equal(seen, undefined)
+            gates[0].resolve()
+            await suffixes[0].entry
+            await new Promise(setImmediate)
+            assert.equal(seen, flag === 1 ? true : undefined)
+            runtime.run(gates[1].ref, [], "push", ["tail"], ctx, { mutationScopeDepth: 0 })
+            gates[1].resolve()
+            await Promise.all([suffixes[1].entry, read])
+            assert.equal(seen, flag === 1)
+            assert.equal(await runtime.getErrors(output, [], ctx), flag === 1 ? error : null)
+        }
+    })
+
     it("with rejects an impossible index before length settles but preserves exact output shape", async () => {
         const ctx = context(), hold = Promise.withResolvers()
         const chain = new runtime.Chain([1, 2], ctx)

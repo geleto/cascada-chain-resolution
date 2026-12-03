@@ -26,6 +26,11 @@ class ArgumentInput {
         const result = receiveValue(value, operationContext,
             { kind: errorUtils.ERROR_KIND.OperationInputFailed }, this.leases.acquire, this)
         if (languageValues.isPending(result, operationContext)) {
+            // Argument preparation receives the exact outward value in this
+            // execution. Its pending handoff preserves the producer's evidence.
+            const known = operationContext.execution._pendingErrorEvidence
+            const evidence = known?.get(value)
+            if (evidence && result !== value) known.set(result, evidence)
             const delivered = () => queueMicrotask(() => releaseDetached(operationContext, () => {
                 this.pendingDelivery = false
                 if (!this.retained) this.close()
@@ -53,7 +58,7 @@ class InvocationWork extends PathOperation {
     receiverReached = false
     get resultEvidence() { return resultEvidence(this.delivery) }
     get scopeEvidence() {
-        if (this.method === "sort") return this.resultEvidence
+        if (this.method === "sort" || this.method === "reverse") return this.resultEvidence
         if (this.mode !== CHAIN_MODE.Complete) return
         if (this.method === "fill" || this.method === "copyWithin") return this.resultEvidence
         // splice! returns the removed elements. A retained Error belongs to its successor.

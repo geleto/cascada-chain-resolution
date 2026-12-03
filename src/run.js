@@ -6,7 +6,7 @@ import * as languageValues from "./language-values.js"
 import * as managedInvocation from "./managed-invocation.js"
 import { CHAIN_MODE } from "./chain.js"
 import { capturePlacement } from "./property-versions.js"
-import { certainPoison, permutedArrayEvidence, supplyErrorEvidence } from "./error-evidence.js"
+import { certainPoison, wholeArrayEvidence, supplyErrorEvidence } from "./error-evidence.js"
 import {
     transformProperty,
     walkMutationPath,
@@ -17,9 +17,9 @@ function run(chain, path, method, args, operationContext, facts, delivery) {
     operation.delivery = delivery
     delivery.carriesEvidence = true
     if (!operation.repair) {
-        const permutation = method === "sort" || method === "toSorted"
-        const preservesRange = permutation || operation.mode === CHAIN_MODE.Complete &&
-            (method === "fill" || method === "copyWithin" || method === "concat")
+        const permutation = method === "sort" || method === "toSorted" || method === "reverse" || method === "toReversed"
+        const preservesRange = permutation || method === "concat" || operation.mode === CHAIN_MODE.Complete &&
+            (method === "fill" || method === "copyWithin")
         // A gated push-only Array supplies an unchanged prefix even before
         // dispatch. Propagate only positions every successful edit preserves.
         const start = args[method === "fill" ? 1 : 0], end = args[2]
@@ -29,7 +29,7 @@ function run(chain, path, method, args, operationContext, facts, delivery) {
             if (inspect === certainPoison) supplyErrorEvidence(operation.resultEvidence, inspect, queue)
             else if (terminal && preservesRange && inspect.range) {
                 if (permutation || method === "concat") {
-                    const retained = permutation ? permutedArrayEvidence(inspect) : inspect
+                    const retained = permutation ? wholeArrayEvidence(inspect) : inspect
                     return supplyErrorEvidence(operation.resultEvidence, retained, queue)
                 }
                 const preserved = (query, first, limit) => {
