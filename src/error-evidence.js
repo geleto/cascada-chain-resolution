@@ -9,9 +9,48 @@ export function resultEvidence(delivery) {
     return delivery.errorEvidence ??= {}
 }
 
-export function supplySuccessorEvidence(work, inspect) {
-    supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query => inspect?.(query))
-    return () => { inspect = undefined }
+// Some retained members prove a deep Error without identifying a position.
+function wholeRange(query, first, end) {
+    if (first === 0 && end === Infinity) this(query)
+}
+export function wholeArrayEvidence(inspect) {
+    if (inspect.range === wholeRange) return inspect
+    const proof = query => inspect(query)
+    proof.range = wholeRange
+    if (inspect.root) proof.root = inspect.root
+    return proof
+}
+
+// A child permutation preserves membership in the enclosing value, but its
+// positions are relative to the child. Only a scope-owned failure also
+// invalidates a read of any other path through the enclosing publication.
+export function enclosingErrorEvidence(source, owner, ownsFailure) {
+    const enclosing = {}
+    followErrorEvidence(source, owner, (inspect, queue) => {
+        if (ownsFailure && inspect === certainPoison)
+            return supplyErrorEvidence(enclosing, certainPoison, queue)
+        const members = query => {
+            inspect(query)
+            if (query.open && !ownsFailure) inspect.root?.()
+        }
+        if (ownsFailure && inspect.root) members.root = inspect.root
+        supplyErrorEvidence(enclosing, members, queue)
+    })
+    return enclosing
+}
+
+export function supplySuccessorEvidence(work, inspect, requestRoot) {
+    const proof = query => inspect?.(query)
+    if (inspect.range === wholeRange) proof.range = wholeRange
+    if (requestRoot) {
+        // A narrowed path can still fail at this root. Its root-only proof
+        // survives further handoffs without exposing an unrelated member.
+        const root = () => requestRoot?.()
+        root.root = root
+        proof.root = root
+    }
+    supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, proof)
+    return () => { inspect = requestRoot = undefined }
 }
 
 // A push-only gate preserves the old prefix on every successful path. Readers
@@ -27,12 +66,15 @@ export function supplyArrayPrefixEvidence(evidence, array) {
 // can prove the result failed only when that placement itself is poisoned.
 export function forwardResultEvidence(operation, delivery) {
     operation.receiveEvidence = (inspect, terminal, queue) => {
-        if (terminal || inspect === certainPoison) supplyErrorEvidence(resultEvidence(delivery), inspect, queue)
+        const proof = terminal || inspect === certainPoison ? inspect : inspect.root
+        if (proof) supplyErrorEvidence(resultEvidence(delivery), proof, queue)
     }
 }
 
 export function supplyErrorEvidence(evidence, inspect, queue) {
-    if (evidence.inspect === inspect) return
+    // An earlier listener can establish certainty before queued listeners see
+    // the older membership proof. The captured result keeps its final status.
+    if (evidence.inspect === certainPoison || evidence.inspect === inspect) return
     evidence.inspect = inspect
     if (!evidence.listeners?.size) return
     const pending = queue ?? []
@@ -45,12 +87,15 @@ export function supplyErrorEvidence(evidence, inspect, queue) {
 }
 
 export function followErrorEvidence(evidence, owner, receive) {
-    if (!evidence) return
-    if (evidence.inspect) receive(evidence.inspect)
-    if (!owner.open || evidence.inspect === certainPoison) return
-    const listeners = evidence.listeners ??= new Set()
-    listeners.add(receive)
-    releaseOnClose(owner, () => listeners.delete(receive))
+    if (!evidence || !owner.open) return
+    const inspect = evidence.inspect
+    if (inspect !== certainPoison) {
+        // Inspecting the current proof may synchronously publish certainty.
+        const listeners = evidence.listeners ??= new Set()
+        listeners.add(receive)
+        releaseOnClose(owner, () => listeners.delete(receive))
+    }
+    if (inspect) receive(inspect)
 }
 
 // The exact outward Promise belongs to this execution. Native Promise

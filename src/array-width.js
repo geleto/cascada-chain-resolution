@@ -109,9 +109,10 @@ function registerQuestion(questions, index, deliver) {
     }
 }
 
-export function widthInRange(width, index) {
+export function widthInRange(width, index, owner) {
     if (index < width.minimum) return true
     if (index >= width.maximum) return false
+    if (owner) return captureWidth(width, index, undefined, owner).read()
     const { promise, resolve } = Promise.withResolvers()
     watchWidthIndex(width, index, resolve)
     return promise

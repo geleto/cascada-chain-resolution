@@ -69,6 +69,11 @@ function transformProperty(target, operationContext, transform, { replace = fals
         ? propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion, undefined, deferPoint)
         : languageProperties.readLanguagePlacement(parent, key, operationContext)
     if ((!repair && !baseline.ownFailure && languageValues.isPending(baseline.value, operationContext)) || baseline.transition) beforeWait?.()
+    if (!replace && !repair && !supersede && target.operation.receiveEvidence &&
+        (baseline.transition || languageValues.isPending(baseline.value, operationContext))) {
+        const terminal = target.pathDepth === target.operation.route.path.length
+        propertyVersions.observePlacementEvidence(baseline, target.operation, terminal)
+    }
     let originalPlacement
     let leased
     let gate, releasePublication
@@ -118,7 +123,7 @@ function transformProperty(target, operationContext, transform, { replace = fals
     const failure = errorUtils.catchExternalThrow(() => {
         const captured = propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion)
         gate = propertyVersions.installPlacementGate(parent, key, operationContext, captured, target.sourceVersion)
-        const evidence = target.operation.scopeEvidence
+        const evidence = target.operation.publicationEvidence(target.pathDepth)
         if (evidence) gate.version.transition.errorEvidence = evidence
         target.publication.suspend()
     }, operationContext, errorUtils.ERROR_KIND.PropertyMutationFailed)
@@ -328,6 +333,7 @@ function walkMutationPath(
     function completeTarget(target, writeBack) {
         let nextReceiver = target.receiver
         const result = onTarget({
+            pathDepth: end,
             ...target,
             operation,
             publication,

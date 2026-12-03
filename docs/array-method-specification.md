@@ -132,6 +132,8 @@ Ordinary edits move/copy/remove Error slots and positional flags with their logi
 
 ## 5. Endpoint and copying families
 
+A successful `with` installs the captured replacement and overwrites one position. A deep Error in that replacement, an Error outside every possible overwrite position, or Errors at two distinct source positions each establish whole-result `hasError` while the index is pending. Two positions may hold the same child. Several causes inside one removable child count as one position. When a tighter length bound excludes a position, earlier readers can use the same proof as newly issued readers. Positions, shallow poison and exact causes keep their own dependencies.
+
 Mutating `push`, `unshift`, `pop`, `shift`, and `splice` prescribe a length write even when the successor length equals the predecessor length. On success they advance receiver identity once, including `push()` on an empty Array. Apply the candidate-length and direct-result rules to that same write decision. A proved self-copy prescribes no write. [Capacity by mode](../iterate-plan.md#capacity-by-mode) · [Managed identity](data-limitations.md#managed-identity)
 
 | Methods | Mapping and failure behavior |
@@ -209,6 +211,8 @@ Test for a **possible non-self write** on the potentially nonempty range, as in 
 Witness: after [A,B,C].splice(2,p), successful p=1 gives length two and copyWithin(0,-2) is self-copy; p=0 gives length three and the call writes from index one. The same pair with repeated X payloads has equal selected values but different write/identity outcomes. Neither the source-selection formula nor payload equality certifies effectiveness. Sparse own-status transfer also counts as an effect even if both old and new placements are absent.
 
 ## 7. sort and toSorted
+
+A copying or mutating sort can establish whole-result failure before it knows every cause. A Boolean Error query may use that certainty while exact diagnostics and the permutation still wait. A guaranteed retained member with an Error also proves deep `hasError` on the whole result, including through a pending push-only receiver or another permutation. Its output position can remain unknown. A query on one index or after an overwrite needs evidence that the Error survives at a position it observes. For a nested mutation, the receiver's Error also establishes deep Error presence in the enclosing scope. Shallow and sibling observations follow the mode's ordinary failure ownership.
 
 ### Successful production
 

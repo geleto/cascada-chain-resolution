@@ -59,6 +59,8 @@ class PathOperation extends OperationOwner {
         }
     }
 
+    publicationEvidence() { return this.scopeEvidence }
+
     advanceRoute(node, depth) {
         if (!this.metadataOnly && depth <= this.receiverDepth && node?.[externalTree.TREE_NODE].identity &&
             node[externalTree.TREE_NODE].depth > this.route.dynamicDepth)
