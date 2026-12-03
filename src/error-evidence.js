@@ -72,7 +72,9 @@ export function forwardResultEvidence(operation, delivery) {
 }
 
 export function supplyErrorEvidence(evidence, inspect, queue) {
-    if (evidence.inspect === inspect) return
+    // An earlier listener can establish certainty before queued listeners see
+    // the older membership proof. The captured result keeps its final status.
+    if (evidence.inspect === certainPoison || evidence.inspect === inspect) return
     evidence.inspect = inspect
     if (!evidence.listeners?.size) return
     const pending = queue ?? []

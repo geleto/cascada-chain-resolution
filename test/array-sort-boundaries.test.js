@@ -48,18 +48,22 @@ describe("Array sort failure boundaries", function () {
         }
     })
 
-    it("activates the open sort's failure proof through a captured point and a later overwrite", async () => {
-        for (const point of [false, true]) {
+    it("preserves a sort's certain failure across early and late receiver reads", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const point of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "forwarded sort proof" }
             const tail = Promise.withResolvers(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
             const open = wrap(r.run(wrap([Symbol("key"), 1]), [], "concat", [tail.promise], ctx, {}))
-            const sorted = wrap(r.run(open, [], "toSorted", [], ctx, {}))
-            const receiver = r.capturePath(sorted, point ? [0] : [], ctx, r.CHAIN_MODE.Complete)
+            const gate = Promise.withResolvers(), sorted = wrap(r.run(wrap(gate.promise), [], "toSorted", [], ctx, {}))
+            const first = r.isPoisoned(sorted, [], ctx)
+            const receiver = r.capturePath(sorted, point ? [0] : [], ctx, mode)
             const result = point ? receiver : wrap(r.run(receiver, [], "fill", ["clean"], ctx, {}))
+            gate.resolve(r.lookupPath(open, [], ctx))
+            await new Promise(setImmediate)
             let failed
             Promise.resolve(r.isPoisoned(result, [], ctx)).then(value => { failed = value })
             await new Promise(setImmediate)
             assert.equal(failed, true)
+            assert.equal(await first, true)
             tail.resolve([])
             assert.equal((await r.getErrors(result, [], ctx)).kind, r.ERROR_KIND.ScalarConversionFailed)
         }
