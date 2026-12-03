@@ -883,15 +883,24 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
 }
 
 // Once comparison is required and permutation has failed, each surviving
-// placement contributes only its conversion or export errors. Capture the
-// committed prefix independently so an open tail cannot retain spent values.
+// placement contributes only its conversion or export errors. Hand off each
+// committed range as it appears, keeping only the unread portion protected.
 function collectSortFailures(sequence, preparation, work) {
     const ctx = work.operationContext
-    const waits = Array.from(preparation.pending ?? [], receipt => receipt.ready)
     const ignore = () => {}
+    const pending = new Set()
+    const seen = new WeakSet()
+    function wait(result) {
+        if (!languageValues.isPending(result, ctx)) return
+        pending.add(result)
+        markPromiseHandled(internalSteps.continueOperation(result, ctx, () => { pending.delete(result) }), ctx)
+    }
+    for (const receipt of preparation.pending ?? []) wait(receipt.ready)
     function collect(node) {
+        const waits = []
         for (const p of placementCounts(node).keys()) {
-            if (!p) continue
+            if (!p || seen.has(p)) continue
+            seen.add(p)
             if (errorUtils.isPoisonError(p)) { preparation.fail(p); continue }
             const ready = propertyVersions.resolvePresentPlacement(p, ctx, selected => {
                 if (selected.present === false) return
@@ -900,19 +909,32 @@ function collectSortFailures(sequence, preparation, work) {
             })
             if (languageValues.isPending(ready, ctx)) waits.push(ready)
         }
+        if (waits.length) return internalSteps.collectInputs(waits, ctx, ignore, work)
     }
     function receive(part) {
         const release = retainOperands(part.operands, ctx)
         return internalSteps.continueGraphTransition(part.ready, ctx, node => {
-            try { collect(node) } finally { release?.() }
+            try { return collect(node) } finally { release?.() }
         }, undefined, work)
     }
-    const width = sequence.minimum
-    const parts = width && width < sequence.maximum ?
-        [takeSequence(sequence, width, false, ctx), dropSequence(sequence, width, false, ctx)] : [sequence]
-    const layouts = parts.map(receive)
-    return internalSteps.collectInputs(layouts, ctx, () =>
-        internalSteps.collectInputs(waits, ctx, () => errorUtils.combineErrors(preparation.errors), work), work)
+    function consume(part) {
+        while (part.maximum) {
+            const width = part.minimum
+            if (!width) {
+                const release = retainOperands(part.operands, ctx)
+                return internalSteps.continueGraphTransition(inRange(part, 0), ctx, present => {
+                    try { return present ? consume(part) : undefined }
+                    finally { part = undefined; release?.() }
+                }, undefined, work)
+            }
+            if (width === part.maximum) { wait(receive(part)); return }
+            wait(receive(takeSequence(part, width, false, ctx)))
+            part = dropSequence(part, width, false, ctx)
+        }
+    }
+    const consumed = consume(sequence)
+    return internalSteps.continueGraphTransition(consumed, ctx, () =>
+        internalSteps.collectInputs([...pending], ctx, () => errorUtils.combineErrors(preparation.errors), work), undefined, work)
 }
 
 function knownSortPoison(p) {

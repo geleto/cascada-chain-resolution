@@ -163,38 +163,43 @@ function openSortLifetime(healthy) {
         } }
 }
 
-async function discardedSortInput(openTail, saved) {
+async function discardedSortInput(layout, saved) {
     const ctx = { execution: new r.Execution(), errorContext: "discarded sort operand" }
     const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
-    const part = Promise.withResolvers(), tail = Promise.withResolvers(), key = Promise.withResolvers()
+    const part = Promise.withResolvers(), middle = Promise.withResolvers(), tail = Promise.withResolvers(), key = Promise.withResolvers()
     const token = function oldComparisonValue() {}, weak = new WeakRef(token)
     const child = { key: key.promise, token }, alias = wrap(child)
     const early = r.createPoisonError("first", ctx), late = r.createPoisonError("later", ctx)
-    const source = openTail ? wrap(r.run(wrap([]), [], "concat", [part.promise, tail.promise], ctx, {})) :
-        wrap([child, { key: part.promise }])
+    const source = layout === "fixed" ? wrap([child, { key: part.promise }]) :
+        wrap(r.run(wrap([]), [], "concat", [part.promise, middle.promise, tail.promise], ctx, {}))
     const history = saved && r.capturePath(source, [], ctx)
     const result = r.run(source, [], "sort", [() => assert.fail("Failed operands cannot be compared")],
         ctx, { mutationScopeDepth: 0 })
-    part.resolve(openTail ? [child, { key: early }] : early)
+    if (layout === "first") middle.resolve([])
+    part.resolve(layout === "fixed" ? early : [layout === "later" ? 0 : child, { key: early }])
     assert.equal(await r.hasError(source, [], ctx), true)
     r.repairPath(source, [], ctx)
+    if (layout === "later") {
+        middle.resolve([child])
+        await new Promise(setImmediate)
+    }
     r.assignPath(alias, ["token"], null, ctx)
     r.assignPath(alias, [], null, ctx)
     r.assignPath(source, [], null, ctx)
     return { weak, saved, async finish() {
-        key.resolve(openTail ? 1 : late)
+        key.resolve(layout === "fixed" ? late : 1)
         tail.resolve([{ key: late }])
         assert.deepEqual(new Set((await result).errors), new Set([early, late]))
         if (saved) {
-            assert.equal(typeof await r.lookupPath(history, [0, "token"], ctx), "function")
+            assert.equal(typeof await r.lookupPath(history, [layout === "later" ? 2 : 0, "token"], ctx), "function")
             r.assignPath(history, [], null, ctx)
         }
     } }
 }
 
 const discarded = []
-for (const openTail of [false, true]) for (const saved of [false, true])
-    discarded.push(await discardedSortInput(openTail, saved))
+for (const layout of ["fixed", "first", "later"]) for (const saved of [false, true])
+    discarded.push(await discardedSortInput(layout, saved))
 const arrays = [], calls = []
 const ranges = []
 for (const method of ["fill", "copyWithin"]) for (const ordered of [false, true])
