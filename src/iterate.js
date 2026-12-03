@@ -29,9 +29,13 @@ function reverseIndex(length, index, ctx) {
 function cursorSuffix(owner, first, ctx) {
     const meta = requireMeta(owner, ctx), cached = meta.cursorSuffix?.deref()
     if (cached?.first === first) return cached
-    const suffix = captureEdits(owner, first, ArrayView.maximumLength(owner, ctx), ctx)
+    const suffix = { first }
     meta.cursorSuffix = new WeakRef(suffix)
     return suffix
+}
+
+function suffixEdits(owner, suffix, ctx) {
+    return suffix.edits ??= captureEdits(owner, suffix.first, ArrayView.maximumLength(owner, ctx), ctx)
 }
 
 // The cursor protects unread storage. Once a pull captures a slot, only its
@@ -76,13 +80,15 @@ class ArrayCursor extends OperationOwner {
         if (this.length === 0) return
         incrementReadLease(value, this.operationContext)
         this.array = value
+        const ctx = this.operationContext, first = ArrayView.prefixLength(value, ctx)
+        // Even a reader that has yet to request the prefix participates in
+        // the same cut. Actual edit capture stays lazy for ordered readers.
+        if (first) this.suffix = cursorSuffix(value, first, ctx)
         if (this.unordered) {
-            const ctx = this.operationContext, first = ArrayView.prefixLength(value, ctx)
             let order
-            if (first && ArrayView.region(value, ctx)?.sequence) {
-                const suffix = this.suffix = cursorSuffix(value, first, ctx)
-                order = suffix.order ??= captureOrder(value, ctx, suffix)
-            }
+            const suffix = this.suffix
+            if (suffix && ArrayView.region(value, ctx)?.sequence)
+                order = suffix.order ??= captureOrder(value, ctx, suffixEdits(value, suffix, ctx))
             this.occurrences = unorderedOccurrences(value, ctx, () => this.wake(), false, order)
         }
     }
@@ -313,12 +319,13 @@ class ArrayCursor extends OperationOwner {
         const ctx = this.operationContext, prefix = this.array && ArrayView.prefixLength(this.array, ctx)
         const first = this.occurrences?.firstUnread ?? this.index
         if (prefix && first >= prefix) {
-            const suffix = this.suffix ?? cursorSuffix(this.array, prefix, ctx)
+            const suffix = this.suffix?.first === prefix ? this.suffix : cursorSuffix(this.array, prefix, ctx)
             const remaining = suffix.view ??= ArrayView.captureAfterPrefix(this.array, ctx)
-            if (suffix.keys.length) {
-                this.editKeys = suffix.keys
+            const edits = suffixEdits(this.array, suffix, ctx)
+            if (edits.keys.length) {
+                this.editKeys = edits.keys
                 this.editRank = 0
-                this.edits = new UnreadLayout(suffix.layout, prefix, ctx)
+                this.edits = new UnreadLayout(edits.layout, prefix, ctx)
             }
             incrementReadLease(remaining, ctx)
             decrementReadLease(this.array, ctx)

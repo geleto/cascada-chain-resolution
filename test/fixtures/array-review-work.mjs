@@ -198,9 +198,9 @@ for (const method of ["indexOf", "lastIndexOf"]) for (const n of [16, 256]) {
     assert.equal(uses.queries, 0)
     globalThis.__searchUses = undefined
 }
-for (const readers of [1, 8]) {
+for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const readers of [1, 8]) {
     const ctx = { execution: new r.Execution(), errorContext: "shared cursor suffix" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const wrap = value => new r.Chain(value, ctx, mode)
     const tail = Promise.withResolvers(), payload = Promise.withResolvers(), size = 32
     const source = wrap(r.run(wrap(["first"]), [], "concat", [Array(size).fill(0), tail.promise], ctx, {}))
     cursorWork = { installed: 0, captured: 0 }
@@ -208,10 +208,13 @@ for (const readers of [1, 8]) {
     assert.equal(cursorWork.installed, size)
     cursorWork = { installed: 0, captured: 0 }
     const cursors = Array.from({ length: readers }, () => r.iterate(source, [], ctx, { windowEnd: 1 }))
-    for (const cursor of cursors) assert.equal(r.lookupPath((await cursor.next()).value, [], ctx), "first")
-    const waiting = cursors.map(cursor => cursor.next())
+    for (const cursor of cursors) {
+        assert.equal(r.lookupPath((await cursor.next()).value, [], ctx), "first")
+        if (readers > 1) { await tick(); global.gc?.() }
+    }
     assert.deepEqual(cursorWork, { installed: 0, captured: size }, `unread edits for ${readers} bounded readers`)
     cursorWork = undefined
+    const waiting = cursors.map(cursor => cursor.next())
     r.assignPath(source, [1], "new", ctx)
     for (const cursor of cursors) cursor.setWindow(1, 2)
     const old = await Promise.all(waiting)
