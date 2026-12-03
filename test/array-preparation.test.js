@@ -56,6 +56,22 @@ describe("Array copy placement capture", () => {
             }
     })
 
+    it("releases an overwritten prospective Error while its old payload is still pending", async () => {
+        for (const mode of Object.values(runtime.CHAIN_MODE)) for (const at of [0, 1]) {
+            const ctx = context(), index = Promise.withResolvers(), held = Promise.withResolvers()
+            const wrap = value => new runtime.Chain(value, ctx, mode)
+            const copy = wrap(runtime.run(wrap([{ a: held.promise }, "safe"]), [], "with", [index.promise, "clear"], ctx, {}))
+            let early
+            const read = Promise.resolve(runtime.hasError(copy, [], ctx)).then(value => { early = value })
+            index.resolve(at)
+            await new Promise(setImmediate)
+            assert.equal(early, at ? undefined : false)
+            held.resolve(runtime.validationError("old payload", ctx, runtime.ERROR_KIND.OperationInputFailed))
+            await read
+            assert.equal(early, Boolean(at))
+        }
+    })
+
     it("keeps the exact replacement producer's evidence through argument preparation", async () => {
         const ctx = context(), pending = Promise.withResolvers(), index = Promise.withResolvers()
         const wrap = value => new runtime.Chain(value, ctx)

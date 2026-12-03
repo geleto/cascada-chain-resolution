@@ -129,10 +129,12 @@ class ErrorQueryWork extends PathOperation {
             try { result = child.run() }
             finally { propertyVersions.releaseHolder(source._state, ctx) }
             const remove = child.open && releaseOnClose(this, () => child.close())
-            this.wait(internalSteps.continueGraphTransition(result, ctx, has => {
+            // A selected overwrite can discard this candidate entirely. Its
+            // positive answer can finish the reader, but cannot delay false.
+            markPromiseHandled(internalSteps.continueGraphTransition(result, ctx, has => {
                 if (remove) remove()
                 if (has) matched(count)
-            }, undefined, this))
+            }, undefined, this), ctx)
         }
     }
     found(error) {

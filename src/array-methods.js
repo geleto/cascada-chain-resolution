@@ -319,7 +319,7 @@ function inspectWithPositions(query, work, extent) {
         let item
         while (query.open && (item = occurrences.nextGroup())) {
             if (item.group) group(item.group)
-            else query.wait(internalSteps.continueGraphTransition(item.read(), ctx, slot => visit(slot), undefined, query))
+            else markPromiseHandled(internalSteps.continueGraphTransition(item.read(), ctx, slot => visit(slot), undefined, query), ctx)
         }
         scanning = false
         if (occurrences?.done()) close()
