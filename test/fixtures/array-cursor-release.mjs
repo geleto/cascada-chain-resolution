@@ -54,7 +54,7 @@ async function closedWindowPulls() {
 }
 await closedWindowPulls()
 
-async function pendingPull(mode, keepSnapshot, close) {
+async function pendingPull(mode, keepSnapshot, demand) {
     const ctx = { execution: new r.Execution(), errorContext: "pending cursor" }
     const tail = Promise.withResolvers(), prefix = [{ n: 1 }, { n: 2 }]
     const refs = prefix.map(value => new WeakRef(value))
@@ -67,10 +67,20 @@ async function pendingPull(mode, keepSnapshot, close) {
         assert.equal(item.metadata.index0, i)
         r.assignPath(item.value, [], null, ctx)
     }
-    const pull = cursor.next()
-    if (close) assert((await cursor.return()).done)
+    const pull = demand === "paused" ? undefined : cursor.next()
+    if (demand === "close") assert((await cursor.return()).done)
     r.assignPath(source, [], null, ctx)
-    return { refs, tail, pull, snapshot, ctx }
+    return { refs, tail, pull, cursor, snapshot, ctx }
+}
+
+async function closeBeforeSelection(pull) {
+    const ctx = { execution: new r.Execution(), errorContext: "cursor before selection" }
+    const gate = Promise.withResolvers(), source = new r.Chain(gate.promise, ctx)
+    const cursor = r.iterate(source, [], ctx)
+    const step = pull && cursor.next()
+    assert((await cursor.return()).done)
+    assert((await cursor.next()).done)
+    return { gate, ctx, step, ref: new WeakRef(cursor) }
 }
 
 function pendingSplice(mode, method, keep) {
@@ -159,8 +169,9 @@ async function failedRange(mode, method) {
     return { refs, ctx, chain, failure, mode }
 }
 
+const selections = await Promise.all([false, true].map(closeBeforeSelection))
 const pulls = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(keep =>
-    [false, true].map(close => pendingPull(mode, keep, close)))))
+    ["paused", "waiting", "close"].map(demand => pendingPull(mode, keep, demand)))))
 const failed = await Promise.all(Object.values(r.CHAIN_MODE).flatMap(mode =>
     ["splice", "fill", "copyWithin"].map(method => failedRange(mode, method))))
 const pending = streaming.flatMap(mode => ["splice", "toSpliced"].flatMap(method =>
@@ -177,10 +188,16 @@ assert.equal(exhausted.token.deref(), undefined)
 const rejection = assert.rejects(exhausted.terminal, error => error === exhausted.cause)
 exhausted.diagnostic.resolve(exhausted.cause)
 await rejection
-for (const { refs, snapshot, tail, pull, ctx } of pulls) {
+for (const { gate, ctx, step, ref } of selections) {
+    if (!step) assert.equal(ref.deref(), undefined, "closed cursor retained by pending selection")
+    gate.resolve(["captured"])
+    if (step) assert.equal(await r.lookupPath((await step).value, [], ctx), "captured")
+}
+for (const { refs, snapshot, tail, pull, cursor, ctx } of pulls) {
     for (const ref of refs) assert.equal(Boolean(ref.deref()), Boolean(snapshot))
+    const next = pull ?? cursor.next()
     tail.resolve(["last"])
-    const item = await pull
+    const item = await next
     assert.equal(await r.lookupPath(item.value, [], ctx), "last")
     assert.equal(await item.metadata.index0, 2)
     assert.equal(await item.metadata.last, true)
