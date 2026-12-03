@@ -1,5 +1,6 @@
 import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
 import { ArrayRegion } from "./array-region.js"
+import { fixedWidth, sumExtent } from "./array-width.js"
 import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
 import { JoinedOccurrences } from "./array-occurrences.js"
 import * as internalSteps from "./internal-step.js"
@@ -13,7 +14,7 @@ import { certainPoison, forwardResultEvidence, supplyErrorEvidence, supplySucces
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
-import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, captureSequencePoint, fixed, inRange, publishLayout, publishSequence, retainLayout } from "./array-sequence.js"
+import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, captureSequencePoint, fixed, inRange, publishLayout, publishSequence, retainLayout, sequenceExtent } from "./array-sequence.js"
 import { CHAIN_MODE } from "./chain.js"
 import { applyEndpoint, reverseFixed, copyDense, fixedEdit, partialEndpoint } from "./array-layout-methods.js"
 import { intervalMethod, prepareInterval } from "./array-interval.js"
@@ -339,35 +340,130 @@ function concatInput(value, work, operands) {
     }), undefined, operands ? undefined : work)
 }
 
+// If reading the receiver's length failed, an argument-only overflow can
+// still precede that read. Only numeric captures participate in this choice.
+function concatReceiverFailure(widths, failure, work) {
+    const ctx = work.operationContext
+    let low = 0, high = 0
+    for (const width of widths) {
+        low += width.minimum
+        if (low > MAX_ARRAY_LENGTH) return capacityError(ctx)
+        high = Math.min(MAX_ARRAY_LENGTH + 1, high + width.maximum)
+    }
+    if (high <= MAX_ARRAY_LENGTH) return failure
+    for (let stride = 1; stride < widths.length; stride *= 2)
+        for (let i = 0; i + stride < widths.length; i += 2 * stride)
+            widths[i] = sumExtent(widths[i], widths[i + stride], ctx)
+    const over = inRange(widths[0], MAX_ARRAY_LENGTH)
+    return internalSteps.continueGraphTransition(over, ctx, over => over ? capacityError(ctx) : failure, undefined, work)
+}
+
 function prepareConcatArguments(work) {
     const ctx = work.operationContext
     if (work.mode !== CHAIN_MODE.Complete) {
         if (work.receiverCapture) work.prepareArgumentFrontier()
         return work.args
     }
-    let args = work.args
     work.prepareArgumentFrontier()
-    let inputs = []
-    work.discardPreparedOutput = () => { inputs = undefined; work.releaseArgumentLeases() }
-    for (let i = 0; i < args.length; i++) inputs.push(concatInput(args[i], work))
-    args = undefined
-    const prepared = internalSteps.prepareInputs(inputs, ctx, parts => runArrayStep(work, () => {
-        let remaining = MAX_ARRAY_LENGTH
-        // An open argument can narrow independently of the receiver. Their
-        // combined sequence below owns that capacity question.
-        for (const part of parts) {
-            if (typeof part.length !== "number") return parts
-            remaining -= part.length
-            if (remaining < 0) break
+    let inputs = work.args.map(value => concatInput(value, work))
+    let subscriptions, receiverExtent, failedWidths
+    function stopWidths() {
+        if (!subscriptions) return
+        for (const stop of subscriptions) stop()
+        subscriptions = undefined
+    }
+    function discardParts() {
+        stopWidths()
+        inputs = receiverExtent = failedWidths = undefined
+    }
+    work.discardPreparedOutput = () => {
+        discardParts()
+        work.discardPreparedOutput = discardParts
+        work.releaseArgumentLeases()
+    }
+    function discardFailedOutput() {
+        work.preparationFailed()
+        supplyErrorEvidence(work.resultEvidence, certainPoison)
+    }
+    function captureReceiverExtent() {
+        const extent = work.arrayLength === undefined ? runArrayStep(work, () => ArrayView.captureExtent(work.receiver, ctx, MAX_COUNT)) :
+            fixedWidth(work.arrayLength)
+        if (errorUtils.isPoisonError(extent)) {
+            const widths = inputs.map(part => languageValues.isPending(part, ctx) ? undefined : sequenceExtent(part))
+            work.preparationFailed()
+            failedWidths = widths
+            receiverExtent = extent
+            supplyErrorEvidence(work.resultEvidence, certainPoison)
+        } else {
+            receiverExtent = extent
+            if (extent.minimum === extent.maximum) work.arrayLength = extent.minimum
         }
-        const over = remaining < 0 || resolveArrayInRange(remaining, work, value => value)
-        return internalSteps.continueGraphTransition(over, ctx, over => {
-            try {
-                return over ? capacityError(ctx) : parts
-            } finally { parts = undefined }
-        }, undefined, work)
+    }
+    let receipts = inputs
+    if (inputs.some(part => languageValues.isPending(part, ctx))) {
+        // Classification still owes every exact Error. Its receipts contain
+        // only failures, so a width proof can release successful parts now.
+        let minimum = 0
+        function contribute(increment) {
+            minimum += increment
+            if (minimum <= MAX_ARRAY_LENGTH) return
+            discardFailedOutput()
+        }
+        function observe(width) {
+            if (typeof width === "number") return contribute(width)
+            let previous = width.minimum
+            contribute(previous)
+            if (!inputs || previous === width.maximum) return
+            let stop
+            stop = width.watch((lo, hi) => {
+                if (!inputs) return
+                const increment = lo - previous
+                previous = lo
+                if (lo === hi && subscriptions?.delete(stop)) stop()
+                contribute(increment)
+            })
+            if (stop && inputs && previous !== width.maximum) (subscriptions ??= new Set()).add(stop)
+            else stop?.()
+        }
+        receipts = inputs.map((part, index) => internalSteps.continueGraphTransition(part, ctx, ready => {
+            if (errorUtils.isPoisonError(ready)) {
+                if (inputs || failedWidths) discardFailedOutput()
+                return ready
+            }
+            if (failedWidths) failedWidths[index] = sequenceExtent(ready)
+            if (!inputs) return
+            inputs[index] = ready
+            observe(ready.widths ?? ready.length)
+        }, undefined, work))
+        if (inputs) {
+            captureReceiverExtent()
+            if (inputs) observe(receiverExtent)
+        }
+    }
+    const prepared = internalSteps.prepareInputs(receipts, ctx, () => runArrayStep(work, () => {
+        stopWidths()
+        let remaining = MAX_ARRAY_LENGTH
+        let openWidth = false
+        for (const part of inputs ?? []) {
+            const width = part.widths
+            remaining -= width ? width.minimum : part.length
+            if (remaining < 0) return capacityError(ctx)
+            if (width && width.minimum !== width.maximum) openWidth = true
+        }
+        if (openWidth && !receiverExtent) captureReceiverExtent()
+        if (failedWidths) {
+            const widths = failedWidths
+            failedWidths = undefined
+            return concatReceiverFailure(widths, receiverExtent, work)
+        }
+        if (!inputs || receiverExtent?.minimum > remaining) return capacityError(ctx)
+        // Open arguments and the receiver can narrow independently. Their
+        // combined sequence below owns that remaining capacity question.
+        if (openWidth) return inputs
+        const over = receiverExtent ? inRange(receiverExtent, remaining) : resolveArrayInRange(remaining, work, value => value)
+        return internalSteps.continueGraphTransition(over, ctx, over => over ? capacityError(ctx) : inputs, undefined, work)
     }), work)
-    if (languageValues.isPending(prepared, ctx)) {
+    if (languageValues.isPending(prepared, ctx) && inputs) {
         const stop = supplySuccessorEvidence(work, query => {
             // Failed preparation drops every success-only part immediately.
             // Otherwise every captured part survives, or the entire result fails.

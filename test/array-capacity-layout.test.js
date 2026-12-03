@@ -282,6 +282,104 @@ describe("capacity projection of a captured slot", () => {
 })
 
 describe("Complete Array capacity", () => {
+    it("lets a host act on certain concat failure and supply the still-required parts", async () => {
+        for (const over of [false, true]) for (const reject of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "concat" }
+            const source = new r.Chain(new Array(over ? MAX : MAX - 1), ctx, r.CHAIN_MODE.Complete)
+            const a = new OrderedThenable(), b = new OrderedThenable()
+            const cause = r.validationError("part", ctx, r.ERROR_KIND.OperationInputFailed)
+            const result = r.run(source, [], "concat", [["X"], a, b], ctx, {})
+            const output = new r.Chain(result, ctx), exact = r.getErrors(output, [], ctx)
+            const first = r.lookupPath(output, [0], ctx)
+            const childStatus = []
+            Promise.resolve(r.hasError(output, [0], ctx)).then(value => childStatus.push(value))
+            const calls = []
+            const host = new r.ContextChain({ out: r.externalState({ supply(failed) {
+                calls.push(failed)
+                if (over) { b.resolve([]); a.resolve(reject ? cause : []) }
+            } }) }, ctx, { out: {} })
+            assert(r.isPending(first, ctx))
+            assert(r.isPending(exact, ctx))
+            const effect = r.run(host, ["out"], "supply", [r.hasError(output, [], ctx)], ctx, { mutationScopeDepth: 1 })
+            await new Promise(setImmediate)
+            assert.deepEqual(calls, over ? [true] : [])
+            assert.deepEqual(childStatus, over ? [true] : [])
+            if (!over) { b.resolve([]); a.resolve(reject ? cause : []) }
+            const value = await result
+            await effect
+            assert.deepEqual(calls, [over || reject])
+            if (reject) assert.equal(value, cause)
+            else if (over) assert.equal(value.kind, r.ERROR_KIND.InvalidArrayLength)
+            assert.equal(await exact, over || reject ? value : null)
+            assert.equal(await first, over || reject ? value : undefined)
+        }
+    })
+
+    it("publishes a classified receiver's or argument's growth to earlier concat status readers", async () => {
+        for (const receiverGrows of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "open concat" }
+            const open = new r.Chain(receiverGrows ? new Array(MAX - 1) : [], ctx, r.CHAIN_MODE.Unordered)
+            const hold = new OrderedThenable(), part = new OrderedThenable()
+            let inner
+            const entry = r.enter(open, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => { inner = ref; return hold })
+            const receiver = receiverGrows ? r.capturePath(open, [], ctx, r.CHAIN_MODE.Complete) :
+                new r.Chain(new Array(MAX), ctx, r.CHAIN_MODE.Complete)
+            const result = r.run(receiver, [], "concat", [receiverGrows ? ["X"] : r.lookupPath(open, [], ctx), part], ctx, {})
+            const output = new r.Chain(result, ctx)
+            const seen = []
+            const observe = () => Promise.resolve(r.hasError(output, [], ctx)).then(value => seen.push(value))
+            observe()
+            await new Promise(setImmediate)
+            assert.deepEqual(seen, [])
+            r.run(inner, [], "push", ["Y"], ctx, mutate)
+            observe()
+            await new Promise(setImmediate)
+            assert.deepEqual(seen, [true, true])
+            assert(r.isPending(r.getErrors(output, [], ctx), ctx))
+            const cause = r.validationError("late", ctx, r.ERROR_KIND.OperationInputFailed)
+            part.reject(cause)
+            assert.equal(await result, cause)
+            hold.resolve()
+            await entry
+        }
+    })
+
+    it("orders a failed receiver length read after argument classification and argument-only capacity", async () => {
+        for (const pending of [false, true]) for (const outcome of ["fit", "overflow", "bad part"]) {
+            const ctx = { execution: new r.Execution(), errorContext: "concat precedence" }
+            const hold = new OrderedThenable(), part = new OrderedThenable()
+            const readError = new Error("receiver length"), badPart = r.validationError("part", ctx, r.ERROR_KIND.OperationInputFailed)
+            let active = false, inner
+            const receiver = new r.Chain(new Proxy([], { get(target, key, self) {
+                if (active && key === "length") throw readError
+                return Reflect.get(target, key, self)
+            } }), ctx, r.CHAIN_MODE.Complete)
+            const open = new r.Chain([], ctx, r.CHAIN_MODE.Unordered)
+            const entry = r.enter(open, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => { inner = ref; return hold })
+            active = true
+            const value = outcome === "bad part" ? badPart : []
+            const result = r.run(receiver, [], "concat", [new Array(MAX), r.lookupPath(open, [], ctx), pending ? part : value], ctx, {})
+            const output = new r.Chain(result, ctx)
+            const status = r.hasError(output, [], ctx)
+            let observed
+            Promise.resolve(status).then(value => { observed = value })
+            await new Promise(setImmediate)
+            assert.equal(observed, true)
+            if (pending) part.resolve(value)
+            if (outcome !== "bad part") {
+                await new Promise(setImmediate)
+                assert(r.isPending(r.getErrors(output, [], ctx), ctx))
+            }
+            if (outcome === "overflow") r.run(inner, [], "push", ["X"], ctx, mutate)
+            hold.resolve()
+            await entry
+            const error = await result
+            if (outcome === "overflow") assert.equal(error.kind, r.ERROR_KIND.InvalidArrayLength)
+            else if (outcome === "bad part") assert.equal(error, badPart)
+            else assert.equal(error.cause, readError)
+        }
+    })
+
     it("rejects a guaranteed oversized successor while an independent suffix is open", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "open capacity" }, tail = Promise.withResolvers()
         const prefix = new Array(MAX)
