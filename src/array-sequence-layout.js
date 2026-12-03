@@ -159,7 +159,7 @@ class SelectedLayout extends SelectedOperands {
         this.unshare()
         this.share = undefined
         this.choice = this.selectChild = undefined
-        this.forward.left = capture(child, this.ctx)
+        this.forward.left = captureSequenceLayout(child, this.ctx)
         const source = this.forward.left
         const node = source.node ?? (!source.signal?.pending && readSequenceLayout(source))
         if (node) { this.forward.node = node; this.forward.left = undefined }
@@ -205,7 +205,7 @@ export function shareSelection(sequence, cache, key) {
 
 // Width alone can prove the empty layout or one fully covered by its ends.
 export function selectKnownLayout(output, source, decision, known, ctx) {
-    const data = { operands: source.operands, layoutSource: capture(source, ctx) }
+    const data = { operands: source.operands, layoutSource: captureSequenceLayout(source, ctx) }
     selectSequenceLayout(output, data.operands, decision, value => known(value) ?? data, ctx)
 }
 
@@ -270,7 +270,7 @@ export function deferCoveredCrop(sequence, full, extent, empty, ctx) {
 
 // A structural signal carries availability only. An active publication or
 // an independent data reader owns the forward operands needed for assembly.
-function capture(sequence, ctx) {
+export function captureSequenceLayout(sequence, ctx) {
     if (sequence.node) return sequence
     if (sequence.layoutSource) return sequence.layoutSource
     const source = sequence.layoutSource = {}
@@ -287,7 +287,7 @@ function capture(sequence, ctx) {
 // An operation can stop reading a restricted layout while another selection
 // in its source remains open. The structural receipt owns no data after release.
 export function observeSequenceLayout(sequence, ctx, receive) {
-    const source = capture(sequence, ctx)
+    const source = captureSequenceLayout(sequence, ctx)
     if (!source.signal?.pending) { receive(readSequenceLayout(source)); return }
     const release = retainOperands(sequence.operands, ctx)
     const ready = () => {
@@ -330,7 +330,7 @@ export function readSequenceLayout(source, probe = false) {
 
 export function deriveSequenceLayout(output, left, right, project, ctx, prerequisite) {
     if (!right && left.operands) output.operands = left.operands
-    const a = capture(left, ctx), b = right && capture(right, ctx)
+    const a = captureSequenceLayout(left, ctx), b = right && captureSequenceLayout(right, ctx)
     const signal = b ? joinedSignal(a.signal, b.signal, left.length, left.maximum === MAX_COUNT, ctx) :
         joinedSignal(a.signal, prerequisite, undefined, false, ctx)
     defineReady(output, { left: a, right: b, project, signal, prerequisite, selection: Boolean(a.selection || b?.selection) }, ctx)

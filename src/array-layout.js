@@ -16,12 +16,16 @@ const MAX_ARRAY_LENGTH = 0xffffffff
 const MAX_COUNT = Number.MAX_SAFE_INTEGER
 const MIXED_SELECTION = 1
 
+function isStructuralMarker(placement) {
+    return placement?.transition ? placement.transition.structuralError === MARKER_SELECTION :
+        placement?.role === STRUCTURAL_ERROR
+}
+
 // Leaves describe repeated placements or holes. Joins share captured
 // subtrees; restriction and reversal never enumerate their occurrences.
 function span(length, placement) {
     if (placement?.present === false && !placement.ownFailure && !placement.sourceVersion) placement = undefined
-    const structural = placement?.transition ? placement.transition.structuralError === MARKER_SELECTION :
-        placement?.role === STRUCTURAL_ERROR
+    const structural = isStructuralMarker(placement)
     const payloadFailure = placement && isPoisonError(placement.value)
     const scalar = placement && !placement.sourceVersion && (!isObjectLike(placement.value) || payloadFailure)
     const shared = Boolean(placement?.layoutChild)
@@ -495,10 +499,14 @@ function hasUnmarkedPlacement(node, ctx) {
 function projectCapacity(node, ctx, exceeded = false, cause) {
     cause ??= capacityCause(ctx)
     if (node.length <= MAX_ARRAY_LENGTH) return { node, failure: exceeded ? cause() : undefined }
-    const tail = restrict(node, MAX_ARRAY_LENGTH, node.length)
-    const output = projectLoss(tail, cause, ctx)
-    return { node: output === tail ? node : join(restrict(node, 0, MAX_ARRAY_LENGTH), output),
+    return { node: projectCapacityTail(node, MAX_ARRAY_LENGTH, cause, ctx),
         get failure() { return exceeded ? cause() : capacityFailure(node, ctx, cause) } }
+}
+
+function projectCapacityTail(node, first, cause, ctx) {
+    const tail = restrict(node, first, node.length)
+    const projected = projectLoss(tail, cause, ctx)
+    return projected === tail ? node : join(restrict(node, 0, first), projected)
 }
 
 function capacityPlacement(p, cause, ctx) {
@@ -775,5 +783,5 @@ function closedLayout(node, ctx, fixedCoordinates = false) {
     return PlacementConstruction.initializeAndPublish(new ArrayView(backing, ctx, 0, node.length), ctx, () => {})
 }
 
-export { replaceLayoutRange, LayoutBuilder, MAX_ARRAY_LENGTH, MAX_COUNT, capacityCause, capacityError, consumeArrayValue, hasUnmarkedPlacement, reportCapacityLoss, capacityPlacement, structuralPlacement, projectLoss, skippedLength, matchingLength, overlappingFailures, skippedRun, skippedCause, missingOutputMarker, missingOutputMarkers, span, join, restrict, layoutFromRemap,
+export { replaceLayoutRange, LayoutBuilder, MAX_ARRAY_LENGTH, MAX_COUNT, capacityCause, capacityError, consumeArrayValue, hasUnmarkedPlacement, reportCapacityLoss, capacityPlacement, isStructuralMarker, structuralPlacement, projectCapacityTail, projectLoss, skippedLength, matchingLength, overlappingFailures, skippedRun, skippedCause, missingOutputMarker, missingOutputMarkers, span, join, restrict, layoutFromRemap,
     layoutAt, layoutCause, searchRuns, mapLayout, reverseLayout, denseLayout, flagPositions, projectCapacity, captureLayout, closedLayout, materializeIndividualSlots, LayoutRegion, storedPlacements, implicitLayout, placementCounts, compactLayout, fixedPayloads, fixedPayloadError, followFixedChildren, individualFixedSlots, inheritSpliceSlots, resolvedFixedLayout, possibleWrites, anyPresent, visibleLayout }

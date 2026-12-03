@@ -25,12 +25,14 @@ describe("capacity projection of a captured slot", () => {
             const joined = wrap(r.run(prefix, [], "concat", [body.promise, r.lookupPath(suffix, [], ctx)], ctx, {}))
             const last = wrap(r.run(joined, [], "slice", [-1], ctx, {}))
             const early = r.getErrors(last, [], ctx)
+            const point = r.getErrors(last, [0], ctx), presence = r.hasError(last, [], ctx)
             body.resolve(new Array(length))
             await new Promise(setImmediate)
-            if (!marked && length === MAX - 1) {
-                const pending = Symbol("pending")
-                assert.equal(await Promise.race([early, Promise.resolve(pending)]), pending)
-            }
+            const pending = Symbol("pending")
+            const snapshot = value => Promise.race([value, Promise.resolve(pending)])
+            if (marked || length === MAX - 1)
+                assert.deepEqual(await Promise.all([early, point, presence].map(snapshot)),
+                    marked ? [original, original, true] : [pending, pending, pending])
             if (grow) r.run(inside, [], "push", [0], ctx, mutate)
             release.resolve()
             await entry
@@ -43,6 +45,83 @@ describe("capacity projection of a captured slot", () => {
             assert.equal(await r.getErrors(last, [0], ctx), actual)
         })
     }
+
+    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    it(`publishes each certain suffix position and waits for conditional loss in mode ${mode}`, async () => {
+        const pending = Symbol("pending")
+        const snapshot = value => Promise.race([value, Promise.resolve(pending)])
+        for (const budget of [1, 3]) for (const markerIndex of [1, 2]) for (const grow of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "mixed suffix" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const prefix = wrap([]), marker = wrap([])
+            const error = r.validationError("original", ctx, r.ERROR_KIND.OperationInputFailed)
+            r.appendMissingOutput(marker, error, ctx)
+            const slots = ["A", "B", "C"]
+            slots[markerIndex] = r.lookupPath(marker, [], ctx)
+            const body = Promise.withResolvers(), release = Promise.withResolvers()
+            let inside
+            const entry = r.enter(prefix, [], ctx, { maximumCount: budget, mayPoisonScope: false }, chain => {
+                inside = chain
+                return release.promise
+            })
+            const joined = wrap(r.run(prefix, [], "concat", [body.promise, ...slots], ctx, {}))
+            const tail = wrap(r.run(joined, [], "slice", [-3], ctx, {}))
+            const query = () => [r.hasError(tail, [], ctx), r.getErrors(tail, [], ctx),
+                ...slots.map((_, i) => r.run(tail, [], "at", [i], ctx, {}))]
+            const early = query()
+            body.resolve(new Array(MAX - 3))
+            await new Promise(setImmediate)
+            const fresh = query()
+            await new Promise(setImmediate)
+            const before = [true, budget === 1 && markerIndex === 2 ? error : pending,
+                ...slots.map((v, i) => i === markerIndex ? error : i < 3 - budget ? v : pending)]
+            for (const reads of [early, fresh]) assert.deepEqual(await Promise.all(reads.map(snapshot)), before)
+
+            if (grow) r.run(inside, [], "push", new Array(budget).fill(0), ctx, mutate)
+            release.resolve()
+            await entry
+            for (const reads of [early, fresh]) {
+                const [present, causes, ...values] = await Promise.all(reads)
+                assert.equal(present, true)
+                let loss
+                for (const [i, value] of values.entries()) {
+                    if (i === markerIndex) assert.equal(value, error)
+                    else if (grow && i >= 3 - budget) {
+                        assert.equal(value.kind, r.ERROR_KIND.InvalidArrayLength)
+                        assert.equal(value, loss ??= value)
+                    } else assert.equal(value, slots[i])
+                }
+                if (loss) assert.deepEqual(new Set(causes.errors), new Set([error, loss]))
+                else assert.equal(causes, error)
+            }
+        }
+    })
+
+    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    it(`recognizes the first guaranteed capacity loss while the prefix can still grow in mode ${mode}`, async () => {
+        const ctx = { execution: new r.Execution(), errorContext: "growing prefix" }
+        const wrap = value => new r.Chain(value, ctx, mode)
+        const prefix = wrap([]), body = Promise.withResolvers(), release = Promise.withResolvers()
+        let inside
+        const entry = r.enter(prefix, [], ctx, { maximumCount: 3, mayPoisonScope: false }, chain => {
+            inside = chain
+            return release.promise
+        })
+        const joined = wrap(r.run(prefix, [], "concat", [body.promise, ["A", "B", "C"]], ctx, {}))
+        const tail = wrap(r.run(joined, [], "slice", [-3], ctx, {}))
+        const presence = r.hasError(tail, [], ctx), last = r.run(tail, [], "at", [-1], ctx, {})
+        const pending = Symbol("pending"), snapshot = value => Promise.race([value, Promise.resolve(pending)])
+        body.resolve(new Array(MAX - 3))
+        await new Promise(setImmediate)
+        assert.deepEqual(await Promise.all([presence, last].map(snapshot)), [pending, pending])
+        r.run(inside, [], "push", [0], ctx, mutate)
+        await new Promise(setImmediate)
+        assert.equal(await snapshot(presence), true)
+        assert.equal((await snapshot(last)).kind, r.ERROR_KIND.InvalidArrayLength)
+        release.resolve()
+        await entry
+        assert.equal(await r.getErrors(tail, [], ctx), await last)
+    })
 
     it("proves a cropped virtual slot obstructed with its original cause still undecided", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "cropped capacity" }
@@ -509,9 +588,10 @@ function fixture(mode = r.CHAIN_MODE.Unordered) {
 }
 
 describe("Array capacity on captured layouts", () => {
-    it("selects the natural or clipped endpoint as soon as its count bounds decide", async () => {
+    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const nested of [false, true])
+    it(`selects the last slot and collects its exact Error when count bounds decide: mode=${mode}, nested=${nested}`, async () => {
         const ctx = { execution: new r.Execution(), errorContext: "capped endpoint" }
-        const wrap = value => new r.Chain(value, ctx)
+        const wrap = value => new r.Chain(value, ctx, mode)
         const concat = (source, ...args) => r.run(source, [], "concat", args, ctx, {})
         const marker = label => {
             const chain = wrap([]), error = r.validationError(label, ctx, r.ERROR_KIND.OperationInputFailed)
@@ -521,7 +601,8 @@ describe("Array capacity on captured layouts", () => {
         const body = marker("body"), last = marker("last")
         let repeated = body.chain
         for (let i = 0; i < 53; i++) repeated = wrap(concat(repeated, r.lookupPath(repeated, [], ctx)))
-        for (const width of [K - 2, K - 1]) for (const grows of [false, true]) {
+        const pending = Symbol("pending")
+        for (const width of [MAX, K - 2, K - 1]) for (const grows of [false, true]) {
             const hold = Promise.withResolvers(), tail = Promise.withResolvers(), prefix = wrap([])
             let inside
             const entry = r.enter(prefix, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => {
@@ -530,18 +611,23 @@ describe("Array capacity on captured layouts", () => {
             })
             const joined = wrap(concat(prefix, tail.promise, r.lookupPath(last.chain, [], ctx)))
             const end = r.run(joined, [], "at", [-1], ctx, {})
+            const view = nested ? wrap(r.run(joined, [], "slice", [-(K - MAX + 1)], ctx, {})) : joined
+            const crop = wrap(r.run(view, [], "slice", [-1], ctx, {}))
+            const collection = r.getErrors(crop, [], ctx)
+            let pointValue = pending, collectionValue = pending
+            Promise.resolve(end).then(value => { pointValue = value })
+            Promise.resolve(collection).then(value => { collectionValue = value })
             tail.resolve(r.run(repeated, [], "slice", [0, width], ctx, {}))
-            if (width === K - 2) assert.equal(await end, last.error)
-            else {
-                let settled = false
-                Promise.resolve(end).then(() => { settled = true })
-                await new Promise(resolve => setImmediate(resolve))
-                assert.equal(settled, false)
-            }
+            await new Promise(setImmediate)
+            const early = width === K - 1 ? pending : last.error
+            assert.equal(pointValue, early)
+            assert.equal(collectionValue, early)
             if (grows) r.run(inside, [], "push", [0], ctx, mutate)
             hold.resolve()
             await entry
-            assert.equal(await end, grows && width === K - 1 ? body.error : last.error)
+            const expected = grows && width === K - 1 ? body.error : last.error
+            assert.equal(await end, expected)
+            assert.equal(await collection, expected)
         }
     })
 
