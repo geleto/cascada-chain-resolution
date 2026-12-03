@@ -779,12 +779,13 @@ export function* rangeSteps(source, count, back, take, ctx, uncapped) {
             if (edge.length >= count) { result = fixed(layoutWindow(edge, 0, count, back)); break }
         }
         if (take && back && source.capacityInput) {
-            // The lost suffix depends on the original width. Its surviving
-            // placements belong exclusively to the requested rear window.
+            // Only the native slot budget can precede this suffix in the
+            // capacity check. Derive its padding from that bounded extent.
             const size = sequenceExtent(source), cause = source.capacityCause
             const kept = yield rangeSteps(source.capacityInput, count, true, true, ctx)
-            const padding = extentHoles(projectedCount(size, -count, ctx), ctx)
-            const masked = capacitySequence(concatSequence(padding, kept, ctx, { extent: size }), ctx, cause)
+            const extent = projectedCount(size, 0, ctx, 0, sumWidths(MAX_ARRAY_LENGTH, count))
+            const padding = extentHoles(projectedCount(extent, -count, ctx), ctx)
+            const masked = capacitySequence(concatSequence(padding, kept, ctx, { extent }), ctx, cause)
             const clipped = projectEdge(masked, count, true, true, ctx, true)
             const over = widthInRange(size, MAX_ARRAY_LENGTH)
             if (typeof over === "boolean") result = over ? clipped : kept
@@ -1267,7 +1268,10 @@ function projectEdge(source, count, back, take, ctx, fold = false) {
     const other = take ? empty : layoutWindow(far, 0, extent.minimum, !back)
     let output
     if (source.parts && (!back || !source.cappedEnd || source.maximum < MAX_COUNT)) {
-        const first = source.parts[back ? 1 : 0], last = source.parts[back ? 0 : 1]
+        // A front drop consumes the already capped join. Splitting its raw
+        // operands could bring a discarded suffix back into the result.
+        const parts = take ? source.parts : splitSequence(source, ctx)
+        const first = parts[back ? 1 : 0], last = parts[back ? 0 : 1]
         // A take only needs to know whether the first part fills its budget.
         // A drop needs the actual remainder. Forwarding at a capped lower
         // bound repeatedly moves that remainder through unfinished history.

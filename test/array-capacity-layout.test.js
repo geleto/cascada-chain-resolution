@@ -509,9 +509,10 @@ function fixture(mode = r.CHAIN_MODE.Unordered) {
 }
 
 describe("Array capacity on captured layouts", () => {
-    it("selects the natural or clipped endpoint as soon as its count bounds decide", async () => {
+    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const nested of [false, true])
+    it(`selects the last slot and collects its exact Error when count bounds decide: mode=${mode}, nested=${nested}`, async () => {
         const ctx = { execution: new r.Execution(), errorContext: "capped endpoint" }
-        const wrap = value => new r.Chain(value, ctx)
+        const wrap = value => new r.Chain(value, ctx, mode)
         const concat = (source, ...args) => r.run(source, [], "concat", args, ctx, {})
         const marker = label => {
             const chain = wrap([]), error = r.validationError(label, ctx, r.ERROR_KIND.OperationInputFailed)
@@ -521,7 +522,8 @@ describe("Array capacity on captured layouts", () => {
         const body = marker("body"), last = marker("last")
         let repeated = body.chain
         for (let i = 0; i < 53; i++) repeated = wrap(concat(repeated, r.lookupPath(repeated, [], ctx)))
-        for (const width of [K - 2, K - 1]) for (const grows of [false, true]) {
+        const pending = Symbol("pending")
+        for (const width of [MAX, K - 2, K - 1]) for (const grows of [false, true]) {
             const hold = Promise.withResolvers(), tail = Promise.withResolvers(), prefix = wrap([])
             let inside
             const entry = r.enter(prefix, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => {
@@ -530,18 +532,23 @@ describe("Array capacity on captured layouts", () => {
             })
             const joined = wrap(concat(prefix, tail.promise, r.lookupPath(last.chain, [], ctx)))
             const end = r.run(joined, [], "at", [-1], ctx, {})
+            const view = nested ? wrap(r.run(joined, [], "slice", [-(K - MAX + 1)], ctx, {})) : joined
+            const crop = wrap(r.run(view, [], "slice", [-1], ctx, {}))
+            const collection = r.getErrors(crop, [], ctx)
+            let pointValue = pending, collectionValue = pending
+            Promise.resolve(end).then(value => { pointValue = value })
+            Promise.resolve(collection).then(value => { collectionValue = value })
             tail.resolve(r.run(repeated, [], "slice", [0, width], ctx, {}))
-            if (width === K - 2) assert.equal(await end, last.error)
-            else {
-                let settled = false
-                Promise.resolve(end).then(() => { settled = true })
-                await new Promise(resolve => setImmediate(resolve))
-                assert.equal(settled, false)
-            }
+            await new Promise(setImmediate)
+            const early = width === K - 1 ? pending : last.error
+            assert.equal(pointValue, early)
+            assert.equal(collectionValue, early)
             if (grows) r.run(inside, [], "push", [0], ctx, mutate)
             hold.resolve()
             await entry
-            assert.equal(await end, grows && width === K - 1 ? body.error : last.error)
+            const expected = grows && width === K - 1 ? body.error : last.error
+            assert.equal(await end, expected)
+            assert.equal(await collection, expected)
         }
     })
 
