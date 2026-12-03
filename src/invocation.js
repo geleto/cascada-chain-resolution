@@ -8,7 +8,7 @@ import { createLeaseLedger, releaseDetached } from "./ownership.js"
 import { PathOperation } from "./path-operation.js"
 import { CHAIN_MODE } from "./chain.js"
 import { receiveValue } from "./input-preparations.js"
-import { enclosingErrorEvidence, resultEvidence } from "./error-evidence.js"
+import { certainPoison, enclosingErrorEvidence, resultEvidence, supplyErrorEvidence } from "./error-evidence.js"
 
 // One preparation is shared by receiver discovery and selected dispatch. The
 // invocation retains it until capture; a pending delivery then has its own
@@ -157,6 +157,8 @@ class InvocationWork extends PathOperation {
     }
 
     preparationFailed() {
+        if (this.controlledArray && (this.method === "join" || this.method === "toString"))
+            supplyErrorEvidence(this.resultEvidence, certainPoison)
         this.releaseReceiverLeases()
         this.discardPreparedOutput?.()
     }

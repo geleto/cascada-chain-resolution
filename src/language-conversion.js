@@ -110,6 +110,9 @@ function conversionError(operation, message = "Cannot convert object to primitiv
 
 // Only actual descents extend the persistent path. Siblings share their parent's extension.
 function nestedArrayText(array, ancestry, operation) {
+    const conversions = ancestry.nestedText ??= new WeakMap()
+    let text = conversions.get(array)
+    if (text !== undefined) return text
     const ctx = operation.operationContext
     const index = ancestry.index ??= { domains: new WeakMap(), next: 0 }
     if (!ancestry.path) {
@@ -121,14 +124,16 @@ function nestedArrayText(array, ancestry, operation) {
     const identity = captureIdentity(array, ctx), key = index.domains.get(identity.domain)
     const ancestor = key === undefined ? undefined : findAncestor(activeAncestors(ancestry.path, key), identity, operation)
     const child = { identity, index, parentPath: ancestry.path }
-    if (!languageValues.isPending(ancestor, ctx)) return ancestor ? "" : joinLogicalArray(array, ",", child, operation)
-
-    const unread = retainUnreadArray(array, operation)
-    array = undefined
-    return internalSteps.continueGraphTransition(ancestor, ctx, same => {
-        try { return same ? "" : joinLogicalArray(unread.array, ",", child, operation) }
-        finally { if (!--unread.uses) unread.release() }
-    }, undefined, operation)
+    if (!languageValues.isPending(ancestor, ctx)) text = ancestor ? "" : joinLogicalArray(array, ",", child, operation)
+    else {
+        const unread = retainUnreadArray(array, operation)
+        text = internalSteps.continueGraphTransition(ancestor, ctx, same => {
+            try { return same ? "" : joinLogicalArray(unread.array, ",", child, operation) }
+            finally { if (!--unread.uses) unread.release() }
+        }, undefined, operation)
+    }
+    conversions.set(array, text)
+    return text
 }
 
 // A pending identity decision has not yet captured this physical Array's placements.

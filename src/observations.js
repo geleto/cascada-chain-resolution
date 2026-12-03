@@ -28,12 +28,14 @@ class ErrorQueryWork extends PathOperation {
         if (kind === COLLECT) this.errors = new Set()
         else this.receiveEvidence = (inspect, terminal) => {
             if (inspect === certainPoison) return this.found()
-            if (terminal && this.deep && !this.inspectedEvidence?.has(inspect)) {
-                ;(this.inspectedEvidence ??= new WeakSet()).add(inspect)
-                inspect(this)
-            }
-            if (this.open) inspect.root?.()
+            if (terminal && this.deep) this.inspectProof(inspect)
+            if (this.open && inspect.root) this.inspectProof(inspect.root)
         }
+    }
+    inspectProof(inspect) {
+        if (this.inspectedEvidence?.has(inspect)) return
+        ;(this.inspectedEvidence ??= new WeakSet()).add(inspect)
+        inspect(this)
     }
     release() {
         super.release()
@@ -83,17 +85,25 @@ class ErrorQueryWork extends PathOperation {
 
     // A gated mutation can name ranges that survive every successful write.
     // Their errors prove this Boolean even if the mutation fails at its scope.
-    inspectArrayRange(array, first, end) {
+    inspectArrayRange(array, first, end, visit = p => this.visitPlacement(p)) {
         if (!this.open || first >= end) return
         const ctx = this.operationContext
         errorUtils.catchExternalThrow(() => {
+            const length = ArrayView.readyLength(array, ctx)
+            if (length !== undefined && !ArrayView.region(array, ctx) &&
+                ArrayView.denseStorage(array, length, ctx, 0, 0, false)) {
+                const stop = Math.min(end, length)
+                for (let i = first; i < stop && this.open; i++)
+                    visit(languageProperties.readLanguagePlacement(array, i, ctx))
+                return
+            }
             for (const key of languageProperties.enumerableLanguageKeys(array, ctx, first, end, undefined, true)) {
-                this.visitPlacement(languageProperties.readLanguagePlacement(array, key, ctx))
+                visit(languageProperties.readLanguagePlacement(array, key, ctx))
                 if (!this.open) return
             }
             for (const range of ArrayView.implicitRanges(array, ctx, first, end)) {
                 if (range.errors > 0) return this.found()
-                this.wait(range.region.visit(range, this, p => this.visitPlacement(p), () => this.found()))
+                this.wait(range.region.visit(range, this, visit, () => this.found()))
                 if (!this.open) return
             }
         }, ctx, errorUtils.ERROR_KIND.QueryReflectionFailed, () => this.found())

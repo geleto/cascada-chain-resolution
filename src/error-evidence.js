@@ -31,7 +31,7 @@ export function enclosingErrorEvidence(source, owner, ownsFailure) {
             return supplyErrorEvidence(enclosing, certainPoison, queue)
         const members = query => {
             inspect(query)
-            if (query.open && !ownsFailure) inspect.root?.()
+            if (query.open && !ownsFailure && inspect.root !== inspect) inspect.root?.(query)
         }
         if (ownsFailure && inspect.root) members.root = inspect.root
         supplyErrorEvidence(enclosing, members, queue)

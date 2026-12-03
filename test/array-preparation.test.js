@@ -296,6 +296,25 @@ describe("Array copy placement capture", () => {
 })
 
 describe("Array preparation boundaries", () => {
+    it("publishes a certain join failure before its separator or remaining element settles", async () => {
+        for (const mode of Object.values(runtime.CHAIN_MODE)) for (const waitingOnSeparator of [false, true]) {
+            const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode)
+            const first = runtime.createPoisonError("first", ctx), last = runtime.createPoisonError("last", ctx)
+            const held = Promise.withResolvers()
+            const source = wrap(waitingOnSeparator ? [first, 1] : [first, held.promise])
+            const joined = wrap(runtime.run(source, [], "join", waitingOnSeparator ? [held.promise] : [], ctx, {}))
+            const status = [runtime.isPoisoned(joined, [], ctx), runtime.hasError(joined, [], ctx),
+                runtime.hasError(joined, ["field"], ctx)]
+            const exact = runtime.getErrors(joined, [], ctx)
+            assert.deepEqual(await Promise.all(status), [true, true, true])
+            assert(exact instanceof Promise)
+            held.resolve(last)
+            const failure = await exact
+            if (waitingOnSeparator) assert.equal(failure, last)
+            else assert.deepEqual(new Set(failure.errors), new Set([first, last]))
+        }
+    })
+
     for (const [delivery, deliver] of Object.entries(deliveries)) {
         for (const method of ["flat", "concat"]) {
             it(`${method} attributes nested reflection failure with ${delivery} input`, async () => {

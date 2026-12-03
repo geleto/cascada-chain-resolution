@@ -1,13 +1,14 @@
 import { createMutationOutcome } from "./mutations.js"
 import * as internalSteps from "./internal-step.js"
 import * as errorUtils from "./error.js"
+import { certainPoison, supplyErrorEvidence } from "./error-evidence.js"
 import { isPending } from "./language-values.js"
 import { advanceEntryIdentity, inheritIdentity, IdentityPublication } from "./captured-identity.js"
 import { assembleExternalSnapshot } from "./external-snapshot.js"
 import { fixed } from "./array-sequence.js"
 import { span, missingOutputMarker } from "./array-layout.js"
 import { CHAIN_MODE } from "./chain.js"
-import { PendingFailure, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
+import { PendingFailure, observePlacement, placementPoisoned, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
 import {
     ARRAY_METHODS,
     RETURN_RECEIVER,
@@ -93,9 +94,23 @@ function prepareArrayMethodArguments(methodDefinition, invocationWork) {
     // A separator needs a second occurrence.
     if (args.length && argumentIndex !== undefined) {
         const needed = runArrayStep(invocationWork, () => resolveArrayInRange(argumentIndex, invocationWork, present => present))
+        const inspect = query => {
+            const array = invocationWork.receiver
+            if (!array) return
+            const visit = p => {
+                if (placementPoisoned(p)) return query.found()
+                query.wait(observePlacement(p, operationContext, value => {
+                    if (errorUtils.isPoisonError(value) || typeof value === "symbol") query.found()
+                }, query, undefined, false))
+            }
+            query.inspectArrayRange(array, 0, Infinity, visit)
+        }
+        // A failed required element prevents the scalar result on either
+        // separator outcome. The exact cause still follows separator priority.
+        inspect.root = inspect
         if (isPending(needed, operationContext))
             invocationWork.prepareArgumentFrontier(1, args)
-        return internalSteps.continueGraphTransition(needed, operationContext, present => {
+        const prepared = internalSteps.continueGraphTransition(needed, operationContext, present => {
             try {
                 if (present === false) {
                     invocationWork.prepareArgumentFrontier(0, args)
@@ -105,6 +120,9 @@ function prepareArrayMethodArguments(methodDefinition, invocationWork) {
                 return prepareScalarArgument(methodDefinition, invocationWork, args)
             } finally { args = undefined }
         }, undefined, invocationWork)
+        if (isPending(prepared, operationContext) && invocationWork.resultEvidence.inspect !== certainPoison)
+            supplyErrorEvidence(invocationWork.resultEvidence, inspect)
+        return prepared
     }
     return prepareScalarArgument(methodDefinition, invocationWork, args)
 }

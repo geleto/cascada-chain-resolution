@@ -163,6 +163,38 @@ function openSortLifetime(healthy) {
         } }
 }
 
+async function discardedSortInput(openTail, saved) {
+    const ctx = { execution: new r.Execution(), errorContext: "discarded sort operand" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const part = Promise.withResolvers(), tail = Promise.withResolvers(), key = Promise.withResolvers()
+    const token = function oldComparisonValue() {}, weak = new WeakRef(token)
+    const child = { key: key.promise, token }, alias = wrap(child)
+    const early = r.createPoisonError("first", ctx), late = r.createPoisonError("later", ctx)
+    const source = openTail ? wrap(r.run(wrap([]), [], "concat", [part.promise, tail.promise], ctx, {})) :
+        wrap([child, { key: part.promise }])
+    const history = saved && r.capturePath(source, [], ctx)
+    const result = r.run(source, [], "sort", [() => assert.fail("Failed operands cannot be compared")],
+        ctx, { mutationScopeDepth: 0 })
+    part.resolve(openTail ? [child, { key: early }] : early)
+    assert.equal(await r.hasError(source, [], ctx), true)
+    r.repairPath(source, [], ctx)
+    r.assignPath(alias, ["token"], null, ctx)
+    r.assignPath(alias, [], null, ctx)
+    r.assignPath(source, [], null, ctx)
+    return { weak, saved, async finish() {
+        key.resolve(openTail ? 1 : late)
+        tail.resolve([{ key: late }])
+        assert.deepEqual(new Set((await result).errors), new Set([early, late]))
+        if (saved) {
+            assert.equal(typeof await r.lookupPath(history, [0, "token"], ctx), "function")
+            r.assignPath(history, [], null, ctx)
+        }
+    } }
+}
+
+const discarded = []
+for (const openTail of [false, true]) for (const saved of [false, true])
+    discarded.push(await discardedSortInput(openTail, saved))
 const arrays = [], calls = []
 const ranges = []
 for (const method of ["fill", "copyWithin"]) for (const ordered of [false, true])
@@ -187,6 +219,10 @@ for (const ordered of [false, true]) for (const failed of [false, true]) {
 for (const mutation of [false, true]) for (const retained of [false, true])
 for (const diagnostic of [false, true]) calls.push(pendingCall(mutation, retained, diagnostic))
 await collect()
+for (const state of discarded) {
+    assert.equal(Boolean(state.weak.deref()), state.saved, "Only a historical holder retains a spent comparison input")
+    await state.finish()
+}
 for (const state of ranges)
     assert.equal(state.weak.deref() !== undefined, state.live,
         `Unused range controls retain no completed output: ${state.name}`)

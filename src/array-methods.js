@@ -1,7 +1,7 @@
 import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
 import { ArrayRegion } from "./array-region.js"
 import { fixedWidth, sumExtent, widthInRange } from "./array-width.js"
-import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
+import { observeSequenceLayout, retainOperands, SelectedOperands } from "./array-sequence-layout.js"
 import { JoinedOccurrences } from "./array-occurrences.js"
 import * as internalSteps from "./internal-step.js"
 import { markPromiseHandled, mayBeThenable, readCallableThen } from "./thenable-subscription.js"
@@ -14,7 +14,7 @@ import { certainPoison, forwardResultEvidence, wholeArrayEvidence, supplyErrorEv
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
-import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, captureSequencePoint, fixed, inRange, publishLayout, publishSequence, retainLayout, sequenceExtent } from "./array-sequence.js"
+import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, captureSequencePoint, dropSequence, fixed, inRange, publishLayout, publishSequence, retainLayout, sequenceExtent, takeSequence } from "./array-sequence.js"
 import { CHAIN_MODE } from "./chain.js"
 import { applyEndpoint, reverseFixed, copyDense, fixedEdit, partialEndpoint } from "./array-layout-methods.js"
 import { intervalMethod, prepareInterval } from "./array-interval.js"
@@ -681,13 +681,18 @@ function sortArray(args, work, finish, reportWrites) {
     // original result still collects its exact cause.
     const failed = () => new propertyVersions.PendingFailure(completed, ctx).outcome(work)
     if (certain) return failed()
-    const publication = Promise.withResolvers()
-    publishFailure = () => publication.resolve(failed())
+    let { promise, resolve } = Promise.withResolvers()
+    function publish(result) {
+        const deliver = resolve
+        resolve = undefined
+        deliver?.(result)
+    }
+    publishFailure = () => publish(failed())
     markPromiseHandled(internalSteps.continueOperation(completed, ctx, result => {
         publishFailure = undefined
-        publication.resolve(result)
+        publish(result)
     }), ctx)
-    return publication.promise
+    return promise
 }
 
 function captureSort(args, work, finish, reportWrites, noteFailure) {
@@ -733,7 +738,7 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
     let headCount, failures, poisoned, symbol
     let validate = args[0] !== undefined && typeof args[0] !== "function", defaultKeys = args[0] === undefined
     let defined = 0, selecting = false, scanning = false, done = false, layout, occurrences, stop, resume, immediate
-    let candidates, preparation, releaseLayout, failedOwner = false
+    let candidates, preparation, releaseLayout, starting = false, failedOwner = false
 
     function releaseReader() { occurrences?.close(); occurrences = candidates = undefined }
     function complete(value) {
@@ -760,12 +765,21 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
         }
         preparation?.discard()
     }
+    function collectFailure() {
+        if (!sequence || done || starting || selecting || validate || !failedOwner || Math.max(headCount, defined) < 2) return
+        preparation ??= new SortPreparation(args[0], work)
+        preparation.discard()
+        const source = sequence
+        sequence = undefined
+        complete(collectSortFailures(source, preparation, work))
+    }
     function failOwner() {
         noteFailure?.()
         noteFailure = undefined
         failedOwner = true
         discardFailedOutput()
         if (!validate) releaseReader()
+        collectFailure()
     }
     function prepareKnown() {
         if (!noteFailure || Math.max(headCount, defined) < 2) return
@@ -774,10 +788,15 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
         preparation ??= new SortPreparation(args[0], work, failOwner)
         const values = candidates
         candidates = undefined
+        // A synchronous failure can be found before start records the wait
+        // for the rest of that same capture.
+        starting = true
         for (const value of values) {
             if (!noteFailure) break
             preparation.start(value)
         }
+        starting = false
+        collectFailure()
     }
     function update() {
         if (noteFailure && failures.length) failOwner()
@@ -793,6 +812,8 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
                 args = [value]
                 defaultKeys = value === undefined
                 if (failedOwner) discardFailedOutput()
+                collectFailure()
+                if (done) return
                 prepareKnown()
                 if (layout) useLayout()
                 else if (!noteFailure) releaseReader()
@@ -859,6 +880,39 @@ function sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailur
     const result = immediate
     immediate = undefined
     return result
+}
+
+// Once comparison is required and permutation has failed, each surviving
+// placement contributes only its conversion or export errors. Capture the
+// committed prefix independently so an open tail cannot retain spent values.
+function collectSortFailures(sequence, preparation, work) {
+    const ctx = work.operationContext
+    const waits = Array.from(preparation.pending ?? [], receipt => receipt.ready)
+    const ignore = () => {}
+    function collect(node) {
+        for (const p of placementCounts(node).keys()) {
+            if (!p) continue
+            if (errorUtils.isPoisonError(p)) { preparation.fail(p); continue }
+            const ready = propertyVersions.resolvePresentPlacement(p, ctx, selected => {
+                if (selected.present === false) return
+                return internalSteps.continueGraphTransition(propertyVersions.placementValue(selected), ctx,
+                    value => preparation.read(value, ignore), undefined, work)
+            })
+            if (languageValues.isPending(ready, ctx)) waits.push(ready)
+        }
+    }
+    function receive(part) {
+        const release = retainOperands(part.operands, ctx)
+        return internalSteps.continueGraphTransition(part.ready, ctx, node => {
+            try { collect(node) } finally { release?.() }
+        }, undefined, work)
+    }
+    const width = sequence.minimum
+    const parts = width && width < sequence.maximum ?
+        [takeSequence(sequence, width, false, ctx), dropSequence(sequence, width, false, ctx)] : [sequence]
+    const layouts = parts.map(receive)
+    return internalSteps.collectInputs(layouts, ctx, () =>
+        internalSteps.collectInputs(waits, ctx, () => errorUtils.combineErrors(preparation.errors), work), work)
 }
 
 function knownSortPoison(p) {
