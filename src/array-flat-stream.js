@@ -1,19 +1,21 @@
 import { captureIdentity } from "./captured-identity.js"
 import { activeAncestors, pushAncestor, findAncestor } from "./array-ancestry.js"
 import { finiteFlatLayout } from "./array-flat.js"
-import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, restrict, span, structuralPlacement } from "./array-layout.js"
+import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, missingOutputMarker, restrict, span } from "./array-layout.js"
 import { appendContribution, capacitySequence, captureSequence, fixed, inRange, pendingSequence, publishFixedCopy, publishLayout, publishSequence, splitSequence, takeSequence } from "./array-sequence.js"
 import { layoutOperands, SelectedOperands } from "./array-sequence-layout.js"
 import { ArrayView, isLogicalArray } from "./array-view.js"
 import { sliceOutput } from "./array-remap.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, ERROR_KIND, isPoisonError, intrinsicValidationError } from "./error.js"
+import { certainPoison, supplyErrorEvidence } from "./error-evidence.js"
+import { numericControl, PendingNumericError } from "./language-conversion.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { decrementReadLease, incrementReadLease, isObjectLike } from "./meta.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { createLeaseLedger } from "./ownership.js"
-import { placementValue, resolvePlacementTransition, resolveVisiblePlacement, STRUCTURAL_ERROR } from "./property-versions.js"
+import { isKnownFailure, PendingFailure, placementValue, resolvePlacementTransition, resolveVisiblePlacement, STRUCTURAL_ERROR } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { numericInput, runArrayStep } from "./array-methods.js"
 
@@ -56,6 +58,7 @@ function flatStream(args, work) {
     // work before dropping the whole-result lease.
     let deferred
     const marker = error => {
+        if (error instanceof PendingNumericError) error.retainDiagnostic()
         if (terminals) {
             for (const p of terminals) p.value = p.sourceVersion = p.transition = p.ownFailure = undefined
             terminals = undefined
@@ -63,16 +66,17 @@ function flatStream(args, work) {
             deferred = undefined
             for (const open of held ?? []) open()
             leases.release()
+            supplyErrorEvidence(work.resultEvidence, certainPoison)
             work.preparationFailed()
         }
-        return { ...fixed(span(1, structuralPlacement(error))), widthFailure: error }
+        return { ...fixed(span(1, missingOutputMarker(error, ctx))), widthFailure: error }
     }
     const inspect = action => runArrayStep(producer, action)
     let depth, consulted = false
     function readDepth() {
         if (!consulted) {
             consulted = true
-            depth = numericInput(work.takeArgument(0, args), producer)
+            depth = numericInput(work.takeArgument(0, args), producer, undefined, numericControl)
             args = undefined
             markPromiseHandled(continueGraphTransition(depth, ctx, d => { depth = d === undefined ? 1 : d }), ctx)
         }
@@ -212,13 +216,13 @@ function flatStream(args, work) {
         requireDepth(ancestry, typeof budget === "number" ? 1 : Infinity)
         const descend = (value, limit) => {
             if (scalar(value)) return leaf()
-            if (isPoisonError(limit)) return marker(limit)
+            if (isKnownFailure(limit)) return marker(limit)
             if ((limit ?? 1) <= spent) return leaf()
             if (isPoisonError(value)) return marker(value)
             root = resolved = undefined
             return expand(value, limit ?? 1, spent + 1, ancestry)
         }
-        if (!isPending(d, ctx) && !isPoisonError(d) && (d ?? 1) <= spent) return leaf()
+        if (typeof d === "number" && d <= spent) return leaf()
         if (!isPending(root, ctx)) return pendingDiscovery(d, limit => descend(root, limit))
         const receipt = prior ?? receive(resolved, done => resolveVisiblePlacement(resolved, ctx, item => done(placementValue(item))))
         if (!receipt.done) requireDepth(ancestry, 1, receipt)
@@ -348,7 +352,7 @@ function flatStream(args, work) {
             const part = pendingDiscovery(changed, () => resume(project), deep.minimum, deep.maximum, deep.minimum ? open : undefined)
             part.head = deep.output.head
             part.tail = deep.output.tail
-            if (isPoisonError(deep.output.widthFailure)) part.widthFailure = deep.output.widthFailure
+            if (isKnownFailure(deep.output.widthFailure)) part.widthFailure = deep.output.widthFailure
             return part
         }
         return build(record, budget, spent, ancestry, key)
@@ -499,11 +503,13 @@ function flatStream(args, work) {
             }
         }
         const result = expand(work.receiver, budget, 0)
-        if (complete)
-            return collectInputs([result.ready, result.widthFailure], ctx, ([node, failure]) => {
+        if (complete) {
+            const cause = continueGraphTransition(result.widthFailure, ctx, PendingFailure.cause)
+            return collectInputs([result.ready, cause], ctx, ([node, failure]) => {
                 try { return failure ?? (node.length > MAX_ARRAY_LENGTH ? capacityError(ctx) : work.retainOutput(publishLayout(node, ctx))) }
                 finally { release() }
             }, work)
+        }
         const output = work.retainOutput(publishSequence(capacitySequence(result, ctx), ctx, release))
         finishDiscovery()
         return output

@@ -83,14 +83,15 @@ async function closeBeforeSelection(pull) {
     return { gate, ctx, step, ref: new WeakRef(cursor) }
 }
 
-async function consumedCursorEdit(mode, deferred, lagging, outOfOrder = false) {
+async function consumedCursorEdit(mode, deferred, lagging, outOfOrder = false, borrowed = true) {
     const ctx = { execution: new r.Execution(), errorContext: "consumed cursor edit" }
     const wrap = value => new r.Chain(value, ctx, mode)
     const tail = Promise.withResolvers(), input = Promise.withResolvers(), earlier = Promise.withResolvers()
     const token = () => 42, child = { token }
     const parts = [[0, 0, 0, 0], tail.promise], index = outOfOrder ? 2 : 1
     if (outOfOrder) parts.unshift(r.run(wrap([0]), [], "slice", [0, earlier.promise], ctx, {}))
-    const source = wrap(r.run(wrap(["prefix"]), [], "concat", parts, ctx, {}))
+    if (!borrowed) parts.unshift(["prefix"])
+    const source = wrap(r.run(wrap(borrowed ? ["prefix"] : []), [], "concat", parts, ctx, {}))
     r.assignPath(source, [index], deferred ? input.promise : child, ctx)
     r.assignPath(source, [index + 1], { next: true }, ctx)
     const marker = r.validationError("marker", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -205,7 +206,8 @@ const pulls = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(
     ["paused", "waiting", "close"].map(demand => pendingPull(mode, keep, demand)))))
 const edits = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(deferred =>
     [false, true].flatMap(lagging => (mode === r.CHAIN_MODE.Unordered ? [false, true] : [false])
-        .map(outOfOrder => consumedCursorEdit(mode, deferred, lagging, outOfOrder))))))
+        .flatMap(outOfOrder => (outOfOrder ? [true] : [false, true]).map(borrowed =>
+            consumedCursorEdit(mode, deferred, lagging, outOfOrder, borrowed)))))))
 const failed = await Promise.all(Object.values(r.CHAIN_MODE).flatMap(mode =>
     ["splice", "fill", "copyWithin"].map(method => failedRange(mode, method))))
 const pending = streaming.flatMap(mode => ["splice", "toSpliced"].flatMap(method =>

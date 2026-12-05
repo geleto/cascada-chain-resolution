@@ -66,6 +66,14 @@ function createVersionFromPlacement(placement) {
 // A proved failure can precede identification of its Error. Only its
 // diagnostic producer is shared between captures, never the hidden data.
 class PendingFailure {
+    static cause(failure) { return failure instanceof PendingFailure ? failure.value : failure }
+    static combine(errors, ctx) {
+        if (errors.length === 1) return errors[0]
+        if (errors.every(errorUtils.isPoisonError)) return errorUtils.combineErrors(errors, ctx)
+        const cause = internalSteps.collectInputs(errors.map(PendingFailure.cause), ctx, errorUtils.combineErrors)
+        return languageValues.isPending(cause, ctx) ? new PendingFailure(cause, ctx) : cause
+    }
+
     constructor(result, ctx) {
         const version = this.version = createVersionFromPlacement({ value: result, role: ERROR_PAYLOAD })
         const publication = internalSteps.continueGraphTransition(result, ctx, error => {
@@ -82,6 +90,8 @@ class PendingFailure {
         return work.mutation ? { failure: this, result: this.value } : this.value
     }
 }
+
+function isKnownFailure(value) { return errorUtils.isPoisonError(value) || value instanceof PendingFailure }
 
 // Status belongs to this placement, independently of its retained data. Only
 // consumers project it to an Error; copying and publication keep both facts.
@@ -1026,6 +1036,7 @@ export {
     placementValue,
     visiblePlacement,
     PendingFailure,
+    isKnownFailure,
     knownObstruction,
     blockedPlacement,
     placementPoisoned,

@@ -8,6 +8,25 @@ const access = { mayPoisonScope: false, maximumCount: 2 }
 const push = (chain, value, ctx) => r.run(chain, [], "push", [value], ctx, { mutationScopeDepth: 0 })
 
 describe("ordered open append contributions", () => {
+    it("finishes discovery through a padded window after its append issuer seals", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const bounded of [false, true])
+        for (const cursor of [false, true]) {
+            const ctx = context(), a = new r.Chain([], ctx, mode)
+            const scope = { pushOnly: true, mayPoisonScope: false }
+            if (bounded) scope.maximumCount = 2
+            const entry = r.enter(a, [], ctx, scope, async inner => { push(inner, "first", ctx) })
+            r.assignPath(a, [3], "last", ctx)
+            if (cursor) {
+                const items = [], reader = r.iterate(a, [], ctx, { metadata: ["index0"] })
+                for (let step = await reader.next(); !step.done; step = await reader.next())
+                    items[await step.metadata.index0] = await r.lookupPath(step.value, [], ctx)
+                assert.deepEqual(items, ["first", undefined, undefined, "last"])
+            } else assert.equal(await r.run(a, [], "includes", ["absent"], ctx, {}), false)
+            await entry
+            assert.deepEqual(await r.export(a, [], ctx), ["first", , , "last"])
+        }
+    })
+
     it("lets a length-dependent host close an entry after its deferred receiver spends the last slot", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const maximumCount of [1, 2]) {
             const ctx = context(), receiver = Promise.withResolvers(), close = Promise.withResolvers()

@@ -1,4 +1,4 @@
-import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement, replaceLayoutRange } from "./array-layout.js"
+import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, missingOutputMarker, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, replaceLayoutRange } from "./array-layout.js"
 import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
     selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, captureWindowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates, growingRange, padSequence } from "./array-sequence.js"
 import { ArrayView, hole } from "./array-view.js"
@@ -7,14 +7,15 @@ import { fixedWidth, LinkedWidth, projectedCount } from "./array-width.js"
 import { combineOperands, deriveSequenceLayout, layoutOperands, observeSequenceLayout, retainOperands, selectSequenceLayout } from "./array-sequence-layout.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, isPoisonError } from "./error.js"
-import { continueGraphTransition, decideInputs } from "./internal-step.js"
+import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { arrayInput, createRangeOutput, createRemap, sliceOutput } from "./array-remap.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { knownObstruction, placementFromSelection, placementPresent, resolvePlacementPresence } from "./property-versions.js"
+import { isKnownFailure, knownObstruction, PendingFailure, placementFromSelection, placementPresent, resolvePlacementPresence } from "./property-versions.js"
 import { readLanguagePlacement } from "./language-properties.js"
-import { supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+import { certainPoison, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+import { numericControl } from "./language-conversion.js"
 import { checkArrayCapacity, numericInput, runArrayStep } from "./array-methods.js"
 
 const empty = span(0)
@@ -68,7 +69,7 @@ function nextIntervalBound(selection, remaining, openSize, ctx, split) {
 }
 
 function fillPayloadDecision(selection, ctx) {
-    return valueSignal(selection.read(() => selection.empty || selection.values.some(isPoisonError) ? false :
+    return valueSignal(selection.read(() => selection.empty || selection.values.some(isKnownFailure) ? false :
         selection.guaranteed || undefined), ctx)
 }
 
@@ -241,7 +242,7 @@ function* partitionInterval(source, undecided, selection, payload, ctx, limits =
         output = concatSequence(yield drop(output, suffix, true), yield take(source, suffix, true), ctx, options)
     let { from, end } = limits, middle
     if (selection.method === "fill") {
-        if (from < end && payload.placement && !selection.values.some(isPoisonError)) middle = fixed(span(end - from, payload.placement))
+        if (from < end && payload.placement && !selection.values.some(isKnownFailure)) middle = fixed(span(end - from, payload.placement))
     } else if (from < end) {
         middle = yield windowSteps(source, from + offset, end + offset, false, ctx)
     } else if (size.minimum === size.maximum && first < last) {
@@ -276,7 +277,7 @@ function selectedSlice(selection, source, shape, extent, ctx) {
     if (selection.empty) return fixed(empty)
     if (selection.failure) return obstructedSequence(extent(), selection.failure, ctx)
     const [, start, end] = selection.values
-    const failed = selection.controls?.failed || isPoisonError(start) || isPoisonError(end)
+    const failed = selection.controls?.failed || isKnownFailure(start) || isKnownFailure(end)
     if (failed || start === undefined && end === undefined) {
         if (failed) source = undefined
         return selectedSequence(source?.operands, extent(), sliceChange(selection, !failed, ctx),
@@ -614,7 +615,8 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
         (take ? takeSequence : dropSequence)(sequence.current, count, back, ctx)
     return child => {
         source = partition = rearPartition = child
-        knownRange = selected = () => child
+        // A partition issued before retirement can still request refinement.
+        knownRange = selected = refine = () => child
     }
 }
 
@@ -694,22 +696,26 @@ class IntervalSelection extends SelectionQuestions {
         }
         this.done = this.empty || this.indexes.every(i => this.values[i] !== undefined)
         this.guaranteed = guaranteed
-        const failures = this.done && !this.empty && this.values.filter(isPoisonError)
-        this.failure = failures?.length ? this.failure ?? combineErrors(failures) : undefined
+        const failures = this.done && !this.empty && this.values.filter(isKnownFailure)
+        this.failure = failures?.length ? this.failure ?? PendingFailure.combine(failures, this.ctx) : undefined
         this.requiredFailure = alwaysSelectable && this.failure
         this.sliceMinimum = this.failure ? fallback : low
         this.sliceMaximum = high
         this.settlePayload()
-        if (this.done && this.controls) {
-            this.controls.close()
-            this.controls = undefined
-        }
+        this.closeControls()
         this.updateBounds?.(active)
         this.changed()
     }
 
+    closeControls() {
+        if (this.done && this.controls && (this.empty || !this.pendingDiagnostics)) {
+            this.controls.close()
+            this.controls = undefined
+        }
+    }
+
     settlePayload(published = false) {
-        if (this.empty || this.controls?.failed || this.values.some(isPoisonError)) {
+        if (this.empty || this.controls?.failed || this.values.some(isKnownFailure)) {
             this.payload = undefined
             this.payloadInput?.close()
         } else if (published) {
@@ -727,7 +733,7 @@ class IntervalSelection extends SelectionQuestions {
         if (this.empty && work.mutation) { reportWrites(false); return finish() }
         if (this.empty && slice) return finish(publishSequence(fixed(empty), ctx))
         const [, start, end] = this.values
-        const failedSlice = slice && (this.controls?.failed || this.values.some(isPoisonError))
+        const failedSlice = slice && (this.controls?.failed || this.values.some(isKnownFailure))
         // A symbolic source keeps its end anchor. A fixed capture can omit
         // the excluded physical suffix before inspecting any of its slots.
         const absoluteEnd = slice && typeof end === "number" && (end >= 0 ||
@@ -742,7 +748,7 @@ class IntervalSelection extends SelectionQuestions {
         const complete = work.mode === CHAIN_MODE.Complete
         if (complete && method === "copyWithin" && this.failure) {
             return publishAfterValidation(source, failedCopyWrites(this, source, ctx), ctx, writes => {
-                if (writes) return this.failure
+                if (writes) return this.failure instanceof PendingFailure ? this.failure.outcome(work) : this.failure
                 if (work.mutation) { reportWrites(false); return finish() }
                 return publishAfterValidation(source, inRange(source, MAX_ARRAY_LENGTH), ctx,
                     over => over ? capacityError(ctx) : finish(publishSequence(source, ctx)))
@@ -784,7 +790,8 @@ class IntervalSelection extends SelectionQuestions {
         const valid = continueGraphTransition(done, ctx, () => this.failure ?
             continueGraphTransition(inRange(sequence, 0), ctx, present => present ? this.failure : undefined) :
             continueGraphTransition(inRange(sequence, MAX_ARRAY_LENGTH), ctx, over => over ? capacityError(ctx) : undefined))
-        return publishAfterValidation(sequence, valid, ctx, failure => failure ?? output())
+        return publishAfterValidation(sequence, valid, ctx, failure =>
+            failure instanceof PendingFailure ? failure.outcome(work) : failure ?? output())
     }
 
     publishSelected(source, work, finish, reportWrites) {
@@ -821,7 +828,9 @@ class IntervalSelection extends SelectionQuestions {
             reportWrites(writes)
             const direct = continueGraphTransition(writes, ctx, effective => {
                 const failed = effective ? selection.failure : undefined
-                return continueGraphTransition(effects.loss, ctx, loss => failed && loss ? combineErrors([failed, loss]) : failed ?? loss)
+                if (failed instanceof PendingFailure) supplyErrorEvidence(work.resultEvidence, certainPoison)
+                return collectInputs([PendingFailure.cause(failed), effects.loss], ctx,
+                    ([error, loss]) => error && loss ? combineErrors([error, loss]) : error ?? loss)
             })
             return finish(value, undefined, direct)
         }
@@ -835,7 +844,7 @@ class IntervalSelection extends SelectionQuestions {
         const checkWrites = () => !safe && effects && (!fill || intervalLimits(this, source).last > MAX_ARRAY_LENGTH)
         const project = node => {
             if (settled) return settled
-            const extent = node.length, b = this.bounds(extent), marker = this.failure && structuralPlacement(this.failure)
+            const extent = node.length, b = this.bounds(extent), marker = this.failure && missingOutputMarker(this.failure, ctx)
             if (!canSelect(b)) return settled = node
             let mapped
             if (marker && !fill) {
@@ -880,7 +889,7 @@ class IntervalSelection extends SelectionQuestions {
                 if (source.node) return fixed(project(source.node))
                 if (safe && (fill || !this.failure)) {
                     const b = this.bounds(n)
-                    const range = intervalRange(method, n, b.t, b.s, b.E, this.failure ? structuralPlacement(this.failure) : payload.placement)
+                    const range = intervalRange(method, n, b.t, b.s, b.E, this.failure ? missingOutputMarker(this.failure, ctx) : payload.placement)
                     return overwriteSequence(source, range, ctx)
                 }
                 // Failed copies need the presence of both possible ranges.
@@ -927,7 +936,7 @@ class IntervalSelection extends SelectionQuestions {
                     member => member ? read() : hole)
                 if (fill) {
                     if (i < b.s || i >= b.E || this.empty) return at(i)
-                    if (b.S <= i && i < b.e && !this.values.some(isPoisonError))
+                    if (b.S <= i && i < b.e && !this.values.some(isKnownFailure))
                         return admitted(() => payload.placement)
                 } else {
                     const range = copiedIndexes(i, b)
@@ -948,7 +957,7 @@ class IntervalSelection extends SelectionQuestions {
                             }), ctx)
                         }
                         if (question.present === false) return hole
-                        if (this.failure && lo === hi && question.present === true) return structuralPlacement(this.failure)
+                        if (this.failure && lo === hi && question.present === true) return missingOutputMarker(this.failure, ctx)
                         if (proveSkip && index < lo && question.skipped) {
                             // Every admissible source and the unmoved destination are
                             // blocked. Reuse this point question for cause and repair.
@@ -1080,9 +1089,16 @@ class IntervalSelection extends SelectionQuestions {
 // conversion owner after a different bound proves the range empty.
 function readBound(raw, index, controls) {
     const ctx = controls.operationContext
-    const input = numericInput(raw, controls)
+    const input = numericInput(raw, controls, undefined, numericControl)
     markPromiseHandled(continueGraphTransition(input, ctx, value => {
         const selection = controls.selection
+        if (value instanceof PendingFailure && isPending(value.value, ctx)) {
+            selection.pendingDiagnostics = (selection.pendingDiagnostics ?? 0) + 1
+            markPromiseHandled(continueGraphTransition(value.value, ctx, () => {
+                selection.pendingDiagnostics--
+                selection.closeControls()
+            }, undefined, controls), ctx)
+        }
         selection.values[index] = value ?? (index === 2 ? Infinity : 0)
         selection.consider()
     }, undefined, controls), ctx)
@@ -1122,14 +1138,14 @@ function prepareInterval(work) {
         args = undefined
         return minimum !== maximum ? selection : emptyRange
     }
+    const filling = method === "fill"
+    const usesPayload = filling && !controls.failed && !selection.values.some(isKnownFailure)
+    if (filling && !usesPayload) work.discardArgument(0)
     if (selection.requiredFailure && method !== "copyWithin" && work.mode === CHAIN_MODE.Complete) {
         work.preparationFailed()
         return selection.failure
     }
-    const filling = method === "fill"
-    const usesPayload = filling && !controls.failed && !selection.values.some(isPoisonError)
     const payload = usesPayload ? arrayInput(work.prepareArgument(0, args), ctx) : undefined
-    if (filling && !usesPayload) work.discardArgument(0)
     args = undefined
     if (selection.done && !selection.failure && minimum === maximum)
         return selection.arguments(minimum, payload)

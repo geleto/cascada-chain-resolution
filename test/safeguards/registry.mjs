@@ -254,8 +254,8 @@ export const SAFEGUARDS = [
     {
         id: "array-failed-count-orders-occurrences",
         guards: "Zero removed slots do not certify healthy old occurrences after a failed count.",
-        faults: [edit("src/array-splice.js", "choice => isPoisonError(choice) ? selected : choice",
-            "choice => isPoisonError(choice) ? KEEP_ALL_SLOTS : choice")],
+        faults: [edit("src/array-splice.js", "choice => isKnownFailure(choice) ? selected : choice",
+            "choice => isKnownFailure(choice) ? KEEP_ALL_SLOTS : choice")],
         witnesses: ["separates a failed count's zero removal from the status of old occurrences"],
     },
     {

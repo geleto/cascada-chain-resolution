@@ -83,7 +83,9 @@ class ArrayCursor extends OperationOwner {
         const ctx = this.operationContext, first = ArrayView.prefixLength(value, ctx)
         // Even a reader that has yet to request the prefix participates in
         // the same cut. Actual edit capture stays lazy for ordered readers.
-        if (first) this.suffix = cursorSuffix(value, first, ctx)
+        // An entirely regional Array can also have edits owned by this view.
+        if (first || ArrayView.region(value, ctx) && requireMeta(value, ctx).outgoingPlacements?.size)
+            this.suffix = cursorSuffix(value, first, ctx)
         if (this.unordered) {
             let order
             const suffix = this.suffix
@@ -127,11 +129,12 @@ class ArrayCursor extends OperationOwner {
             const point = ArrayView.capturePoint(this.array, index, ctx)
             if (point) return this.bindSlot(point.placement, member, point.release)
             if (isPending(member, ctx)) {
-                this.releaseConsumedPrefix()
-                // A selected version and its membership question survive
-                // close independently of the Array and its consumed prefix.
+                // Capture the owner's override before handing its edits to
+                // the unread layout. The remaining view exposes backing slots.
                 const version = getPlacementVersion(this.array, index, ctx)
-                if (version) return this.bindSlot(capturePlacementFromVersion(version), member)
+                const selected = version && capturePlacementFromVersion(version)
+                this.releaseConsumedPrefix()
+                if (selected) return this.bindSlot(selected, member)
                 return continueGraphTransition(member, ctx, found => found ? this.readSlot() : done)
             }
             return this.readSlot()
@@ -318,7 +321,7 @@ class ArrayCursor extends OperationOwner {
     releaseConsumedPrefix(delivered, count = 1) {
         const ctx = this.operationContext, prefix = this.array && ArrayView.prefixLength(this.array, ctx)
         const first = this.occurrences?.firstUnread ?? this.index
-        if (prefix && first >= prefix) {
+        if ((prefix || this.suffix) && first >= prefix) {
             const suffix = this.suffix?.first === prefix ? this.suffix : cursorSuffix(this.array, prefix, ctx)
             const remaining = suffix.view ??= ArrayView.captureAfterPrefix(this.array, ctx)
             const edits = suffixEdits(this.array, suffix, ctx)

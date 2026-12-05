@@ -5,6 +5,22 @@ import { releaseOnClose } from "./operation-lifecycle.js"
 // A handoff forwards the inspection without reading through the publication.
 export const certainPoison = query => query.found()
 
+// Either fact can arrive first. An optional conversion cannot poison a scalar
+// result until the consumer establishes that it needs the converted value.
+export function requiredFailureEvidence(evidence) {
+    let required = false, failed = false
+    return {
+        require() {
+            required = true
+            if (failed) supplyErrorEvidence(evidence, certainPoison)
+        },
+        fail() {
+            failed = true
+            if (required) supplyErrorEvidence(evidence, certainPoison)
+        },
+    }
+}
+
 export function resultEvidence(delivery) {
     return delivery.errorEvidence ??= {}
 }

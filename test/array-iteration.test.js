@@ -6,6 +6,28 @@ const context = () => ({ execution: new r.Execution(), errorContext: "Array iter
 const payload = (step, ctx) => r.lookupPath(step.value, [], ctx)
 
 describe("captured Array iteration", () => {
+    it("captures the owner's edited slot when its membership is still pending", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const remove of [false, true]) {
+            const ctx = context(), array = new r.Chain([7], ctx, mode)
+            const start = Promise.withResolvers(), edit = Promise.withResolvers()
+            const splice = r.run(array, [], "splice", [start.promise, 1], ctx, { mutationScopeDepth: 0 })
+            const entered = r.enter(array, [0], ctx, true, async inside => {
+                await edit.promise
+                if (remove) return r.deletePath(inside, [], ctx)
+            })
+            const cursor = r.iterate(array, [], ctx, { metadata: ["index0"] }), first = cursor.next()
+            start.resolve(1)
+            edit.resolve()
+            const step = await first
+            assert.equal(step.done, false)
+            assert.equal(await step.metadata.index0, 0)
+            assert.equal(await payload(step, ctx), remove ? undefined : 7)
+            assert.equal((await cursor.next()).done, true)
+            await Promise.all([splice, entered])
+            assert.deepEqual(await r.export(array, [], ctx), remove ? new Array(1) : [7])
+        }
+    })
+
     it("delivers an independently eligible occurrence before its payload and final rank", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const bounded of [true, false]) {
             const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
