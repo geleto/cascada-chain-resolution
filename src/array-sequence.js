@@ -2,15 +2,15 @@ import { ArrayRegion } from "./array-region.js"
 import { ArrayView, hole } from "./array-view.js"
 import { captureWidth, fixedWidth, LinkedWidth, projectedCount, sumExtent, sumWidths, watchExactWidth, watchWidthIndex, widthInRange } from "./array-width.js"
 import { capacityCause, capacityPlacement, captureLayout, compactLayout, denseLayout, flagPositions, hasUnmarkedPlacement, join, layoutAt, LayoutBuilder, MAX_ARRAY_LENGTH, MAX_COUNT,
-    fixedPayloads, individualFixedSlots, isStructuralMarker, matchingLength, missingOutputMarker, missingOutputMarkers, projectCapacity, projectCapacityTail, closedLayout, resolvedFixedLayout, restrict, reverseLayout, span, structuralPlacement } from "./array-layout.js"
-import { combineErrors, isPoisonError } from "./error.js"
+    fixedPayloads, individualFixedSlots, isStructuralMarker, matchingLength, missingOutputMarker, missingOutputMarkers, projectCapacity, projectCapacityTail, closedLayout, resolvedFixedLayout, restrict, reverseLayout, span } from "./array-layout.js"
+import { isPoisonError } from "./error.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { requireMeta } from "./meta.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
-import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, placementPresent, resolvePlacementTransition, retainPlacement, structuralFailure } from "./property-versions.js"
+import { capturePlacementFromVersion, densePlacement, isKnownFailure, knownObstruction, ownPlacementVersionEntries, PendingFailure, placementFromSelection, placementPresent, resolvePlacementTransition, retainPlacement, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { captureSequenceLayout, combineOperands, deferCoveredCrop, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, retainPublishedOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
+import { captureSequenceLayout, combineOperands, deferCoveredCrop, deriveSequenceLayout, layoutOperands, observeSequenceLayout, readSequenceLayout, retainOperands, retainPublishedOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
 
 const empty = span(0)
 
@@ -1467,10 +1467,10 @@ function publishSequence(sequence, ctx, releaseInputs, borrowed) {
 
 // A width observer can outlive every holder. Only a data consumer follows
 // the choice into its operands to find the selected layout or point.
-function selectedSequence(operands, extent, choice, select, ctx, blocked = false) {
+function selectedSequence(operands, extent, choice, select, ctx, blocked = false, awaitSelection) {
     if (!choice.pending) return select(choice.value)
     const output = { head: empty, tail: empty,
-        awaitSelection: choice.watch ??= selectionReceipt(choice.pending, ctx),
+        awaitSelection: awaitSelection ?? (choice.watch ??= selectionReceipt(choice.pending, ctx)),
         get current() { return current() } }
     const current = selectSequenceLayout(output, operands, choice, select, ctx)
     // A cropped consumer depends on the chosen child's cropped layout. Its
@@ -1489,7 +1489,7 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
             next = selectedSequence(output.operands, extent, choice, () => {
                 next.crop = undefined
                 return selectEdge(current(), count, back, take, ctx)
-            }, ctx, blocked)
+            }, ctx, blocked, awaitSelection)
             next.crop = { source: output, count, back, take }
             if (output.selectPoint !== selectedPoint) {
                 projectEdgePoints(next, output, extent, count, back, take, ctx)
@@ -1559,7 +1559,7 @@ function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, o
 }
 
 function obstructedSequence(source, cause, ctx) {
-    const placement = structuralPlacement(cause)
+    const placement = missingOutputMarker(cause, ctx)
     if (source.minimum === source.maximum) return fixed(span(source.minimum, placement))
     const output = { head: span(source.minimum, placement), tail: span(source.minimum, placement),
         ready: continueGraphTransition(source.length, ctx, n => span(n, placement)),
@@ -1611,8 +1611,12 @@ function afterFailedWidth(sequence, failure, ctx, blocked = false) {
 }
 
 function combineWidthFailures(left, right, ctx) {
-    return left && right ? collectInputs([left, right], ctx, ([a, b]) =>
-        a && b ? combineErrors([a, b]) : a ?? b) : left ?? right
+    if (!left || !right || left === right) return left ?? right
+    const selected = collectInputs([left, right], ctx, ([a, b]) =>
+        a && b ? PendingFailure.combine([a, b], ctx) : a ?? b)
+    if (isPending(selected, ctx) && (isKnownFailure(left) || isKnownFailure(right)))
+        return new PendingFailure(continueGraphTransition(selected, ctx, PendingFailure.cause), ctx)
+    return selected
 }
 
 function appendContribution(output, part, sequential, ctx) {
@@ -1647,9 +1651,12 @@ function joinContributions(inputs, asSequence, sequential, ctx, operands) {
     return parts[0] ?? fixed(empty)
 }
 
-function hasUnmarkedRange(sequence, ctx) {
-    return continueGraphTransition(inRange(sequence, 0), ctx, present => present &&
-        continueGraphTransition(sequence.ready, ctx, node => hasUnmarkedPlacement(node, ctx)))
+function hasUnmarkedRange(sequence, ctx, first = 0) {
+    // An empty suffix cannot lose a slot. Decide its existence from the
+    // shared width before walking any predecessor for marker provenance.
+    return continueGraphTransition(inRange(sequence, first), ctx, present => present &&
+        continueGraphTransition((first ? dropSequence(sequence, first, false, ctx) : sequence).ready, ctx,
+            node => hasUnmarkedPlacement(node, ctx)))
 }
 
 function displacedRange(source, width, ctx) {
@@ -1661,8 +1668,11 @@ function displacedRange(source, width, ctx) {
 function projectSuffixCapacity(input, size, cause, ctx) {
     if (size.maximum <= MAX_ARRAY_LENGTH) return input
     const extent = sequenceExtent(input), raw = captureSequenceLayout(input, ctx)
+    // Discovery can request this choice without holding the projected layout.
+    // Drive its input only for the lifetime of that reader, including a crop.
     const output = selectedSequence(input.operands, extent, raw.signal ?? {},
-        () => projectKnownSuffix(readSequenceLayout(raw), size, cause, ctx), ctx)
+        () => projectKnownSuffix(readSequenceLayout(raw), size, cause, ctx), ctx, false,
+        wake => raw.signal?.pending && observeSequenceLayout(input, ctx, wake))
     if (output.node) return output
     output.capacitySuffix = { input, size, cause }
     return pointSelection(output, (index, back) => {
@@ -1719,6 +1729,14 @@ function capacitySequence(input, ctx, cause) {
             observe: (_first, end, _work, _inspect, fail) => { if (end > MAX_ARRAY_LENGTH) fail() }
         },
         split: () => [takeSequence(input, MAX_ARRAY_LENGTH, false, ctx), projectEdge(output, MAX_ARRAY_LENGTH, false, false, ctx)] }
+    // Reversing a clipped reversal of a clipped sequence puts the original
+    // virtual suffix back at the end. Every such slot is already a marker in
+    // both orientations. These two projections are exact sparse inverses.
+    const reversed = input.reversed && !input.dense && input.mappedInput
+    if (reversed?.capacityInput?.reversed && reversed.capacityInput.mappedInput?.capacityInput) {
+        output.mirror = reversed
+        reversed.mirror = output
+    }
     deriveSequenceLayout(output, input, undefined, project, ctx)
     if (hasWindowInputs(input)) output.windowInputs = true
     if (hasRearCandidates(input)) output.rearSource = input

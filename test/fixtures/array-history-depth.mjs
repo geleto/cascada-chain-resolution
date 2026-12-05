@@ -5,7 +5,7 @@ import { instrumentRuntime } from "../runtime-transform.js"
 const n = Number(process.argv[2] ?? 192)
 assert(Number.isSafeInteger(n) && n >= 16)
 let copies, leases, bounds, points, joins, childLinks, materializedSlots, capturedSlots, pointDepth = 0, maxPointDepth = 0
-let rangeDepth = 0, maxRangeDepth = 0
+let rangeDepth = 0, maxRangeDepth = 0, layouts = 0
 globalThis.__arrayMaterializedSlots = length => { materializedSlots += length }
 globalThis.__arrayPointDepth = delta => { pointDepth += delta; maxPointDepth = Math.max(maxPointDepth, pointDepth) }
 globalThis.__arrayRangeDepth = delta => { rangeDepth += delta; maxRangeDepth = Math.max(maxRangeDepth, rangeDepth) }
@@ -16,6 +16,7 @@ globalThis.__arrayHistoryCount = name => {
     if (name === "bound") bounds++
     if (name === "point") points++
     if (name === "join") joins++
+    if (name === "layout") layouts++
     if (name === "childLink") childLinks++
     if (name === "slot") capturedSlots++
 }
@@ -38,7 +39,7 @@ const loaded = instrumentRuntime([
             "try { return selectEdge(current(), count, back, take, ctx) } finally { globalThis.__arrayRangeDepth(-1) }"],
         count("function pointAt(source, index, back, project) {", "point")]],
     ["array-sequence-layout.js", [["function deriveSequenceLayout(output, left, right, project, ctx, prerequisite) {",
-        "$&\n    if (right) globalThis.__arrayHistoryCount(\"join\")"]]],
+        "$&\n    globalThis.__arrayHistoryCount(\"layout\"); if (right) globalThis.__arrayHistoryCount(\"join\")"]]],
     ["array-view.js", [["region.children(undefined, placement => addParent(placement.value, record, placement, operationContext))",
         "region.children(undefined, placement => { globalThis.__arrayHistoryCount(\"childLink\"); addParent(placement.value, record, placement, operationContext) })"]]],
 ])
@@ -57,7 +58,7 @@ async function history(method, mode) {
         controls.push(() => signal.resolve(value))
         return signal.promise
     }
-    copies = leases = bounds = points = joins = maxPointDepth = maxRangeDepth = 0
+    copies = leases = bounds = points = joins = layouts = maxPointDepth = maxRangeDepth = 0
     const cuts = ["cuts", "splice-start", "toSpliced-start"].includes(method)
     if (["tail", "reverse", "toReversed", "fill", "copyWithin"].includes(method)) {
         call("splice", [1, input(1)], true)
@@ -112,6 +113,7 @@ async function history(method, mode) {
     }
     if (cuts) assert.equal(joins, 0, "joined unselected splice layouts at issuance")
     const first = r.lookupPath(array, [0], ctx)
+    const cropped = method === "copyWithin" && r.export(wrap(call("slice", [0, 1])), [], ctx)
     const tailReads = cuts && [r.lookupPath(array, [expected.length - 1], ctx),
         call("at", [-1]), r.lookupPath(wrap(call("toReversed", [])), [0], ctx)]
     if (tailReads) assert(tailReads.every(value => r.isPending(value, ctx)))
@@ -123,6 +125,7 @@ async function history(method, mode) {
         for (const settle of controls) settle()
     } else for (let i = controls.length - 1; i >= 0; i--) controls[i]()
     assert.deepEqual(await first, expected[0], method)
+    if (cropped) assert.deepEqual(await cropped, expected.slice(0, 1))
     if (tailReads) for (const read of tailReads) assert.deepEqual(await read, expected.at(-1), method)
     assert.deepEqual(await r.export(array, [], ctx), expected, method)
     if (cuts) assert(maxPointDepth < 16, method + " nested " + maxPointDepth + " point selections")
@@ -139,6 +142,7 @@ async function history(method, mode) {
     if (["tail", "copies", "toSpliced", "front", "dense"].includes(method))
         assert(copies < bound && leases < bound, method + " copies=" + copies + " leases=" + leases)
     if (method === "concat") assert(bounds < bound, method + " bound updates=" + bounds)
+    if (method === "copyWithin") assert(layouts < 32 * n, method + " derived layouts=" + layouts)
 }
 
 async function heldIntervalHistory(method, mode, mapping) {
@@ -311,6 +315,29 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
     assert.equal(await r.lookupPath(array, [4096], ctx), "present")
 }
 const methods = process.argv.slice(3)
+if (!methods.length || methods.includes("open-reverse")) for (const oversized of [false, true]) {
+    const ctx = { execution: new r.Execution(), errorContext: "reversal behind open concat" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const gate = Promise.withResolvers(), array = wrap(r.run(wrap(["A", "B"]), [], "concat", [gate.promise], ctx, {}))
+    layouts = 0
+    const turn = i => r.run(array, [], "reverse", [], { ...ctx, errorContext: i }, mutation)
+    const first = turn(0)
+    let last
+    for (let i = 1; i < n; i++) last = turn(i)
+    assert(layouts < 16 * n, "reversal derived layouts=" + layouts)
+    gate.resolve(oversized ? new Array(0xffffffff) : ["C"])
+    assert.equal(r.isPoisonError(await first), oversized)
+    assert.equal(r.isPoisonError(await last), false)
+    assert(layouts < 16 * n, "settled reversal derived layouts=" + layouts)
+    if (oversized) {
+        const original = await r.lookupPath(array, [0], ctx)
+        assert.equal(original.errorContext, n % 2 ? ctx.errorContext : 0)
+        r.assignPath(array, [0], "new", ctx)
+        const loss = await turn(n)
+        assert.equal(loss.errorContext, n)
+        assert.equal(await r.lookupPath(array, [0xffffffff + 1], ctx), loss)
+    } else assert.deepEqual(await r.export(array, [], ctx), n % 2 ? ["C", "B", "A"] : ["A", "B", "C"])
+}
 if (!methods.length || methods.includes("bounded-rear")) {
     const ctx = { execution: new r.Execution(), errorContext: "bounded rear candidates" }
     const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
@@ -356,7 +383,7 @@ if (!methods.length || methods.includes("out-of-order"))
 if (!methods.length || methods.includes("slice-edits"))
     for (const method of ["push", "unshift", "splice", "length"]) await fixedEdits(method)
 for (const method of methods.length ? methods : ["tail", "copies", "fill", "copyWithin", "reverse", "toReversed", "concat", "toSpliced", "front", "dense", "slice", "cuts", "splice-start", "toSpliced-start"]) {
-    if (["out-of-order", "slice-edits", "interval-bounds", "splice-entry", "bounded-rear"].includes(method)) continue
+    if (["out-of-order", "slice-edits", "interval-bounds", "splice-entry", "bounded-rear", "open-reverse"].includes(method)) continue
     await history(method, ["slice", "cuts"].includes(method) ? r.CHAIN_MODE.Sequential : r.CHAIN_MODE.Unordered)
     if (method === "splice-start" || method === "toSpliced-start") await history(method, r.CHAIN_MODE.Sequential)
     if (n >= 5000) console.log(method, n, "passed")

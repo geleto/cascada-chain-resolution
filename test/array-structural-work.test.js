@@ -389,6 +389,33 @@ describe("Array structural work", () => {
         }
     })
 
+    it("keeps a guaranteed Error observable across a point reader and honors an actual overwrite", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const overwrite of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "point read before Error query" }
+            const end = Promise.withResolvers(), member = Promise.withResolvers()
+            const source = new r.Chain(["A", "B"], ctx, mode)
+            const view = new r.Chain(r.run(source, [], "slice", [0, end.promise], ctx, {}), ctx, mode)
+            const cause = r.validationError("member", ctx, r.ERROR_KIND.OperationInputFailed)
+            r.run(view, [], "push", [member.promise], ctx, mutate)
+            const point = r.export(view, [0], ctx)
+            if (overwrite) r.assignPath(view, [0], "clean", ctx)
+            let observed
+            const query = Promise.resolve(r.hasError(view, [], ctx)).then(answer => {
+                observed = answer
+                if (!overwrite) end.resolve(0)
+            })
+            member.reject(cause)
+            await new Promise(setImmediate)
+            assert.equal(observed, overwrite ? undefined : true)
+            if (overwrite) end.resolve(0)
+            await query
+            assert.equal(observed, !overwrite)
+            assert.equal(await point, cause)
+            assert.equal(await r.getErrors(view, [], ctx), overwrite ? null : cause)
+            verifyRefCounts(ctx, await r.lookupPath(view, [], ctx))
+        }
+    })
+
     it("finishes captured sparse spans while the unmasked snapshot still depends on the count", async () => {
         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
         for (const withSearch of [false, true]) for (const outcome of [0, 1, "reject"]) {

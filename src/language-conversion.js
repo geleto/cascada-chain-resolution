@@ -1,5 +1,5 @@
 import { retainOperands } from "./array-sequence-layout.js"
-import { releaseOnClose } from "./operation-lifecycle.js"
+import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { captureIdentity } from "./captured-identity.js"
 import { ArrayView, isLogicalArray } from "./array-view.js"
 import { activeAncestors, pushAncestor, findAncestor } from "./array-ancestry.js"
@@ -11,6 +11,7 @@ import * as metadata from "./meta.js"
 import * as propertyVersions from "./property-versions.js"
 import { captureSequence } from "./array-sequence.js"
 import { consumeArrayValue } from "./array-layout.js"
+import { markPromiseHandled } from "./thenable-subscription.js"
 
 const stringConcat = String.prototype.concat
 const arrayJoin = Array.prototype.join
@@ -102,6 +103,57 @@ function toIntegerOrInfinity(value, operation) {
         undefined,
         operation,
     )
+}
+
+// Range geometry may consume a failed conversion before its intrinsic join
+// has collected every cause. Only a consumer that selects the failure takes
+// its diagnostic past the lifetime of the optional numeric argument.
+class PendingNumericError extends propertyVersions.PendingFailure {
+    constructor(cause, ctx, retain) {
+        super(cause, ctx)
+        this.retain = retain
+    }
+    retainDiagnostic() {
+        this.retain?.()
+        this.retain = undefined
+    }
+}
+
+function numericControl(value, owner) {
+    const ctx = owner.operationContext
+    if (!isLogicalArray(value, ctx)) return toIntegerOrInfinity(value, owner)
+    const conversion = new OperationOwner(ctx)
+    conversion.intrinsicFailures = owner.intrinsicFailures ??= []
+    let failed = false, signal, exact, unregister, pending
+    conversion.preparationFailed = () => {
+        failed = true
+        conversion.preparationFailed = undefined
+        owner.preparationFailed?.()
+        if (signal) {
+            signal.resolve(pending = new PendingNumericError(exact, ctx, detach))
+            signal = undefined
+        }
+    }
+    const result = toIntegerOrInfinity(value, conversion)
+    value = undefined
+    if (!languageValues.isPending(result, ctx)) { conversion.close(); return result }
+    unregister = releaseOnClose(owner, () => conversion.close())
+    exact = internalSteps.continueGraphTransition(result, ctx, number => {
+        detach()
+        if (pending) pending.retain = undefined
+        pending = undefined
+        conversion.close()
+        signal?.resolve(number)
+        signal = undefined
+        return number
+    }, undefined, conversion)
+    if (!languageValues.isPending(exact, ctx)) return exact
+    markPromiseHandled(exact, ctx)
+    if (failed) return pending = new PendingNumericError(exact, ctx, detach)
+    signal = Promise.withResolvers()
+    return signal.promise
+
+    function detach() { unregister?.(); unregister = undefined }
 }
 
 function conversionError(operation, message = "Cannot convert object to primitive value", cause) {
@@ -287,6 +339,8 @@ function captureJoinParts(root, ancestry, operation) {
 export {
     isNumericPrimitive,
     joinLogicalArray,
+    numericControl,
+    PendingNumericError,
     toIntegerOrInfinity,
     toNumberValue,
     toStringValue,

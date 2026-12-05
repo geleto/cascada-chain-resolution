@@ -314,7 +314,7 @@ function collectFencedErrors(value, queryWork) {
             )
             queryWork.visitPlacement(placement, walk)
         }
-        for (const range of ArrayView.implicitRanges(node, queryWork.operationContext)) {
+        for (const range of ArrayView.implicitRanges(node, queryWork.operationContext, 0, undefined, queryWork.errors === undefined)) {
             if (!queryWork.open) break
             queryWork.wait(range.region.visit(range, queryWork, p => queryWork.visitPlacement(p, walk), error => queryWork.found(error)))
         }

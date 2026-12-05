@@ -3,6 +3,25 @@ import * as r from "../src/index.js"
 import { ready } from "./ordered-thenable.js"
 
 describe("captured Array interval selection", () => {
+    it("applies an overlapping copy once to both early and late exports", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const marked of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "captured copyWithin" }
+            const source = new r.Chain(["a", "b", "c", "d"], ctx, mode)
+            const count = Promise.withResolvers(), end = Promise.withResolvers(), mutation = { mutationScopeDepth: 0 }
+            r.run(source, [], "splice", [2, count.promise], ctx, mutation)
+            const result = r.run(source, [], "copyWithin", [1, 0, end.promise], ctx, marked ? mutation : {})
+            const out = marked ? source : new r.Chain(result, ctx, mode)
+            const early = r.export(out, [], ctx)
+            count.resolve(0)
+            await Promise.resolve()
+            end.resolve(undefined)
+            const expected = ["a", "a", "b", "c"]
+            assert.deepEqual(await early, expected)
+            assert.deepEqual(await r.export(out, [], ctx), expected)
+            assert.equal(await r.lookupPath(out, [2], ctx), "b")
+        }
+    })
+
     it("ignores a failed copy control when every reachable source and destination is a clean hole", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const failedStart of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "copy holes" }

@@ -7,6 +7,25 @@ const MAX = 0xffffffff, K = Number.MAX_SAFE_INTEGER
 const mutate = { mutationScopeDepth: 0 }
 
 describe("capacity projection of a captured slot", () => {
+    it("drives a selected suffix for an independent search or flattening reader", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const flatten of [false, true]) for (const cutFirst of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "suffix discovery" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const tail = new OrderedThenable(), cut = new OrderedThenable()
+            const append = wrap(r.run(wrap(["first"]), [], "concat", [tail], ctx, {}))
+            const reverse = wrap(r.run(append, [], "toReversed", [], ctx, {}))
+            const suffix = wrap(r.run(reverse, [], "toSpliced", [0, cut], ctx, {}))
+            const read = flatten ? r.export(wrap(r.run(suffix, [], "flat", [1], ctx, {})), [], ctx) :
+                r.run(suffix, [], "includes", ["absent"], ctx, {})
+            const first = cutFirst ? cut : tail, last = cutFirst ? tail : cut
+            first.resolve(cutFirst ? 0 : "last")
+            await new Promise(setImmediate)
+            last.resolve(cutFirst ? "last" : 0)
+            assert.deepEqual(await read, flatten ? ["last", "first"] : false)
+        }
+    })
+
     for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
     for (const [length, grow] of [[MAX - 1, false], [MAX - 1, true], [MAX, false]])
     for (const marked of [false, true]) {

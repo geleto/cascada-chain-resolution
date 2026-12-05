@@ -1,4 +1,4 @@
-import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement, replaceLayoutRange } from "./array-layout.js"
+import { anyPresent, capacityCause, capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, missingOutputMarker, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, replaceLayoutRange } from "./array-layout.js"
 import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
     selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, captureWindowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates, growingRange, padSequence } from "./array-sequence.js"
 import { ArrayView, hole } from "./array-view.js"
@@ -7,14 +7,15 @@ import { fixedWidth, LinkedWidth, projectedCount } from "./array-width.js"
 import { combineOperands, deriveSequenceLayout, layoutOperands, observeSequenceLayout, retainOperands, selectSequenceLayout } from "./array-sequence-layout.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, isPoisonError } from "./error.js"
-import { continueGraphTransition, decideInputs } from "./internal-step.js"
+import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { arrayInput, createRangeOutput, createRemap, sliceOutput } from "./array-remap.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
-import { knownObstruction, placementFromSelection, placementPresent, resolvePlacementPresence } from "./property-versions.js"
+import { isKnownFailure, knownObstruction, PendingFailure, placementFromSelection, placementPresent, resolvePlacementPresence } from "./property-versions.js"
 import { readLanguagePlacement } from "./language-properties.js"
-import { supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+import { certainPoison, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+import { numericControl } from "./language-conversion.js"
 import { checkArrayCapacity, numericInput, runArrayStep } from "./array-methods.js"
 
 const empty = span(0)
@@ -39,11 +40,11 @@ function overwriteLayout(read, length, { at, first, count, payload }, writes, ct
 
 // A selected edit only consumes surviving ranges and copied occurrences.
 // In particular an overwritten predecessor can remain open indefinitely.
-function overwriteSequence(source, { at, first, count, payload }, ctx) {
+function* overwriteSequence(source, { at, first, count, payload }, ctx) {
     if (!count) return source
-    const replacement = payload ? fixed(span(count, payload)) : edgeWindow(source, first, first + count, false, ctx)
-    return concatSequence(concatSequence(takeSequence(source, at, false, ctx), replacement, ctx),
-        dropSequence(source, at + count, false, ctx), ctx, { extent: sequenceExtent(source) })
+    const replacement = payload ? fixed(span(count, payload)) : yield windowSteps(source, first, first + count, false, ctx)
+    return concatSequence(concatSequence(yield rangeSteps(source, at, false, true, ctx), replacement, ctx),
+        yield rangeSteps(source, at + count, false, false, ctx), ctx, { extent: sequenceExtent(source) })
 }
 
 function intervalDecision(selection, source, ctx) {
@@ -68,7 +69,7 @@ function nextIntervalBound(selection, remaining, openSize, ctx, split) {
 }
 
 function fillPayloadDecision(selection, ctx) {
-    return valueSignal(selection.read(() => selection.empty || selection.values.some(isPoisonError) ? false :
+    return valueSignal(selection.read(() => selection.empty || selection.values.some(isKnownFailure) ? false :
         selection.guaranteed || undefined), ctx)
 }
 
@@ -187,7 +188,7 @@ function intervalLimits(selection, source) {
 
 // Once the source mapping is fixed, its extent can remain open. The
 // overwrite owns only the two surviving ends and the replacement.
-function knownInterval(source, selection, payload, ctx) {
+function* knownInterval(source, selection, payload, ctx, projectWindow) {
     if (!selection.done || selection.failure || selection.empty) return
     const [target, start, end] = selection.values
     if (selection.method === "fill" && start >= 0 && end > start && payload.placement) {
@@ -195,31 +196,35 @@ function knownInterval(source, selection, payload, ctx) {
         if (start >= stop) return source
         const width = projectedCount(size, -start, ctx, 0, stop - start)
         const middle = growingRange(span(width.maximum, payload.placement), true, width, ctx)
-        const head = concatSequence(takeSequence(source, start, false, ctx), middle, ctx,
+        const head = concatSequence(yield rangeSteps(source, start, false, true, ctx), middle, ctx,
             { rightAt: start, extent: projectedCount(size, 0, ctx, 0, stop) })
-        return concatSequence(head, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
+        return concatSequence(head, yield rangeSteps(source, stop, false, false, ctx), ctx, { rightAt: stop, extent: size })
     }
     if (selection.method === "copyWithin" && target >= 0 && start >= 0 && end >= start) {
         if (end <= source.minimum && end - start <= source.minimum - target)
-            return overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
+            return yield* overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
+        // A point or crop can use the moving split before the length settles.
+        // A whole-layout consumer applies the edit once at its selected length.
+        if (!projectWindow) return
         const size = sequenceExtent(source)
         const stop = Math.min(size.maximum, end + Math.max(0, target - start))
-        let middle = edgeWindow(source, start, stop, false, ctx)
+        let middle = yield windowSteps(source, start, stop, false, ctx)
         if (target < start) {
             // A leftward copy keeps the last (start - target) slots of the
             // clipped window, even if the source ends before start.
-            const kept = takeSequence(edgeWindow(source, target, stop, false, ctx), start - target, true, ctx)
+            const candidates = yield windowSteps(source, target, stop, false, ctx)
+            const kept = yield rangeSteps(candidates, start - target, true, true, ctx)
             middle = concatSequence(middle, kept, ctx, { extent: projectedCount(size, -target, ctx, 0, stop - target) })
         } else {
             // A rightward copy has (target - start) fewer destination slots.
-            middle = dropSequence(middle, target - start, true, ctx)
+            middle = yield rangeSteps(middle, target - start, true, false, ctx)
         }
-        const prefix = concatSequence(takeSequence(source, target, false, ctx), middle, ctx,
+        const prefix = concatSequence(yield rangeSteps(source, target, false, true, ctx), middle, ctx,
             { rightAt: target, extent: projectedCount(size, 0, ctx, 0, stop) })
-        const clipped = concatSequence(prefix, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
+        const clipped = concatSequence(prefix, yield rangeSteps(source, stop, false, false, ctx), ctx, { rightAt: stop, extent: size })
         // Both sides of a moving split can preserve the same old edge.
         // Keep that interval proof even while the split itself is undecided.
-        return finishRange(partitionInterval(source, clipped, selection, payload, ctx))
+        return yield* partitionInterval(source, clipped, selection, payload, ctx)
     }
 }
 
@@ -241,7 +246,7 @@ function* partitionInterval(source, undecided, selection, payload, ctx, limits =
         output = concatSequence(yield drop(output, suffix, true), yield take(source, suffix, true), ctx, options)
     let { from, end } = limits, middle
     if (selection.method === "fill") {
-        if (from < end && payload.placement && !selection.values.some(isPoisonError)) middle = fixed(span(end - from, payload.placement))
+        if (from < end && payload.placement && !selection.values.some(isKnownFailure)) middle = fixed(span(end - from, payload.placement))
     } else if (from < end) {
         middle = yield windowSteps(source, from + offset, end + offset, false, ctx)
     } else if (size.minimum === size.maximum && first < last) {
@@ -276,7 +281,7 @@ function selectedSlice(selection, source, shape, extent, ctx) {
     if (selection.empty) return fixed(empty)
     if (selection.failure) return obstructedSequence(extent(), selection.failure, ctx)
     const [, start, end] = selection.values
-    const failed = selection.controls?.failed || isPoisonError(start) || isPoisonError(end)
+    const failed = selection.controls?.failed || isKnownFailure(start) || isKnownFailure(end)
     if (failed || start === undefined && end === undefined) {
         if (failed) source = undefined
         return selectedSequence(source?.operands, extent(), sliceChange(selection, !failed, ctx),
@@ -552,7 +557,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
     function* partitionNow(rear) {
         const size = sequenceExtent(source), exact = size.minimum === size.maximum
         if (selection.done && (exact || selection.empty)) return selected()
-        const known = knownRange()
+        const known = yield* knownRange()
         if (known) return known
         const remaining = pendingBounds(selection)
         const limits = (selection.method === "fill" || !source.node?.fixedPresence) && intervalLimits(selection, source)
@@ -604,7 +609,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
     }
     definePartition(sequence, function* (count, back) {
         if (selection.done && source.minimum === source.maximum) return selected()
-        const known = knownRange()
+        const known = yield* knownRange()
         if (known) return known
         if (!selection.done && back && count <= source.tail.length && source.minimum !== source.maximum)
             return rearPartition ??= yield* partitionNow(true)
@@ -614,7 +619,9 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
         (take ? takeSequence : dropSequence)(sequence.current, count, back, ctx)
     return child => {
         source = partition = rearPartition = child
-        knownRange = selected = () => child
+        // A partition issued before retirement can still request refinement.
+        knownRange = function* () { return child }
+        selected = refine = () => child
     }
 }
 
@@ -694,22 +701,26 @@ class IntervalSelection extends SelectionQuestions {
         }
         this.done = this.empty || this.indexes.every(i => this.values[i] !== undefined)
         this.guaranteed = guaranteed
-        const failures = this.done && !this.empty && this.values.filter(isPoisonError)
-        this.failure = failures?.length ? this.failure ?? combineErrors(failures) : undefined
+        const failures = this.done && !this.empty && this.values.filter(isKnownFailure)
+        this.failure = failures?.length ? this.failure ?? PendingFailure.combine(failures, this.ctx) : undefined
         this.requiredFailure = alwaysSelectable && this.failure
         this.sliceMinimum = this.failure ? fallback : low
         this.sliceMaximum = high
         this.settlePayload()
-        if (this.done && this.controls) {
-            this.controls.close()
-            this.controls = undefined
-        }
+        this.closeControls()
         this.updateBounds?.(active)
         this.changed()
     }
 
+    closeControls() {
+        if (this.done && this.controls && (this.empty || !this.pendingDiagnostics)) {
+            this.controls.close()
+            this.controls = undefined
+        }
+    }
+
     settlePayload(published = false) {
-        if (this.empty || this.controls?.failed || this.values.some(isPoisonError)) {
+        if (this.empty || this.controls?.failed || this.values.some(isKnownFailure)) {
             this.payload = undefined
             this.payloadInput?.close()
         } else if (published) {
@@ -727,7 +738,7 @@ class IntervalSelection extends SelectionQuestions {
         if (this.empty && work.mutation) { reportWrites(false); return finish() }
         if (this.empty && slice) return finish(publishSequence(fixed(empty), ctx))
         const [, start, end] = this.values
-        const failedSlice = slice && (this.controls?.failed || this.values.some(isPoisonError))
+        const failedSlice = slice && (this.controls?.failed || this.values.some(isKnownFailure))
         // A symbolic source keeps its end anchor. A fixed capture can omit
         // the excluded physical suffix before inspecting any of its slots.
         const absoluteEnd = slice && typeof end === "number" && (end >= 0 ||
@@ -742,7 +753,7 @@ class IntervalSelection extends SelectionQuestions {
         const complete = work.mode === CHAIN_MODE.Complete
         if (complete && method === "copyWithin" && this.failure) {
             return publishAfterValidation(source, failedCopyWrites(this, source, ctx), ctx, writes => {
-                if (writes) return this.failure
+                if (writes) return this.failure instanceof PendingFailure ? this.failure.outcome(work) : this.failure
                 if (work.mutation) { reportWrites(false); return finish() }
                 return publishAfterValidation(source, inRange(source, MAX_ARRAY_LENGTH), ctx,
                     over => over ? capacityError(ctx) : finish(publishSequence(source, ctx)))
@@ -784,7 +795,8 @@ class IntervalSelection extends SelectionQuestions {
         const valid = continueGraphTransition(done, ctx, () => this.failure ?
             continueGraphTransition(inRange(sequence, 0), ctx, present => present ? this.failure : undefined) :
             continueGraphTransition(inRange(sequence, MAX_ARRAY_LENGTH), ctx, over => over ? capacityError(ctx) : undefined))
-        return publishAfterValidation(sequence, valid, ctx, failure => failure ?? output())
+        return publishAfterValidation(sequence, valid, ctx, failure =>
+            failure instanceof PendingFailure ? failure.outcome(work) : failure ?? output())
     }
 
     publishSelected(source, work, finish, reportWrites) {
@@ -821,7 +833,9 @@ class IntervalSelection extends SelectionQuestions {
             reportWrites(writes)
             const direct = continueGraphTransition(writes, ctx, effective => {
                 const failed = effective ? selection.failure : undefined
-                return continueGraphTransition(effects.loss, ctx, loss => failed && loss ? combineErrors([failed, loss]) : failed ?? loss)
+                if (failed instanceof PendingFailure) supplyErrorEvidence(work.resultEvidence, certainPoison)
+                return collectInputs([PendingFailure.cause(failed), effects.loss], ctx,
+                    ([error, loss]) => error && loss ? combineErrors([error, loss]) : error ?? loss)
             })
             return finish(value, undefined, direct)
         }
@@ -835,7 +849,7 @@ class IntervalSelection extends SelectionQuestions {
         const checkWrites = () => !safe && effects && (!fill || intervalLimits(this, source).last > MAX_ARRAY_LENGTH)
         const project = node => {
             if (settled) return settled
-            const extent = node.length, b = this.bounds(extent), marker = this.failure && structuralPlacement(this.failure)
+            const extent = node.length, b = this.bounds(extent), marker = this.failure && missingOutputMarker(this.failure, ctx)
             if (!canSelect(b)) return settled = node
             let mapped
             if (marker && !fill) {
@@ -861,12 +875,16 @@ class IntervalSelection extends SelectionQuestions {
             if (!window) return this.changed()
             for (const update of dataReaders ?? []) update()
         }
-        const knownRange = () => mappedRange ??= !source.node && knownInterval(source, this, payload, ctx)
+        const selection = this
+        function* knownRange(projectWindow = true) {
+            if (!mappedRange && !source.node) mappedRange = yield* knownInterval(source, selection, payload, ctx, projectWindow)
+            return mappedRange
+        }
         const selected = () => {
             if (chosen) return chosen
             stopSource?.()
             if (this.empty) return chosen = source
-            const known = knownRange()
+            const known = finishRange(knownRange(false))
             if (known) {
                 chosen = known
                 if (!checkWrites() && (fill || !effects)) {
@@ -880,8 +898,8 @@ class IntervalSelection extends SelectionQuestions {
                 if (source.node) return fixed(project(source.node))
                 if (safe && (fill || !this.failure)) {
                     const b = this.bounds(n)
-                    const range = intervalRange(method, n, b.t, b.s, b.E, this.failure ? structuralPlacement(this.failure) : payload.placement)
-                    return overwriteSequence(source, range, ctx)
+                    const range = intervalRange(method, n, b.t, b.s, b.E, this.failure ? missingOutputMarker(this.failure, ctx) : payload.placement)
+                    return finishRange(overwriteSequence(source, range, ctx))
                 }
                 // Failed copies need the presence of both possible ranges.
                 // Capacity loss uses the original layout's marker provenance.
@@ -927,7 +945,7 @@ class IntervalSelection extends SelectionQuestions {
                     member => member ? read() : hole)
                 if (fill) {
                     if (i < b.s || i >= b.E || this.empty) return at(i)
-                    if (b.S <= i && i < b.e && !this.values.some(isPoisonError))
+                    if (b.S <= i && i < b.e && !this.values.some(isKnownFailure))
                         return admitted(() => payload.placement)
                 } else {
                     const range = copiedIndexes(i, b)
@@ -948,15 +966,25 @@ class IntervalSelection extends SelectionQuestions {
                             }), ctx)
                         }
                         if (question.present === false) return hole
-                        if (this.failure && lo === hi && question.present === true) return structuralPlacement(this.failure)
+                        if (this.failure && lo === hi && question.present === true) return missingOutputMarker(this.failure, ctx)
                         if (proveSkip && index < lo && question.skipped) {
                             // Every admissible source and the unmoved destination are
                             // blocked. Reuse this point question for cause and repair.
                             return knownObstruction(placementFromSelection(this.read(() => select(false), readers()), ctx))
                         }
                     }
+                    // For known front coordinates only the candidate source
+                    // can fall past a moving end. One width threshold selects
+                    // the copied slot or the original, without building a crop.
+                    const [target, start, stop] = this.values
+                    if (!back && this.done && !this.failure && target >= 0 && start >= 0 && stop >= 0) {
+                        const from = start + (index - target)
+                        if (index < target || from >= stop || from === index) return at(i)
+                        if (from < index) return admitted(() => at(from))
+                        return continueGraphTransition(inRange(source, from), ctx, inside => inside ? at(from) : at(i))
+                    }
                 }
-                if (this.done) return read(selected(), index, back)
+                if (this.done) return read(finishRange(knownRange()) || selected(), index, back)
             }
             return this.read(() => {
                 const answer = select(true)
@@ -967,7 +995,7 @@ class IntervalSelection extends SelectionQuestions {
                 }
             }, readers())
         }
-        let seq = knownRange()
+        let seq = finishRange(knownRange(false))
         if (seq && !checkWrites() && (fill || !effects)) {
             source = seq
             inputs = captured = undefined
@@ -1053,7 +1081,6 @@ class IntervalSelection extends SelectionQuestions {
                 return yield captureWindowSteps(scoped, first, end, back, ctx)
             }
         } else if (!seq) seq = selected()
-        const selection = this
         if (effects) effects.writes = requiredWrites
         return seq
         function requiredWrites(complete) {
@@ -1080,9 +1107,16 @@ class IntervalSelection extends SelectionQuestions {
 // conversion owner after a different bound proves the range empty.
 function readBound(raw, index, controls) {
     const ctx = controls.operationContext
-    const input = numericInput(raw, controls)
+    const input = numericInput(raw, controls, undefined, numericControl)
     markPromiseHandled(continueGraphTransition(input, ctx, value => {
         const selection = controls.selection
+        if (value instanceof PendingFailure && isPending(value.value, ctx)) {
+            selection.pendingDiagnostics = (selection.pendingDiagnostics ?? 0) + 1
+            markPromiseHandled(continueGraphTransition(value.value, ctx, () => {
+                selection.pendingDiagnostics--
+                selection.closeControls()
+            }, undefined, controls), ctx)
+        }
         selection.values[index] = value ?? (index === 2 ? Infinity : 0)
         selection.consider()
     }, undefined, controls), ctx)
@@ -1122,14 +1156,14 @@ function prepareInterval(work) {
         args = undefined
         return minimum !== maximum ? selection : emptyRange
     }
+    const filling = method === "fill"
+    const usesPayload = filling && !controls.failed && !selection.values.some(isKnownFailure)
+    if (filling && !usesPayload) work.discardArgument(0)
     if (selection.requiredFailure && method !== "copyWithin" && work.mode === CHAIN_MODE.Complete) {
         work.preparationFailed()
         return selection.failure
     }
-    const filling = method === "fill"
-    const usesPayload = filling && !controls.failed && !selection.values.some(isPoisonError)
     const payload = usesPayload ? arrayInput(work.prepareArgument(0, args), ctx) : undefined
-    if (filling && !usesPayload) work.discardArgument(0)
     args = undefined
     if (selection.done && !selection.failure && minimum === maximum)
         return selection.arguments(minimum, payload)

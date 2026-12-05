@@ -19,6 +19,103 @@ const noopCases = [
 ]
 
 describe("Array range argument relevance", () => {
+    const numericCases = [
+        ["at", p => [p]], ["includes", p => [7, p]], ["indexOf", p => [7, p]], ["lastIndexOf", p => [7, p]],
+        ["slice", p => [p]], ["splice", p => [p, 1]], ["toSpliced", p => [p, 1]],
+        ["copyWithin", p => [0, p, 2]], ["fill", p => [5, p, 2]], ["flat", p => [p]],
+    ]
+
+    it("lets the Boolean observer supply the remaining cause of a required numeric conversion", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const [method, args] of numericCases) {
+            const ctx = context(), head = new OrderedThenable(), tail = Promise.withResolvers()
+            const first = poison("first", ctx), last = poison("last", ctx), calls = []
+            const input = new r.Chain(method === "flat" ? [[7], 8] : [7, 8, 9], ctx, mode)
+            const result = new r.Chain(r.run(input, [], method, args([head, tail.promise]), ctx, {}), ctx, mode)
+            const exact = r.getErrors(result, [], ctx)
+            const host = new r.ContextChain({ sink: r.externalState({
+                publish(answer) { calls.push(answer); tail.resolve(last) },
+            }) }, ctx, { sink: {} })
+            const sent = r.run(host, ["sink"], "publish", [r.hasError(result, [], ctx)], ctx, { mutationScopeDepth: 1 })
+            await turn()
+            assert.deepEqual(calls, [], method)
+            head.resolve(first)
+            await turn()
+            assert.deepEqual(calls, [true], method)
+            await sent
+            assert.deepEqual(new Set((await exact).errors), new Set([first, last]), method)
+        }
+    })
+
+    it("discharges a failed conversion when the receiver, comparisons or range make it irrelevant", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) {
+            const ctx = context(), tail = Promise.withResolvers(), p = [poison("unused", ctx), tail.promise]
+            const cases = [
+                ["at", [], [p]], ["includes", [1], [7, p]], ["indexOf", [1], [7, p]], ["lastIndexOf", [1], [7, p]],
+                ["flat", [1, 2], [p]], ["slice", [1, 2], [p, 0]], ["fill", [1, 2], [5, p, 0]],
+                ["copyWithin", new Array(3), [0, p, 2]], ["splice", [1, 2], [p, 0]], ["toSpliced", [1, 2], [p, 0]],
+            ]
+            const answers = cases.map(([method, base, args]) => {
+                const input = new r.Chain(base, ctx, mode)
+                const result = new r.Chain(r.run(input, [], method, args, ctx, {}), ctx, mode)
+                return r.hasError(result, [], ctx)
+            })
+            assert.deepEqual(await Promise.race([Promise.all(answers), turn()]), cases.map(() => false))
+            tail.resolve(0)
+        }
+    })
+
+    it("preserves marked receiver recovery and the original diagnosis after early failure", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const [method, args] of numericCases) {
+            if (!["copyWithin", "fill", "splice"].includes(method)) continue
+            const ctx = context(), tail = Promise.withResolvers(), first = poison("first", ctx), last = poison("last", ctx)
+            const receiver = new r.Chain([7, 8, 9], ctx, mode)
+            const direct = new r.Chain(r.run(receiver, [], method, args([first, tail.promise]), ctx, { mutationScopeDepth: 0 }), ctx, mode)
+            const causes = [direct, receiver].map(chain => r.getErrors(chain, [], ctx))
+            const answers = [direct, receiver].map(chain => r.hasError(chain, [], ctx))
+            assert.deepEqual(await Promise.race([Promise.all(answers), turn()]), [true, true], method)
+            assert.equal(await r.isPoisoned(receiver, [], ctx), mode === r.CHAIN_MODE.Complete, method)
+            await r.repairPath(receiver, [], ctx)
+            if (mode === r.CHAIN_MODE.Complete) assert.deepEqual(await r.export(receiver, [], ctx), [7, 8, 9], method)
+            tail.resolve(last)
+            for (const error of await Promise.all(causes))
+                assert.deepEqual(new Set(error.errors), new Set([first, last]), method)
+        }
+    })
+
+    it("collects both failed splice bounds after a streaming placement has proved failure", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = context(), a = Promise.withResolvers(), b = Promise.withResolvers()
+            const errors = ["start", "late start", "count", "late count"].map(name => poison(name, ctx))
+            const receiver = new r.Chain([1, 2, 3], ctx, mode)
+            const direct = new r.Chain(r.run(receiver, [], "splice",
+                [[errors[0], a.promise], [errors[2], b.promise], "inserted"], ctx, { mutationScopeDepth: 0 }), ctx, mode)
+            const exact = r.getErrors(direct, [], ctx)
+            assert.equal(await Promise.race([r.hasError(receiver, [0], ctx), turn()]), true)
+            b.resolve(errors[3])
+            const held = Symbol("held")
+            assert.equal(await Promise.race([exact, turn().then(() => held)]), held)
+            a.resolve(errors[1])
+            assert.deepEqual(new Set((await exact).errors), new Set(errors))
+            assert.deepEqual(new Set((await r.getErrors(receiver, [0], ctx)).errors), new Set(errors))
+        }
+    })
+
+    it("keeps permanent flat markers distinguishable from flags while depth diagnostics are pending", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+            const ctx = context(), tail = Promise.withResolvers(), first = poison("depth", ctx), last = poison("tail", ctx)
+            const source = new r.Chain([[7], 8, [9], 10], ctx, mode)
+            const out = new r.Chain(r.run(source, [], "flat", [[first, tail.promise]], ctx, {}), ctx, mode)
+            const queries = [0, 1, 2, 3].map(i => r.hasError(out, [i], ctx))
+            const ordered = mode === r.CHAIN_MODE.Sequential
+            assert.deepEqual(await Promise.race([Promise.all(queries), turn()]), [true, ordered, true, ordered])
+            tail.resolve(last)
+            for (const i of [0, 1, 2, 3]) await r.repairPath(out, [i], ctx)
+            for (const i of [0, 2]) assert.deepEqual(new Set((await r.getErrors(out, [i], ctx)).errors), new Set([first, last]))
+            assert.equal(await r.lookupPath(out, [1], ctx), 8)
+            assert.equal(await r.lookupPath(out, [3], ctx), 10)
+        }
+    })
+
     it("narrows a pending deletion against its predecessor for every reader", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) {
             const ctx = context(), first = Promise.withResolvers(), second = Promise.withResolvers()

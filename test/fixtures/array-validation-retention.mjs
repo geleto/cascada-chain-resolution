@@ -116,7 +116,24 @@ function diagnosticCapture(method, live, before) {
 }
 const conditional = ["with", "splice", "toSpliced"].flatMap(method => [false, true].flatMap(live =>
     [false, true].map(before => diagnosticCapture(method, live, before))))
+
+function failedConcat(keep) {
+    const ctx = { execution: new r.Execution(), errorContext: "failed concat part" }
+    const child = { n: 1 }, pending = Promise.withResolvers(), failed = Promise.withResolvers()
+    const cause = r.validationError("argument", ctx, r.ERROR_KIND.OperationInputFailed)
+    const holder = keep && new r.Chain(child, ctx), source = new r.Chain([], ctx, r.CHAIN_MODE.Complete)
+    const result = r.run(source, [], "concat", [[child], failed.promise, pending.promise], ctx, {})
+    failed.resolve(cause)
+    return { ctx, ref: new WeakRef(child), pending, holder, result, cause }
+}
+const concatenations = [failedConcat(false), failedConcat(true)]
 for (let turn = 0; turn < 30; turn++) { await new Promise(setImmediate); globalThis.gc() }
+for (const { ctx, ref, pending, holder, result, cause } of concatenations) {
+    assert.equal(Boolean(ref.deref()), Boolean(holder), "failed concat releases successful parts before the last argument")
+    if (holder) assert.equal(await r.lookupPath(holder, ["n"], ctx), 1)
+    pending.resolve([])
+    assert.equal(await result, cause)
+}
 for (const { ctx, end, result, cause, method, ref, live } of conditional) {
     assert.equal(Boolean(ref.deref()), live, method)
     end.resolve(live ? 1 : 0)

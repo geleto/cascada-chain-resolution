@@ -419,15 +419,10 @@ function flagPositions(node, cause, ctx) {
         const p = part.placement ?? { value: undefined, present: false }
         const next = projectPlacement(p, ctx, selected => {
             if (selected.ownFailure === cause) return selected
-            let failure = cause
-            if (selected.ownFailure) {
-                const first = placementValue(selected)
-                failure = isPending(first, ctx) ? new PendingFailure(continueGraphTransition(first, ctx,
-                    error => combineErrors([error, cause])), ctx) : combineErrors([first, cause])
-            }
+            const failure = selected.ownFailure ? PendingFailure.combine([selected.ownFailure, cause], ctx) : cause
             return { ...selected, ownFailure: failure }
         })
-        return next === p ? part : span(part.length, next)
+        return next === p ? part : span(part.length, knownObstruction(next, isStructuralMarker(p) ? MARKER_SELECTION : undefined))
     })
     // A later enclosing join can apply the same cause to this entire result.
     if (flagged !== node) flagged.flaggedBy = cause
@@ -465,7 +460,7 @@ function consumeArrayValue(value, work, consume, fail) {
 }
 function structuralPlacement(cause) { return { value: cause, present: true, role: STRUCTURAL_ERROR } }
 function missingOutputMarker(cause, ctx) {
-    return knownObstruction(placementFromSelection(continueGraphTransition(cause, ctx, structuralPlacement), ctx), MARKER_SELECTION)
+    return knownObstruction(placementFromSelection(continueGraphTransition(PendingFailure.cause(cause), ctx, structuralPlacement), ctx), MARKER_SELECTION)
 }
 function layoutFromRemap(entries) {
     const output = new LayoutBuilder()

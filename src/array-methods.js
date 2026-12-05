@@ -136,13 +136,14 @@ function prepareAtArguments(work) {
     // A failed conversion matters only on a nonempty receiver. A successful
     // one can name (or exclude) its point before the first slot is known.
     const controls = new OperationOwner(ctx)
-    const index = numericInput(work.takeArgument(0, work.args), controls, 0)
+    const index = numericInput(work.takeArgument(0, work.args), controls, 0, conversion.numericControl)
     return internalSteps.decideInputs([index, nonempty], ctx, ([at, present]) => {
         if (errorUtils.isPoisonError(present)) { controls.close(); return present }
         if (present !== false && (languageValues.isPending(at, ctx) ||
-            errorUtils.isPoisonError(at) && languageValues.isPending(present, ctx))) return
+            propertyVersions.isKnownFailure(at) && languageValues.isPending(present, ctx))) return
+        if (present && at instanceof conversion.PendingNumericError) at.retainDiagnostic()
         controls.close()
-        return present === false ? [] : errorUtils.isPoisonError(at) ? at : [at]
+        return present === false ? [] : propertyVersions.isKnownFailure(at) ? at : [at]
     }, work)
 }
 
@@ -335,7 +336,7 @@ function observeAt(index, invocationWork) {
     return retainElement(readObservedPlacement(thisValue, index, invocationWork.operationContext), invocationWork)
 }
 
-function numericInput(value, invocationWork, defaultValue) {
+function numericInput(value, invocationWork, defaultValue, convert = conversion.toIntegerOrInfinity) {
     return internalSteps.continueGraphTransition(
         value,
         invocationWork.operationContext,
@@ -344,7 +345,7 @@ function numericInput(value, invocationWork, defaultValue) {
 
             return resolved === undefined
                 ? defaultValue
-                : conversion.toIntegerOrInfinity(resolved, invocationWork)
+                : convert(resolved, invocationWork)
         },
         undefined,
         invocationWork,

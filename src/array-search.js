@@ -2,6 +2,7 @@ import { ArrayView, isArrayView } from "./array-view.js"
 import { captureLayout, layoutAt, layoutCause, MAX_ARRAY_LENGTH, MAX_COUNT, restrict, searchRuns, skippedCause, span } from "./array-layout.js"
 import { captureIdentity, compareIdentities } from "./captured-identity.js"
 import { combineErrors, isActionThrowError, isPoisonError } from "./error.js"
+import { requiredFailureEvidence } from "./error-evidence.js"
 import { continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isNumericPrimitive, toIntegerOrInfinity } from "./language-conversion.js"
 import { enumerableLanguageKeyCandidates, readLanguagePlacement } from "./language-properties.js"
@@ -20,6 +21,8 @@ function prepareSearch(work) {
     const ctx = work.operationContext, backwards = work.method === "lastIndexOf"
     let args = work.args
     const captured = new Array(2)
+    const simpleBound = isNumericPrimitive(args[1])
+    const boundFailure = simpleBound ? undefined : requiredFailureEvidence(work.resultEvidence)
     function read(index, prepare) {
         if (Object.hasOwn(captured, index)) return captured[index]
         captured[index] = undefined
@@ -35,7 +38,7 @@ function prepareSearch(work) {
     }
     function prepareBound() {
         if (args.length < 2) return backwards ? Infinity : 0
-        const number = searchInteger(work.prepareArgument(1, args), work)
+        const number = searchInteger(work.prepareArgument(1, args), work, boundFailure)
         args[1] = undefined
         work.releaseArgument(1)
         const relative = isPending(number, ctx) || typeof number === "number" && number < 0
@@ -49,7 +52,7 @@ function prepareSearch(work) {
         }, undefined, work)
     }
     const inputs = {
-        simpleBound: isNumericPrimitive(args[1]),
+        simpleBound, boundFailure,
         // A ready comparison can exclude its position without consuming an
         // expensive bound. If the needle also needs preparation, try range first.
         prepareRangeFirst: args[0] !== null && (typeof args[0] === "object" || typeof args[0] === "function"),
@@ -62,9 +65,12 @@ function prepareSearch(work) {
     return inputs
 }
 
-function searchInteger(input, work) {
+function searchInteger(input, work, failure) {
     return isNumericPrimitive(input) ? toIntegerOrInfinity(input, work) :
-        withSearchOwner(work, owner => toIntegerOrInfinity(input, owner))
+        withSearchOwner(work, owner => {
+            owner.preparationFailed = failure?.fail
+            return toIntegerOrInfinity(input, owner)
+        })
 }
 
 // A conditional conversion or comparison can finish while the search still
@@ -83,13 +89,17 @@ function withSearchOwner(work, read) {
 
 // Either negative proof discharges the other operand, including its failure.
 // A required failure remains conditional until the other operand settles.
-function conjunction(left, right, work) {
+function conjunction(left, right, work, boundFailure) {
     if (left === false || right === false) return false
     if (left === true) return right
-    if (right === true) return left
+    if (right === true) {
+        boundFailure?.require()
+        return left
+    }
     const ctx = work.operationContext
     return decideInputs([left, right], ctx, ([a, b], value, remaining) => {
         if (value === false) return false
+        if (b === true || isPoisonError(b)) boundFailure?.require()
         if (!remaining) return isPoisonError(a) && isPoisonError(b) ? combineErrors([a, b]) : isPoisonError(a) ? a : b
     }, work)
 }
@@ -214,7 +224,7 @@ function search(inputs, work) {
                 try { return compare(p, owner) }
                 finally { if (release) { unregister?.(); release() } }
             }, undefined, owner)
-            return matches === false ? false : conjunction(eligible(low, high, position, within, owner), matches, owner)
+            return matches === false ? false : conjunction(eligible(low, high, position, within, owner), matches, owner, inputs.boundFailure)
         }
         // A ready match ends includes immediately. Capture the other
         // placements now, and subscribe only if this sweep needs their answers.
@@ -226,6 +236,7 @@ function search(inputs, work) {
     }
 
     function structuralRun(node, first, last = first, position) {
+        inputs.boundFailure?.require()
         const causes = (low = 0, high = node.length) => {
             if (!any) return resolvePlacementTransition(layoutAt(node, backwards ? high - 1 : low), ctx, structuralFailure)
             return node.ready ? transition(captureSkippedRange(node, low, high, ctx), range => skippedCause(range, ctx)) :

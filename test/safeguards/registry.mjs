@@ -119,7 +119,7 @@ export const SAFEGUARDS = [
     {
         id: "array-capture-follows-masked-spans",
         guards: "A sparse capture can finish when all selected spans are ready and an excluded suffix stays open.",
-        faults: [edit("src/array-region.js", "if (selected !== sequence) stopRange = observeSequenceLayout(selected, ctx, read)")],
+        faults: [edit("src/array-region.js", "const stopLayout = observeSequenceLayout(selected, ctx, read)", "const stopLayout = undefined")],
         witnesses: ["finishes captured sparse spans while the unmasked snapshot still depends on the count"],
     },
     {
@@ -254,8 +254,8 @@ export const SAFEGUARDS = [
     {
         id: "array-failed-count-orders-occurrences",
         guards: "Zero removed slots do not certify healthy old occurrences after a failed count.",
-        faults: [edit("src/array-splice.js", "choice => isPoisonError(choice) ? selected : choice",
-            "choice => isPoisonError(choice) ? KEEP_ALL_SLOTS : choice")],
+        faults: [edit("src/array-splice.js", "choice => isKnownFailure(choice) ? selected : choice",
+            "choice => isKnownFailure(choice) ? KEEP_ALL_SLOTS : choice")],
         witnesses: ["separates a failed count's zero removal from the status of old occurrences"],
     },
     {
@@ -281,7 +281,7 @@ export const SAFEGUARDS = [
     {
         id: "array-copy-observes-surviving-markers",
         guards: "Guaranteed structural markers remain observable before the source layout is complete.",
-        faults: [edit("src/array-interval.js", "const node = captured ?? source.head, limit", "const node = captured ?? empty, limit")],
+        faults: [edit("src/array-interval.js", "const node = captured ?? observedHead ?? source.head, limit", "const node = captured ?? empty, limit")],
         witnesses: ["recognizes uniform holes and structural markers across an undecided copy"],
     },
     {
@@ -454,8 +454,8 @@ export const SAFEGUARDS = [
     {
         id: "placement-delivery-releases-version",
         guards: "Completed visible placement delivery releases its source version and consumer after handing off the captured value.",
-        faults: [edit("src/property-versions.js", "} finally { version = onReady = undefined }\n    }, undefined, placementValue)",
-            "} finally {}\n    }, undefined, placementValue)")],
+        faults: [edit("src/property-versions.js", "} finally { version = onReady = undefined }\n    }, operation, placementValue)",
+            "} finally {}\n    }, operation, placementValue)")],
         witnesses: ["checks placement-capture-failure-retention at stack limit 1000"],
     },
     {
@@ -524,8 +524,8 @@ export const SAFEGUARDS = [
     },
     {
         id: "array-concat-releases-prepared-parts",
-        guards: "Concat length validation hands off or discards its prepared parts before exposing its outcome.",
-        faults: [edit("src/array-methods.js", "            } finally { parts = undefined }", "            } finally {}")],
+        guards: "Failed Complete concat releases prepared parts while an independent argument still owes diagnostics.",
+        faults: [edit("src/array-methods.js", "inputs = receiverExtent = failedWidths = undefined", "receiverExtent = failedWidths = undefined")],
         witnesses: ["checks array-validation-retention at stack limit 1000"],
     },
     {
@@ -634,7 +634,7 @@ export const SAFEGUARDS = [
     {
         id: "sort-releases-impossible-comparator",
         guards: "A known poison candidate needs no comparator even while the remaining candidate count is pending.",
-        faults: [edit("src/array-methods.js", "                if (errorUtils.isPoisonError(record.value)) comparator = undefined\n")],
+        faults: [edit("src/array-methods.js", "                if (errorUtils.isPoisonError(record.value) || record.placement && knownSortPoison(record.placement)) comparator = undefined\n")],
         witnesses: ["checks preparation-output-release at stack limit 1000"],
     },
     {
@@ -757,7 +757,7 @@ export const SAFEGUARDS = [
     {
         id: "logical-conversion-releases-array",
         guards: "Logical conversion releases its consumed Array even when a nested conversion fails.",
-        faults: [edit("src/language-conversion.js", "finally { resolved = undefined }", "finally {}")],
+        faults: [edit("src/language-conversion.js", "    array = undefined\n    const result = internalSteps.prepareInputs(conversions", "    const result = internalSteps.prepareInputs(conversions")],
         witnesses: ["checks mutation-failure-retention at stack limit 1000"],
     },
     {
@@ -1352,8 +1352,8 @@ export const SAFEGUARDS = [
     {
         id: "flat-preserves-large-depth-residue",
         guards: "Finite depths beyond exact subtraction preserve cycle residue after preceding edges.",
-        faults: [edit("src/array-flat.js", "exponent = depth, discount = spent + transient",
-            "exponent = depth - spent - transient, discount = 0")],
+        faults: [edit("src/array-flat.js", "subtractDepth(bits, depthDigits(transient))",
+            "depthDigits(depthNumber(bits) - transient)")],
         witnesses: ["preserves sparse cycle depth and source identity", "bounds finite expansion by captured structure and output"],
     },
     {
@@ -1447,7 +1447,8 @@ export const SAFEGUARDS = [
     {
         id: "flat-counts-expansion-capacity",
         guards: "The compact expansion measures the full finite depth before accepting its Array length.",
-        faults: [edit("src/array-flat.js", "exponent = depth, discount", "exponent = Math.min(depth, 1024), discount")],
+        faults: [edit("src/array-flat.js", "const exponent = subtractDepth(bits, depthDigits(transient))",
+            "const exponent = depthDigits(Math.min(1024, depthNumber(subtractDepth(bits, depthDigits(transient)))))")],
         witnesses: ["bounds finite expansion by captured structure and output"],
     },
     {
@@ -1505,8 +1506,8 @@ export const SAFEGUARDS = [
     {
         id: "pending-cycle-comparison",
         guards: "A pending same-lineage comparison is not a proved Array cycle.",
-        faults: [edit("src/array-view.js", "if (languageValues.isPending(equal, operation.operationContext)) {",
-            "if (!languageValues.isPending(equal, operation.operationContext)) {")],
+        faults: [edit("src/array-ancestry.js", "if (isPending(same, work.operationContext))",
+            "if (!isPending(same, work.operationContext))")],
         witnesses: ["resolves same-lineage cycle checks"],
     },
     {
@@ -2066,11 +2067,7 @@ export const SAFEGUARDS = [
     {
         id: "second-parent-forces-copy",
         guards: "A value with two incoming placements is copied before a write through either.",
-        faults: [
-            edit("src/meta.js", "    visitParentPlacements(value, operationContext, () => ++count < 2)\n",
-                "    visitParentPlacements(value, operationContext, () => ++count < 3)\n"),
-            edit("src/meta.js", "    return count > 1\n", "    return count > 2\n"),
-        ],
+        faults: [edit("src/meta.js", "const allowed = ownsPlacement ? 0 : 1", "const allowed = ownsPlacement ? 1 : 2")],
         witnesses: [
             "Array native equivalence matches shared-ancestor copy-on-write",
         ],

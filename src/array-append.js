@@ -38,7 +38,8 @@ class OpenAppend extends SelectionQuestions {
         if (prefix.maximum) return [prefix, this.after(prefix)]
     }
 
-    after(prefix) {
+    // Inherited sequence projections subscribe to the issuer that will seal.
+    after = prefix => {
         const ctx = this.ctx
         if (prefix === this.prefix && this.remainder) return this.remainder
         const change = this.read(() => this.prefix !== prefix || this.current ? this.prefix : undefined)
@@ -129,7 +130,7 @@ class OpenAppend extends SelectionQuestions {
         markPromiseHandled(wait, ctx)
     }
 
-    point(index, back) {
+    point = (index, back) => {
         return this.read(() => {
             if (index >= this.maximum) return hole
             if (this.final || (!back || this.minimum === this.maximum) && index < this.prefix.minimum)

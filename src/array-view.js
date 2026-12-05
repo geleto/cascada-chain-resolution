@@ -460,10 +460,10 @@ class ArrayView {
 
     // Capture the restriction and local point overrides, without reading any
     // unknown numeric placement or retaining its former owner.
-    static implicitRanges(owner, operationContext, from, to) {
+    static implicitRanges(owner, operationContext, from, to, includeSelections = false) {
         const region = ArrayView.region(owner, operationContext)
         if (!region) return []
-        const suffix = ArrayView.implicitRange(owner, operationContext, region, from, to)
+        const suffix = ArrayView.implicitRange(owner, operationContext, region, from, to, includeSelections)
         const prefix = region.prefix && ArrayView.implicitRange(owner, operationContext, region.prefix, from, to)
         return prefix ? suffix ? [prefix, suffix] : [prefix] : suffix ? [suffix] : []
     }
@@ -475,7 +475,7 @@ class ArrayView {
             !getOwnPlacementVersion(owner, key, operationContext)) return String(key)
     }
 
-    static implicitRange(owner, operationContext, region = ArrayView.region(owner, operationContext), from = 0, to = Infinity) {
+    static implicitRange(owner, operationContext, region = ArrayView.region(owner, operationContext), from = 0, to = Infinity, includeSelections = false) {
         if (!region?.implicit) return
         const offset = metadata.requireMeta(owner, operationContext).arrayRange?.start ?? 0
         const first = Math.max(offset + from, region.start)
@@ -491,7 +491,12 @@ class ArrayView {
             ;(masked ??= new Set()).add(index)
             if (!region.pending && placementPoisoned(member)) errors--
         }
-        if (region.pending) for (const index of region.pointKeys(first, end)) (masked ??= new Set()).add(index)
+        if (region.pending) for (const index of region.pointKeys(first, end)) {
+            // An open point reader still selects from this region. Its gate
+            // has its own counter, but cannot hide a guaranteed occurrence
+            // from a Boolean Error query. Owner overrides above still mask it.
+            if (!includeSelections || !region.gates?.get(index)?.owner) (masked ??= new Set()).add(index)
+        }
         const count = (counts?.covered ?? end - first) - (masked?.size ?? 0)
         if (count) return { region, first, end, offset, count, errors,
             contains: index => index >= first && index < end && !masked?.has(index),

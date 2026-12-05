@@ -163,13 +163,15 @@ function applyEndpoint(args, work, finish, reportWrites) {
     }
     if (output.maximum <= MAX_ARRAY_LENGTH) return finish(publishSequence(output, ctx, release, borrowed), result)
     const cause = capacityCause(ctx)
-    const view = publishSequence(capacitySequence(output, ctx, cause), ctx, release, borrowed)
+    const projected = capacitySequence(output, ctx, cause)
+    const view = publishSequence(projected, ctx, release, borrowed)
     if (!work.mutation) return finish(view)
     let lost
     if (appending) lost = inRange(source, (work.missingOutput ? MAX_COUNT : MAX_ARRAY_LENGTH) - args.length)
     else if (work.method === "unshift" && args.length)
         lost = anyPresent([inRange(source, MAX_COUNT - args.length), hasUnmarkedRange(displacedRange(source, args.length, ctx), ctx)], ctx)
-    else if (work.method === "reverse") lost = hasUnmarkedRange(dropSequence(output, MAX_ARRAY_LENGTH, false, ctx), ctx)
+    else if (work.method === "reverse" && projected !== output && projected.mirror !== source)
+        lost = hasUnmarkedRange(output, ctx, MAX_ARRAY_LENGTH)
     return finish(view, result, reportCapacityLoss(lost, cause, ctx))
 }
 
