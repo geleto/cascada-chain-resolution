@@ -39,8 +39,12 @@ export function arrayBacking(value, operationContext) {
     return metadata.metaOf(value, operationContext)?.arrayRange?.backing ?? value
 }
 
-export function lengthNotificationCount(source) {
-    return [...source.consumers.values()].filter(node => node !== undefined).length
+export function lengthNotificationCount(width) {
+    if (!width || typeof width === "number") return 0
+    const root = width.root ? width.root() : width
+    let count = (root.exact?.waiting?.size ?? 0) + (root.waiting?.size ?? 0)
+    if (root.questions) for (const run of root.questions.runs) if (run) count += run.live
+    return count
 }
 
 export function deferred() {

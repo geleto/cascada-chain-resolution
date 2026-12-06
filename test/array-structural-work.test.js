@@ -40,11 +40,8 @@ describe("Array structural work", () => {
             r.assignPath(slice, [], null, ctx)
         }
         await new Promise(setImmediate)
-        let captures = 0
-        for (let node = state.head; node; node = node.next) if (node.width) captures++
-        assert(captures <= 1)
-        assert.equal(state.widths.exact.waiting?.size ?? 0, 0)
-        assert.equal(state.widths.questions, undefined)
+        assert.equal(state.exact.waiting?.size ?? 0, 0)
+        assert.equal(state.questions, undefined)
         const saved = r.capturePath(new r.Chain(r.run(source, [], "slice", [0, 5], ctx, {}), ctx), [], ctx)
         const length = r.lookupPath(saved, ["length"], ctx)
         entry.resolve()

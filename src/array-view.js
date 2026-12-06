@@ -2,8 +2,7 @@ import { continueGraphTransition, decideInputs } from "./internal-step.js"
 import * as errorUtils from "./error.js"
 import * as languageValues from "./language-values.js"
 import * as metadata from "./meta.js"
-import { LengthState } from "./array-length.js"
-import { fixedWidth } from "./array-width.js"
+import { captureWidth, fixedWidth, LinkedWidth, projectedCount, resolveWidth, widthAnswer } from "./array-width.js"
 import { addParent, removeParent, PlacementConstruction, initializePlacements, activateRelationships, updateBackingOwners } from "./parent-placements.js"
 import { copyArrayOverlays, getOwnPlacementVersion, ownPlacementVersionEntries, placementPoisoned } from "./property-versions.js"
 
@@ -154,37 +153,39 @@ class ArrayView {
 
     static readyLength(array, operationContext) {
         const state = ArrayView.#stateOf(array, operationContext)
-        return typeof state === "number" ? state : state.answer()
+        return typeof state === "number" ? state : widthAnswer(state)
     }
 
     static hasPendingLength(array, operationContext) {
         const state = metadata.metaOf(array, operationContext)?.arrayRange?.lengthState
-        return state instanceof LengthState && state.answer() === undefined
+        return state !== undefined && typeof state !== "number" && state.minimum !== state.maximum
     }
 
     static resolveLength(array, work, onLength) {
         const state = ArrayView.#stateOf(array, work.operationContext)
-        return typeof state === "number" ? onLength(state) : state.resolve(work, onLength)
+        return typeof state === "number" ? onLength(state) : resolveWidth(state, work, onLength)
     }
 
     static resolveInRange(array, index, work, onInRange) {
         const state = ArrayView.#stateOf(array, work.operationContext)
-        return typeof state === "number" ? onInRange(index < state) : state.resolve(work, onInRange, index)
+        return typeof state === "number" ? onInRange(index < state) : resolveWidth(state, work, onInRange, index)
     }
 
     static captureExtent(array, ctx, limit) {
         const state = ArrayView.#stateOf(array, ctx)
-        return typeof state === "number" ? fixedWidth(Math.min(state, limit)) : state.captureExtent(limit, ctx)
+        return typeof state === "number" ? fixedWidth(Math.min(state, limit)) : projectedCount(state, 0, ctx, 0, limit)
     }
 
     static captureLength(array, operationContext, owner, limit) {
         const state = ArrayView.#stateOf(array, operationContext)
-        return typeof state === "number" ? Math.min(state, limit ?? Infinity) : state.capture(owner, undefined, limit)
+        if (typeof state === "number") return Math.min(state, limit ?? Infinity)
+        return widthAnswer(state, undefined, limit) ?? captureWidth(state, undefined, limit, owner)
     }
 
     static #captureMembership(array, index, operationContext, owner) {
         const state = ArrayView.#stateOf(array, operationContext)
-        return typeof state === "number" ? index < state : state.capture(owner, index)
+        if (typeof state === "number") return index < state
+        return widthAnswer(state, index) ?? captureWidth(state, index, undefined, owner)
     }
 
     static captureInRange(array, index, operationContext, owner) {
@@ -215,18 +216,17 @@ class ArrayView {
     // The returned completion records creation or final absence for its copies too.
     static beginIndexTransition(array, key, operationContext) {
         const bound = Number(key) + 1
-        let state = ArrayView.#stateOf(array, operationContext)
-        if (bound <= (state.minimum ?? state)) return
-        if (typeof state === "number") state = new LengthState(state)
-        ArrayView.#setState(array, state, operationContext)
-        const growth = state.add(bound, operationContext)
+        const state = ArrayView.#stateOf(array, operationContext)
+        if (bound <= (typeof state === "number" ? state : state.minimum)) return
+        const growth = LinkedWidth.indexGrowth(typeof state === "number" ? fixedWidth(state) : state, bound, operationContext)
+        ArrayView.#setState(array, growth.width, operationContext)
         return created => growth.complete(created ? bound : 0)
     }
 
     // The same captured length facts cover a variable-width output region
     // and later indexed growth. Earlier questions keep their original bounds.
     static deferLength(array, widths, operationContext) {
-        ArrayView.#setState(array, new LengthState(widths.minimum, widths), operationContext)
+        ArrayView.#setState(array, widths.minimum === widths.maximum ? widths.minimum : widths, operationContext)
     }
 
     static maximumLength(array, operationContext) {
@@ -245,7 +245,10 @@ class ArrayView {
             if (range) {
                 const state = ArrayView.#stateOf(array, operationContext)
                 if (typeof state === "number") range.lengthState = Math.max(state, length)
-                else state.grow(length, operationContext)
+                else if (length > state.minimum) {
+                    const next = projectedCount(state, 0, operationContext, length)
+                    range.lengthState = next.minimum === next.maximum ? next.minimum : next
+                }
             } else if (!wroteStorage) ArrayView.#setState(array, length, operationContext)
         }
     }
@@ -254,7 +257,7 @@ class ArrayView {
     // outcomes are shared, but each copy owns its subsequent length history.
     static prepareShapeCopy(source, destination, operationContext) {
         const state = ArrayView.#stateOf(source, operationContext)
-        const copy = typeof state === "number" ? state : state.fork()
+        const copy = typeof state === "number" ? state : state.minimum === state.maximum ? state.minimum : state
         const changed = copy !== ArrayView.minimumLength(destination, operationContext)
         const from = metadata.metaOf(source, operationContext)?.arrayRange, to = metadata.metaOf(destination, operationContext)?.arrayRange
         if (from?.retainedEnd !== undefined && from.backing === to?.backing) to.retainedEnd = from.retainedEnd
@@ -417,7 +420,8 @@ class ArrayView {
         const index = range.start + Number(key)
         if (range.borrowed && index < range.borrowed.length) return
         const region = ArrayView.region(owner, operationContext)
-        return region?.capturePoint?.(index, !range.start && ArrayView.#stateOf(owner, operationContext).widths)
+        const state = !range.start && ArrayView.#stateOf(owner, operationContext)
+        return region?.capturePoint?.(index, typeof state === "object" ? state : undefined)
     }
 
     // An unfinished region uses the existing shared backing producer for
@@ -730,7 +734,7 @@ class ArrayView {
         const range = metadata.requireMeta(array, operationContext).arrayRange
         const state = ArrayView.#stateOf(array, operationContext), index = Number(key)
         if (range.retainedEnd !== undefined && index >= range.retainedEnd - range.start) return
-        const inRange = typeof state === "number" ? index < state : state.answer(index)
+        const inRange = typeof state === "number" ? index < state : widthAnswer(state, index)
         return inRange !== false ? String(range.start + index) : undefined
     }
 
@@ -741,21 +745,14 @@ class ArrayView {
         if (meta.backingOwners) return ArrayView.#physicalLength(range.backing, operationContext)
         // Earlier questions retain their sequence when current bounds become exact.
         const state = range.lengthState
-        if (state instanceof LengthState) {
-            const length = state.currentAnswer()
-            if (length !== undefined) ArrayView.#setState(array, length, operationContext)
-        }
+        if (typeof state === "object" && state.minimum === state.maximum)
+            ArrayView.#setState(array, state.minimum, operationContext)
         return range.lengthState
     }
 
     static #setState(array, state, operationContext) {
         const meta = metadata.requireMeta(array, operationContext)
         const range = meta.arrayRange ??= { backing: array, start: 0 }
-        if (range.lengthState === state) return
-        if (meta.relationshipsActive) {
-            range.lengthState?.release?.()
-            state.retain?.()
-        }
         range.lengthState = state
     }
 

@@ -237,7 +237,9 @@ function discardedLengthForksCase() {
         const fork = new r.Chain(r.lookupPath(source, [], ctx), ctx)
         r.assignPath(fork, [0], index, ctx)
         const copy = r.lookupPath(fork, [], ctx)
-        weak.push(new WeakRef(copy), new WeakRef(metaOf(copy, ctx).arrayRange.lengthState))
+        const copyLength = metaOf(copy, ctx).arrayRange.lengthState
+        weak.push(new WeakRef(copy))
+        if (copyLength !== metaOf(source._state.value, ctx).arrayRange.lengthState) weak.push(new WeakRef(copyLength))
         r.assignPath(fork, [], null, ctx)
     }
     return { ctx, source, entry, weak, async finish() {

@@ -1,23 +1,25 @@
-// Count only the original Array's refresh work, excluding necessary copy work.
+// Count only the original Array's width updates, excluding necessary copy work.
 import assert from "node:assert/strict"
 import { instrumentRuntime } from "../runtime-transform.js"
 
 let measured, visits = 0
 globalThis.__countLengthNode = state => { if (state === measured) visits++ }
-const verifyInstrumentation = instrumentRuntime(new Map([["array-length.js", [[
-    "for (let node = start; node;) {", "$& globalThis.__countLengthNode(this);",
+const verifyInstrumentation = instrumentRuntime(new Map([["array-width.js", [[
+    "narrow(low, high, active, loss = this.cuts?.leaf.loss) {", "$& globalThis.__countLengthNode(this);",
+], [
+    "    select(width, active, knownLoss) {\n        const pending = active ?? []\n        const low = width.minimum, high = width.maximum", "$&; globalThis.__countLengthNode(this);",
 ]]]]), process.env.CASCADA_WORK_NOOP_LOADER !== "1")
 const r = await import("../../src/index.js")
 verifyInstrumentation("Length work requires its runtime counter loader")
 const { metaOf } = await import("../../src/meta.js")
-const { LengthState } = await import("../../src/array-length.js")
+const { fixedWidth, LinkedWidth } = await import("../../src/array-width.js")
 
 // A loaded replacement alone cannot certify a zero-work measurement.
-// First exercise a known lazy frontier using the same state filter and hook.
-measured = new LengthState(0)
-measured.add(6)
+// First exercise a known active width update using the same filter and hook.
+const probe = LinkedWidth.indexGrowth(fixedWidth(0), 6, { execution: new r.Execution(), errorContext: "probe" })
+measured = probe.width
 visits = 0
-assert.equal(measured.maximum, 6)
+probe.complete(6)
 assert(visits > 0, "Length work instrumentation must count an active refresh")
 measured = undefined
 
@@ -40,11 +42,9 @@ for (const producer of ["cow", "method result"]) {
         await entry
         visits = 0
         assert.equal(r.lookupPath(source, [0], ctx), 0)
-        assert.equal(visits, 0, "An unrelated fork must not make a conclusive point read rescan its frontier")
-        const revision = measured.outcomes.revision
+        assert.equal(visits, 0, "An unrelated fork must not make a conclusive point read update its width")
         visits = 0
         questions.push(r.lookupPath(source, ["length"], ctx))
-        assert.equal(measured.outcomes.revision, revision)
         assert.equal(visits, 0, "An unrelated fork must not invalidate an unresolved length question")
         forks.push(fork)
     }

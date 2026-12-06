@@ -1,4 +1,4 @@
-import { MAX_COUNT } from "./array-layout.js"
+export const MAX_COUNT = Number.MAX_SAFE_INTEGER
 import { collectInputs, continueGraphTransition } from "./internal-step.js"
 import { releaseOnClose } from "./operation-lifecycle.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
@@ -465,18 +465,22 @@ export class LinkedWidth {
     // An open indexed entry can raise the upper bound before it commits a
     // floor. It composes with the same cut history as a later splice.
     static indexGrowth(source, bound, ctx) {
+        if (bound <= source.minimum) return { width: source, complete() {} }
         const width = LinkedWidth.pending(source.minimum, Math.max(source.maximum, bound), ctx)
         const stop = width.inheritBounds(source, () => 0, bound)
         const cuts = width.cuts, floor = cuts.floor
         cuts.floor = Math.max(floor, bound - cuts.shift)
         cuts.record(width.low, width.high)
+        let open = true
         let stopFloor = source.maximum >= bound && watchWidthIndex(source, bound - 1, present => {
             if (present) complete(0)
         })
         function complete(length) {
-            if (!width.cuts) return
+            if (!open) return
+            open = false
             stop?.()
             if (stopFloor) stopFloor()
+            stopFloor = undefined
             cuts.floor = Math.max(floor, length ? length - cuts.shift : -Infinity)
             width.select(projectedCount(source, 0, ctx, length), undefined, 0)
         }
@@ -518,6 +522,7 @@ export class LinkedWidth {
             attachReader(reader)
             notifyReader(reader, pending)
         }
+        if (low === high) this.length = low
         this.resolve?.(low === high ? low : width.length)
         this.resolve = undefined
         if (!active) drainWidthUpdates(pending)
@@ -532,7 +537,7 @@ export class LinkedWidth {
             this.questions?.answer(low, high)
             for (const reader of this.waiting ?? []) notifyReader(reader, pending)
         }
-        if (low === high) { this.resolve?.(low); this.resolve = this.waiting = undefined }
+        if (low === high) { this.length = low; this.resolve?.(low); this.resolve = this.waiting = undefined }
         if (!active) drainWidthUpdates(pending)
     }
 }
@@ -584,6 +589,8 @@ export function publishWidthLength(width, length, ctx) {
 export function watchExactWidth(width, deliver) {
     if (width.observeExact) return width.observeExact(deliver)
     if (typeof width.length === "number") { deliver(width.length); return }
+    const lo = width.minimum
+    if (lo === width.maximum) { deliver(lo); return }
     const receipt = width.exact
     if (receipt.value !== undefined) { deliver(receipt.value); return }
     ;(receipt.waiting ??= new Set()).add(deliver)
@@ -591,6 +598,8 @@ export function watchExactWidth(width, deliver) {
 }
 
 function watchProjectedLength(source, offset, floor, ceiling, deliver) {
+    const lo = clamp(source.minimum + offset, floor, ceiling), hi = clamp(source.maximum + offset, floor, ceiling)
+    if (lo === hi) { deliver(lo); return }
     let fromFloor, fromCeiling, fromLength
     if (source.minimum + offset < floor) fromFloor = watchWidthIndex(source, floor - offset, above => { if (!above) finish(floor) })
     if (source.maximum + offset > ceiling) fromCeiling = watchWidthIndex(source, ceiling - offset - 1, above => { if (above) finish(ceiling) })
@@ -606,6 +615,19 @@ function watchProjectedLength(source, offset, floor, ceiling, deliver) {
         fromFloor?.(); fromCeiling?.(); fromLength?.()
         fromFloor = fromCeiling = fromLength = deliver = undefined
     }
+}
+
+export function widthAnswer(width, index, limit = MAX_COUNT, floor = 0) {
+    const lo = width.minimum, hi = width.maximum
+    if (index === undefined) return hi <= floor ? floor : lo >= limit ? limit : lo === hi ? lo : undefined
+    return index < lo ? true : index >= hi ? false : undefined
+}
+
+export function resolveWidth(width, work, onAnswer, index) {
+    const answer = widthAnswer(width, index)
+    if (answer !== undefined) return onAnswer(answer)
+    const captured = captureWidth(width, index, undefined, work)
+    return continueGraphTransition(captured.read(), work.operationContext, onAnswer, undefined, work)
 }
 
 // The immutable numeric capture has its own use. A later write can fork or

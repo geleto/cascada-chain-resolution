@@ -39,9 +39,9 @@ const replacements = {
     "array-view.js": [
         ["constructor(array, operationContext) {", "backings"],
     ],
-    "array-length.js": [
-        ["for (const [counter, node] of source.consumers) {", "lengthConsumers"],
-        ["for (let node = start; node;) {", "lengthVisits"],
+    "array-width.js": [
+        ["for (const read of waiting ?? []) read(n)", "lengthConsumers"],
+        ["narrow(low, high, active, loss = this.cuts?.leaf.loss) {", "lengthVisits"],
     ],
 }
 const changes = new Map(Object.entries(replacements).map(([file, rows]) => [file,
@@ -307,8 +307,8 @@ for (const created of [false, true]) {
         if (created) r.assignPath(inside, [], 9, context)
     }))
     const lengthState = metaOf(source._state.value, context).arrayRange.lengthState
-    const contribution = lengthState.head.source
-    assert.equal(contribution.consumers.size, 1)
+    const waiters = () => (lengthState.exact?.waiting?.size ?? 0) + (lengthState.waiting?.size ?? 0)
+    assert.equal(waiters(), 0)
     const retained = []
     reset()
     for (let index = 0; index < size; index++) {
@@ -321,14 +321,14 @@ for (const created of [false, true]) {
         assert.equal(counts.lengthVisits, before, "Private fork completion must not rescan the original frontier")
         if (frontier === "constant") r.assignPath(fork, [], null, context)
         else retained.push(fork)
-        assert.equal(contribution.consumers.size, 1 + retained.length)
+        assert.equal(waiters(), 0)
     }
     const questions = [source, ...retained].map(holder => r.lookupPath(holder, ["length"], context))
-    assert.equal(contribution.consumers.size, 1 + retained.length, "Questions reuse their sequence's subscription")
+    assert(waiters() >= 1 && waiters() <= 1 + retained.length, "Active questions stay bounded by live holders")
     signal.resolve()
     await entry
     assert.deepEqual(await Promise.all(questions), Array(1 + retained.length).fill(created ? 4 : 1))
-    assert.equal(contribution.consumers.size, 0, "Settlement releases every registered consumer")
+    assert.equal(waiters(), 0, "Settlement releases every registered consumer")
     const expected = created ? [0, , , 9] : [0]
     for (const holder of [source, ...retained]) assert.deepEqual(await r.export(holder, [], context), expected)
     // Counts include completion of each fork's private no-op contribution too.

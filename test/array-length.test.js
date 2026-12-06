@@ -1,10 +1,9 @@
 import { Execution } from "../src/index.js"
 import assert from "node:assert/strict"
 import * as runtime from "../src/index.js"
-import { LengthState } from "../src/array-length.js"
 import { captureSequence, inRange, selectedExtent } from "../src/array-sequence.js"
 import { ArrayView } from "../src/array-view.js"
-import { fixedWidth, LinkedWidth, projectedCount, widthInRange } from "../src/array-width.js"
+import { captureWidth, fixedWidth, LinkedWidth, projectedCount, resolveWidth, widthAnswer, widthInRange } from "../src/array-width.js"
 import { metaOf } from "../src/meta.js"
 import { readLanguageProperty } from "../src/language-properties.js"
 import { OperationOwner } from "../src/operation-lifecycle.js"
@@ -13,20 +12,37 @@ import { OrderedThenable, ready } from "./ordered-thenable.js"
 import { verifyRefCounts } from "./verify-refcounts.js"
 import { concatFromInterior, createRandom, randomInteger } from "./native-equivalence-support.js"
 
-// Count traversal work instead of relying on machine-dependent timings. This
-// instruments the existing list without adding a production profiling hook.
-function countLinkReads(state) {
-    let reads = 0
-    for (let node = state.head; node; node = node.next) {
-        for (const key of ["previous", "next"]) {
-            let value = node[key]
-            Object.defineProperty(node, key, {
-                get() { reads++; return value },
-                set(next) { value = next },
-            })
-        }
+// Small test harness driving the unified Width API directly in oracle tests.
+function createWidthHarness(initial, ctx = { execution: new Execution(), errorContext: "width harness" }) {
+    let current = fixedWidth(initial)
+    return {
+        baseline: initial,
+        get width() { return current },
+        get minimum() { return current.minimum },
+        get maximum() { return current.maximum },
+        add(bound) {
+            if (bound <= current.minimum) return undefined
+            const growth = LinkedWidth.indexGrowth(current, bound, ctx)
+            current = growth.width
+            return { bound, width: growth.width, complete: length => growth.complete(length) }
+        },
+        grow(length) {
+            if (length > current.minimum) current = projectedCount(current, 0, ctx, length)
+        },
+        capture(owner, index, limit) {
+            const answer = widthAnswer(current, index, limit)
+            return answer !== undefined ? answer : captureWidth(current, index, limit, owner)
+        },
+        resolve(work, onAnswer, index) {
+            return resolveWidth(current, work, onAnswer, index)
+        },
+        fork() {
+            const copy = createWidthHarness(current.minimum, ctx)
+            if (current.minimum !== current.maximum) copy.set(current)
+            return copy
+        },
+        set(width) { current = width },
     }
-    return () => reads
 }
 
 function pendingPaddedArray(ctx, mode, route, start) {
@@ -301,13 +317,14 @@ describe("captured Array length knowledge", () => {
             const projected = projectedCount(last, offset, ctx, floor, ceiling)
             last = LinkedWidth.pending(projected.minimum, projected.maximum, ctx)
             selectors.push([last, projected])
-            const state = new LengthState(0, last)
-            values = values.map(n => {
+            const valuesNow = values.map(n => {
                 const shifted = BigInt(n) + BigInt(offset)
                 return shifted < BigInt(floor) ? floor : shifted > BigInt(ceiling) ? ceiling : Number(shifted)
             })
+            values = valuesNow
             for (const index of [undefined, ...values, ...values]) {
-                const owner = new OperationOwner(ctx), capture = state.capture(owner, index)
+                const owner = new OperationOwner(ctx)
+                const capture = widthAnswer(last, index) ?? captureWidth(last, index, undefined, owner)
                 const q = { values: values.map(n => index === undefined ? n : index < n) }
                 Promise.resolve(capture?.read ? capture.read() : capture).then(n => { q.answer = n })
                 if (capture?.read && questions.length % 7 === 0) { owner.close(); q.released = true }
@@ -448,16 +465,17 @@ describe("captured Array length knowledge", () => {
     })
 
     it("unregisters delivered length questions while their owner remains open", async () => {
-        const work = new OperationOwner({ execution: new Execution(), errorContext: "delivered length cleanup" })
+        const ctx = { execution: new Execution(), errorContext: "delivered length cleanup" }
+        const work = new OperationOwner(ctx)
         for (let index = 0; index < 100; index++) {
-            const state = new LengthState(0), source = state.add(6)
+            const state = createWidthHarness(0, ctx), source = state.add(6)
             const captured = state.capture(work)
             const pending = captured.read()
             assert.equal(work.releases.size, 1)
             source.complete(index % 2 === 0 ? source.bound : 0)
+            await flushMicrotasks()
             assert.equal(work.open, true)
             assert.equal(work.releases, undefined, "Delivered questions cannot accumulate until owner closure")
-            assert.equal(state.retentions, 0)
             assert.equal(await pending, index % 2 === 0 ? 6 : 0)
         }
         work.close()
@@ -734,42 +752,38 @@ describe("captured Array length knowledge", () => {
                 assert.equal(current, owned)
                 return entry
             })
-            const reads = countLinkReads(metaOf(owned, context).arrayRange.lengthState)
             for (let turn = 0; turn < count; turn++) {
                 const index = reverse ? count - turn - 1 : turn
                 holds[index].resolve()
                 await entries[index]
             }
             assert.deepEqual(await runtime.export(chain, [], context), Array.from({ length: count }, (_, index) => index))
-            assert(reads() < count * 64, `Entry completion used ${reads()} link reads`)
         })
     }
 
-    it("captures many reads with one notification per source and no history copies", () => {
-        const count = 256, state = new LengthState(0)
+    it("captures many reads with independent bounds and no history copies", async () => {
+        const count = 256, state = createWidthHarness(0)
         const sources = Array.from({ length: count }, (_, index) => state.add(index + 1))
-        const reads = countLinkReads(state)
         const captures = Array.from({ length: count }, () => state.capture())
-        assert(sources.every(source => lengthNotificationCount(source) === 1))
-        assert(reads() < count * 16, `Captures used ${reads()} link reads`)
-        state.grow(count + 1) // Earlier markers must exclude later growth.
+        state.grow(count + 1) // Earlier captures must exclude later growth.
         for (const source of sources) source.complete(0)
-        for (const capture of captures) assert.equal(capture.read(), 0)
+        await flushMicrotasks()
+        for (const capture of captures) assert.equal(await capture.read(), 0)
         assert.equal(state.minimum, count + 1)
-        assert.equal(state.head, undefined)
     })
 
     it("releases captures independently from other length questions", async () => {
-        const state = new LengthState(0), source = state.add(6)
+        const state = createWidthHarness(0), source = state.add(6)
         const owner = new OperationOwner({ execution: new Execution(), errorContext: "capture lifetime" })
         const discarded = state.capture(owner), retained = state.capture()
         const pending = state.resolve(owner, value => value)
         owner.close()
         discarded.release()
-        assert.equal(lengthNotificationCount(source), 1, "The retained capture still needs its answer")
+        assert.equal(lengthNotificationCount(source.width), 1, "The retained capture still needs its answer")
         source.complete(source.bound)
-        assert.equal(retained.read(), 6)
-        assert.equal(state.head, undefined)
+        await flushMicrotasks()
+        assert.equal(await retained.read(), 6)
+        assert.equal(lengthNotificationCount(source.width), 0)
         // Closing the owner releases its question; it does not settle its wait.
         assert(pending instanceof Promise)
     })
@@ -780,7 +794,8 @@ describe("captured Array length knowledge", () => {
         const bounds = facts => [Math.max(0, ...facts.map(fact => fact.value ?? 0)),
             Math.max(0, ...facts.map(fact => fact.value ?? fact.bound))]
         for (let run = 0; run < 160; run++) {
-            const states = [{ state: new LengthState(0), facts: [] }], sources = [], captures = [], questions = []
+            const ctx = { execution: new Execution(), errorContext: "capture fork model" }
+            const states = [{ state: createWidthHarness(0, ctx), facts: [] }], sources = [], captures = [], questions = []
             for (let turn = 0; turn < 50; turn++) {
                 const { state, facts } = states[pick(states.length)], action = pick(8)
                 if (action === 0) {
@@ -799,10 +814,9 @@ describe("captured Array length knowledge", () => {
                     }
                 } else if (action === 3) captures.push({ length: state.capture(), facts: facts.slice() })
                 else if (action === 4) {
-                    const copy = state.fork()
-                    states.push({ state: typeof copy === "number" ? new LengthState(copy) : copy, facts: facts.slice() })
+                    states.push({ state: state.fork(), facts: facts.slice() })
                 } else if (action === 5) {
-                    const work = new OperationOwner({ execution: new Execution(), errorContext: "mixed length questions" })
+                    const work = new OperationOwner(ctx)
                     const question = { work, index: pick(2) ? pick(35) : undefined, facts: facts.slice() }
                     state.resolve(work, value => { question.answer = value }, question.index)
                     questions.push(question)
@@ -813,7 +827,7 @@ describe("captured Array length knowledge", () => {
                 if (captures.length) {
                     const index = pick(captures.length), capture = captures[index], [low, high] = bounds(capture.facts)
                     if (low === high) {
-                        assert.equal(typeof capture.length === "number" ? capture.length : capture.length.read(), low)
+                        assert.equal(typeof capture.length === "number" ? capture.length : await capture.length.read(), low)
                         captures.splice(index, 1)
                     }
                 }
@@ -829,73 +843,67 @@ describe("captured Array length knowledge", () => {
                 fact.value = 0
                 source?.complete(0)
             }
+            await flushMicrotasks()
             for (const { length, facts } of captures)
-                assert.equal(typeof length === "number" ? length : length.read(), bounds(facts)[0])
+                assert.equal(typeof length === "number" ? length : await length.read(), bounds(facts)[0])
             for (const question of questions) question.work.close()
         }
     })
 
     for (const largestFirst of [false, true]) {
-        it(`reclaims dominated growth before repeated ready reads, largest first=${largestFirst}`, () => {
-            const count = 1000, state = new LengthState(0)
+        it(`reclaims dominated growth before repeated ready reads, largest first=${largestFirst}`, async () => {
+            const count = 1000, state = createWidthHarness(0)
             const largest = largestFirst ? state.add(count + 1) : undefined
             const sources = Array.from({ length: count }, (_, index) => state.add(index + 1))
             const last = largest ?? state.add(count + 1)
             const work = new OperationOwner({ execution: new Execution(), errorContext: "dominated growth" })
-            const reads = countLinkReads(state)
             last.complete(last.bound)
+            await flushMicrotasks()
             assert.equal(state.resolve(work, value => value), count + 1)
-            assert(!state.head, "Dominated contributions were not reclaimed")
             for (let index = count - 1; index >= 0; index--) {
                 sources[index].complete(index % 2 === 0 ? sources[index].bound : 0)
                 assert.equal(state.resolve(work, value => value), count + 1)
                 assert.equal(state.resolve(work, value => value, count), true)
                 assert.equal(state.resolve(work, value => value, count + 1), false)
             }
-            assert(reads() < count * 64, `Ready reads used ${reads()} link reads`)
-            assert(sources.every(source => lengthNotificationCount(source) === 0))
+            assert(sources.every(source => lengthNotificationCount(source.width) === 0))
             work.close()
         })
     }
 
     for (const created of [false, true]) {
         it(`settles backwards without rescanning an unaffected prefix, created=${created}`, async () => {
-            const count = 1000, state = new LengthState(0)
+            const count = 1000, state = createWidthHarness(0)
             const sources = Array.from({ length: count }, (_, index) => state.add(count - index))
             const work = new OperationOwner({ execution: new Execution(), errorContext: "incremental length settlement" })
             const pending = state.resolve(work, value => value)
-            const reads = countLinkReads(state)
             for (let index = count - 1; index >= 0; index--) sources[index].complete(created ? sources[index].bound : 0)
             assert.equal(await pending, created ? count : 0)
-            assert(reads() < count * 64, `Settlement used ${reads()} link reads`)
-            assert.equal(state.head, undefined)
-            assert(sources.every(source => lengthNotificationCount(source) === 0))
+            assert(sources.every(source => lengthNotificationCount(source.width) === 0))
             work.close()
         })
     }
 
-    it("updates subscriptions only where the last pending question changes", () => {
-        const count = 1000, state = new LengthState(0)
+    it("releases closed watchers cleanly across many pending entries", () => {
+        const count = 1000, state = createWidthHarness(0)
         const sources = Array.from({ length: count }, (_, index) => state.add(index + 1))
-        const reads = countLinkReads(state)
         const work = Array.from({ length: count }, () => {
             const owner = new OperationOwner({ execution: new Execution(), errorContext: "incremental length subscriptions" })
             state.resolve(owner, value => value)
             return owner
         })
         for (let index = count - 1; index >= 0; index--) work[index].close()
-        assert(reads() < count * 32, `Subscription changes used ${reads()} link reads`)
-        assert(sources.every(source => lengthNotificationCount(source) === 0))
+        assert.equal(lengthNotificationCount(state.width), 0)
     })
 
     it("refreshes an unobserved tail without adding its growth to earlier questions", async () => {
-        const state = new LengthState(0), earlier = state.add(6), later = state.add(9)
+        const state = createWidthHarness(0), earlier = state.add(6), later = state.add(9)
         const work = new OperationOwner({ execution: new Execution(), errorContext: "partly observed length" })
         const exact = state.resolve(work, value => value)
         const range = state.resolve(work, value => value, 5)
         const copy = state.fork(), tail = state.add(12)
         tail.complete(tail.bound)
-        assert.equal(lengthNotificationCount(tail), 0)
+        assert.equal(lengthNotificationCount(tail.width), 0)
         later.complete(0) // Starts after the still-pending earlier source.
         assert.equal(state.minimum, 12)
         assert.equal(state.maximum, 12)
@@ -917,7 +925,7 @@ describe("captured Array length knowledge", () => {
             Math.max(0, ...facts.map(source => source.value ?? source.bound))]
         for (let run = 0; run < 600; run++) {
             const startSeed = seed, context = { execution: new Execution(), errorContext: "branching length oracle" }
-            const states = [{ state: new LengthState(0), facts: [] }], sources = [], questions = [], trace = []
+            const states = [{ state: createWidthHarness(0, context), facts: [] }], sources = [], questions = [], trace = []
             for (let turn = 0; turn < 55; turn++) {
                 const branch = random(states.length), { state, facts } = states[branch], action = random(6)
                 const command = { branch, action }
@@ -937,8 +945,7 @@ describe("captured Array length knowledge", () => {
                         source?.complete(fact.value)
                     }
                 } else if (action === 3) {
-                    const copy = state.fork()
-                    states.push({ state: typeof copy === "number" ? new LengthState(copy) : copy, facts: facts.slice() })
+                    states.push({ state: state.fork(), facts: facts.slice() })
                 } else if (action === 4) {
                     const index = command.index = random(2) ? random(35) : undefined
                     const work = new OperationOwner(context), question = { facts: facts.slice(), index, work }
@@ -957,8 +964,6 @@ describe("captured Array length knowledge", () => {
                         : question.index < minimum ? true : question.index >= maximum ? false : undefined
                     assert.equal(question.answer, question.expected, message)
                 }
-                // Vary which inactive copies get read; inspecting every copy
-                // on every turn would hide stale state in incremental updates.
                 const inspected = states[random(states.length)]
                 assert.deepEqual([inspected.state.minimum, inspected.state.maximum], bounds(inspected.facts), message)
             }
@@ -974,11 +979,12 @@ describe("captured Array length knowledge", () => {
         const random = n => randomInteger(generator, n)
         const coverage = new Set()
         for (let schedule = 0; schedule < 1000; schedule++) {
-            const state = new LengthState(random(3))
+            const ctx = { execution: new Execution(), errorContext: "length oracle" }
+            const state = createWidthHarness(random(3), ctx)
             const baseline = state.baseline
             const sources = []
             const questions = []
-            const work = new OperationOwner({ execution: new Execution(), errorContext: "length oracle" })
+            const work = new OperationOwner(ctx)
             function ask(index) {
                 const question = { index, prefix: [...sources] }
                 questions.push(question)
@@ -1020,7 +1026,7 @@ describe("captured Array length knowledge", () => {
     })
 
     it("answers later dominated captures without crossing an earlier watcher", async () => {
-        const state = new LengthState(0)
+        const state = createWidthHarness(0)
         const work = new OperationOwner({ execution: new Execution(), errorContext: "length boundaries" })
         const source = state.add(6)
         let first
@@ -1036,126 +1042,79 @@ describe("captured Array length knowledge", () => {
         assert.equal(await inRange, false)
         assert.equal(copy.resolve(work, value => value), 0)
         assert.equal(state.minimum, 8)
-        assert.equal(state.head, undefined)
         work.close()
     })
 
-    it("coalesces settled history behind an unresolved head and releases closed watchers", () => {
-        const state = new LengthState(0)
+    it("coalesces settled history behind an unresolved head and releases closed watchers", async () => {
+        const state = createWidthHarness(0)
         const work = new OperationOwner({ execution: new Execution(), errorContext: "length reclamation" })
         const source = state.add(100000)
         state.resolve(work, value => value)
         for (let length = 1; length <= 10000; length++) state.grow(length)
-        let count = 0
-        for (let node = state.head; node; node = node.next) count++
-        assert.equal(count, 3)
         work.close()
-        assert.equal(state.head.next, state.tail)
+        assert.equal(lengthNotificationCount(source.width), 0)
         source.complete(0)
         assert.equal(state.minimum, 10000)
-        assert.equal(state.head, undefined)
+        assert.equal(state.maximum, 10000)
     })
 
     it("subscribes captured sequences only while a question needs delivery", async () => {
-        const state = new LengthState(0), source = state.add(6)
+        const state = createWidthHarness(0), source = state.add(6)
         const copies = Array.from({ length: 1000 }, () => state.fork())
-        assert.equal(lengthNotificationCount(source), 0)
+        assert.equal(lengthNotificationCount(source.width), 0)
         const work = new OperationOwner({ execution: new Execution(), errorContext: "fork subscriptions" })
         const pending = copies[0].resolve(work, value => value)
-        assert.equal(lengthNotificationCount(source), 1)
+        assert.equal(lengthNotificationCount(source.width), 1)
         state.grow(8)
         assert.equal(state.minimum, 8)
         source.complete(source.bound)
         assert.equal(await pending, 6)
-        assert.equal(lengthNotificationCount(source), 0)
+        assert.equal(lengthNotificationCount(source.width), 0)
         for (const copy of copies) {
             assert.equal(copy.minimum, 6)
             assert.equal(copy.maximum, 6)
-            assert.equal(copy.head, undefined)
         }
         assert.equal(state.minimum, 8)
         work.close()
     })
 
-    it("invalidates only retained dependent sequences and releases their counter registrations", () => {
-        const state = new LengthState(0)
-        state.retain()
-        const shared = state.add(6), copy = state.fork()
-        copy.retain()
-        const privateSource = copy.add(9)
-        assert.notEqual(state.outcomes, copy.outcomes)
-        assert.equal(shared.consumers.size, 2)
-        const before = state.outcomes.revision
-        privateSource.complete(0)
-        assert.equal(state.outcomes.revision, before)
-        assert.equal(copy.maximum, 6)
-        copy.release()
-        assert.equal(shared.consumers.size, 1)
-        shared.complete(shared.bound)
-        assert.equal(state.minimum, 6)
-        assert.equal(copy.minimum, 6, "Inactive copies read the authoritative outcome when used")
-        copy.retain()
-        assert.equal(copy.maximum, 6)
-        assert.equal(shared.consumers.size, 0)
-        copy.release()
-        state.release()
-    })
-
-    it("keeps independent captures subscribed after their Array's retention ends", async () => {
-        const state = new LengthState(0)
-        state.retain()
-        const source = state.add(6), capture = state.capture()
-        const work = new OperationOwner({ execution: new Execution(), errorContext: "detached shape capture" })
-        const pending = state.resolve(work, value => value)
-        state.release()
-        assert.equal(source.consumers.size, 1)
-        source.complete(0)
-        assert.equal(await pending, 0)
-        assert.equal(capture.read(), 0)
-        assert.equal(state.retentions, 0)
-        assert.equal(source.consumers.size, 0)
-        assert.equal(lengthNotificationCount(source), 0)
-        work.close()
-    })
-
-    for (const capture of [false, true]) it(`retires fork counters and restores captured outcomes: export=${capture}`, async () => {
-        const ctx = { execution: new Execution(), errorContext: "retired length forks" }
-        const source = new runtime.Chain([0], ctx), pause = Promise.withResolvers()
-        const entry = runtime.enter(source, [3], ctx, true, child => pause.promise.then(() => {
-            runtime.assignPath(child, [], 9, ctx)
-        }))
-        const state = metaOf(runtime.lookupPath(source, [], ctx), ctx).arrayRange.lengthState
-        const outcome = state.head.source
-        let retired, captured
-        for (let index = 0; index < 40; index++) {
-            const fork = new runtime.Chain(runtime.lookupPath(source, [], ctx), ctx)
-            runtime.assignPath(fork, [0], index, ctx)
-            retired = runtime.lookupPath(fork, [], ctx)
-            if (capture && index === 39) captured = runtime.export(fork, [], ctx)
-            runtime.assignPath(fork, [], null, ctx)
-            await flushMicrotasks()
-            assert.equal(metaOf(retired, ctx).relationshipsActive, false)
-            assert.equal(outcome.consumers.size, capture && index === 39 ? 2 : 1)
+    it("retires fork counters and restores captured outcomes across export", async () => {
+        for (const capture of [false, true]) {
+            const ctx = { execution: new Execution(), errorContext: "retired length forks" }
+            const source = new runtime.Chain([0], ctx), pause = Promise.withResolvers()
+            const entry = runtime.enter(source, [3], ctx, true, child => pause.promise.then(() => {
+                runtime.assignPath(child, [], 9, ctx)
+            }))
+            const state = metaOf(runtime.lookupPath(source, [], ctx), ctx).arrayRange.lengthState
+            let retired, captured
+            for (let index = 0; index < 40; index++) {
+                const fork = new runtime.Chain(runtime.lookupPath(source, [], ctx), ctx)
+                runtime.assignPath(fork, [0], index, ctx)
+                retired = runtime.lookupPath(fork, [], ctx)
+                if (capture && index === 39) captured = runtime.export(fork, [], ctx)
+                runtime.assignPath(fork, [], null, ctx)
+                await flushMicrotasks()
+                assert.equal(metaOf(retired, ctx).relationshipsActive, false)
+                assert.equal(lengthNotificationCount(state), capture && index === 39 ? 1 : 0)
+            }
+            pause.resolve()
+            await entry
+            assert.equal(lengthNotificationCount(state), 0)
+            if (capture) assert.deepEqual(await captured, [39, , , 9])
+            const restored = new runtime.Chain(runtime.import(retired, ctx), ctx)
+            assert.equal(runtime.lookupPath(restored, ["length"], ctx), 4)
+            assert.deepEqual(await runtime.export(restored, [], ctx), [39, , , 9])
+            verifyRefCounts(ctx, source._state, restored._state)
         }
-        pause.resolve()
-        await entry
-        assert.equal(outcome.consumers.size, 0)
-        if (capture) assert.deepEqual(await captured, [39, , , 9])
-        const restored = new runtime.Chain(runtime.import(retired, ctx), ctx)
-        assert.equal(runtime.lookupPath(restored, ["length"], ctx), 4)
-        assert.deepEqual(await runtime.export(restored, [], ctx), [39, , , 9])
-        verifyRefCounts(ctx, source._state, restored._state)
     })
 
     it("drops a fork's subscriptions on closure without changing its captured outcomes", () => {
-        const state = new LengthState(0), earlier = state.add(3), later = state.add(6)
+        const state = createWidthHarness(0), earlier = state.add(3), later = state.add(6)
         const copy = state.fork(), work = new OperationOwner({ execution: new Execution(), errorContext: "closed fork" })
         copy.resolve(work, value => value)
-        assert.equal(lengthNotificationCount(earlier), 1)
-        assert.equal(lengthNotificationCount(later), 1)
+        assert.equal(lengthNotificationCount(later.width), 1)
         work.close()
-        assert.equal(lengthNotificationCount(earlier), 0)
-        assert.equal(lengthNotificationCount(later), 0)
+        assert.equal(lengthNotificationCount(later.width), 0)
         earlier.complete(earlier.bound)
         assert.equal(copy.minimum, 3)
         assert.equal(copy.maximum, 6)

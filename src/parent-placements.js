@@ -218,7 +218,6 @@ function activateRelationships(owner, operationContext) {
     if (!meta?.placementsInitialized || meta.relationshipsActive) return
     for (const placement of meta.outgoingPlacements?.values() ?? []) refreshCopiedDelivery(placement)
     meta.relationshipsActive = true
-    meta.arrayRange?.lengthState?.retain?.()
     reconsider(owner, operationContext)
     if (meta.destination) meta.destination.owner = owner
     updateBackingOwners(owner, meta, operationContext)
@@ -229,7 +228,6 @@ function activateRelationships(owner, operationContext) {
 function retireRelationships(owner, operationContext) {
     const meta = metadata.requireMeta(owner, operationContext)
     meta.relationshipsActive = false
-    meta.arrayRange?.lengthState?.release?.()
     if (meta.destination) meta.destination.owner = undefined
     updateBackingOwners(owner, meta, operationContext)
     for (const [key, placement] of meta.outgoingPlacements ?? []) {

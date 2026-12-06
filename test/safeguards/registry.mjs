@@ -104,10 +104,9 @@ export const SAFEGUARDS = [
     {
         id: "array-index-growth-projects-width",
         guards: "A committed fork index raises its width floor without installing an eager observer on each predecessor.",
-        faults: [edit("src/array-length.js", "this.widths = projectedCount(this.widths, 0, ctx, length)",
-            `const previous = this.widths
-            const next = this.widths = LinkedWidth.pending(length, Math.max(length, previous.maximum), ctx)
-            previous.watch((lo, hi, active) => next.narrow(Math.max(length, lo), Math.max(length, hi), active))`)],
+        faults: [edit("src/array-view.js", "const next = projectedCount(state, 0, operationContext, length)",
+            `const next = LinkedWidth.pending(length, Math.max(length, state.maximum), operationContext)
+                    state.watch((lo, hi, active) => next.narrow(Math.max(length, lo), Math.max(length, hi), active))`)],
         witnesses: ["bounds crop assembly when splice starts settle after their counts"],
     },
     {
@@ -1487,13 +1486,13 @@ export const SAFEGUARDS = [
     {
         id: "delivered-length-question-release",
         guards: "Delivered length questions unregister from a still-open owner's release registry.",
-        faults: [edit("src/array-length.js", "answer = value\n            release()", "answer = value")],
+        faults: [edit("src/array-width.js", "const deliver = n => { answer = n; release(); resolve(n) }", "const deliver = n => { answer = n; resolve(n) }")],
         witnesses: ["unregisters delivered length questions while their owner remains open"],
     },
     {
         id: "captured-shape-completion",
         guards: "Deleted pending placements can leave independent growth; captured output waits for its own prefix.",
-        faults: [edit("src/array-length.js", "return answer ?? promise", "return answer ?? 0")],
+        faults: [edit("src/array-width.js", "return answer ?? promise", "return answer ?? 0")],
         witnesses: ["finishes deleted growth independently:"],
     },
     {
@@ -1800,8 +1799,8 @@ export const SAFEGUARDS = [
     {
         id: "activation-is-candidate",
         guards: "Activated topology that never gains a hold, such as delivery into a retired destination, still retires.",
-        faults: [edit("src/parent-placements.js", "    meta.arrayRange?.lengthState?.retain?.()\n    reconsider(owner, operationContext)\n",
-            "    meta.arrayRange?.lengthState?.retain?.()\n")],
+        faults: [edit("src/parent-placements.js", "    meta.relationshipsActive = true\n    reconsider(owner, operationContext)\n",
+            "    meta.relationshipsActive = true\n")],
         witnesses: [
             "bounded graph ownership retires fresh delivery into an already retired destination",
         ],
@@ -2211,8 +2210,8 @@ export const SAFEGUARDS = [
     {
         id: "length-forks-invalidate-independently",
         guards: "A private outcome cannot invalidate another Array's unchanged length frontier.",
-        faults: [edit("src/array-length.js", "        const copy = new LengthState(this.baseline)\n",
-            "        const copy = new LengthState(this.baseline)\n        copy.outcomes = this.outcomes\n")],
+        faults: [edit("src/array-width.js", "            cuts.floor = Math.max(floor, length ? length - cuts.shift : -Infinity)\n",
+            "            cuts.floor = Math.max(floor, length ? length - cuts.shift : -Infinity)\n            if (source instanceof LinkedWidth && source.low !== source.high) { const hi = source.high; source.narrow(source.low, hi + 1); source.narrow(source.low, hi) }\n")],
         witnesses: [
             "runtime boundary completion answers Array range and length questions without scanning unrelated fork outcomes",
             "bounded graph ownership bounds reactivation and Array extension work",
@@ -2220,9 +2219,8 @@ export const SAFEGUARDS = [
     },
     {
         id: "retired-length-sequences-unsubscribe",
-        guards: "Discarded Array sequences leave pending source registries, bounding notification work to live dependencies.",
-        faults: [edit("src/array-length.js",
-            "        for (let node = this.head; node; node = node.next)\n            node.source?.consumers.delete(this.outcomes)\n")],
+        guards: "Completed private index growth unsubscribes from its shared predecessor width.",
+        faults: [edit("src/array-width.js", "            stop?.()\n            if (stopFloor) stopFloor()\n", "")],
         witnesses: ["bounded graph ownership bounds reactivation and Array extension work"],
     },
     {

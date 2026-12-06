@@ -77,7 +77,7 @@ describe("captured Array shape", () => {
         const entry = r.enter(source, ["b", 5], ctx, true, () => hold.promise)
         r.deletePath(source, ["b", 5], ctx, 1)
         const data = r.lookupPath(source, ["b"], ctx)
-        const growth = metaOf(data, ctx).arrayRange.lengthState.head.source
+        const growth = metaOf(data, ctx).arrayRange.lengthState
         const receiver = nested ? new r.Chain([data], ctx) : source
         armed = true
         const result = r.run(receiver, nested ? [] : ["b"], "join", [], ctx, {})
@@ -172,7 +172,7 @@ describe("captured Array shape", () => {
         r.deletePath(source, ["b", 5], ctx, 1)
         let called = false
         const data = r.lookupPath(source, ["b"], ctx)
-        const growth = metaOf(data, ctx).arrayRange.lengthState.head.source
+        const growth = metaOf(data, ctx).arrayRange.lengthState
         const receiver = new r.Chain({ data: reader === "receiver" ? data : null,
             read() { called = true } }, ctx)
         const result = reader === "arguments" ? r.run(receiver, [], "read", [data], ctx, {})
