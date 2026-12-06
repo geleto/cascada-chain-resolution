@@ -168,13 +168,15 @@ class InsertionRanks {
         return this.reverse ??= new InsertionRanks(this.records.map(({ cut, backCut, width, before }) =>
             ({ cut: backCut, backCut: cut, width, before })), this.length, this.ctx)
     }
-    eligible(bound, group, low, high, position, work, use) {
+    eligible(bound, group, low, high, position, candidate, search, use) {
         let threshold = use.threshold
         if (!threshold) {
             threshold = use.threshold = new InsertionThreshold(this, bound)
-            releaseOnClose(work, () => threshold.close())
+            // Candidates can finish independently, even after enumeration ends.
+            // The search owns their common bound; each candidate owns its query.
+            releaseOnClose(search, () => threshold.close())
         }
-        return threshold.test(group, low, high, position, work)
+        return threshold.test(group, low, high, position, candidate)
     }
     endpoint(group) {
         // Being at an endpoint requires this group's own cut to select it
@@ -278,7 +280,7 @@ class InsertionThreshold {
             const state = this.states[i], { cut, width } = this.records[i]
             for (const q of state.questions ?? []) {
                 const answer = this.answer(i, q.low, q.high)
-                if (answer !== undefined) { state.questions.delete(q); q.resolve(answer) }
+                if (answer !== undefined) q.resolve(answer)
             }
             if (!i) break
             const [low, high] = possibleOldBounds(state.low, state.high, cut, width)
@@ -292,14 +294,20 @@ class InsertionThreshold {
     test(i, low, high, position, work) {
         const answer = this.answer(i, low, high)
         if (answer !== undefined) return answer
-        const { promise, resolve } = Promise.withResolvers(), q = { low, high, resolve }
+        const { promise, resolve } = Promise.withResolvers()
         const questions = this.states[i].questions ??= new Set()
+        const q = { low, high, resolve(answer) {
+            unregister()
+            questions.delete(q)
+            resolve(answer)
+        } }
         questions.add(q)
+        const unregister = releaseOnClose(work, () => questions.delete(q))
         if (low !== high) markPromiseHandled(continueGraphTransition(position(), this.ctx, local => {
             if (!questions.has(q)) return
             q.low = q.high = local
             const answer = this.answer(i, local, local)
-            if (answer !== undefined) { questions.delete(q); q.resolve(answer) }
+            if (answer !== undefined) q.resolve(answer)
         }, undefined, work), this.ctx)
         return promise
     }

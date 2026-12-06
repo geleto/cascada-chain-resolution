@@ -126,6 +126,144 @@ describe("Array failure across a pending result handoff", () => {
         }
     })
 
+    it("proves an unpublished concat's selected rear member without waiting for its prefix", async () => {
+        for (const mode of modes) for (const ending of ["ready", "overflow", "rejected"]) {
+            const { ctx, wrap, run, has, errors } = runtime(mode)
+            const head = Promise.withResolvers(), member = r.createPoisonError("last slot", ctx)
+            const joined = wrap(run(wrap([], r.CHAIN_MODE.Complete), "concat", [head.promise, [7, member]]))
+            const last = wrap(run(joined, "at", [-1])), tail = wrap(run(joined, "slice", [-1]))
+            const earlier = wrap(run(joined, "at", [-2])), front = wrap(run(joined, "at", [0]))
+            const checks = [last, tail, earlier, front].map(has)
+            const exact = errors(tail)
+            assert.deepEqual(await Promise.all(checks.map(checkpoint)), [true, true, pending, pending])
+            assert.equal(await checkpoint(exact), pending)
+            if (ending === "rejected") head.reject(new Error("prefix rejected"))
+            else head.resolve(ending === "overflow" ? new Array(0xffffffff) : [])
+            assert.deepEqual(await Promise.all(checks), [true, true, ending !== "ready", ending !== "ready"])
+            if (ending === "overflow") assert.equal((await exact).kind, r.ERROR_KIND.InvalidArrayLength)
+            else if (ending === "rejected") assert.equal(await exact, await errors(joined))
+            else assert.equal(await exact, member)
+        }
+    })
+
+    it("updates rear readers when the trailing operand settles in either order", async () => {
+        for (const tailFirst of [true, false]) for (const append of [true, false]) {
+            const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
+            const head = Promise.withResolvers(), tail = Promise.withResolvers(), member = r.createPoisonError("member", ctx)
+            const joined = wrap(run(wrap([]), "concat", [head.promise, [{ bad: member, ok: 1 }], tail.promise]))
+            const last = wrap(run(joined, "at", [-1])), previous = wrap(run(joined, "at", [-2]))
+            const range = wrap(run(joined, "slice", [-2])), empty = wrap(run(joined, "slice", [-1, -1]))
+            const readers = [last, previous, range, empty].map(has)
+            const healthyChild = r.hasError(last, ["ok"], ctx), exact = errors(last)
+            assert.deepEqual(await Promise.all(readers.map(checkpoint)), [pending, pending, pending, pending])
+            if (tailFirst) {
+                tail.resolve(append ? [{ ok: 7 }] : [])
+                assert.deepEqual(await Promise.all(readers.map(checkpoint)), [append ? pending : true, append ? true : pending, true, pending])
+                assert.equal(await checkpoint(has(last)), append ? pending : true)
+                assert.equal(await checkpoint(healthyChild), pending)
+                assert.equal(await checkpoint(exact), pending)
+                head.resolve([])
+            } else {
+                head.resolve([])
+                assert.deepEqual(await Promise.all(readers.map(checkpoint)), [pending, pending, pending, pending])
+                tail.resolve(append ? [{ ok: 7 }] : [])
+            }
+            assert.deepEqual(await Promise.all(readers), [!append, append, true, false])
+            assert.equal(await healthyChild, false)
+            assert.equal(await exact, append ? null : member)
+        }
+    })
+
+    it("clamps chained rear and front slices to the captured result", async () => {
+        for (const failed of [false, true]) {
+            const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
+            const head = Promise.withResolvers(), member = r.createPoisonError("middle", ctx), failure = r.createPoisonError("prefix", ctx)
+            const joined = wrap(run(wrap([]), "concat", [head.promise, [1, member, 3]]))
+            const slice = (source, ...bounds) => wrap(run(source, "slice", bounds))
+            const at = (source, index) => wrap(run(source, "at", [index]))
+            const pair = slice(joined, -3, -1), lastTwo = slice(joined, -2)
+            const extended = wrap(run(joined, "concat", [[7]]))
+            const kept = [at(pair, -1), at(lastTwo, 0), slice(lastTwo, 0, 1), slice(slice(joined, 1), -2, -1),
+                wrap(run(extended, "pop", []))]
+            const excluded = [at(pair, 0), at(pair, -3), at(lastTwo, 1), slice(pair, -1, 0),
+                at(extended, -1), at(slice(extended, 0, -1), -1)]
+            const readers = [...kept, ...excluded].map(has), exact = errors(kept[0])
+            for (const result of readers.slice(0, kept.length)) assert.equal(await checkpoint(result), true)
+            for (const result of readers.slice(kept.length)) assert.equal(await checkpoint(result), pending)
+            assert.equal(await checkpoint(exact), pending)
+            head.resolve(failed ? failure : [])
+            assert.deepEqual(await Promise.all(readers), [...kept.map(() => true), ...excluded.map(() => failed)])
+            assert.equal(await exact, failed ? failure : member)
+        }
+    })
+
+    it("uses the same rear coordinates during Complete concat's capacity check", async () => {
+        const max = 0xffffffff
+        for (const grows of [false, true]) for (const append of [false, true]) {
+            const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
+            const member = r.createPoisonError("fitting last slot", ctx), gate = Promise.withResolvers()
+            const open = wrap([], r.CHAIN_MODE.Unordered)
+            let inside
+            const entry = r.enter(open, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => { inside = ref; return gate.promise })
+            const sparse = new Array(max - 1), operand = r.lookupPath(open, [], ctx)
+            const joined = wrap(append ? run(wrap(sparse), "concat", [[member], operand]) :
+                run(wrap(sparse), "concat", [operand, [member]]))
+            const last = wrap(run(joined, "at", [-1])), tail = wrap(run(joined, "slice", [-1]))
+            const status = has(last), exact = errors(tail)
+            assert.equal(await checkpoint(status), true)
+            assert.equal(await checkpoint(has(tail)), true)
+            assert.equal(await checkpoint(exact), pending)
+            if (grows) run(inside, "push", [7], true)
+            gate.resolve()
+            await entry
+            if (grows) assert.equal((await exact).kind, r.ERROR_KIND.InvalidArrayLength)
+            else assert.equal(await exact, member)
+        }
+    })
+
+    it("uses the captured rear of a streaming receiver or operand and respects an intervening write", async () => {
+        for (const receiver of [false, true]) for (const overwrite of [false, true]) for (const grows of [false, true]) {
+            const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
+            const head = Promise.withResolvers(), member = r.createPoisonError("old rear", ctx)
+            const source = wrap(run(wrap([], r.CHAIN_MODE.Unordered), "concat", [head.promise, [0, member]]), r.CHAIN_MODE.Unordered)
+            if (overwrite) r.assignPath(source, [1], 7, ctx)
+            const value = r.lookupPath(source, [], ctx)
+            const joined = wrap(receiver ? run(wrap(value), "concat", []) : run(wrap([]), "concat", [value]))
+            const last = wrap(run(joined, "at", ["-1"])), trimmed = wrap(run(joined, "slice", [1]))
+            const readers = [has(last), has(wrap(run(trimmed, "at", [-1])))]
+            const exact = errors(last)
+            for (const result of readers) assert.equal(await checkpoint(result), overwrite ? pending : true)
+            assert.equal(await checkpoint(exact), pending)
+            head.resolve(grows ? [1] : [])
+            const survives = !overwrite || grows
+            assert.deepEqual(await Promise.all(readers), [survives, survives])
+            assert.equal(await exact, survives ? member : null)
+        }
+    })
+
+    it("uses a delivered selector once and wakes readers issued before or after its delivery", async () => {
+        for (const method of ["at", "slice"]) for (const keep of [false, true]) {
+            const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
+            const head = Promise.withResolvers(), bound = Promise.withResolvers(), member = r.createPoisonError("rear", ctx)
+            let subscriptions = 0
+            const index = { then(resolve, reject) { subscriptions++; return bound.promise.then(resolve, reject) } }
+            const joined = wrap(run(wrap([]), "concat", [head.promise, [1, member]]))
+            const selected = wrap(run(joined, method, method === "at" ? [index] : [-2, index]))
+            const target = method === "slice" ? wrap(run(selected, "at", [-1])) : selected
+            const old = has(selected), nested = has(target), exact = errors(selected)
+            assert.equal(await checkpoint(old), pending)
+            bound.resolve(method === "at" ? keep ? -1 : -2 : keep ? Infinity : -1)
+            assert.equal(await checkpoint(old), keep ? true : pending)
+            assert.equal(await checkpoint(nested), keep ? true : pending)
+            assert.equal(await checkpoint(has(target)), keep ? true : pending)
+            assert.equal(await checkpoint(exact), pending)
+            head.resolve([])
+            assert.deepEqual(await Promise.all([old, nested]), [keep, keep])
+            assert.equal(await exact, keep ? member : null)
+            assert.equal(subscriptions, 1)
+        }
+    })
+
     it("locates a captured concat operand as soon as earlier widths fix the selected point", async () => {
         for (const mode of modes) for (const head of ["fixed", "empty", "nonempty"])
         for (const ending of ["empty", "failure", "overflow"]) {

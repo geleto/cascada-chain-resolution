@@ -9,6 +9,27 @@ const context = () => ({ execution: new r.Execution(), errorContext: {} })
 const tick = () => new Promise(resolve => setImmediate(resolve))
 
 describe("Array searches with unfinished growth", () => {
+    it("keeps a bounded search live when an earlier insertion candidate finishes", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const payloadFirst of [true, false]) {
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
+            const start = Promise.withResolvers(), payload = Promise.withResolvers(), later = Promise.withResolvers()
+            const cause = r.validationError("start", ctx, r.ERROR_KIND.OperationInputFailed)
+            const source = wrap(["a", "b", "a", "b"])
+            const copy = wrap(r.run(source, [], "toSpliced", [start.promise, 3, payload.promise, "x"], ctx, {}))
+            const found = r.run(copy, [], "includes", ["k", 4], ctx, {})
+            const independent = r.lookupPath(wrap([later.promise]), [0], ctx)
+            if (payloadFirst) payload.resolve("q")
+            else start.reject(cause)
+            await tick()
+            if (payloadFirst) start.reject(cause)
+            else payload.resolve("q")
+            assert.equal(await found, mode === r.CHAIN_MODE.Unordered ? false : cause)
+            assert.equal(await r.run(copy, [], "includes", ["k"], ctx, {}), cause)
+            later.resolve("live")
+            assert.equal(await independent, "live")
+        }
+    })
+
     it("keeps a nested numeric-bound Error local to a search that needs it", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const deliver of [value => value, ready, value => Promise.resolve(value)]) {
             const ctx = context(), cause = r.validationError("bound", ctx, r.ERROR_KIND.OperationInputFailed)

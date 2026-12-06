@@ -608,7 +608,10 @@ function mappedSequence(source, reversed, dense, ctx) {
     if (source.uniform) return dense ? extentHoles(sequenceExtent(source), ctx, true) : source
     // An anchored split is stated in the original front coordinates. Project
     // it through the view so rear readers use that same cut after reversal.
-    const canMirror = p => p.parts && p.rightAt === undefined && !p.cappedEnd && !p.capacityInput && !p.captureWindow
+    // A selected window can expose its predecessor's parts. Mirroring those
+    // parts bypasses the selector that its readers actually keep active.
+    const canMirror = p => p.parts && p.rightAt === undefined && !p.cappedEnd && !p.capacityInput && !p.captureWindow &&
+        p.operands?.forward !== p.layoutSource
     if (reversed && canMirror(source)) {
         const todo = source.mirror ? [] : [source]
         while (todo.length) {
@@ -957,10 +960,18 @@ export function* rangeSteps(source, count, back, take, ctx, uncapped) {
 // At the back, truncation can only remove more of the right operand's tail.
 function omitClippedEdge(source, count, back, ctx) {
     const path = []
-    let part = source, result
+    let part = source, result, width, offset = 0
     for (;;) {
         if (count >= part.maximum) {
             result = holesWithExtent(part, ctx)
+            break
+        }
+        const key = back ? "omittedBack" : "omittedFront"
+        const cached = Object.hasOwn(part, key) && part[key]
+        if (cached && count > cached.offset && count - cached.offset < cached.width.maximum) {
+            width = cached.width
+            offset = cached.offset
+            result = cached.data ?? part
             break
         }
         if (part.capacityInput) {
@@ -994,7 +1005,7 @@ function omitClippedEdge(source, count, back, ctx) {
                 const data = dropSequence(part, count, back, ctx)
                 const pad = extentHoles(projectedCount(sequenceExtent(part), 0, ctx, 0, count), ctx)
                 result = back ? concatSequence(data, pad, ctx) : concatSequence(pad, data, ctx)
-            }
+            } else width = part.widths
             break
         }
     }
@@ -1002,10 +1013,25 @@ function omitClippedEdge(source, count, back, ctx) {
         const { parent, side, other } = path.pop()
         if (parent.capacityInput) {
             result = result === parent.capacityInput ? parent : capacitySequence(result, ctx, parent.capacityCause)
-        } else if (parent.mappedInput) result = mappedSequence(result, parent.reversed, parent.dense, ctx)
-        else if (result === parent.parts[side] && other === parent.parts[1 - side]) result = parent
-        else result = concatSequence(side ? other : result, side ? result : other, ctx,
-            { extent: sequenceExtent(parent), rightAt: parent.rightAt })
+        } else if (parent.mappedInput) {
+            result = result === parent.mappedInput ? parent : mappedSequence(result, parent.reversed, parent.dense, ctx)
+            back = back !== parent.reversed
+        } else {
+            if (width && side !== Number(back)) {
+                const near = parent.parts[1 - side]
+                if (near.minimum === near.maximum) offset += near.minimum
+                else width = undefined
+            }
+            if (result === parent.parts[side] && other === parent.parts[1 - side]) result = parent
+            else result = concatSequence(side ? other : result, side ? result : other, ctx,
+                { extent: sequenceExtent(parent), rightAt: parent.rightAt })
+        }
+        // Every cut strictly inside this indivisible input masks the same
+        // fixed predecessors. Share the projection while the cut is inside
+        // its live upper bound, even as later appends extend the join.
+        if (width) parent[back ? "omittedBack" : "omittedFront"] = {
+            width, offset, data: result === parent ? undefined : result
+        }
     }
     return result
 }

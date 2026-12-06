@@ -1,6 +1,6 @@
 ﻿import { ArrayView } from "./array-view.js"
 import { createArrayFromRemap } from "./array-remap.js"
-import { captureWidth, fixedWidth, LinkedWidth, projectedCount, sumExtent, watchWidthIndex, sumWidths } from "./array-width.js"
+import { captureWidth, fixedWidth, LinkedWidth, sumExtent, watchWidthIndex, sumWidths } from "./array-width.js"
 import { compactLayout, errorMembership, fixedPayloadError, fixedPayloads, followFixedChildren, graphMembership, individualFixedSlots, join, layoutAt, LayoutRegion, implicitLayout, MAX_ARRAY_LENGTH,
     resolvedFixedLayout, restrict, span, storedPlacements, visibleLayout } from "./array-layout.js"
 import { PlacementConstruction } from "./parent-placements.js"
@@ -31,8 +31,8 @@ export function capturedConcatRanges(count, widthAt, visit, ctx) {
             const low = width?.minimum ?? 0, high = Math.min(width?.maximum ?? MAX_ARRAY_LENGTH, MAX_ARRAY_LENGTH)
             const extent = low === high ? fixedWidth(low) : LinkedWidth.pending(low, high, ctx)
             if (low !== high) openWidths.set(first, extent)
-            return useExtent({ visitCapturedRange: (query, from, to, before, after, removed) =>
-                visit(first, query, from, to, before, after, removed) }, extent)
+            return useExtent({ visitCapturedRange: (query, from, to, before, after, steps) =>
+                visit(first, query, from, to, before, after, steps) }, extent)
         }
         const mid = first + Math.floor((end - first) / 2)
         const left = build(first, mid), right = build(mid, end)
@@ -48,85 +48,112 @@ export function capturedConcatRanges(count, widthAt, visit, ctx) {
             if (minimum === maximum) openWidths.delete(index)
             width.narrow(minimum, maximum)
         },
-        inspect(query, first, end, removed) {
-            inspectConcatRange(root, query, first, end, removed)
+        inspect(query, steps) {
+            inspectConcatRange(root, query, steps)
         },
     }
 }
 
-// On every successful Complete concat, the prefix leaves room for all
-// following required slots. Its maximum can fall when either side narrows.
-function fittingPrefix(prefix, rest, query) {
-    const ctx = query.operationContext
-    if (prefix.maximum <= MAX_ARRAY_LENGTH - rest.maximum) return prefix
-    if (rest.minimum === rest.maximum)
-        return projectedCount(prefix, 0, ctx, 0, Math.max(prefix.minimum, MAX_ARRAY_LENGTH - rest.minimum))
-    const high = () => Math.max(prefix.minimum, Math.min(prefix.maximum, MAX_ARRAY_LENGTH - rest.minimum))
-    const maximum = high()
-    if (prefix.minimum === maximum) return fixedWidth(maximum)
-    const bound = LinkedWidth.pending(prefix.minimum, maximum, ctx)
-    let stopPrefix, stopRest, unregister
-    const release = () => { stopPrefix?.(); stopRest?.(); unregister?.() }
-    const update = (_low, _high, queue) => {
-        const minimum = prefix.minimum, maximum = high()
-        if (minimum === maximum) release()
-        bound.narrow(minimum, maximum, queue)
+// Slice endpoints relative to a boundary with `before` slots on its left
+// and `after` on its right. Each endpoint is monotone: extending the right
+// can only move it right, and extending the left can only move it left.
+function sliceBounds(steps, before, after) {
+    let first = -before, end = after
+    for (const step of steps) {
+        const from = step.start < 0 ? Math.max(first, end + step.start) : Math.min(end, first + step.start)
+        const to = step.end < 0 ? Math.max(first, end + step.end) : Math.min(end, first + step.end)
+        first = from
+        end = Math.max(from, to)
     }
-    stopPrefix = prefix.watch(update)
-    stopRest = rest.watch(update)
-    unregister = releaseOnClose(query, release)
-    return bound
+    return { first, end }
 }
 
-// Keep the entire preceding width across nested joins, including a joined
-// Array supplied as one operand. Convert to local coordinates at the leaf.
-export function inspectConcatRange(sequence, query, first, end, removed = 0, before = fixedWidth(0), after = fixedWidth(0)) {
-    const ctx = query.operationContext, pending = []
-    scan(sequence, before, after)
-    function scan(part, offset, suffix) {
-        pending.push([part, offset, suffix])
-        while (query.open && pending.length) {
-            const [part, offset, suffix] = pending.pop()
-            if (!part.maximum || end <= offset.minimum || first >= sumWidths(offset.maximum, part.maximum)) continue
-            const cut = removed > suffix.minimum ? removed : 0
-            if (cut && sumWidths(part.maximum, suffix.maximum) <= cut) continue
-            const position = end !== Infinity && offset.minimum !== offset.maximum &&
-                (offset.maximum >= end || !part.parts) ?
-                fittingPrefix(offset, sumExtent(sequenceExtent(part), suffix, ctx, false, query), query) : offset
-            if (!cut && first <= position.minimum && end >= sumWidths(position.maximum, part.maximum)) {
-                ArrayRegion.inspectEvidence(part, undefined, query)
-            } else if (position.maximum >= end) {
-                let unregister
-                const stop = watchWidthIndex(position, end - 1, present => {
-                    unregister?.()
-                    if (!present && query.open) scan(part, offset, suffix)
-                })
-                unregister = releaseOnClose(query, stop)
-            } else if (part.visitCapturedRange) part.visitCapturedRange(query, first, end, position, suffix, cut)
-            else if (part.parts && !part.cappedEnd && !part.awaitSelection && !part.capacityInput &&
-                !part.obstructions && !part.mappedInput && !part.crop) {
-                const [left, right] = part.parts
-                if (right.maximum && sumWidths(offset.minimum, left.minimum) < end)
-                    pending.push([right, sumExtent(position, sequenceExtent(left), ctx, false, query), suffix])
-                const tail = cut || end !== Infinity ? sumExtent(sequenceExtent(right), suffix, ctx, false, query) : suffix
-                pending.push([left, position, tail])
-            } else {
-                const remaining = cut ? sumExtent(sequenceExtent(part), suffix, ctx, false, query) : undefined
-                visitOffsetRange(position, first, end, part.maximum, query, (from, to) =>
-                    ArrayRegion.inspectEvidence(part, { intervals: emit => emit(from, to) }, query), remaining, cut)
+// Only successful Complete concats need positional evidence. The competing
+// outcome is a root Error. Intersect each extreme with native capacity.
+function earliestBounds(steps, maximumBefore, minimumAfter) {
+    return sliceBounds(steps, Math.min(maximumBefore, MAX_ARRAY_LENGTH - minimumAfter), minimumAfter)
+}
+function latestBounds(steps, minimumBefore, maximumAfter) {
+    return sliceBounds(steps, minimumBefore, Math.min(maximumAfter, MAX_ARRAY_LENGTH - minimumBefore))
+}
+
+// If the outside alone can fill this entire window, no slot further in
+// is certain yet. Revisit the subtree when that width falls below the
+// cutoff, or when native capacity leaves it too little room to do so.
+function waitForConcatWindow(outside, inside, limit, query, resume) {
+    let stopOutside, stopInside, unregister
+    const release = () => { resume = undefined; stopOutside?.(); stopInside?.(); unregister?.() }
+    const ready = () => {
+        const scan = resume
+        release()
+        if (query.open && outside.minimum < limit) scan?.()
+    }
+    stopOutside = watchWidthIndex(outside, limit - 1, ready)
+    if (inside) stopInside = watchWidthIndex(inside, MAX_ARRAY_LENGTH - limit, full => { if (full) ready() })
+    unregister = releaseOnClose(query, release)
+}
+
+export function inspectConcatRange(sequence, query, steps, before = fixedWidth(0), after = fixedWidth(0)) {
+    const ctx = query.operationContext, pending = [[sequence, before, after]]
+    const rear = steps[0].start < 0
+    const limit = rear ? -steps[0].start : steps[0].end < 0 ? Infinity : steps[0].end
+    while (query.open && pending.length) {
+        const [part, prefix, suffix] = pending.pop()
+        const min = part.minimum, max = part.maximum
+        if (!max || prefix.minimum + min + suffix.minimum > MAX_ARRAY_LENGTH) continue
+        const atStart = latestBounds(steps, prefix.minimum, max + suffix.maximum)
+        const atEnd = earliestBounds(steps, prefix.maximum + max, suffix.minimum)
+        if (atStart.end <= 0 || atEnd.first >= 0) continue
+        const outside = rear ? suffix : prefix, other = rear ? prefix : suffix
+        const room = MAX_ARRAY_LENGTH - limit
+        if (outside.maximum >= limit && min + other.minimum <= room) {
+            if (outside.minimum < limit) {
+                const inside = max + other.maximum > room && sumExtent(sequenceExtent(part), other, ctx, false, query)
+                waitForConcatWindow(outside, inside, limit, query, () => inspectConcatRange(part, query, steps, prefix, suffix))
+            }
+            continue
+        }
+        if (atStart.first <= 0 && atEnd.end >= 0) {
+            ArrayRegion.inspectEvidence(part, undefined, query)
+        } else if (part.visitCapturedRange) {
+            part.visitCapturedRange(query, 0, Infinity, prefix, suffix, steps)
+        } else if (part.capacityInput) {
+            // Every whole operand fits on the successful Complete branch.
+            // Its native overflow projection and its join's MAX_COUNT cap
+            // therefore cannot have discarded a selected slot.
+            pending.push([part.capacityInput, prefix, suffix])
+        } else if (part.parts && !part.awaitSelection &&
+            !part.obstructions && !part.mappedInput && !part.crop) {
+            const [left, right] = part.parts
+            const leftPart = [left, prefix, sumExtent(sequenceExtent(right), suffix, ctx, false, query)]
+            const rightPart = [right, sumExtent(prefix, sequenceExtent(left), ctx, false, query), suffix]
+            if (rear) pending.push(leftPart, rightPart)
+            else pending.push(rightPart, leftPart)
+        } else {
+            const width = sequenceExtent(part)
+            visitOffsetRange(prefix, sumExtent(width, suffix, ctx, false, query), max, query, steps, (first, end) =>
+                ArrayRegion.inspectEvidence(part, { intervals: emit => emit(first, end) }, query))
+            if (query.open && min !== max && steps.some(step => step.start < 0 || step.end < 0)) {
+                visitOffsetRange(sumExtent(prefix, width, ctx, false, query), suffix, max, query, steps, (first, end) => {
+                    const range = finishRange(captureWindowSteps(part, first, end, true, ctx))
+                    ArrayRegion.inspectEvidence(range, undefined, query)
+                }, true)
             }
         }
-        pending.length = 0
     }
 }
 
-export function visitOffsetRange(offset, first, end, maximum, query, visit, remaining, removed = 0) {
-    let start, stop, stopOffset, stopRemaining, unregister
-    const release = () => { stopOffset?.(); stopRemaining?.(); unregister?.() }
+// Inspect only slots inside the window for every still-possible position
+// of this boundary. A narrower extent exposes at most two new intervals.
+export function visitOffsetRange(before, after, maximum, query, steps, visit, back = false) {
+    let start, stop, stopBefore, stopAfter, unregister
+    const release = () => { stopBefore?.(); stopAfter?.(); unregister?.() }
     const update = () => {
-        const low = offset.minimum, high = offset.maximum
-        const from = Math.max(0, first - low)
-        const to = Math.min(maximum, end - high, remaining ? remaining.minimum - removed : Infinity)
+        if (before.minimum + after.minimum > MAX_ARRAY_LENGTH) { release(); return true }
+        const early = earliestBounds(steps, before.maximum, after.minimum)
+        const late = latestBounds(steps, before.minimum, after.maximum)
+        const from = Math.max(0, back ? -early.end : late.first)
+        const to = Math.min(maximum, back ? -late.first : early.end)
         if (from < to) {
             if (start === undefined) visit(from, to)
             else {
@@ -136,16 +163,16 @@ export function visitOffsetRange(offset, first, end, maximum, query, visit, rema
             start = from
             stop = to
         }
-        const possibleStart = Math.max(0, first - high)
-        const possibleEnd = Math.min(maximum, end - low, remaining ? remaining.maximum - removed : Infinity)
+        const possibleStart = Math.max(0, back ? -late.end : early.first)
+        const possibleEnd = Math.min(maximum, back ? -early.first : late.end)
         const complete = possibleEnd <= possibleStart || start <= possibleStart && stop >= possibleEnd
         if (complete) release()
         return complete
     }
     if (!update() && query.open) {
-        if (offset.minimum !== offset.maximum) stopOffset = offset.watch(update)
-        if (remaining && remaining.minimum !== remaining.maximum) stopRemaining = remaining.watch(update)
-        if (stopOffset || stopRemaining) unregister = releaseOnClose(query, release)
+        if (before.minimum !== before.maximum) stopBefore = before.watch(update)
+        if (after.minimum !== after.maximum) stopAfter = after.watch(update)
+        if (stopBefore || stopAfter) unregister = releaseOnClose(query, release)
     }
 }
 

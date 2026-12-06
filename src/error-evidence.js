@@ -78,7 +78,7 @@ export function supplyCapturedEvidence(evidence, inspect, requestRoot) {
     const proof = query => inspect?.(query)
     if (inspect.range === wholeRange) proof.range = wholeRange
     else if (inspect.range) proof.range = (query, first, end) => inspect?.range(query, first, end)
-    if (inspect.beforeEnd) proof.beforeEnd = (query, first, end, count) => inspect?.beforeEnd(query, first, end, count)
+    if (inspect.window) proof.window = (query, steps) => inspect?.window(query, steps)
     if (inspect.flat) proof.flat = query => inspect?.flat(query)
     if (inspect.text) {
         const text = query => inspect?.text(query)

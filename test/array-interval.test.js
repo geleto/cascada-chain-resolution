@@ -3,6 +3,24 @@ import * as r from "../src/index.js"
 import { ready } from "./ordered-thenable.js"
 
 describe("captured Array interval selection", () => {
+    it("keeps a reversed copy readable after an early point selects one of its children", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["at", "indexOf"])
+        for (const heldStart of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "reversed copy" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const count = Promise.withResolvers(), start = Promise.withResolvers()
+            const source = wrap(["a", "b", "c", "d"])
+            const copy = wrap(r.run(source, [], "toSpliced", [-1, count.promise, "b"], ctx, {}))
+            r.run(copy, [], "copyWithin", [-1, heldStart ? start.promise : 2], ctx, { mutationScopeDepth: 0 })
+            const reversed = wrap(r.run(copy, [], "toReversed", [], ctx, {}))
+            const first = r.run(reversed, [], method, [method === "at" ? 0 : "missing"], ctx, {})
+            const readers = [first, r.export(reversed, [], ctx), r.hasError(reversed, [], ctx), r.getErrors(reversed, [], ctx)]
+            if (heldStart) { start.resolve(2); await new Promise(setImmediate) }
+            count.resolve(1)
+            assert.deepEqual(await Promise.all(readers), [method === "at" ? "c" : -1, ["c", "c", "b", "a"], false, null])
+        }
+    })
+
     it("applies an overlapping copy once to both early and late exports", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const marked of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "captured copyWithin" }

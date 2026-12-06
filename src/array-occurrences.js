@@ -86,8 +86,8 @@ class InsertionOccurrences {
                 const ctx = this.ctx
                 const index = (delta = 0) => continueGraphTransition(item.position(delta), ctx, n => ranks.position(i, n))
                 return { ...item, high: length - 1, position: index, ranks,
-                    eligible: (bound, delta, work) => ranks.eligible(bound, i, item.low + delta, item.high + delta,
-                        () => item.position(delta), work, use),
+                    eligible: (bound, delta, candidate, search) => ranks.eligible(bound, i, item.low + delta, item.high + delta,
+                        () => item.position(delta), candidate, search, use),
                     first: () => both(item.first(), ranks.endpoint(i), ctx),
                     last: () => both(item.last(), ranks.reversed().endpoint(i), ctx),
                     fromEnd: () => continueGraphTransition(item.fromEnd(), ctx, n => ranks.reversed().position(i, n)) }
@@ -104,7 +104,8 @@ class InsertionOccurrences {
             }
             this.consume(i, group ? width : local + (markers?.length ?? 1))
             return { low: (cut?.minimum ?? 0) + local, high: length - width + local, position, group, markers, ranks,
-                eligible: (bound, delta, work) => ranks.eligible(bound, i, local + delta, local + delta, undefined, work, use),
+                eligible: (bound, delta, candidate, search) => ranks.eligible(bound, i, local + delta, local + delta,
+                    undefined, candidate, search, use),
                 first: () => !local && ranks.endpoint(i),
                 last: () => local + 1 === width && ranks.reversed().endpoint(i),
                 fromEnd: () => ranks.reversed().position(i, width - 1 - local),
@@ -519,9 +520,9 @@ function occurrence(node, part, low, high, local, root, ctx) {
         local.ranks.shifted(local.position(delta), low === high ? low : before()) :
         delta => addShape(low === high ? low : before(), local.position(delta), ctx)
     return { ...local, low: low + local.low, high: high + local.high, position,
-        eligible: local.eligible && ((bound, delta, work) => local.eligible(
+        eligible: local.eligible && ((bound, delta, candidate, search) => local.eligible(
             low === high && typeof bound === "number" ? bound - low :
-                node.searchBound ??= relativeSearchBound(node, bound, work), delta, work)),
+                node.searchBound ??= relativeSearchBound(node, bound, search), delta, candidate, search)),
         first: () => local.first ? both(local.first(), noShape(outsidePresent(node, false, ctx), ctx), ctx) :
             !local.low && noShape(either(continueGraphTransition(local.position(), ctx, positiveShape),
             outsidePresent(node, false, ctx), ctx), ctx),

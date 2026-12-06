@@ -500,7 +500,7 @@ function prepareConcatArguments(work) {
     // keep the entire argument list alive through the unformatted Error.
     let inputs = new Array(work.args.length)
     for (let i = 0; i < inputs.length; i++) inputs[i] = concatInput(work.args[i], work)
-    let subscriptions, receiverExtent, failedWidths, ranges, operandMinimum = 0
+    let subscriptions, receiverExtent, receiverOrder, failedWidths, ranges, operandMinimum = 0
     function stopWidths() {
         if (!subscriptions) return
         for (const stop of subscriptions) stop()
@@ -508,7 +508,7 @@ function prepareConcatArguments(work) {
     }
     function discardParts() {
         stopWidths()
-        inputs = receiverExtent = failedWidths = undefined
+        inputs = receiverExtent = receiverOrder = failedWidths = undefined
         ranges = undefined
     }
     work.discardPreparedOutput = () => {
@@ -600,26 +600,30 @@ function prepareConcatArguments(work) {
             const part = inputs[i - 1]
             if (!languageValues.isPending(part, ctx)) return sequenceExtent(part)
         }
-        function visitOperand(i, query, first, end, before, after, removed) {
+        function visitOperand(i, query, first, end, before, after, steps) {
             if (!inputs) return
             if (!i) {
                 if (!work.receiver || work.receiverCapture) return
                 const visit = (from, to) => { if (inputs && work.receiver) query.inspectArrayRange(work.receiver, from, to) }
                 if (!before) return visit(first, end)
-                const remaining = removed ? sumExtent(receiverExtent, after, ctx, false, query) : undefined
-                return visitOffsetRange(before, first, end, receiverExtent.maximum, query, visit, remaining, removed)
+                const usesRear = receiverExtent.minimum !== receiverExtent.maximum && steps.some(step => step.start < 0 || step.end < 0)
+                const order = usesRear && (receiverOrder ??= captureOrder(work.receiver, ctx))
+                const limit = order ? ArrayView.prefixLength(work.receiver, ctx) : receiverExtent.maximum
+                if (limit) visitOffsetRange(before, sumExtent(receiverExtent, after, ctx, false, query), limit, query, steps, visit)
+                if (order && query.open) inspectConcatRange(order, query, steps, before, after)
+                return
             }
             query.wait(internalSteps.continueGraphTransition(inputs[i - 1], ctx, part => {
                 if (!inputs) return
                 if (errorUtils.isPoisonError(part)) return query.found()
                 if (Array.isArray(part)) {
                     if (!before) return arrayRemaps.visitRemapRange(part, first, end, query)
-                    const remaining = removed ? sumExtent(fixedWidth(part.length), after, ctx, false, query) : undefined
-                    return visitOffsetRange(before, first, end, part.length, query, (from, to) => {
+                    const remaining = sumExtent(fixedWidth(part.length), after, ctx, false, query)
+                    return visitOffsetRange(before, remaining, part.length, query, steps, (from, to) => {
                         if (inputs) arrayRemaps.visitRemapRange(inputs[i - 1], from, to, query)
-                    }, remaining, removed)
+                    })
                 }
-                if (before) return inspectConcatRange(part, query, first, end, removed, before, after)
+                if (before) return inspectConcatRange(part, query, steps, before, after)
                 const range = !first && end >= part.maximum ? undefined : { intervals: emit => emit(first, end) }
                 ArrayRegion.inspectEvidence(part, range, query)
             }, undefined, query))
@@ -637,11 +641,12 @@ function prepareConcatArguments(work) {
             if (!inputs) return query.found()
             if (work.receiver && !work.receiverCapture) query.inspectArrayRange(work.receiver, 0, MAX_COUNT)
             for (let i = 1; inputs && i <= inputs.length && query.open; i++) visitOperand(i, query, 0, Infinity)
-        }, (query, first, end, removed) => {
+        }, (query, steps) => {
             if (!inputs) return query.found()
-            if (!removed && (end <= receiverExtent.minimum || !inputs.length))
+            const { start: first, end } = steps[0]
+            if (steps.length === 1 && first >= 0 && end >= 0 && end <= receiverExtent.minimum)
                 return visitOperand(0, query, first, end)
-            captureRanges()?.inspect(query, first, end, removed)
+            captureRanges()?.inspect(query, steps)
         }, conversion.textMembershipProof))
         markPromiseHandled(internalSteps.continueGraphTransition(prepared, ctx, () => { stop(); discardParts() }), ctx)
     } else {
@@ -692,10 +697,10 @@ function concatenate(args, work) {
         const stop = languageValues.isPending(capacity, ctx) && supplySuccessorEvidence(work, concatMembershipEvidence(query => {
             if (borrowed) query.inspectArrayRange(borrowed.source, 0, borrowed.range.length)
             ArrayRegion.inspectEvidence(sequence, undefined, query)
-        }, (query, first, end, removed) => {
-            if (borrowed) visitOffsetRange(fixedWidth(0), first, end, borrowed.range.length, query,
-                (from, to) => query.inspectArrayRange(borrowed.source, from, to), removed ? sequenceExtent(sequence) : undefined, removed)
-            if (query.open) inspectConcatRange(sequence, query, first, end, removed)
+        }, (query, steps) => {
+            if (borrowed) visitOffsetRange(fixedWidth(0), sequenceExtent(sequence), borrowed.range.length, query,
+                steps, (from, to) => query.inspectArrayRange(borrowed.source, from, to))
+            if (query.open) inspectConcatRange(sequence, query, steps)
         }, conversion.textMembershipProof))
         return internalSteps.continueGraphTransition(capacity, ctx, over => {
             if (stop) stop()

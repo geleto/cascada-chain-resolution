@@ -294,7 +294,7 @@ function search(inputs, work) {
             const comparison = all && node.errors === node.length ? layoutCause(node, ctx) :
                 candidate(item.low + offset, item.high + offset, () => item.position(offset),
                     () => node.placement ?? { present: false, value: undefined },
-                    item.eligible && ((start, owner) => item.eligible(start, offset, owner)))
+                    item.eligible && ((start, owner) => item.eligible(start, offset, owner, work)))
             if (anyCandidate(comparison)) return true
         }
     }
@@ -372,7 +372,7 @@ function search(inputs, work) {
                     }
                     comparison = item.capturedMarkers ? structuralRun(item.capturedMarkers, item.low, item.high, item.position) :
                         candidate(item.low, item.high, item.position, item.read,
-                            item.eligible && ((start, owner) => item.eligible(start, 0, owner)), item.operands)
+                            item.eligible && ((start, owner) => item.eligible(start, 0, owner, work)), item.operands)
                 } else {
                     if (end === undefined) {
                         end = ArrayView.readyLength(source, ctx)

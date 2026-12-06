@@ -8,11 +8,13 @@ globalThis.__cursorWork = key => { if (cursorWork) cursorWork[key]++ }
 globalThis.__sortProofVisit = key => { if (sortWork) sortWork[key]++ }
 globalThis.__arrayWindowChecks = 0
 globalThis.__withWidthQuestions = 0
+globalThis.__concatOperandVisits = 0
 globalThis.__directionalResumes = 0
 globalThis.__arrayReviewWork = key => { if (counts) counts[key]++ }
 const count = (anchor, key) => [anchor, anchor + `\n    globalThis.__arrayReviewWork("${key}")`]
 const loaded = instrumentRuntime([
     ["array-methods.js", [
+        ["function visitOperand(i, query, first, end, before, after, steps) {", "$&\n            globalThis.__concatOperandVisits++"],
         ["    function classify(p, n) {", "$&\n        globalThis.__sortProofVisit('groups')"],
         ["function knownSortPoison(p) {", "$&\n    globalThis.__sortProofVisit('classified')"],
     ]],
@@ -30,6 +32,7 @@ const loaded = instrumentRuntime([
     ]],
     ["internal-step.js", [count("function continueGraphTransition(value, operationContext, onFulfilled, onRejected = unexpectedRejection, owner) {", "transitions")]],
     ["array-sequence.js", [count("while (value instanceof PointReference) {", "points"), count("const crop = source.crop", "crops"),
+        ["        if (count >= part.maximum) {", '        globalThis.__arrayReviewWork("masks")\n$&'],
         ["const update = () => { if (inspect()) release() }", "const update = () => { globalThis.__arrayWindowChecks++; if (inspect()) release() }"]]],
     ["array-sequence-layout.js", [["const [part, source] = stack.pop()", '$&\n        if (read) globalThis.__arrayReviewWork("readers")']]],
     ["array-region.js", [count("const [part, first, end] = todo.pop()", "membership")]],
@@ -48,7 +51,7 @@ const mutation = { mutationScopeDepth: 0 }, tick = () => new Promise(setImmediat
 const sizes = [32, 64, 128], samples = []
 
 for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
-    for (const pattern of ["reverseSplice", "fillSearch", "copyCursor", "slice", "entries", "pointHistory", "managedFront"]) {
+    for (const pattern of ["reverseSplice", "fillSearch", "copyCursor", "slice", "entries", "pointHistory", "managedFront", "appendRear"]) {
         for (const n of sizes) {
             const ctx = { execution: new r.Execution(), errorContext: "Array review work" }
             let model = pattern === "managedFront" ? [{ tag: "A" }, { tag: "B" }, "C", "D"] : ["A", "B", "C"]
@@ -59,7 +62,12 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
                 controls.push(() => deferred.resolve(value))
                 return deferred.promise
             }
-            counts = { transitions: 0, points: 0, membership: 0, crops: 0, overlays: 0, readers: 0 }
+            if (pattern === "appendRear") {
+                // This fixed prefix contains real data the rear captures must discard.
+                a = new r.Chain(r.run(new r.Chain([], ctx, mode), [], "concat", [model.slice(), input(["open"])], ctx, {}), ctx, mode)
+                model.push("open")
+            }
+            counts = { transitions: 0, points: 0, membership: 0, crops: 0, masks: 0, overlays: 0, readers: 0 }
             for (let i = 0; i < n; i++) {
                 if (pattern === "reverseSplice") {
                     r.run(a, [], "reverse", [], ctx, mutation)
@@ -87,6 +95,13 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
                         const body = Promise.withResolvers(); bodies.push(body)
                         r.enter(a, [i], ctx, true, () => body.promise)
                     }
+                } else if (pattern === "appendRear") {
+                    r.run(a, [], "push", [i], ctx, mutation)
+                    model.push(i)
+                    const tail = new r.Chain(r.run(a, [], "slice", [-1], ctx, {}), ctx, mode)
+                    answers.push(r.run(a, [], "at", [-1], ctx, {}), r.run(a, [], "at", [-2], ctx, {}), r.export(tail, [], ctx))
+                    expectedAnswers.push(i, model.at(-2), [i])
+                    r.deletePath(tail, [], ctx)
                 } else {
                     r.run(a, [], "copyWithin", [input(2), 0, 2], ctx, mutation)
                     model.copyWithin(2, 0, 2)
@@ -131,7 +146,7 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
     }
 }
 for (const rows of Map.groupBy(samples, row => `${row.mode}:${row.pattern}`).values()) {
-    for (let i = 1; i < rows.length; i++) for (const key of ["transitions", "points", "membership", "crops", "overlays", "frontReaderVisits"]) {
+    for (let i = 1; i < rows.length; i++) for (const key of ["transitions", "points", "membership", "crops", "masks", "overlays", "frontReaderVisits"]) {
         assert(rows[i][key] < 3 * rows[i - 1][key] + 32,
             `${rows[i].mode}:${rows[i].pattern} ${key} at ${rows[i - 1].n}/${rows[i].n}: ${rows[i - 1][key]}/${rows[i][key]}`)
     }
@@ -286,6 +301,22 @@ for (const separate of [false, true]) {
     assert(costs[1].groups > costs[0].groups)
     assert.equal(costs[1].keys, separate ? size : 1)
     assert.deepEqual(costs[2], costs[1])
+}
+// Only the nearest unresolved operand can prove an endpoint until it
+// supplies a width. Other subtrees share their boundary question.
+for (const size of [32, 128, 512]) for (const index of [0, -1]) {
+    const ctx = { execution: new r.Execution(), errorContext: "concat endpoint demand" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
+    const inputs = Array.from({ length: size }, () => Promise.withResolvers())
+    const joined = wrap(r.run(wrap([]), [], "concat", inputs.map(input => input.promise), ctx, {}))
+    const point = wrap(r.run(joined, [], "at", [index], ctx, {})), member = r.createPoisonError("edge", ctx)
+    globalThis.__concatOperandVisits = 0
+    const status = r.hasError(point, [], ctx)
+    assert.equal(globalThis.__concatOperandVisits, 1)
+    inputs.at(index).resolve([member])
+    assert.equal(await Promise.race([status, tick()]), true)
+    for (const input of inputs) input.resolve([])
+    assert.equal(await r.getErrors(point, [], ctx), member)
 }
 // Knowing the signed index already selects the only necessary width threshold.
 {
