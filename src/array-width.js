@@ -784,22 +784,24 @@ function prefixLength(blocks, ctx) {
     }
 }
 
-export function sumExtent(a, b, ctx, trackPrefix = false) {
+export function sumExtent(a, b, ctx, trackPrefix = false, owner) {
     if (trackPrefix) return new ConcatWidths(a, b, ctx)
     if (a.minimum === a.maximum) return projectedCount(b, a.minimum, ctx)
     if (b.minimum === b.maximum) return projectedCount(a, b.minimum, ctx)
     const minimum = sumWidths(a.minimum, b.minimum), maximum = sumWidths(a.maximum, b.maximum)
     if (minimum === maximum) return fixedWidth(minimum)
     const count = LinkedWidth.pending(minimum, maximum, ctx)
+    let unregister
     function changed(_lo, _hi, active) {
         if (!count.resolve) return
         const lo = sumWidths(a.minimum, b.minimum), hi = sumWidths(a.maximum, b.maximum)
         if (lo !== hi && a.minimum !== a.maximum && b.minimum !== b.maximum)
             return count.narrow(lo, hi, active)
-        stopA?.(); stopB?.()
+        stopA?.(); stopB?.(); unregister?.()
         count.select(lo === hi ? fixedWidth(lo) : a.minimum === a.maximum ?
             projectedCount(b, a.minimum, ctx) : projectedCount(a, b.minimum, ctx), active)
     }
     const stopA = a.watch(changed), stopB = b.watch(changed)
+    if (owner) unregister = releaseOnClose(owner, () => { stopA?.(); stopB?.() })
     return count
 }

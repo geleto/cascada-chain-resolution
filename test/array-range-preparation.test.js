@@ -25,6 +25,72 @@ describe("Array range argument relevance", () => {
         ["copyWithin", p => [0, p, 2]], ["fill", p => [5, p, 2]], ["flat", p => [p]],
     ]
 
+    it("publishes a required index failure before its Array fits and skips the same index on an empty receiver", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const required of [false, true]) for (const overflow of [false, true]) {
+            const ctx = context(), tail = Promise.withResolvers(), cause = poison("index", ctx)
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const index = wrap(r.run(wrap([cause]), [], "concat", [tail.promise], ctx, {}))
+            const result = wrap(r.run(wrap(required ? [7] : []), [], "at", [r.lookupPath(index, [], ctx)], ctx, {}))
+            const exact = r.getErrors(result, [], ctx)
+            const release = Promise.resolve(r.hasError(result, [], ctx)).then(status => {
+                assert.equal(status, required)
+                tail.resolve(overflow ? new Array(0xffffffff) : [])
+            })
+            const pending = Symbol("pending")
+            assert.notEqual(await Promise.race([release, turn().then(() => pending)]), pending)
+            if (required && overflow) assert.equal((await exact).kind, r.ERROR_KIND.InvalidArrayLength)
+            else assert.equal(await exact, required ? cause : null)
+        }
+    })
+
+    it("uses only surviving members to prove a structural Array's text or numeric conversion failed", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const method of ["join", "at", "with", "indexOf"]) for (const survives of [false, true]) {
+            const ctx = context(), end = Promise.withResolvers(), leaf = Promise.withResolvers()
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const call = (a, m, args) => r.run(a, [], m, args, ctx, {})
+            const input = wrap(call(wrap([leaf.promise, 2]), "fill", [0, survives ? 1 : 0, end.promise]))
+            const value = r.lookupPath(input, [], ctx)
+            const args = method === "indexOf" ? [7, value] : method === "with" ? [value, 42] : [value]
+            const result = wrap(method === "join" ? call(input, method, []) : call(wrap([7]), method, args))
+            const status = r.hasError(result, [], ctx), exact = r.getErrors(result, [], ctx)
+            const pending = Symbol("pending")
+            const checkpoint = () => Promise.race([status, turn().then(() => pending)])
+            assert.equal(await checkpoint(), pending, method)
+            leaf.resolve(Symbol("cannot convert"))
+            assert.equal(await checkpoint(), survives ? true : pending, method)
+            end.resolve(1)
+            assert.equal(await status, survives, method)
+            assert.equal((await exact)?.kind, survives ? r.ERROR_KIND.ScalarConversionFailed : undefined, method)
+        }
+    })
+
+    it("attributes fallible nested inspection to the conversion branch that consumes it", async () => {
+        for (const outcome of ["healthy", "oversized", "unreadable"]) {
+            const ctx = context(), tail = Promise.withResolvers(), error = new Error("nested descriptor")
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            let armed = false
+            const nested = new Proxy([0], { getOwnPropertyDescriptor(target, key) {
+                if (armed && key === "0") { armed = false; throw error }
+                return Reflect.getOwnPropertyDescriptor(target, key)
+            } })
+            const arg = wrap(r.run(wrap([nested]), [], "concat", [tail.promise], ctx, {}))
+            const index = r.lookupPath(arg, [], ctx), base = wrap([7])
+            armed = true
+            const result = wrap(r.run(base, [], "at", [index], ctx, {}))
+            const status = r.hasError(result, [], ctx), exact = r.getErrors(result, [], ctx), pending = Symbol("pending")
+            assert.equal(await Promise.race([status, turn().then(() => pending)]), pending)
+            armed = outcome === "unreadable"
+            tail.resolve(outcome === "oversized" ? new Array(0xffffffff) : [])
+            assert.equal(await status, outcome !== "healthy")
+            const failure = await exact
+            if (outcome === "unreadable") assert.equal(failure.cause, error)
+            else if (outcome === "oversized") assert.equal(failure.kind, r.ERROR_KIND.InvalidArrayLength)
+            else assert.equal(await r.export(result, [], ctx), 7)
+        }
+    })
+
     it("lets the Boolean observer supply the remaining cause of a required numeric conversion", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const [method, args] of numericCases) {
             const ctx = context(), head = new OrderedThenable(), tail = Promise.withResolvers()

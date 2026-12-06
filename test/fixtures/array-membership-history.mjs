@@ -12,7 +12,7 @@ const loaded = instrumentRuntime([
     ["array-region.js", [
         count("const [part, first, end] = todo.pop()", "scan"),
         count("const resume = () => {", "resume"),
-        count("function shareMembership(part, first, end, work, receive, queue) {", "requests"),
+        count("const key = !first && end >= part.maximum ? WHOLE_MEMBERSHIP : first + \"/\" + end", "requests"),
         count("this.facts.add(fact)", "facts"),
     ]],
     ["array-sequence.js", [count("function projectEdge(source, count, back, take, ctx, fold = false) {", "crops")]],

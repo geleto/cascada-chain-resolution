@@ -1,4 +1,5 @@
 import * as arrayInvocation from "./array-invocation.js"
+import { observeArrayCallInput } from "./array-failure-observer.js"
 import * as errorUtils from "./error.js"
 import * as invocation from "./invocation.js"
 import * as languageProperties from "./language-properties.js"
@@ -6,7 +7,6 @@ import * as languageValues from "./language-values.js"
 import * as managedInvocation from "./managed-invocation.js"
 import { CHAIN_MODE } from "./chain.js"
 import { capturePlacement } from "./property-versions.js"
-import { certainPoison, wholeArrayEvidence, supplyErrorEvidence } from "./error-evidence.js"
 import {
     transformProperty,
     walkMutationPath,
@@ -16,33 +16,7 @@ function run(chain, path, method, args, operationContext, facts, delivery) {
     const operation = new invocation.InvocationWork(chain, path, operationContext, facts, method, [...args])
     operation.delivery = delivery
     delivery.carriesEvidence = true
-    if (!operation.repair) {
-        const permutation = method === "sort" || method === "toSorted" || method === "reverse" || method === "toReversed"
-        const preservesRange = permutation || method === "concat" || operation.mode === CHAIN_MODE.Complete &&
-            (method === "fill" || method === "copyWithin")
-        // A gated push-only Array supplies an unchanged prefix even before
-        // dispatch. Propagate only positions every successful edit preserves.
-        const start = args[method === "fill" ? 1 : 0], end = args[2]
-        const prefix = preservesRange && typeof start === "number" && start > 0 ? Math.trunc(start) : 0
-        const suffix = method === "fill" && typeof end === "number" && end >= 0 ? Math.trunc(end) : Infinity
-        operation.receiveEvidence = (inspect, terminal, queue) => {
-            if (inspect === certainPoison) supplyErrorEvidence(operation.resultEvidence, inspect, queue)
-            else if (terminal && preservesRange && inspect.range) {
-                if (permutation || method === "concat") {
-                    const retained = permutation ? wholeArrayEvidence(inspect) : inspect
-                    return supplyErrorEvidence(operation.resultEvidence, retained, queue)
-                }
-                const preserved = (query, first, limit) => {
-                    inspect.range(query, first, Math.min(prefix, limit))
-                    inspect.range(query, Math.max(suffix, first), limit)
-                }
-                const proof = query => preserved(query, 0, Infinity)
-                proof.range = preserved
-                if (inspect.root) proof.root = inspect.root
-                supplyErrorEvidence(operation.resultEvidence, proof, queue)
-            } else if (inspect.root) supplyErrorEvidence(operation.resultEvidence, inspect.root, queue)
-        }
-    }
+    if (!operation.repair) observeArrayCallInput(operation, method, args)
     path = args = undefined
     const mutation = operation.mutation
     const result = invocation.invokeMethod(

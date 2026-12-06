@@ -1,7 +1,7 @@
 ﻿import { ArrayView } from "./array-view.js"
 import { createArrayFromRemap } from "./array-remap.js"
-import { captureWidth, watchWidthIndex, sumWidths } from "./array-width.js"
-import { compactLayout, fixedPayloadError, fixedPayloads, followFixedChildren, individualFixedSlots, join, layoutAt, LayoutRegion, implicitLayout, MAX_ARRAY_LENGTH,
+import { captureWidth, fixedWidth, LinkedWidth, projectedCount, sumExtent, watchWidthIndex, sumWidths } from "./array-width.js"
+import { compactLayout, errorMembership, fixedPayloadError, fixedPayloads, followFixedChildren, graphMembership, individualFixedSlots, join, layoutAt, LayoutRegion, implicitLayout, MAX_ARRAY_LENGTH,
     resolvedFixedLayout, restrict, span, storedPlacements, visibleLayout } from "./array-layout.js"
 import { PlacementConstruction } from "./parent-placements.js"
 import { collectInputs, continueGraphTransition } from "./internal-step.js"
@@ -11,11 +11,164 @@ import { markPromiseHandled } from "./thenable-subscription.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
 import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
-import { captureWindowSteps, concatSequence, finishRange, fixed, guaranteedOldWindow, readySequenceWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
+import { captureWindowSteps, concatSequence, finishRange, fixed, guaranteedOldWindow, readySequenceWindow, sequenceExtent, splitSequence, useExtent, watch } from "./array-sequence.js"
 import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
+import { enumerableLanguageKeys, readLanguagePlacement } from "./language-properties.js"
+import { inspectErrorProof } from "./error-evidence.js"
 
 const hole = Object.freeze({ present: false, value: undefined })
 const WHOLE_MEMBERSHIP = 0, MEMBERSHIP_COMPLETE = 1
+
+// During Complete concat preparation the operand captures already exist, but
+// some of their widths can still change. Keep each operand in the original
+// window's coordinates. Two smaller windows can each miss a moving member
+// even when their union covers every possible position of that member.
+export function capturedConcatRanges(count, widthAt, visit, ctx) {
+    const openWidths = new Map()
+    function build(first, end) {
+        if (end - first === 1) {
+            const width = widthAt(first)
+            const low = width?.minimum ?? 0, high = Math.min(width?.maximum ?? MAX_ARRAY_LENGTH, MAX_ARRAY_LENGTH)
+            const extent = low === high ? fixedWidth(low) : LinkedWidth.pending(low, high, ctx)
+            if (low !== high) openWidths.set(first, extent)
+            return useExtent({ visitCapturedRange: (query, from, to, before, after, removed) =>
+                visit(first, query, from, to, before, after, removed) }, extent)
+        }
+        const mid = first + Math.floor((end - first) / 2)
+        const left = build(first, mid), right = build(mid, end)
+        return useExtent({ parts: [left, right] }, sumExtent(left.widths, right.widths, ctx))
+    }
+    const root = build(0, count)
+    widthAt = undefined
+    return {
+        narrow(index, minimum, maximum) {
+            const width = openWidths.get(index)
+            if (!width) return
+            maximum = Math.min(maximum, MAX_ARRAY_LENGTH)
+            if (minimum === maximum) openWidths.delete(index)
+            width.narrow(minimum, maximum)
+        },
+        inspect(query, first, end, removed) {
+            inspectConcatRange(root, query, first, end, removed)
+        },
+    }
+}
+
+// On every successful Complete concat, the prefix leaves room for all
+// following required slots. Its maximum can fall when either side narrows.
+function fittingPrefix(prefix, rest, query) {
+    const ctx = query.operationContext
+    if (prefix.maximum <= MAX_ARRAY_LENGTH - rest.maximum) return prefix
+    if (rest.minimum === rest.maximum)
+        return projectedCount(prefix, 0, ctx, 0, Math.max(prefix.minimum, MAX_ARRAY_LENGTH - rest.minimum))
+    const high = () => Math.max(prefix.minimum, Math.min(prefix.maximum, MAX_ARRAY_LENGTH - rest.minimum))
+    const maximum = high()
+    if (prefix.minimum === maximum) return fixedWidth(maximum)
+    const bound = LinkedWidth.pending(prefix.minimum, maximum, ctx)
+    let stopPrefix, stopRest, unregister
+    const release = () => { stopPrefix?.(); stopRest?.(); unregister?.() }
+    const update = (_low, _high, queue) => {
+        const minimum = prefix.minimum, maximum = high()
+        if (minimum === maximum) release()
+        bound.narrow(minimum, maximum, queue)
+    }
+    stopPrefix = prefix.watch(update)
+    stopRest = rest.watch(update)
+    unregister = releaseOnClose(query, release)
+    return bound
+}
+
+// Keep the entire preceding width across nested joins, including a joined
+// Array supplied as one operand. Convert to local coordinates at the leaf.
+export function inspectConcatRange(sequence, query, first, end, removed = 0, before = fixedWidth(0), after = fixedWidth(0)) {
+    const ctx = query.operationContext, pending = []
+    scan(sequence, before, after)
+    function scan(part, offset, suffix) {
+        pending.push([part, offset, suffix])
+        while (query.open && pending.length) {
+            const [part, offset, suffix] = pending.pop()
+            if (!part.maximum || end <= offset.minimum || first >= sumWidths(offset.maximum, part.maximum)) continue
+            const cut = removed > suffix.minimum ? removed : 0
+            if (cut && sumWidths(part.maximum, suffix.maximum) <= cut) continue
+            const position = end !== Infinity && offset.minimum !== offset.maximum &&
+                (offset.maximum >= end || !part.parts) ?
+                fittingPrefix(offset, sumExtent(sequenceExtent(part), suffix, ctx, false, query), query) : offset
+            if (!cut && first <= position.minimum && end >= sumWidths(position.maximum, part.maximum)) {
+                ArrayRegion.inspectEvidence(part, undefined, query)
+            } else if (position.maximum >= end) {
+                let unregister
+                const stop = watchWidthIndex(position, end - 1, present => {
+                    unregister?.()
+                    if (!present && query.open) scan(part, offset, suffix)
+                })
+                unregister = releaseOnClose(query, stop)
+            } else if (part.visitCapturedRange) part.visitCapturedRange(query, first, end, position, suffix, cut)
+            else if (part.parts && !part.cappedEnd && !part.awaitSelection && !part.capacityInput &&
+                !part.obstructions && !part.mappedInput && !part.crop) {
+                const [left, right] = part.parts
+                if (right.maximum && sumWidths(offset.minimum, left.minimum) < end)
+                    pending.push([right, sumExtent(position, sequenceExtent(left), ctx, false, query), suffix])
+                const tail = cut || end !== Infinity ? sumExtent(sequenceExtent(right), suffix, ctx, false, query) : suffix
+                pending.push([left, position, tail])
+            } else {
+                const remaining = cut ? sumExtent(sequenceExtent(part), suffix, ctx, false, query) : undefined
+                visitOffsetRange(position, first, end, part.maximum, query, (from, to) =>
+                    ArrayRegion.inspectEvidence(part, { intervals: emit => emit(from, to) }, query), remaining, cut)
+            }
+        }
+        pending.length = 0
+    }
+}
+
+export function visitOffsetRange(offset, first, end, maximum, query, visit, remaining, removed = 0) {
+    let start, stop, stopOffset, stopRemaining, unregister
+    const release = () => { stopOffset?.(); stopRemaining?.(); unregister?.() }
+    const update = () => {
+        const low = offset.minimum, high = offset.maximum
+        const from = Math.max(0, first - low)
+        const to = Math.min(maximum, end - high, remaining ? remaining.minimum - removed : Infinity)
+        if (from < to) {
+            if (start === undefined) visit(from, to)
+            else {
+                if (from < start) visit(from, start)
+                if (query.open && stop < to) visit(stop, to)
+            }
+            start = from
+            stop = to
+        }
+        const possibleStart = Math.max(0, first - high)
+        const possibleEnd = Math.min(maximum, end - low, remaining ? remaining.maximum - removed : Infinity)
+        const complete = possibleEnd <= possibleStart || start <= possibleStart && stop >= possibleEnd
+        if (complete) release()
+        return complete
+    }
+    if (!update() && query.open) {
+        if (offset.minimum !== offset.maximum) stopOffset = offset.watch(update)
+        if (remaining && remaining.minimum !== remaining.maximum) stopRemaining = remaining.watch(update)
+        if (stopOffset || stopRemaining) unregister = releaseOnClose(query, release)
+    }
+}
+
+// The same visible placements contribute to graph and text failure proofs.
+// Point readers preserve membership. Only an actual override masks a range.
+export function visitArrayRange(array, first, end, owner, visit, members) {
+    const ctx = owner.operationContext, length = ArrayView.readyLength(array, ctx)
+    if (length !== undefined && !ArrayView.region(array, ctx) &&
+        ArrayView.denseStorage(array, length, ctx, 0, 0, false)) {
+        const stop = Math.min(end, length)
+        for (let i = first; i < stop && owner.open; i++) visit(readLanguagePlacement(array, i, ctx))
+        return
+    }
+    for (const key of enumerableLanguageKeys(array, ctx, first, end, undefined, true)) {
+        visit(readLanguagePlacement(array, key, ctx))
+        if (!owner.open) return
+    }
+    for (const range of ArrayView.implicitRanges(array, ctx, first, end, true)) {
+        if (!members.presentOnly && range.errors > 0) return owner.found()
+        owner.wait(range.region.visit(range, owner, visit, () => { if (!members.presentOnly) owner.found() }, undefined, members))
+        if (!owner.open) return
+    }
+}
 
 // A selected range has one structural frontier while readers need it. Each
 // reader still inspects the discovered placements in its own query context.
@@ -42,8 +195,9 @@ class RangeMembership extends OperationOwner {
     }
 }
 
-function shareMembership(part, first, end, work, receive, queue) {
-    const cache = Object.hasOwn(part, "membership") ? part.membership : part.membership = new Map()
+function shareMembership(part, first, end, work, receive, queue, members) {
+    const { cacheKey } = members
+    const cache = Object.hasOwn(part, cacheKey) ? part[cacheKey] : part[cacheKey] = new Map()
     const key = !first && end >= part.maximum ? WHOLE_MEMBERSHIP : first + "/" + end
     if (cache.get(WHOLE_MEMBERSHIP) === true) { receive(MEMBERSHIP_COMPLETE, queue); return }
     let entry = cache.get(key)
@@ -59,9 +213,9 @@ function shareMembership(part, first, end, work, receive, queue) {
     if (fresh) membershipStep(batch => {
         if (!entry.open) return
         const range = { first, end, count: end - first, intervals: visit => visit(first, end) }
+        const shared = { part, batch, receive: entry.publish, finish: pending => entry.publish(MEMBERSHIP_COMPLETE, pending) }
         const stop = ArrayRegion.observeMembership(part, range, entry, p => entry.publish(p),
-            () => entry.publish(undefined), undefined, true,
-            { part, batch, receive: entry.publish, finish: pending => entry.publish(MEMBERSHIP_COMPLETE, pending) })
+            () => entry.publish(undefined), { shared, members })
         if (typeof stop === "function") {
             if (entry.open) entry.stop = stop
             else stop(batch)
@@ -221,8 +375,8 @@ class ArrayRegion extends LayoutRegion {
 
     // A consumer records a restricted capture, without a gate for every
     // possible index. Later point overrides cannot affect this question.
-    visit(range, work, visit, fail, needsOutput) {
-        if (!this.pending) return super.visit(range, work, visit, fail, needsOutput)
+    visit(range, work, visit, fail, needsOutput, members) {
+        if (!this.pending) return super.visit(range, work, visit, fail, needsOutput, members)
         const widths = this.widths
         let first = range.first
         if (widths) {
@@ -237,7 +391,7 @@ class ArrayRegion extends LayoutRegion {
         const known = this.placements ?? (this.fixedHead && range.end <= this.fixedHead.length ? this.fixedHead : this.sequence.current?.node)
         if (known) {
             if (needsOutput) return readSelected(known)
-            ArrayRegion.observeMembership(this.sequence, range, work, visit, fail, known)
+            ArrayRegion.observeMembership(this.sequence, range, work, visit, fail, { placements: known, members })
             return
         }
         const partial = first > 0 || range.count < this.sequence.maximum
@@ -293,8 +447,8 @@ class ArrayRegion extends LayoutRegion {
         function evidenceComplete(sequence) {
             if (needsOutput) return false
             stopObserving?.()
-            const stop = ArrayRegion.observeMembership(sequence, range, work, visit, fail, undefined, true,
-                { finish: finishEvidence })
+            const stop = ArrayRegion.observeMembership(sequence, range, work, visit, fail,
+                { shared: { finish: finishEvidence }, members })
             if (stop !== true) {
                 if (active) stopObserving = stop
                 else stop?.()
@@ -328,7 +482,7 @@ class ArrayRegion extends LayoutRegion {
             const clipped = { ...range, intervals: read => range.intervals((first, end) => {
                 if (first < node.length) read(first, Math.min(end, node.length))
             }) }
-            const implicit = terminal.visit(clipped, work, visit, fail, needsOutput)
+            const implicit = terminal.visit(clipped, work, visit, fail, needsOutput, members)
             if (isPending(implicit, ctx)) waits.push(implicit)
             clipped.intervals((first, end) => storedPlacements(restrict(node, first, end), (index, placement) => {
                 if (!work.open) return
@@ -339,11 +493,16 @@ class ArrayRegion extends LayoutRegion {
         }
     }
 
-    // Deep queries need membership, independently of numeric order. Only
+    // Deep queries and intrinsic conversion need membership independently of order. Only
     // inspect an occurrence if every possible coordinate is in this capture.
-    static observeMembership(sequence, range, work, visit, reportFailure, placements, subscribe = true, shared) {
+    static observeMembership(sequence, range, work, visit, reportFailure,
+        { placements, subscribe = true, shared, members = graphMembership } = {}) {
         const ctx = work.operationContext
         const seen = new WeakSet(), whole = new WeakSet(), releases = new Set(), todo = []
+        const deliver = fact => {
+            if (typeof fact === "function" && !shared?.part) inspectErrorProof(work, fact)
+            else visit(fact)
+        }
         let unfinished = 1, unknown = false
         const fail = () => {
             // A Boolean reader can use the obstruction immediately. Collectors
@@ -355,7 +514,7 @@ class ArrayRegion extends LayoutRegion {
             if (!--unfinished && !unknown) shared?.finish?.(pending)
         }
         function inspect(node) {
-            if (!work.open || seen.has(node) || !node.stored && !node.poison && !node.shared) return
+            if (!work.open || seen.has(node) || !node.stored && !node.poison && !members.implicit(node)) return
             seen.add(node)
             if (node.left) { inspect(node.left); inspect(node.right) }
             else visit(node.placement)
@@ -383,12 +542,12 @@ class ArrayRegion extends LayoutRegion {
             if (first >= end || whole.has(part) || part.uniform && !part.obstructions && !part.status && !part.capacityInput) return
             if (!first && end === part.maximum) whole.add(part)
             if (subscribe && part.awaitSelection && part !== shared?.part) {
-                const receive = shared?.receive ?? (p => p === undefined ? fail() : visit(p))
+                const receive = shared?.receive ?? (p => p === undefined ? fail() : deliver(p))
                 unfinished++
                 const stop = shareMembership(part, first, end, work, (p, pending) => {
                     if (p === MEMBERSHIP_COMPLETE) completePart(pending)
                     else receive(p, pending)
-                }, shared?.batch)
+                }, shared?.batch, members)
                 if (stop) releases.add(stop)
                 return
             }
@@ -440,8 +599,10 @@ class ArrayRegion extends LayoutRegion {
                 if (subscribe && part.capacityInput) {
                     const index = Math.max(first, MAX_ARRAY_LENGTH)
                     if (index < end) {
-                        if (index < part.minimum) fail()
-                        else if (index < part.maximum) {
+                        if (index < part.minimum) {
+                            fail()
+                            if (members.failureOnly) continue
+                        } else if (index < part.maximum) {
                             unfinished++
                             releases.add(watchWidthIndex(sequenceExtent(part), index, present => {
                                 if (present && work.open) fail()
@@ -465,14 +626,27 @@ class ArrayRegion extends LayoutRegion {
                     else follow(part, inspectKnown)
                     if (!work.open) break
                 }
-                if (part.node) inspectRange(part.node, first, end)
+                const all = !first && end >= part.maximum
+                // The reader checks present slots across possible flattening
+                // depths. A flagged hole can disappear in a deeper traversal.
+                if (all && members === errorMembership && part.graphMember) deliver(part.graphMember)
+                if (all && members.failureOnly && part.failureMembers) {
+                    const { source, added } = part.failureMembers
+                    inspectRange(added, 0, added.length)
+                    if (source) enqueue(source, 0, source.maximum)
+                    // Healthy inputs still need the actual start and its status.
+                }
+                if (part.visitCapturedRange) part.visitCapturedRange(work, first, end)
+                else if (part.node) inspectRange(part.node, first, end)
                 else if (part.capacityInput) {
-                    enqueue(part.capacityInput, first, Math.min(end, MAX_ARRAY_LENGTH))
+                    // A whole Boolean query is true on overflow. On the fitting
+                    // branch every input survives, including a reversed suffix.
+                    enqueue(part.capacityInput, first, all && members.failureOnly ? end : Math.min(end, MAX_ARRAY_LENGTH))
                 } else if (part.mappedInput) {
                     // Translate the capture through existing geometry instead
                     // of building another split history for each observer.
                     const input = part.mappedInput
-                    if (!part.reversed || !first && end >= part.maximum) enqueue(input, first, end)
+                    if (!part.reversed || all) enqueue(input, first, end)
                     else {
                         const include = extend((from, to) => enqueue(input, from, to))
                         follow(input, () => {
@@ -511,7 +685,7 @@ class ArrayRegion extends LayoutRegion {
                         }
                     }
                     enqueue(left, first, end)
-                } else if (part.origins && !first && end >= part.maximum) {
+                } else if (part.origins && all) {
                     // Every whole splice contains both contributions, even
                     // when it is nested inside another captured selection.
                     const { source, added } = part.origins
@@ -557,12 +731,14 @@ class ArrayRegion extends LayoutRegion {
     }
 
     visitReadyMembers(range, work, visit) {
-        ArrayRegion.observeMembership(this.sequence, range, work, visit, undefined, this.placements, false)
+        ArrayRegion.observeMembership(this.sequence, range, work, visit, undefined, { placements: this.placements, subscribe: false })
     }
 
     static inspectEvidence(sequence, range, query) {
         if (!query.open) return
-        const stop = ArrayRegion.observeMembership(sequence, range, query, p => query.visitPlacement(p), () => query.found())
+        const members = query.members ?? errorMembership
+        const stop = ArrayRegion.observeMembership(sequence, range, query, p => query.visitPlacement(p),
+            () => { if (!members.presentOnly) query.found() }, { members })
         if (typeof stop === "function") releaseOnClose(query, stop)
     }
 

@@ -5,6 +5,12 @@ import { releaseOnClose } from "./operation-lifecycle.js"
 // A handoff forwards the inspection without reading through the publication.
 export const certainPoison = query => query.found()
 
+export function inspectErrorProof(owner, inspect) {
+    if (owner.inspectedEvidence?.has(inspect)) return
+    ;(owner.inspectedEvidence ??= new WeakSet()).add(inspect)
+    inspect(owner)
+}
+
 // Either fact can arrive first. An optional conversion cannot poison a scalar
 // result until the consumer establishes that it needs the converted value.
 export function requiredFailureEvidence(evidence) {
@@ -14,9 +20,9 @@ export function requiredFailureEvidence(evidence) {
             required = true
             if (failed) supplyErrorEvidence(evidence, certainPoison)
         },
-        fail() {
+        fail(batch) {
             failed = true
-            if (required) supplyErrorEvidence(evidence, certainPoison)
+            if (required) supplyErrorEvidence(evidence, certainPoison, batch)
         },
     }
 }
@@ -34,7 +40,16 @@ export function wholeArrayEvidence(inspect) {
     const proof = query => inspect(query)
     proof.range = wholeRange
     if (inspect.root) proof.root = inspect.root
+    if (inspect.flat) proof.flat = inspect.flat
     return proof
+}
+
+// Both at(i) and a final indexed path select the same member. A nested
+// Error there proves a deep query, while only root failure propagates farther.
+export function arrayIndexEvidence(source, index) {
+    const point = query => source.range(query, index, index + 1)
+    if (source.root) point.root = source.root
+    return point
 }
 
 // A child permutation preserves membership in the enclosing value, but its
@@ -56,8 +71,20 @@ export function enclosingErrorEvidence(source, owner, ownsFailure) {
 }
 
 export function supplySuccessorEvidence(work, inspect, requestRoot) {
+    return supplyCapturedEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, inspect, requestRoot)
+}
+
+export function supplyCapturedEvidence(evidence, inspect, requestRoot) {
     const proof = query => inspect?.(query)
     if (inspect.range === wholeRange) proof.range = wholeRange
+    else if (inspect.range) proof.range = (query, first, end) => inspect?.range(query, first, end)
+    if (inspect.beforeEnd) proof.beforeEnd = (query, first, end, count) => inspect?.beforeEnd(query, first, end, count)
+    if (inspect.flat) proof.flat = query => inspect?.flat(query)
+    if (inspect.text) {
+        const text = query => inspect?.text(query)
+        text.root = text
+        proof.text = text
+    }
     if (requestRoot) {
         // A narrowed path can still fail at this root. Its root-only proof
         // survives further handoffs without exposing an unrelated member.
@@ -65,7 +92,7 @@ export function supplySuccessorEvidence(work, inspect, requestRoot) {
         root.root = root
         proof.root = root
     }
-    supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, proof)
+    supplyErrorEvidence(evidence, proof)
     return () => { inspect = requestRoot = undefined }
 }
 

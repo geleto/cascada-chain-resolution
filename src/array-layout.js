@@ -16,6 +16,15 @@ const MAX_ARRAY_LENGTH = 0xffffffff
 const MAX_COUNT = Number.MAX_SAFE_INTEGER
 const MIXED_SELECTION = 1
 
+// Fixed and unfinished layouts use the same projection. A Symbol is a
+// healthy graph leaf but a failed text input, including inside a repeated span.
+export const graphMembership = { cacheKey: "membership", implicit: part => part.shared }
+// For a Boolean proof, replacing an occurrence with an Error preserves failure.
+// Exact collectors and positional consumers still need the selected occurrence.
+export const errorMembership = { cacheKey: "errorMembership", implicit: graphMembership.implicit, failureOnly: true }
+export const textMembership = { cacheKey: "textMembership", implicit: part => part.shared || part.hasSymbol, failureOnly: true }
+export const flatMembership = { cacheKey: "flatMembership", implicit: part => part.shared || part.poison, presentOnly: true }
+
 function isStructuralMarker(placement) {
     return placement?.transition ? placement.transition.structuralError === MARKER_SELECTION :
         placement?.role === STRUCTURAL_ERROR
@@ -35,6 +44,7 @@ function span(length, placement) {
         poison: placementPoisoned(placement) ? length : 0,
         skipped: (placement?.transition ? placement.transition.structuralError : placement?.ownFailure || structural) ? length : 0,
         covered: implicit ? length : 0, selection: placement?.transition, stored, shared,
+        hasSymbol: typeof placement?.value === "symbol",
         fixedPresence: !placement?.transition && !placement?.pendingPresence,
         dense: !length || Boolean(placement && !placement.transition && placement.present === true) }
 }
@@ -46,6 +56,7 @@ function branch(left, right) {
         errors: left.errors + right.errors, poison: left.poison + right.poison, skipped: left.skipped + right.skipped,
         covered: left.covered + right.covered, selection: left.selection === right.selection ? left.selection : MIXED_SELECTION,
         stored: left.stored || right.stored, shared: left.shared || right.shared, dense: left.dense && right.dense,
+        hasSymbol: left.hasSymbol || right.hasSymbol,
         fixedPresence: left.fixedPresence && right.fixedPresence }
 }
 function balanced(left, right) {
@@ -442,7 +453,11 @@ function reportCapacityLoss(lost, cause, ctx) {
 
 // A native Array fits by construction. A managed view can already have a
 // mandatory Error tail. Full consumption stops there, before touching slots.
-function consumeArrayValue(value, work, consume, fail) {
+export function isKnownOversizedArray(value, ctx) {
+    return isArrayView(value, ctx) && ArrayView.minimumLength(value, ctx) > MAX_ARRAY_LENGTH
+}
+
+function consumeArrayValue(value, work, consume, fail, whileCapacityPending) {
     const ctx = work.operationContext
     if (!isArrayView(value, ctx)) return consume(value)
     const over = ArrayView.captureInRange(value, MAX_ARRAY_LENGTH, ctx, work)
@@ -453,7 +468,9 @@ function consumeArrayValue(value, work, consume, fail) {
     lease.acquire(value)
     const release = () => { lease.release(); value = consume = fail = undefined }
     const unregister = releaseOnClose(work, release)
+    const stopObserving = whileCapacityPending?.(() => value)
     return continueGraphTransition(over, ctx, oversized => {
+        stopObserving?.()
         try { return oversized ? capacity() : consume(value) }
         finally { unregister?.(); release() }
     }, undefined, work)
@@ -647,10 +664,11 @@ class LayoutRegion {
         }
     }
     skippedRun(index, limit) { return skippedRun(this.layout, index, limit) }
-    children(range, visit) {
-        if (!this.layout?.shared) return
+    children(range, visit) { this.visitMembers(range, visit, graphMembership) }
+    visitMembers(range, visit, members) {
+        if (!this.layout || !members.implicit(this.layout)) return
         const counts = new Map()
-        const collect = (first, end) => placementCounts(restrict(this.layout, first, end), part => part.shared, counts)
+        const collect = (first, end) => placementCounts(restrict(this.layout, first, end), members.implicit, counts)
         if (range) range.intervals(collect)
         else collect(0, this.layout.length)
         for (const [p, count] of counts) visit(p, count)
@@ -676,18 +694,27 @@ class LayoutRegion {
         }
         return walk(this.layout, 0)
     }
-    visit(range, owner, visit, fail, needsOutput) {
+    visit(range, owner, visit, fail, needsOutput, members = graphMembership) {
         const ctx = owner.operationContext, waits = []
-        const seen = new Set(), causes = new Set()
-        range.intervals((first, end) => collectCauses(restrict(this.layout, first, end), causes, seen))
-        for (const cause of causes) {
-            if (isPending(cause, ctx)) {
-                const result = continueGraphTransition(cause, ctx, fail, undefined, owner)
-                if (isPending(result, ctx)) waits.push(result)
-            } else fail(cause)
+        if (members.failureOnly) {
+            range.intervals((first, end) => {
+                if (owner.open && restrict(this.layout, first, end).poison) fail()
+            })
+            if (!owner.open) return
+        } else if (!members.presentOnly) {
+            const seen = new Set(), causes = new Set()
+            range.intervals((first, end) => collectCauses(restrict(this.layout, first, end), causes, seen))
+            for (const cause of causes) {
+                if (isPending(cause, ctx)) {
+                    const result = continueGraphTransition(cause, ctx, fail, undefined, owner)
+                    if (isPending(result, ctx)) waits.push(result)
+                } else fail(cause)
+            }
         }
         if (needsOutput?.()) range.intervals((first, end) => write(restrict(this.layout, first, end), first))
-        if (!needsOutput?.()) this.children(range, p => { if (owner.open && !p.ownFailure) record(p) })
+        if (!needsOutput?.()) this.visitMembers(range, p => {
+            if (owner.open && (members.presentOnly || !p.ownFailure)) record(p)
+        }, members)
         if (waits.length) return collectInputs(waits, ctx, () => undefined, owner)
         function record(p, key) {
             const result = visit(p, key)

@@ -5,6 +5,66 @@ import * as r from "../src/index.js"
 const tick = () => new Promise(setImmediate)
 
 describe("Array membership history", () => {
+    it("preserves whole-array failure through reversal while a point and the exact cause depend on capacity", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const overflow of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "reversed membership" }
+            const wrap = value => new r.Chain(value, ctx, mode)
+            const cause = r.createPoisonError("prefix", ctx), tail = Promise.withResolvers()
+            const source = wrap(r.run(wrap([cause, 7]), [], "concat", [tail.promise], ctx, {}))
+            const result = wrap(r.run(source, [], "reverse", [], ctx, {}))
+            const point = r.hasError(result, [0], ctx), exact = r.getErrors(result, [], ctx)
+            assert.equal(r.hasError(result, [], ctx), true)
+            const joined = wrap(r.run(result, [], "join", [], ctx, {}))
+            assert.equal(r.hasError(joined, [], ctx), true)
+            const pending = Symbol("pending")
+            assert.equal(await Promise.race([point, tick().then(() => pending)]), pending)
+            assert.equal(await Promise.race([exact, tick().then(() => pending)]), pending)
+            tail.resolve(overflow ? new Array(0xffffffff) : [])
+            assert.equal(await point, overflow)
+            if (overflow) assert.equal((await exact).kind, r.ERROR_KIND.InvalidArrayLength)
+            else assert.equal(await exact, cause)
+        }
+    })
+
+    it("publishes Sequential splice failure when a zero deletion preserves an Error before its start arrives", async () => {
+        for (const removed of [false, true]) for (const failedStart of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "splice membership" }
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const cause = r.createPoisonError("old", ctx), failure = r.createPoisonError("start", ctx)
+            const start = Promise.withResolvers(), count = Promise.withResolvers()
+            const result = wrap(r.run(wrap([cause, 7]), [], "splice", [start.promise, count.promise, 0], ctx, {}))
+            const exact = r.getErrors(result, [], ctx), status = r.hasError(result, [], ctx)
+            const pending = Symbol("pending"), checkpoint = value => Promise.race([value, tick().then(() => pending)])
+            assert.equal(await checkpoint(status), pending)
+            count.resolve(removed ? 1 : 0)
+            assert.equal(await checkpoint(status), removed ? pending : true)
+            assert.equal(await checkpoint(exact), pending)
+            start.resolve(failedStart ? failure : 0)
+            assert.equal(await status, failedStart || !removed)
+            assert.equal(await exact, failedStart ? failure : removed ? null : cause)
+        }
+    })
+
+    it("forwards a whole insertion's failure into a numeric consumer while its source width and start are both open", async () => {
+        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const method of ["splice", "toSpliced"]) for (const overflow of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "open insertion membership" }
+            const wrap = value => new r.Chain(value, ctx, mode), call = (a, name, args) => wrap(r.run(a, [], name, args, ctx, {}))
+            const cause = r.createPoisonError("prefix", ctx), suffix = Promise.withResolvers(), start = Promise.withResolvers()
+            const open = call(wrap([cause, 7]), "concat", [suffix.promise])
+            const inserted = call(open, method, [start.promise, 0, 0])
+            const result = call(wrap([7]), "at", [r.lookupPath(inserted, [], ctx)])
+            const exact = r.getErrors(result, [], ctx)
+            const pending = Symbol("pending")
+            assert.equal(await Promise.race([r.hasError(result, [], ctx), tick().then(() => pending)]), true)
+            assert.equal(await Promise.race([exact, tick().then(() => pending)]), pending)
+            start.resolve(1)
+            suffix.resolve(overflow ? new Array(0xffffffff) : [])
+            if (overflow) assert.equal((await exact).kind, r.ERROR_KIND.InvalidArrayLength)
+            else assert.equal(await exact, cause)
+        }
+    })
+
     for (const flagged of [false, true]) {
         it(`collects the whole inherited membership before completing: flag=${flagged}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "inherited membership" }

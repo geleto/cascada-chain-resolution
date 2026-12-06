@@ -9,7 +9,7 @@ import * as versions from "./property-versions.js"
 import * as properties from "./language-properties.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { captureRoute, consumeSegment } from "./path-context.js"
-import { ArrayView } from "./array-view.js"
+import { ArrayView, isArrayIndex } from "./array-view.js"
 import { CHAIN_MODE } from "./chain.js"
 import * as languageValues from "./language-values.js"
 import { transformProperty, walkMutationPath } from "./mutations.js"
@@ -402,6 +402,14 @@ function repairPath(chain, path, operationContext, firstDynamicSegment = path.le
     }))
 }
 
+// A ready final Array coordinate can restrict a pending parent's evidence
+// without consuming a key or crossing into native state ahead of the path.
+function finalArrayIndex(owner, depth) {
+    if (!owner.receiveEvidence || depth + 1 !== owner.route.path.length || owner.route.externalBoundary) return
+    const key = owner.route.path[depth]
+    if (isArrayIndex(key)) return Number(key)
+}
+
 // Observational path resolution follows raw logical values.
 function walkObservationPath(
     chain,
@@ -424,7 +432,7 @@ function walkObservationPath(
                     return walkObservationValue(value, operation, onResolved,
                         onUserCodeFailure, reflectionKind, options, versions.placementPresent(ready))
                 } finally { ready = undefined }
-            }, operation, options.onPlacement, !operation.route.path.length)
+            }, operation, options.onPlacement, !operation.route.path.length, finalArrayIndex(operation, 0))
         }, operationContext, reflectionKind, onUserCodeFailure)
     } finally { placement = chain = undefined }
 }
@@ -502,7 +510,7 @@ function walkObservationValue(
             (propertyValue, captured) => {
                 try { return runTraversal(() => walkValue(propertyValue, index, versions.placementPresent(captured))) }
                 finally { propertyValue = captured = undefined }
-            }, owner, onPlacement, index === end,
+            }, owner, onPlacement, index === end, index < end && !snapshotAccess ? finalArrayIndex(owner, index) : undefined,
         )
     }
 

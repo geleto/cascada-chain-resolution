@@ -154,7 +154,7 @@ const removesNothing = count => deleteLimit(count) === KEEP_ALL_SLOTS
 // Before start, a zero or failed count already rules out removing any data.
 // A failed count can still obstruct old occurrences once their side is known.
 // These shared numeric receipts can outlive every use of the source data.
-function spliceBounds(size, selected, raw, movable, ctx) {
+function spliceBounds(size, selected, raw, hasInsertions, positional, ctx) {
     const start = valueSignal(selected, ctx)
     if (!start.pending) return { first: removesNothing(raw.value) ? raw.value : selected, start }
     const deletion = () => raw.pending ? MAX_COUNT : Math.min(MAX_COUNT, deleteLimit(raw.value))
@@ -167,8 +167,9 @@ function spliceBounds(size, selected, raw, movable, ctx) {
     })
     kept = selectedExtent(first, choice => removesNothing(choice) ? size : choice.kept ?? sumExtent(choice.prefix, choice.after, ctx),
         size, ctx, deletion)
-    const old = movable && (first === selected ? start : valueSignal(continueGraphTransition(first, ctx,
-        choice => isKnownFailure(choice) ? selected : choice), ctx))
+    const failedCount = positional ? selected : KEEP_ALL_SLOTS
+    const old = hasInsertions && (first === selected ? start : valueSignal(continueGraphTransition(first, ctx,
+        choice => isKnownFailure(choice) ? failedCount : choice), ctx))
     return { first, start, count: raw, kept, old }
 }
 
@@ -407,11 +408,11 @@ function spliceSequence(start, count, values, controls, work, finish) {
     const selected = spliceCut(coordinates, start, count, width, sequential, ctx, raw)
     // Complete publishes this order only after it fits. A successful insertion
     // keeps all new occurrences even before their positions are determined.
-    const movable = width && !sequential && isPending(start, ctx) && (complete || width <= MAX_COUNT - source.maximum)
-    const bounds = spliceBounds(coordinates, selected, raw, movable, ctx)
+    const positional = !sequential && (complete || width <= MAX_COUNT - source.maximum)
+    const bounds = spliceBounds(coordinates, selected, raw, width > 0, positional, ctx)
     const cut = continueGraphTransition(selected, ctx, cutOf)
     const history = (source.node || source.decisions) && captureCutHistory(source.decisions, cut, ctx)
-    const order = spliceOrder(source, added, selected, bounds, coordinates, history, ctx)
+    const order = spliceOrder(source, added, selected, bounds, coordinates, history, positional, ctx)
     if (history && !order.node) order.decisions = history
     if (typeof start === "number" && start >= 0 && typeof count === "number" && count >= 0 &&
         start + count <= source.head.length && order.head.length === source.head.length - count + width)
@@ -528,6 +529,7 @@ class SpliceRanges extends SelectedOperands {
         const joined = concatSequence(prefix, this.after, this.ctx, options)
         if (added && this.order) {
             this.order.capturePoint = joined.capturePoint
+            this.order.failureMembers = undefined
             this.order = undefined
         }
         return joined
@@ -620,7 +622,7 @@ function captureSplicePoint(source, added, start, count, index, back, ctx) {
 
 // The start chooses both sides at once. A count can still narrow the suffix
 // after the prefix and insertion have become available.
-function spliceOrder(source, added, selected, bounds, coordinates, history, ctx) {
+function spliceOrder(source, added, selected, bounds, coordinates, history, positional, ctx) {
     const ranges = new SpliceRanges(source, ctx, history)
     const { start, count, kept, old } = bounds
     if (!start.pending) return ranges.read(start.value, added)
@@ -629,9 +631,17 @@ function spliceOrder(source, added, selected, bounds, coordinates, history, ctx)
     ranges.pointInputs = { added: added.node, start, count }
     order.capturePoint = ranges.capturePoint
     if (old) {
-        order.origins = { source: selectedSequence(ranges, kept, old, ranges.read, ctx), added: added.node,
-            cut: selectedExtent(selected, prefixExtent, coordinates, ctx),
-            backCut: selectedExtent(selected, suffixExtent, coordinates, ctx), context: ctx }
+        // Until start selects the actual layout, only an independent cut can
+        // expose old members earlier. A failed start or saturated insertion
+        // can substitute an Error for one of those members.
+        const survivors = positional || old !== start ? selectedSequence(ranges, kept, old, ranges.read, ctx) : undefined
+        const origins = { source: survivors, added: added.node }
+        if (positional) {
+            origins.cut = selectedExtent(selected, prefixExtent, coordinates, ctx)
+            origins.backCut = selectedExtent(selected, suffixExtent, coordinates, ctx)
+            origins.context = ctx
+            order.origins = origins
+        } else order.failureMembers = origins
     }
     return order
 }

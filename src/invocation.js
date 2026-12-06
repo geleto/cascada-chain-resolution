@@ -8,7 +8,7 @@ import { createLeaseLedger, releaseDetached } from "./ownership.js"
 import { PathOperation } from "./path-operation.js"
 import { CHAIN_MODE } from "./chain.js"
 import { receiveValue } from "./input-preparations.js"
-import { certainPoison, enclosingErrorEvidence, resultEvidence, supplyErrorEvidence } from "./error-evidence.js"
+import { enclosingErrorEvidence, resultEvidence } from "./error-evidence.js"
 
 // One preparation is shared by receiver discovery and selected dispatch. The
 // invocation retains it until capture; a pending delivery then has its own
@@ -59,10 +59,12 @@ class InvocationWork extends PathOperation {
     get resultEvidence() { return resultEvidence(this.delivery) }
     get scopeEvidence() {
         if (this.method === "sort" || this.method === "reverse") return this.resultEvidence
-        if (this.mode !== CHAIN_MODE.Complete) return
-        if (this.method === "fill" || this.method === "copyWithin") return this.resultEvidence
-        // splice! returns the removed elements. A retained Error belongs to its successor.
-        if (this.method === "splice") return this.spliceReceiverEvidence ??= {}
+        if (this.method === "fill" || this.method === "copyWithin")
+            return this.mode === CHAIN_MODE.Complete ? this.resultEvidence : this.receiverEvidence ??= {}
+        // The removed value or length and the replacement Array have
+        // different membership. Publish each proof only to its own readers.
+        if (this.method === "splice" || this.method === "push" || this.method === "unshift" ||
+            this.method === "pop" || this.method === "shift") return this.receiverEvidence ??= {}
     }
     get receiverOwnsFailure() { return this.controlledArray && this.mode !== CHAIN_MODE.Complete }
     publicationEvidence(depth) {
@@ -156,9 +158,8 @@ class InvocationWork extends PathOperation {
         return input
     }
 
-    preparationFailed() {
-        if (this.controlledArray && (this.method === "join" || this.method === "toString"))
-            supplyErrorEvidence(this.resultEvidence, certainPoison)
+    preparationFailed(batch) {
+        this.notePreparationFailure?.(batch)
         this.releaseReceiverLeases()
         this.discardPreparedOutput?.()
     }
@@ -178,6 +179,7 @@ class InvocationWork extends PathOperation {
 
     releaseInvocation() {
         this.preserveReceiverBaseline = undefined
+        this.notePreparationFailure = undefined
         this.discardPreparedOutput?.()
         this.discardPreparedOutput = undefined
         for (const input of this.#inputs ?? []) input?.close()

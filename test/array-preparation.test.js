@@ -296,6 +296,83 @@ describe("Array copy placement capture", () => {
 })
 
 describe("Array preparation boundaries", () => {
+    it("lets a failed join prefix release its concat suffix while preserving capacity precedence", async () => {
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const method of ["join", "toString"]) for (const nested of [false, true]) for (const overflow of [false, true]) {
+            const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode)
+            const tail = Promise.withResolvers(), first = runtime.createPoisonError("first", ctx)
+            const last = runtime.createPoisonError("last", ctx)
+            const source = wrap(runtime.run(wrap([nested ? [first] : first]), [], "concat", [tail.promise], ctx, {}))
+            const result = wrap(runtime.run(source, [], method, [], ctx, {}))
+            const exact = runtime.getErrors(result, [], ctx)
+            const release = Promise.resolve(runtime.hasError(result, [], ctx)).then(failed => {
+                assert.equal(failed, true)
+                tail.resolve(overflow ? Array(0xffffffff) : [last])
+            })
+            const pending = Symbol("pending")
+            assert.notEqual(await Promise.race([release, new Promise(resolve => setImmediate(resolve, pending))]), pending)
+            const failure = await exact
+            if (overflow) assert.equal(failure.kind, runtime.ERROR_KIND.InvalidArrayLength)
+            else assert.deepEqual(new Set(leaves(failure)), new Set([first, last]))
+        }
+    })
+
+    it("cuts nested text cycles while observing an unfinished join and follows their siblings", async () => {
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const bad of [false, true]) for (const separatorHeld of [false, true]) {
+            const ctx = context(), tail = Promise.withResolvers(), separator = Promise.withResolvers()
+            const wrap = value => new runtime.Chain(value, ctx, mode)
+            const leaf = Promise.withResolvers(), nested = []
+            nested.push(nested, leaf.promise)
+            const source = wrap(runtime.run(wrap([nested, nested]), [], "concat", [tail.promise], ctx, {}))
+            const result = wrap(runtime.run(source, [], "join", separatorHeld ? [separator.promise] : [], ctx, {}))
+            const status = runtime.hasError(result, [], ctx), exact = runtime.getErrors(result, [], ctx)
+            const pending = Symbol("pending"), checkpoint = () => Promise.race([status, new Promise(r => setImmediate(r, pending))])
+            assert.equal(await checkpoint(), pending)
+            const error = runtime.createPoisonError("nested", ctx)
+            leaf.resolve(bad ? error : 7)
+            assert.equal(await checkpoint(), bad ? true : pending)
+            tail.resolve([])
+            separator.resolve(",")
+            assert.equal(await status, bad)
+            assert.equal(await exact, bad ? error : null)
+            if (!bad) assert.equal(await runtime.export(result, [], ctx), ",7,,7")
+        }
+    })
+
+    it("keeps an Error inside a record out of the record's text conversion", async () => {
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) {
+            const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode), tail = Promise.withResolvers()
+            const record = { hidden: runtime.createPoisonError("record field", ctx) }
+            const source = wrap(runtime.run(wrap([record]), [], "concat", [tail.promise], ctx, {}))
+            const result = wrap(runtime.run(source, [], "join", [], ctx, {}))
+            const status = runtime.hasError(result, [], ctx)
+            const pending = Symbol("pending")
+            assert.equal(await Promise.race([status, new Promise(resolve => setImmediate(resolve, pending))]), pending)
+            tail.resolve([7])
+            assert.equal(await status, false)
+            assert.equal(await runtime.export(result, [], ctx), "[object Object],7")
+        }
+    })
+
+    it("recognizes a compact Symbol run while a required separator is pending", async () => {
+        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) {
+            const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode)
+            const end = Promise.withResolvers(), separator = Promise.withResolvers(), symbol = Symbol("item")
+            const source = wrap(runtime.run(wrap(Array(8)), [], "fill", [symbol, 0, end.promise], ctx, {}))
+            end.resolve(8)
+            assert.equal(await runtime.hasError(source, [], ctx), false)
+            assert.deepEqual(await runtime.export(source, [], ctx), Array(8).fill(symbol))
+            const result = wrap(runtime.run(source, [], "join", [separator.promise], ctx, {}))
+            const status = runtime.hasError(result, [], ctx), exact = runtime.getErrors(result, [], ctx)
+            const pending = Symbol("pending")
+            assert.equal(await Promise.race([status, new Promise(resolve => setImmediate(resolve, pending))]), true)
+            const failure = runtime.createPoisonError("separator", ctx)
+            separator.resolve(failure)
+            assert.equal(await exact, failure)
+        }
+    })
+
     it("publishes a certain join failure before its separator or remaining element settles", async () => {
         for (const mode of Object.values(runtime.CHAIN_MODE)) for (const waitingOnSeparator of [false, true]) {
             const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode)

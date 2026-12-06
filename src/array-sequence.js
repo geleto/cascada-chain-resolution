@@ -1519,7 +1519,7 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
 function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, options) {
     if (!isPending(input, ctx)) return select(input)
     const operands = options?.operands ?? new SelectedOperands()
-    let chosen, openForRead = options?.openForRead
+    let chosen, openForRead = options?.openForRead, graphMember = options?.graphMember
     const part = continueGraphTransition(input, ctx, value => {
         if (!chosen) choose(select(value))
         select = openForRead = undefined
@@ -1534,6 +1534,7 @@ function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, o
     }
     function choose(child) {
         chosen = child
+        graphMember = undefined
         operands.select(child.operands, ctx)
     }
     const extent = LinkedWidth.pending(minimum, maximum, ctx)
@@ -1548,6 +1549,7 @@ function pendingSequence(input, select, ctx, minimum = 0, maximum = MAX_COUNT, o
     }, ctx)
     // Copying bounds or projecting capacity does not inspect the interior.
     Object.defineProperty(output, "current", { get: current })
+    if (graphMember) Object.defineProperty(output, "graphMember", { get: () => graphMember })
     output.awaitSelection = selectionReceipt(part, ctx)
     output.restrictChoice = (size, count, back, take) => {
         const child = current()

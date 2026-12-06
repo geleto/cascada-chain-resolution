@@ -1,5 +1,5 @@
+import { checkArrayCapacity, observeEndpointCapacity, retainElement } from "./array-methods.js"
 import { finishLayout } from "./array-interval.js"
-import { checkArrayCapacity, retainElement } from "./array-methods.js"
 import { metaOf, requireMeta } from "./meta.js"
 import { ArrayView, isArrayView } from "./array-view.js"
 import { CHAIN_MODE } from "./chain.js"
@@ -181,7 +181,7 @@ function copyDense(args, work, finish) {
     const ctx = work.operationContext
     const copy = () => publish(ArrayView.readyLength(work.receiver, ctx))
     return work.method === "toReversed" && work.mode === CHAIN_MODE.Complete
-        ? checkArrayCapacity(MAX_ARRAY_LENGTH, work, copy) : copy()
+        ? checkArrayCapacity(MAX_ARRAY_LENGTH, work, copy, () => observeEndpointCapacity(work, args)) : copy()
 
     function publish(length) {
         const receiver = work.receiver

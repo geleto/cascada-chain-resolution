@@ -123,14 +123,20 @@ function failedConcat(keep) {
     const cause = r.validationError("argument", ctx, r.ERROR_KIND.OperationInputFailed)
     const holder = keep && new r.Chain(child, ctx), source = new r.Chain([], ctx, r.CHAIN_MODE.Complete)
     const result = r.run(source, [], "concat", [[child], failed.promise, pending.promise], ctx, {})
+    const joined = new r.Chain(result, ctx)
+    const readers = [0, 2].map(index => {
+        const point = new r.Chain(r.run(joined, [], "at", [index], ctx, {}), ctx)
+        return r.hasError(point, [], ctx)
+    })
     failed.resolve(cause)
-    return { ctx, ref: new WeakRef(child), pending, holder, result, cause }
+    return { ctx, ref: new WeakRef(child), pending, holder, result, cause, readers }
 }
 const concatenations = [failedConcat(false), failedConcat(true)]
 for (let turn = 0; turn < 30; turn++) { await new Promise(setImmediate); globalThis.gc() }
-for (const { ctx, ref, pending, holder, result, cause } of concatenations) {
+for (const { ctx, ref, pending, holder, result, cause, readers } of concatenations) {
     assert.equal(Boolean(ref.deref()), Boolean(holder), "failed concat releases successful parts before the last argument")
     if (holder) assert.equal(await r.lookupPath(holder, ["n"], ctx), 1)
+    assert.deepEqual(await Promise.all(readers), [true, true])
     pending.resolve([])
     assert.equal(await result, cause)
 }

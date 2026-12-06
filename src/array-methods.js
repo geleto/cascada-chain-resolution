@@ -1,5 +1,6 @@
 import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
-import { ArrayRegion } from "./array-region.js"
+import { ArrayRegion, capturedConcatRanges, inspectConcatRange, visitOffsetRange } from "./array-region.js"
+import { concatMembershipEvidence, inputWithKnownFailure, observeInputFailure } from "./array-failure-observer.js"
 import { fixedWidth, sumExtent, widthInRange } from "./array-width.js"
 import { observeSequenceLayout, retainOperands, SelectedOperands } from "./array-sequence-layout.js"
 import { JoinedOccurrences } from "./array-occurrences.js"
@@ -10,7 +11,7 @@ import * as conversion from "./language-conversion.js"
 import * as errorUtils from "./error.js"
 import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
-import { certainPoison, forwardResultEvidence, wholeArrayEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+import { certainPoison, forwardResultEvidence, wholeArrayEvidence, supplyCapturedEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
 import * as invocation from "./invocation.js"
 import * as languageValues from "./language-values.js"
 import { prepareSearch, search } from "./array-search.js"
@@ -93,8 +94,49 @@ function resolveArrayInRange(index, work, onInRange) {
 
 // The first unrepresentable index decides capacity even when exact length
 // remains open. Resumed host inspection retains the operation's Error scope.
-function checkArrayCapacity(limit, work, onFit) {
-    return resolveArrayInRange(limit, work, over => over ? capacityError(work.operationContext) : runArrayStep(work, onFit))
+function checkArrayCapacity(limit, work, onFit, whilePending, onOverflow) {
+    let waiting = true, stop
+    const checked = resolveArrayInRange(limit, work, over => {
+        waiting = false
+        stop?.()
+        if (over && !onOverflow) return capacityError(work.operationContext)
+        return runArrayStep(work, over ? onOverflow : onFit)
+    })
+    if (waiting && whilePending) stop = whilePending()
+    return checked
+}
+
+// When capacity can still reject the whole Array, a successful endpoint
+// edit already determines which occurrences it keeps and which it removes.
+function observeEndpointCapacity(work, args) {
+    const ctx = work.operationContext, method = work.method
+    const pop = method === "pop", shift = method === "shift"
+    const inspect = query => {
+        const array = work.receiver
+        if (pop) {
+            const kept = Math.max(0, ArrayView.minimumLength(array, ctx) - 1)
+            query.inspectArrayRange(array, 0, kept)
+            if (query.open) {
+                errorUtils.catchExternalThrow(() => {
+                    const source = captureSequence(array, ctx, { omitEnd: kept })
+                    ArrayRegion.inspectEvidence(dropSequence(source, 1, true, ctx), undefined, query)
+                }, ctx, errorUtils.ERROR_KIND.QueryReflectionFailed, () => query.found())
+            }
+        } else query.inspectArrayRange(array, shift ? 1 : 0, Infinity)
+        if (method === "push" || method === "unshift")
+            for (let i = 0; query.open && i < args.length; i++)
+                query.visitPlacement({ present: true, value: work.prepareArgument(i, args) })
+    }
+    const stop = supplySuccessorEvidence(work, wholeArrayEvidence(inspect))
+    if (!work.mutation || !pop && !shift) return stop
+    const removed = supplyCapturedEvidence(work.resultEvidence, query => {
+        if (shift) return query.inspectArrayRange(work.receiver, 0, 1)
+        errorUtils.catchExternalThrow(() => {
+            const source = captureSequence(work.receiver, ctx, { omitEnd: Math.max(0, ArrayView.minimumLength(work.receiver, ctx) - 1) })
+            ArrayRegion.inspectEvidence(takeSequence(source, 1, true, ctx), undefined, query)
+        }, ctx, errorUtils.ERROR_KIND.QueryReflectionFailed, () => query.found())
+    })
+    return () => { stop(); removed() }
 }
 
 function prepareEndpoint(args, work) {
@@ -110,7 +152,7 @@ function prepareEndpoint(args, work) {
         })
         if (work.mode !== CHAIN_MODE.Complete) return args
         const limit = grows ? MAX_ARRAY_LENGTH - args.length : work.method === "reverse" ? MAX_ARRAY_LENGTH : MAX_ARRAY_LENGTH + 1
-        return checkArrayCapacity(limit, work, () => args)
+        return checkArrayCapacity(limit, work, () => args, () => observeEndpointCapacity(work, args))
     })
 }
 
@@ -337,11 +379,14 @@ function observeAt(index, invocationWork) {
 }
 
 function numericInput(value, invocationWork, defaultValue, convert = conversion.toIntegerOrInfinity) {
+    if (convert === conversion.numericControl) value = inputWithKnownFailure(value, invocationWork)
+    else if (invocationWork.preparationFailed)
+        observeInputFailure(value, invocationWork, batch => invocationWork.preparationFailed(batch))
     return internalSteps.continueGraphTransition(
         value,
         invocationWork.operationContext,
         resolved => {
-            if (errorUtils.isPoisonError(resolved)) return resolved
+            if (propertyVersions.isKnownFailure(resolved)) return resolved
 
             return resolved === undefined
                 ? defaultValue
@@ -353,6 +398,7 @@ function numericInput(value, invocationWork, defaultValue, convert = conversion.
 }
 
 function stringInput(value, invocationWork) {
+    observeInputFailure(value, invocationWork, batch => invocationWork.preparationFailed(batch))
     return internalSteps.continueGraphTransition(
         value,
         invocationWork.operationContext,
@@ -416,7 +462,7 @@ function concatInput(value, work, operands) {
             if (errorUtils.isPoisonError(value)) return value
             const part = !isLogicalArray(value, ctx) ? [{ value, present: true }] :
                 ArrayView.region(value, ctx) || ArrayView.hasPendingLength(value, ctx) ? captureSequence(value, ctx) :
-                    arrayRemaps.createRemap(value, ctx)
+                    arrayRemaps.createRemap(value, ctx, 0, undefined, work.mode === CHAIN_MODE.Complete)
             if (!operands) return part
             const sequence = Array.isArray(part) ? fixed(layoutFromRemap(part)) : part
             operands.select(sequence.operands, ctx)
@@ -454,7 +500,7 @@ function prepareConcatArguments(work) {
     // keep the entire argument list alive through the unformatted Error.
     let inputs = new Array(work.args.length)
     for (let i = 0; i < inputs.length; i++) inputs[i] = concatInput(work.args[i], work)
-    let subscriptions, receiverExtent, failedWidths
+    let subscriptions, receiverExtent, failedWidths, ranges, operandMinimum = 0
     function stopWidths() {
         if (!subscriptions) return
         for (const stop of subscriptions) stop()
@@ -463,6 +509,7 @@ function prepareConcatArguments(work) {
     function discardParts() {
         stopWidths()
         inputs = receiverExtent = failedWidths = undefined
+        ranges = undefined
     }
     work.discardPreparedOutput = () => {
         discardParts()
@@ -488,31 +535,27 @@ function prepareConcatArguments(work) {
         }
     }
     let receipts = inputs
-    if (inputs.some(part => languageValues.isPending(part, ctx))) {
+    const pendingParts = inputs.some(part => languageValues.isPending(part, ctx))
+    function observe(width, index) {
+        let previous = 0, stop
+        const update = (lo, hi) => {
+            if (!inputs) return
+            if (index) operandMinimum += lo - previous
+            previous = lo
+            if (lo === hi && subscriptions?.delete(stop)) stop()
+            if (operandMinimum + (receiverExtent?.minimum ?? 0) > MAX_ARRAY_LENGTH) return discardFailedOutput()
+            ranges?.narrow(index, lo, hi)
+        }
+        if (typeof width === "number") return update(width, width)
+        update(width.minimum, width.maximum)
+        if (!inputs || previous === width.maximum) return
+        stop = width.watch(update)
+        if (stop && inputs && previous !== width.maximum) (subscriptions ??= new Set()).add(stop)
+        else stop?.()
+    }
+    if (pendingParts) {
         // Classification still owes every exact Error. Its receipts contain
         // only failures, so a width proof can release successful parts now.
-        let minimum = 0
-        function contribute(increment) {
-            minimum += increment
-            if (minimum <= MAX_ARRAY_LENGTH) return
-            discardFailedOutput()
-        }
-        function observe(width) {
-            if (typeof width === "number") return contribute(width)
-            let previous = width.minimum
-            contribute(previous)
-            if (!inputs || previous === width.maximum) return
-            let stop
-            stop = width.watch((lo, hi) => {
-                if (!inputs) return
-                const increment = lo - previous
-                previous = lo
-                if (lo === hi && subscriptions?.delete(stop)) stop()
-                contribute(increment)
-            })
-            if (stop && inputs && previous !== width.maximum) (subscriptions ??= new Set()).add(stop)
-            else stop?.()
-        }
         receipts = inputs.map((part, index) => internalSteps.continueGraphTransition(part, ctx, ready => {
             if (errorUtils.isPoisonError(ready)) {
                 if (inputs || failedWidths) discardFailedOutput()
@@ -521,15 +564,14 @@ function prepareConcatArguments(work) {
             if (failedWidths) failedWidths[index] = sequenceExtent(ready)
             if (!inputs) return
             inputs[index] = ready
-            observe(ready.widths ?? ready.length)
+            observe(ready.widths ?? ready.length, index + 1)
         }, undefined, work))
         if (inputs) {
             captureReceiverExtent()
-            if (inputs) observe(receiverExtent)
+            if (inputs) observe(receiverExtent, 0)
         }
     }
     const prepared = internalSteps.prepareInputs(receipts, ctx, () => runArrayStep(work, () => {
-        stopWidths()
         let remaining = MAX_ARRAY_LENGTH
         let openWidth = false
         for (const part of inputs ?? []) {
@@ -538,7 +580,8 @@ function prepareConcatArguments(work) {
             if (remaining < 0) return capacityError(ctx)
             if (width && width.minimum !== width.maximum) openWidth = true
         }
-        if (openWidth && !receiverExtent) captureReceiverExtent()
+        if (!pendingParts) operandMinimum = MAX_ARRAY_LENGTH - remaining
+        if (inputs && !receiverExtent) captureReceiverExtent()
         if (failedWidths) {
             const widths = failedWidths
             failedWidths = undefined
@@ -548,29 +591,63 @@ function prepareConcatArguments(work) {
         // Open arguments and the receiver can narrow independently. Their
         // combined sequence below owns that remaining capacity question.
         if (openWidth) return inputs
-        const over = receiverExtent ? inRange(receiverExtent, remaining) : resolveArrayInRange(remaining, work, value => value)
+        const over = inRange(receiverExtent, remaining)
         return internalSteps.continueGraphTransition(over, ctx, over => over ? capacityError(ctx) : inputs, undefined, work)
     }), work)
     if (languageValues.isPending(prepared, ctx) && inputs) {
-        const stop = supplySuccessorEvidence(work, query => {
+        const widthAt = i => {
+            if (!i) return receiverExtent
+            const part = inputs[i - 1]
+            if (!languageValues.isPending(part, ctx)) return sequenceExtent(part)
+        }
+        function visitOperand(i, query, first, end, before, after, removed) {
+            if (!inputs) return
+            if (!i) {
+                if (!work.receiver || work.receiverCapture) return
+                const visit = (from, to) => { if (inputs && work.receiver) query.inspectArrayRange(work.receiver, from, to) }
+                if (!before) return visit(first, end)
+                const remaining = removed ? sumExtent(receiverExtent, after, ctx, false, query) : undefined
+                return visitOffsetRange(before, first, end, receiverExtent.maximum, query, visit, remaining, removed)
+            }
+            query.wait(internalSteps.continueGraphTransition(inputs[i - 1], ctx, part => {
+                if (!inputs) return
+                if (errorUtils.isPoisonError(part)) return query.found()
+                if (Array.isArray(part)) {
+                    if (!before) return arrayRemaps.visitRemapRange(part, first, end, query)
+                    const remaining = removed ? sumExtent(fixedWidth(part.length), after, ctx, false, query) : undefined
+                    return visitOffsetRange(before, first, end, part.length, query, (from, to) => {
+                        if (inputs) arrayRemaps.visitRemapRange(inputs[i - 1], from, to, query)
+                    }, remaining, removed)
+                }
+                if (before) return inspectConcatRange(part, query, first, end, removed, before, after)
+                const range = !first && end >= part.maximum ? undefined : { intervals: emit => emit(first, end) }
+                ArrayRegion.inspectEvidence(part, range, query)
+            }, undefined, query))
+        }
+        function captureRanges() {
+            if (!ranges && inputs) {
+                ranges = capturedConcatRanges(inputs.length + 1, widthAt, visitOperand, ctx)
+                if (!pendingParts) observe(receiverExtent, 0)
+            }
+            return ranges
+        }
+        const stop = supplySuccessorEvidence(work, concatMembershipEvidence(query => {
             // Failed preparation drops every success-only part immediately.
             // Otherwise every captured part survives, or the entire result fails.
             if (!inputs) return query.found()
             if (work.receiver && !work.receiverCapture) query.inspectArrayRange(work.receiver, 0, MAX_COUNT)
-            for (const input of inputs) {
-                if (!query.open) break
-                query.wait(internalSteps.continueGraphTransition(input, ctx, part => {
-                    if (errorUtils.isPoisonError(part)) return query.found()
-                    if (!Array.isArray(part)) return ArrayRegion.inspectEvidence(part, undefined, query)
-                    for (const key of Object.keys(part)) {
-                        query.visitPlacement(part[key])
-                        if (!query.open) break
-                    }
-                }, undefined, query))
-            }
-        })
-        markPromiseHandled(internalSteps.continueGraphTransition(prepared, ctx, () => { stop(); inputs = undefined }), ctx)
-    } else inputs = undefined
+            for (let i = 1; inputs && i <= inputs.length && query.open; i++) visitOperand(i, query, 0, Infinity)
+        }, (query, first, end, removed) => {
+            if (!inputs) return query.found()
+            if (!removed && (end <= receiverExtent.minimum || !inputs.length))
+                return visitOperand(0, query, first, end)
+            captureRanges()?.inspect(query, first, end, removed)
+        }, conversion.textMembershipProof))
+        markPromiseHandled(internalSteps.continueGraphTransition(prepared, ctx, () => { stop(); discardParts() }), ctx)
+    } else {
+        stopWidths()
+        inputs = undefined
+    }
     return prepared
 }
 
@@ -612,10 +689,14 @@ function concatenate(args, work) {
         const publish = sequence => work.retainOutput(publishSequence(sequence, ctx, undefined, borrowed))
         if (streaming) return publish(capacitySequence(sequence, ctx))
         const capacity = inRange(sequence, MAX_ARRAY_LENGTH)
-        const stop = languageValues.isPending(capacity, ctx) && supplySuccessorEvidence(work, query => {
+        const stop = languageValues.isPending(capacity, ctx) && supplySuccessorEvidence(work, concatMembershipEvidence(query => {
             if (borrowed) query.inspectArrayRange(borrowed.source, 0, borrowed.range.length)
             ArrayRegion.inspectEvidence(sequence, undefined, query)
-        })
+        }, (query, first, end, removed) => {
+            if (borrowed) visitOffsetRange(fixedWidth(0), first, end, borrowed.range.length, query,
+                (from, to) => query.inspectArrayRange(borrowed.source, from, to), removed ? sequenceExtent(sequence) : undefined, removed)
+            if (query.open) inspectConcatRange(sequence, query, first, end, removed)
+        }, conversion.textMembershipProof))
         return internalSteps.continueGraphTransition(capacity, ctx, over => {
             if (stop) stop()
             return over ? capacityError(ctx) : runArrayStep(work, () => publish(sequence))
@@ -639,10 +720,12 @@ function join([separator], invocationWork) {
         separator,
         undefined,
         invocationWork,
+        getArray => conversion.supplyJoinEvidence(invocationWork, getArray),
     )
 }
 
 function comparatorInput(value, invocationWork) {
+    observeInputFailure(value, invocationWork, batch => invocationWork.notePreparationFailure?.(batch))
     return internalSteps.continueGraphTransition(
         value,
         invocationWork.operationContext,
@@ -670,13 +753,17 @@ function retainControlArgument(work) {
 function sortArray(args, work, finish, reportWrites) {
     const ctx = work.operationContext
     let certain = false, publishFailure
-    const completed = captureSort(args, work, finish, reportWrites, () => {
-        work.releaseSortMembership?.()
+    // A required nested key can fail before it has collected every cause.
+    // Use the same owner publication as a failed comparison or source read.
+    const noteFailure = work.notePreparationFailure = batch => {
+        if (certain) return
         certain = true
+        work.releaseSortMembership?.()
         publishFailure?.()
         publishFailure = undefined
-        supplyErrorEvidence(work.resultEvidence, certainPoison)
-    })
+        supplyErrorEvidence(work.resultEvidence, certainPoison, batch)
+    }
+    const completed = captureSort(args, work, finish, reportWrites, noteFailure)
     if (!work.mutation || !languageValues.isPending(completed, ctx)) return completed
     // The owner can be repaired once failure is certain, while the operation's
     // original result still collects its exact cause.
@@ -1413,4 +1500,4 @@ function compareExported(comparator, left, right, operationContext) {
 }
 
 export { ARRAY_METHODS, RETURN_RECEIVER, numericInput, runArrayStep, retainElement,
-    resolveArrayLength, resolveArrayInRange, checkArrayCapacity }
+    resolveArrayLength, resolveArrayInRange, checkArrayCapacity, observeEndpointCapacity }

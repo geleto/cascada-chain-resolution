@@ -1,5 +1,5 @@
 import { releaseOnClose } from "./operation-lifecycle.js"
-import { certainPoison, followErrorEvidence, supplyErrorEvidence } from "./error-evidence.js"
+import { arrayIndexEvidence, certainPoison, followErrorEvidence, supplyErrorEvidence } from "./error-evidence.js"
 import { createLeaseLedger, releaseDetached, retainWriter, releasePin } from "./ownership.js"
 import { ArrayView, isArrayView } from "./array-view.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
@@ -702,21 +702,24 @@ function continueCapturedPromiseVersion(promise, promiseVersion, operationContex
     return result
 }
 
-function observePlacementEvidence(placement, operation, terminal, blocked = blockedPlacement(placement)) {
+function observePlacementEvidence(placement, operation, terminal, blocked = blockedPlacement(placement), index) {
     if (blocked) return operation.receiveEvidence(certainPoison, terminal)
     const evidence = placement.transition ? placement.transition.errorEvidence :
         operation.operationContext.execution._pendingErrorEvidence?.get(placement.value)
     if (evidence) followErrorEvidence(evidence, operation, (inspect, queue) => {
-        if (operation.open) operation.receiveEvidence(inspect, terminal, queue)
+        if (!operation.open) return
+        if (index !== undefined && inspect.range)
+            operation.receiveEvidence(arrayIndexEvidence(inspect, index), true, queue)
+        else operation.receiveEvidence(inspect, terminal, queue)
     })
 }
 
-function observePlacement(placement, operationContext, onValue, operation, onBlocked, terminal = true) {
+function observePlacement(placement, operationContext, onValue, operation, onBlocked, terminal = true, index) {
     if (operation && !operation.open) return undefined
     const blocked = blockedPlacement(placement)
     if (blocked && operation?.found?.()) return true
     if (operation?.receiveEvidence) {
-        observePlacementEvidence(placement, operation, terminal, blocked)
+        observePlacementEvidence(placement, operation, terminal, blocked, index)
         if (!operation.open) return operation.result
     }
     if (blocked && onBlocked) {
@@ -732,7 +735,7 @@ function observePlacement(placement, operationContext, onValue, operation, onBlo
     if (placement.transition) {
         operation?.beforeWait?.()
         return consumePlacementTransition(placement, operationContext, selected =>
-            observePlacement(selected, operationContext, onValue, operation, onBlocked, terminal), operation,
+            observePlacement(selected, operationContext, onValue, operation, onBlocked, terminal, index), operation,
             !blocked && (onBlocked || operation?.found || operation?.receiveEvidence) ? blockedPlacement : undefined)
     }
     placement = visiblePlacement(placement)

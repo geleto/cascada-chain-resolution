@@ -11,9 +11,10 @@ import * as metadata from "./meta.js"
 import * as propertyVersions from "./property-versions.js"
 import { PathOperation } from "./path-operation.js"
 import { ArrayView, isArrayView } from "./array-view.js"
-import { consumeArrayValue, MAX_ARRAY_LENGTH } from "./array-layout.js"
+import { visitArrayRange } from "./array-region.js"
+import { consumeArrayValue, errorMembership, isKnownOversizedArray, MAX_ARRAY_LENGTH } from "./array-layout.js"
 import { chainFromPlacement } from "./chain.js"
-import { certainPoison, forwardResultEvidence, resultEvidence } from "./error-evidence.js"
+import { certainPoison, forwardResultEvidence, inspectErrorProof, resultEvidence } from "./error-evidence.js"
 
 const SHALLOW = 0, ANY = 1, COLLECT = 2
 
@@ -28,14 +29,9 @@ class ErrorQueryWork extends PathOperation {
         if (kind === COLLECT) this.errors = new Set()
         else this.receiveEvidence = (inspect, terminal) => {
             if (inspect === certainPoison) return this.found()
-            if (terminal && this.deep) this.inspectProof(inspect)
-            if (this.open && inspect.root) this.inspectProof(inspect.root)
+            if (terminal && this.deep) inspectErrorProof(this, inspect)
+            if (this.open && inspect.root) inspectErrorProof(this, inspect.root)
         }
-    }
-    inspectProof(inspect) {
-        if (this.inspectedEvidence?.has(inspect)) return
-        ;(this.inspectedEvidence ??= new WeakSet()).add(inspect)
-        inspect(this)
     }
     release() {
         super.release()
@@ -85,28 +81,11 @@ class ErrorQueryWork extends PathOperation {
 
     // A gated mutation can name ranges that survive every successful write.
     // Their errors prove this Boolean even if the mutation fails at its scope.
-    inspectArrayRange(array, first, end, visit = p => this.visitPlacement(p)) {
+    inspectArrayRange(array, first, end, visit = p => this.visitPlacement(p), members = errorMembership) {
         if (!this.open || first >= end) return
         const ctx = this.operationContext
-        errorUtils.catchExternalThrow(() => {
-            const length = ArrayView.readyLength(array, ctx)
-            if (length !== undefined && !ArrayView.region(array, ctx) &&
-                ArrayView.denseStorage(array, length, ctx, 0, 0, false)) {
-                const stop = Math.min(end, length)
-                for (let i = first; i < stop && this.open; i++)
-                    visit(languageProperties.readLanguagePlacement(array, i, ctx))
-                return
-            }
-            for (const key of languageProperties.enumerableLanguageKeys(array, ctx, first, end, undefined, true)) {
-                visit(languageProperties.readLanguagePlacement(array, key, ctx))
-                if (!this.open) return
-            }
-            for (const range of ArrayView.implicitRanges(array, ctx, first, end)) {
-                if (range.errors > 0) return this.found()
-                this.wait(range.region.visit(range, this, visit, () => this.found()))
-                if (!this.open) return
-            }
-        }, ctx, errorUtils.ERROR_KIND.QueryReflectionFailed, () => this.found())
+        errorUtils.catchExternalThrow(() => visitArrayRange(array, first, end, this, visit, members),
+            ctx, errorUtils.ERROR_KIND.QueryReflectionFailed, () => this.found())
     }
 
     visitPlacement(placement, walk) {
@@ -281,7 +260,7 @@ function collectFencedErrors(value, queryWork) {
 
         if (queryWork.errors)
             queryWork.wait(consumeArrayValue(node, queryWork, inspect, error => queryWork.found(error)))
-        else if (isArrayView(node, ctx) && ArrayView.minimumLength(node, ctx) > MAX_ARRAY_LENGTH) queryWork.found()
+        else if (isKnownOversizedArray(node, ctx)) queryWork.found()
         else inspect(node)
     }
 
@@ -316,7 +295,8 @@ function collectFencedErrors(value, queryWork) {
         }
         for (const range of ArrayView.implicitRanges(node, queryWork.operationContext, 0, undefined, queryWork.errors === undefined)) {
             if (!queryWork.open) break
-            queryWork.wait(range.region.visit(range, queryWork, p => queryWork.visitPlacement(p, walk), error => queryWork.found(error)))
+            queryWork.wait(range.region.visit(range, queryWork, p => queryWork.visitPlacement(p, walk), error => queryWork.found(error),
+                undefined, queryWork.errors ? undefined : errorMembership))
         }
     }
 

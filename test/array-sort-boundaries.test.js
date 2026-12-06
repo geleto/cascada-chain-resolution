@@ -4,6 +4,47 @@ import * as r from "cascada-chain-resolution"
 
 describe("Array sort failure boundaries", function () {
     this.timeout(15000)
+    it("publishes a failed nested default key and allows repair before exact collection", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["sort!", "sort", "toSorted"]) {
+            const ctx = { execution: new r.Execution(), errorContext: "nested default key" }
+            const wrap = value => new r.Chain(value, ctx, mode), tail = Promise.withResolvers()
+            const late = r.validationError("late key", ctx, r.ERROR_KIND.OperationInputFailed)
+            const source = wrap([[Symbol("bad key"), tail.promise], 4]), mutating = method === "sort!"
+            const result = wrap(r.run(source, [], mutating ? "sort" : method, [], ctx, mutating ? { mutationScopeDepth: 0 } : {}))
+            const exact = r.getErrors(result, [], ctx), owner = mutating ? source : result
+            const progress = Promise.resolve(r.isPoisoned(owner, [], ctx)).then(async failed => {
+                assert.equal(failed, true)
+                if (mutating) {
+                    await r.repairPath(source, [], ctx)
+                    await r.assignPath(source, [0], "replacement", ctx)
+                }
+                tail.resolve(late)
+            })
+            const pending = Symbol("pending")
+            assert.notEqual(await Promise.race([progress, new Promise(resolve => setImmediate(resolve, pending))]), pending, method)
+            const failure = await exact
+            assert.equal(failure.errors.length, 2)
+            assert(failure.errors.includes(late))
+            assert(failure.errors.some(e => e.kind === r.ERROR_KIND.ScalarConversionFailed))
+            if (mutating) assert.deepEqual(await r.export(source, [], ctx), ["replacement", 4])
+        }
+    })
+
+    it("keeps nested Symbols usable when sorting needs no default key", async () => {
+        for (const mode of Object.values(r.CHAIN_MODE)) for (const custom of [false, true]) {
+            const ctx = { execution: new r.Execution(), errorContext: "unused default key" }
+            const wrap = value => new r.Chain(value, ctx, mode), key = Symbol("payload"), tail = Promise.withResolvers()
+            const input = [[key, tail.promise]]
+            if (custom) input.push(4)
+            let calls = 0
+            const result = wrap(r.run(wrap(input), [], "sort", custom ? [() => { calls++; return 0 }] : [], ctx, {}))
+            tail.resolve(7)
+            assert.equal(await r.hasError(result, [], ctx), false)
+            assert.deepEqual(await r.export(result, [], ctx), custom ? [[key, 7], 4] : [[key, 7]])
+            assert.equal(calls, Number(custom))
+        }
+    })
+
     it("publishes certain copying-sort failure before the last diagnostic arrives", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const method of ["sort", "toSorted"]) {
             const ctx = { execution: new r.Execution(), errorContext: "sort certainty" }

@@ -1,14 +1,15 @@
 import { createMutationOutcome } from "./mutations.js"
 import * as internalSteps from "./internal-step.js"
 import * as errorUtils from "./error.js"
-import { certainPoison, supplyErrorEvidence } from "./error-evidence.js"
+import { certainPoison, supplyCapturedEvidence, supplyErrorEvidence, wholeArrayEvidence } from "./error-evidence.js"
 import { isPending } from "./language-values.js"
 import { advanceEntryIdentity, inheritIdentity, IdentityPublication } from "./captured-identity.js"
 import { assembleExternalSnapshot } from "./external-snapshot.js"
 import { fixed } from "./array-sequence.js"
 import { span, missingOutputMarker } from "./array-layout.js"
 import { CHAIN_MODE } from "./chain.js"
-import { PendingFailure, observePlacement, placementPoisoned, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
+import { PendingFailure, resolvePlacementTransition, structuralFailure } from "./property-versions.js"
+import { supplyJoinEvidence } from "./language-conversion.js"
 import {
     ARRAY_METHODS,
     RETURN_RECEIVER,
@@ -36,6 +37,8 @@ function selectArrayMethodDescription(invocationWork) {
     if (invocationWork.receiverCapture)
         invocationWork.arrayLength = invocationWork.receiverCapture.roots[0].shape.length
     invocationWork.controlledArray = true
+    if (method === "join" || method === "toString")
+        invocationWork.notePreparationFailure = batch => supplyErrorEvidence(invocationWork.resultEvidence, certainPoison, batch)
     if (invocationWork.receiverOwnsFailure) invocationWork.narrowScope?.()
     return {
         receiverToLease: mutation ? undefined : invocationWork.receiver,
@@ -94,20 +97,6 @@ function prepareArrayMethodArguments(methodDefinition, invocationWork) {
     // A separator needs a second occurrence.
     if (args.length && argumentIndex !== undefined) {
         const needed = runArrayStep(invocationWork, () => resolveArrayInRange(argumentIndex, invocationWork, present => present))
-        const inspect = query => {
-            const array = invocationWork.receiver
-            if (!array) return
-            const visit = p => {
-                if (placementPoisoned(p)) return query.found()
-                query.wait(observePlacement(p, operationContext, value => {
-                    if (errorUtils.isPoisonError(value) || typeof value === "symbol") query.found()
-                }, query, undefined, false))
-            }
-            query.inspectArrayRange(array, 0, Infinity, visit)
-        }
-        // A failed required element prevents the scalar result on either
-        // separator outcome. The exact cause still follows separator priority.
-        inspect.root = inspect
         if (isPending(needed, operationContext))
             invocationWork.prepareArgumentFrontier(1, args)
         const prepared = internalSteps.continueGraphTransition(needed, operationContext, present => {
@@ -120,8 +109,8 @@ function prepareArrayMethodArguments(methodDefinition, invocationWork) {
                 return prepareScalarArgument(methodDefinition, invocationWork, args)
             } finally { args = undefined }
         }, undefined, invocationWork)
-        if (isPending(prepared, operationContext) && invocationWork.resultEvidence.inspect !== certainPoison)
-            supplyErrorEvidence(invocationWork.resultEvidence, inspect)
+        if (isPending(prepared, operationContext) && !invocationWork.receiverCapture)
+            supplyJoinEvidence(invocationWork, () => invocationWork.receiver)
         return prepared
     }
     return prepareScalarArgument(methodDefinition, invocationWork, args)
@@ -186,8 +175,13 @@ function invokeArrayMethod(methodDefinition, preparedArguments, invocationWork) 
             const receiverFailure = !returnsReceiver && errorUtils.isPoisonError(output) ? output : undefined
             const success = returnsReceiver ? () => output : readResult
             if (!returnsReceiver) output = undefined
+            const stop = returnsReceiver && output && !errorUtils.isPoisonError(output) && isPending(directFailure, operationContext) &&
+                supplyCapturedEvidence(invocationWork.resultEvidence, wholeArrayEvidence(query => query.inspectArrayRange(output, 0, Infinity)))
             let result = directFailure === undefined ? success() : internalSteps.continueGraphTransition(
-                directFailure, operationContext, failure => failure ?? runArrayStep(invocationWork, success))
+                directFailure, operationContext, failure => {
+                    if (stop) stop()
+                    return failure ?? runArrayStep(invocationWork, success)
+                })
             if (receiverFailure) {
                 // Publish receiver failure now; only the independent result waits.
                 result = internalSteps.continueGraphTransition(result, operationContext,

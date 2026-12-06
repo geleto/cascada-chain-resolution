@@ -1,4 +1,6 @@
 import { captureIdentity } from "./captured-identity.js"
+import { flatFailureProof, inputWithKnownFailure } from "./array-failure-observer.js"
+import { ArrayRegion } from "./array-region.js"
 import { activeAncestors, pushAncestor, findAncestor } from "./array-ancestry.js"
 import { finiteFlatLayout } from "./array-flat.js"
 import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, missingOutputMarker, restrict, span } from "./array-layout.js"
@@ -8,7 +10,7 @@ import { ArrayView, isLogicalArray } from "./array-view.js"
 import { sliceOutput } from "./array-remap.js"
 import { CHAIN_MODE } from "./chain.js"
 import { combineErrors, ERROR_KIND, isPoisonError, intrinsicValidationError } from "./error.js"
-import { certainPoison, supplyErrorEvidence } from "./error-evidence.js"
+import { certainPoison, supplyErrorEvidence, supplySuccessorEvidence, wholeArrayEvidence } from "./error-evidence.js"
 import { numericControl, PendingNumericError } from "./language-conversion.js"
 import { collectInputs, continueGraphTransition, decideInputs } from "./internal-step.js"
 import { isPending } from "./language-values.js"
@@ -20,6 +22,10 @@ import { markPromiseHandled } from "./thenable-subscription.js"
 import { numericInput, runArrayStep } from "./array-methods.js"
 
 const empty = fixed(span(0))
+
+function observeFlatResult(sequence, work) {
+    return supplySuccessorEvidence(work, wholeArrayEvidence(query => ArrayRegion.inspectEvidence(sequence, undefined, query)))
+}
 
 // A newly revealed edge can immediately re-enter an earlier branch. Expire
 // all affected depth/ancestry facts before that descent, even when several
@@ -56,10 +62,12 @@ function flatStream(args, work) {
     // Complete has to release successful input even while another branch is
     // collecting Errors. Hand deferred captures to their remaining discovery
     // work before dropping the whole-result lease.
-    let deferred
+    let deferred, stopEvidence
     const marker = error => {
         if (error instanceof PendingNumericError) error.retainDiagnostic()
         if (terminals) {
+            stopEvidence?.()
+            stopEvidence = undefined
             for (const p of terminals) p.value = p.sourceVersion = p.transition = p.ownFailure = undefined
             terminals = undefined
             const held = deferred
@@ -151,14 +159,14 @@ function flatStream(args, work) {
         unregister = releaseOnClose(producer, change.unlink)
         return change
     }
-    function pendingDiscovery(input, project, minimum = 0, maximum, openForRead) {
+    function pendingDiscovery(input, project, { minimum = 0, maximum, openForRead, graphMember } = {}) {
         if (!isPending(input, ctx)) return project(input)
         if (!complete) discoveries++
         const onSelection = select => complete ? select : value => {
             try { return select(value) } finally { finishDiscovery() }
         }
         return pendingSequence(input, onSelection(project), ctx, minimum, maximum,
-            openForRead && { openForRead: onSelection(openForRead) })
+            (openForRead || graphMember) && { openForRead: openForRead && onSelection(openForRead), graphMember })
     }
     // Without any remaining depth, each present slot contributes one placement.
     // Learning that fact can release a later occurrence before presence settles.
@@ -178,6 +186,13 @@ function flatStream(args, work) {
             if (exhausted(depth)) return bounded()
         }, producer)
         return pendingDiscovery(choice, part => part)
+    }
+    function discoverPlacement(p, consume) {
+        const root = placementValue(p)
+        const read = () => resolveVisiblePlacement(p, ctx, ready => consume(placementValue(ready), ready))
+        if (!ctx.execution._pendingErrorEvidence?.has(root)) return read()
+        return continueGraphTransition(inputWithKnownFailure(root, producer), ctx,
+            value => isKnownFailure(value) ? consume(value, p) : read(), undefined, producer)
     }
     function select(p, budget, spent, ancestry) {
         if (isPoisonError(p)) return marker(p)
@@ -210,7 +225,7 @@ function flatStream(args, work) {
         }
         const prior = receipts.get(resolved)
         let root = prior ? prior.value : placementValue(resolved)
-        const scalar = value => !isPoisonError(value) && !isLogicalArray(value, ctx)
+        const scalar = value => !isKnownFailure(value) && !isLogicalArray(value, ctx)
         if (!isPending(root, ctx) && scalar(root)) return leaf()
         const d = budget ?? readDepth()
         requireDepth(ancestry, typeof budget === "number" ? 1 : Infinity)
@@ -218,22 +233,27 @@ function flatStream(args, work) {
             if (scalar(value)) return leaf()
             if (isKnownFailure(limit)) return marker(limit)
             if ((limit ?? 1) <= spent) return leaf()
-            if (isPoisonError(value)) return marker(value)
+            if (isKnownFailure(value)) return marker(value)
             root = resolved = undefined
             return expand(value, limit ?? 1, spent + 1, ancestry)
         }
         if (typeof d === "number" && d <= spent) return leaf()
-        if (!isPending(root, ctx)) return pendingDiscovery(d, limit => descend(root, limit))
-        const receipt = prior ?? receive(resolved, done => resolveVisiblePlacement(resolved, ctx, item => done(placementValue(item))))
+        const waitForMember = (input, project) => {
+            if (!isPending(input, ctx)) return project(input)
+            const p = resolved
+            return pendingDiscovery(input, project, { graphMember: flatFailureProof(query => query.visitPlacement(p)) })
+        }
+        if (!isPending(root, ctx)) return waitForMember(d, limit => descend(root, limit))
+        const receipt = prior ?? receive(resolved, done => discoverPlacement(resolved, done))
         if (!receipt.done) requireDepth(ancestry, 1, receipt)
-        if (!isPending(d, ctx)) return pendingDiscovery(receipt.value, value => descend(value, d))
+        if (!isPending(d, ctx)) return waitForMember(receipt.value, value => descend(value, d))
         // Depth zero retains the payload immediately. A classified healthy
         // scalar also settles this occurrence at every depth.
         const choice = decideInputs([d, receipt.value], ctx, ([limit, value], _settled, remaining) => {
             if (typeof limit === "number" && limit <= spent || !isPending(value, ctx) && scalar(value)) return leaf()
             if (!remaining) return descend(value, limit)
         }, producer)
-        return pendingDiscovery(choice, part => part)
+        return waitForMember(choice, part => part)
     }
     function sourceRecord(array) {
         let record = sources.get(array)
@@ -349,7 +369,9 @@ function flatStream(args, work) {
             const open = () => resume(build)
             if (complete && budget !== Infinity) (deferred ??= new Set()).add(open)
             const changed = deep.change.value ?? (deep.change.signal ??= Promise.withResolvers()).promise
-            const part = pendingDiscovery(changed, () => resume(project), deep.minimum, deep.maximum, deep.minimum ? open : undefined)
+            const part = pendingDiscovery(changed, () => resume(project), {
+                minimum: deep.minimum, maximum: deep.maximum, openForRead: deep.minimum ? open : undefined,
+            })
             part.head = deep.output.head
             part.tail = deep.output.tail
             if (isKnownFailure(deep.output.widthFailure)) part.widthFailure = deep.output.widthFailure
@@ -378,9 +400,8 @@ function flatStream(args, work) {
             if (!p.transition && p.present === false) return
             if (!p.transition && !p.sourceVersion && !p.ownFailure && !isObjectLike(p.value)) return p
             const receipt = captureReceipt({}, done => resolvePlacementTransition(p, ctx, selected =>
-                selected.present === false ? done() : resolveVisiblePlacement(selected, ctx, ready => {
-                    const value = placementValue(ready)
-                    return done(isPoisonError(value) ? { failure: value } : isLogicalArray(value, ctx) ?
+                selected.present === false ? done() : discoverPlacement(selected, (value, ready) => {
+                    return done(isKnownFailure(value) ? { failure: value } : isLogicalArray(value, ctx) ?
                         { child: sourceRecord(value) } : { terminal: outputPlacement(ready) })
                 })))
             return { discovery: receipt }
@@ -485,6 +506,8 @@ function flatStream(args, work) {
         }
     }
     function release() {
+        stopEvidence?.()
+        stopEvidence = undefined
         args = terminals = deferred = undefined
         leases.release()
         producer.close()
@@ -505,10 +528,16 @@ function flatStream(args, work) {
         const result = expand(work.receiver, budget, 0)
         if (complete) {
             const cause = continueGraphTransition(result.widthFailure, ctx, PendingFailure.cause)
-            return collectInputs([result.ready, cause], ctx, ([node, failure]) => {
+            const pending = collectInputs([result.ready, cause], ctx, ([node, failure]) => {
                 try { return failure ?? (node.length > MAX_ARRAY_LENGTH ? capacityError(ctx) : work.retainOutput(publishLayout(node, ctx))) }
                 finally { release() }
             }, work)
+            if (isPending(pending, ctx) && work.resultEvidence.inspect !== certainPoison) {
+                const stop = observeFlatResult(result, work)
+                if (terminals && work.open) stopEvidence = stop
+                else stop()
+            }
+            return pending
         }
         const output = work.retainOutput(publishSequence(capacitySequence(result, ctx), ctx, release))
         finishDiscovery()

@@ -1,4 +1,5 @@
 import { ArrayView, isArrayView } from "./array-view.js"
+import { observeInputFailure } from "./array-failure-observer.js"
 import { captureLayout, layoutAt, layoutCause, MAX_ARRAY_LENGTH, MAX_COUNT, restrict, searchRuns, skippedCause, span } from "./array-layout.js"
 import { captureIdentity, compareIdentities } from "./captured-identity.js"
 import { combineErrors, isActionThrowError, isPoisonError } from "./error.js"
@@ -23,6 +24,7 @@ function prepareSearch(work) {
     const captured = new Array(2)
     const simpleBound = isNumericPrimitive(args[1])
     const boundFailure = simpleBound ? undefined : requiredFailureEvidence(work.resultEvidence)
+    const needleFailure = ctx.execution._pendingErrorEvidence?.has(args[0]) && requiredFailureEvidence(work.resultEvidence)
     function read(index, prepare) {
         if (Object.hasOwn(captured, index)) return captured[index]
         captured[index] = undefined
@@ -30,7 +32,9 @@ function prepareSearch(work) {
             value => captured[index] = value, undefined, work)
     }
     function prepareNeedle() {
-        const result = continueGraphTransition(work.prepareArgument(0, args), ctx,
+        const input = work.prepareArgument(0, args)
+        if (needleFailure) observeInputFailure(input, work, needleFailure.fail)
+        const result = continueGraphTransition(input, ctx,
             value => isPoisonError(value) ? value : captureIdentity(value, ctx), undefined, work)
         work.releaseArgument(0)
         if (args.length) args[0] = undefined
@@ -52,7 +56,7 @@ function prepareSearch(work) {
         }, undefined, work)
     }
     const inputs = {
-        simpleBound, boundFailure,
+        simpleBound, boundFailure, needleFailure,
         // A ready comparison can exclude its position without consuming an
         // expensive bound. If the needle also needs preparation, try range first.
         prepareRangeFirst: args[0] !== null && (typeof args[0] === "object" || typeof args[0] === "function"),
@@ -183,11 +187,12 @@ function search(inputs, work) {
     inputs.needle()
     return deferred.promise
 
-    function compare(placement, owner) {
+    function compare(placement, owner, required) {
         return consumePlacementTransition(placement, ctx, selected => {
             if (!any && selected.present === false) return false
             const failure = structuralFailure(selected)
             if (failure) return failure
+            required?.()
             const needle = inputs.needle()
             if (isPoisonError(needle)) return needle
             const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx), owner)
@@ -220,11 +225,24 @@ function search(inputs, work) {
         function compareWithin(owner) {
             const release = operands && isPending(placement, ctx) && retainOperands(operands, ctx)
             const unregister = release && releaseOnClose(owner, release)
+            // A failed needle prevents every match. At least one comparable
+            // position must actually require it; an empty range still succeeds.
+            let comparable, eligibleRange
+            const demand = inputs.needleFailure && (() => {
+                comparable = true
+                if (eligibleRange === true || isPoisonError(eligibleRange)) inputs.needleFailure.require()
+            })
             const matches = continueGraphTransition(placement, ctx, p => {
-                try { return compare(p, owner) }
+                try { return compare(p, owner, demand || undefined) }
                 finally { if (release) { unregister?.(); release() } }
             }, undefined, owner)
-            return matches === false ? false : conjunction(eligible(low, high, position, within, owner), matches, owner, inputs.boundFailure)
+            if (matches === false) return false
+            const range = eligible(low, high, position, within, owner)
+            if (demand) markPromiseHandled(continueGraphTransition(range, ctx, present => {
+                eligibleRange = present
+                if (comparable) demand()
+            }, undefined, owner), ctx)
+            return conjunction(range, matches, owner, inputs.boundFailure)
         }
         // A ready match ends includes immediately. Capture the other
         // placements now, and subscribe only if this sweep needs their answers.

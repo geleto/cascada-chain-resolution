@@ -11,6 +11,8 @@ import * as metadata from "./meta.js"
 import { inheritIdentity } from "./captured-identity.js"
 import { PlacementConstruction } from "./parent-placements.js"
 
+const sparseIndex = Symbol("captured Array indexes")
+
 // Argument reception already prepared a ready input. A still-pending payload
 // needs one producer that every destination of this input can share.
 function arrayInput(value, ctx) {
@@ -95,21 +97,47 @@ function readArrayPlacement(array, key, ctx, inspect) {
     } finally { array = undefined }
 }
 
-function captureRange(remap, array, ctx, first, end, origin) {
+function captureRange(remap, array, ctx, first, end, origin, indexRanges = false) {
     try {
         if (first === end) return remap
+        let stored = 0
         for (const key of languageProperties.enumerableLanguageKeyCandidates(array, ctx, first, end)) {
             const p = readArrayPlacement(array, key, ctx)
-            if (propertyVersions.placementPresent(p))
+            if (propertyVersions.placementPresent(p)) {
                 defineCopyProperty(remap, String(Number(key) - origin), p)
+                stored++
+            }
         }
+        if (indexRanges && stored < remap.length) remap[sparseIndex] = { stored }
         return remap
     } finally { array = undefined }
 }
 
-function createRemap(array, ctx, first = 0, end) {
+function createRemap(array, ctx, first = 0, end, indexRanges = false) {
     const remap = new Array((end ?? ArrayView.minimumLength(array, ctx)) - first)
-    return captureRange(remap, array, ctx, first, end, first)
+    return captureRange(remap, array, ctx, first, end, first, indexRanges)
+}
+
+// A narrow query reads its own coordinates. For a wider sparse query it is
+// cheaper to index the captured entries once and seek to the requested range.
+function visitRemapRange(remap, first, end, query) {
+    end = Math.min(end, remap.length)
+    if (!query.open || first >= end) return
+    const index = remap[sparseIndex]
+    if (index && !index.keys && end - first > index.stored) index.keys = Object.keys(remap).map(Number)
+    const keys = index?.keys
+    if (!keys) {
+        for (let i = first; i < end && query.open; i++)
+            if (Object.hasOwn(remap, i)) query.visitPlacement(remap[i])
+        return
+    }
+    let from = 0, to = keys.length
+    while (from < to) {
+        const mid = from + Math.floor((to - from) / 2)
+        if (keys[mid] < first) from = mid + 1
+        else to = mid
+    }
+    for (let i = from; i < keys.length && keys[i] < end && query.open; i++) query.visitPlacement(remap[keys[i]])
 }
 
 function createArrayFromRemap(remap, operationContext) {
@@ -263,6 +291,6 @@ export {
     sliceOutput, appendView, captureRangeBaseline,
     createRangeOutput,
     createArrayFromRemap, copyPhysicalArray,
-    createRemap, readArrayPlacement,
+    createRemap, readArrayPlacement, visitRemapRange,
     arrayInput,
 }

@@ -6,6 +6,8 @@ let produced = 0, branches = 0, transfers = 0, pointLookups = 0
 globalThis.countLayoutPoint = () => pointLookups++
 globalThis.countPlacementTransfer = () => transfers++
 let watched, tailStart, tailReads = 0
+let textReceiver, textReads = 0
+globalThis.countTextRead = source => { if (source === textReceiver) textReads++ }
 globalThis.countTailRead = (source, key) => { if (source === watched && Number(key) >= tailStart) tailReads++ }
 globalThis.countLayoutBranch = () => branches++
 globalThis.countRangeKey = () => produced++
@@ -25,6 +27,8 @@ const verifyInstrumentation = instrumentRuntime(new Map([["array-view.js", [[
 ]]], ["array-remap.js", [[
     "for (const key of languageProperties.enumerableLanguageKeyCandidates(source, ctx, first, end)) {",
     "$& globalThis.countTailRead(source, key);",
+]]], ["language-properties.js", [[
+    "function readLanguagePlacement(parent, key, operationContext) {", "$& globalThis.countTextRead(parent);",
 ]]]]))
 const r = await import("../../src/index.js")
 verifyInstrumentation("Range-key instrumentation must execute")
@@ -118,5 +122,24 @@ for (const size of [2048, 8192]) {
     watched = undefined
     assert.equal(r.lookupPath(flipped, [0, "n"], ctx), 7)
     assert.equal(r.lookupPath(flipped, [size / 2], ctx), size - 1)
+}
+// A Boolean reader of a pending join can use the known capacity failure
+// without reading a single element. The fitting control needs its Symbol.
+for (const overflow of [false, true]) {
+    const ctx = { execution: new r.Execution(), errorContext: "join capacity" }
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const suffix = Promise.withResolvers(), separator = Promise.withResolvers()
+    const source = wrap(r.run(wrap([1, Symbol("text")]), [], "concat", [suffix.promise], ctx, {}))
+    suffix.resolve(overflow ? Array(0xffffffff) : [])
+    assert.equal(await r.lookupPath(source, ["length"], ctx), overflow ? 0xffffffff + 2 : 2)
+    const result = wrap(r.run(source, [], "join", [separator.promise], ctx, {}))
+    textReceiver = r.lookupPath(source, [], ctx)
+    textReads = 0
+    assert.equal(await r.hasError(result, [], ctx), true)
+    assert.equal(textReads > 0, !overflow)
+    textReceiver = undefined
+    separator.resolve("|")
+    assert.equal((await r.getErrors(result, [], ctx)).kind,
+        overflow ? r.ERROR_KIND.InvalidArrayLength : r.ERROR_KIND.ScalarConversionFailed)
 }
 console.log(JSON.stringify({ samples }))

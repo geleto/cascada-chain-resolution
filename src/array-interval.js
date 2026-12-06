@@ -1175,24 +1175,21 @@ function prepareInterval(work) {
                 (method !== "copyWithin" || target >= 0 && target + width <= prefix))) {
             const selected = selection.arguments(minimum, payload)
             if (method === "slice" || work.mode !== CHAIN_MODE.Complete || maximum <= MAX_ARRAY_LENGTH) return selected
-            if (method === "fill" || !work.mutation) {
-                const checked = checkArrayCapacity(MAX_ARRAY_LENGTH, work, () => selected)
-                if (isPending(checked, ctx) && !preparedReceiver) {
-                    const stop = supplySuccessorEvidence(work, query => {
-                        query.inspectArrayRange(work.receiver, 0, selected.at)
-                        query.inspectArrayRange(work.receiver, selected.at + selected.count, MAX_ARRAY_LENGTH)
-                    })
-                    markPromiseHandled(continueGraphTransition(checked, ctx, stop), ctx)
-                }
-                return checked
-            }
+            const observe = !preparedReceiver && (() => supplySuccessorEvidence(work, query => {
+                query.inspectArrayRange(work.receiver, 0, selected.at)
+                query.inspectArrayRange(work.receiver, selected.at + selected.count, Infinity)
+                if (!query.open || !selected.count) return
+                if (method === "fill") query.visitPlacement(selected.payload)
+                else query.inspectArrayRange(work.receiver, start, start + selected.count)
+            }))
             // Even on an oversized receiver a copy between two hole ranges
             // is a no-op. Only those two ranges can prescribe a write.
-            return ArrayView.resolveInRange(work.receiver, MAX_ARRAY_LENGTH, work, over => !over ? selected : runArrayStep(work, () => {
+            const overflow = method === "copyWithin" && work.mutation && (() => {
                 const read = first => captureLayout(work.receiver, ctx, minimum, first, first + width)
                 const writes = possibleWrites([read(start), read(target)], ctx)
                 return continueGraphTransition(writes, ctx, effective => effective ? capacityError(ctx) : emptyRange)
-            }))
+            })
+            return checkArrayCapacity(MAX_ARRAY_LENGTH, work, () => selected, observe, overflow)
         }
     }
     if (usesPayload) {

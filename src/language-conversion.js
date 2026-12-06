@@ -2,6 +2,9 @@ import { retainOperands } from "./array-sequence-layout.js"
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { captureIdentity } from "./captured-identity.js"
 import { ArrayView, isLogicalArray } from "./array-view.js"
+import { ArrayRegion } from "./array-region.js"
+import { ArrayFailureObserver, observeInputFailure } from "./array-failure-observer.js"
+import { supplyErrorEvidence } from "./error-evidence.js"
 import { activeAncestors, pushAncestor, findAncestor } from "./array-ancestry.js"
 import * as internalSteps from "./internal-step.js"
 import * as errorUtils from "./error.js"
@@ -10,7 +13,7 @@ import * as languageValues from "./language-values.js"
 import * as metadata from "./meta.js"
 import * as propertyVersions from "./property-versions.js"
 import { captureSequence } from "./array-sequence.js"
-import { consumeArrayValue } from "./array-layout.js"
+import { consumeArrayValue, isKnownOversizedArray, textMembership } from "./array-layout.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 
 const stringConcat = String.prototype.concat
@@ -51,6 +54,7 @@ function toNumberValue(value, operation) {
 function toPrimitiveValue(value, ancestry, operation) {
     // Call inputs and selected graph values have already crossed reception.
     // Their internal availability cannot introduce another recoverable rejection.
+    observeConversionFailure(value, operation)
     return internalSteps.continueGraphTransition(
         value,
         operation.operationContext,
@@ -58,7 +62,7 @@ function toPrimitiveValue(value, ancestry, operation) {
             if (errorUtils.isPoisonError(resolved)) return resolved
 
             if (isLogicalArray(resolved, operation.operationContext))
-                return ancestry ? nestedArrayText(resolved, ancestry, operation) : joinLogicalArray(resolved, ",", undefined, operation)
+                return ancestry ? descendArray(resolved, ancestry, operation, joinNestedText) : joinNestedText(resolved, undefined, operation)
             if (
                 resolved === null ||
                 (
@@ -66,22 +70,22 @@ function toPrimitiveValue(value, ancestry, operation) {
                     typeof resolved !== "function"
                 )
             ) return resolved
-            const type = languageValues.typeOf(resolved, operation.operationContext)
-            if (type === languageValues.TYPE.Record) {
-                return metadata.requireMeta(
-                    resolved,
-                    operation.operationContext,
-                ).admittedPrototype === null
-                    ? conversionError(operation)
-                    : "[object Object]"
-            }
-            return type === languageValues.TYPE.ManagedClass
-                ? "[object Object]"
-                : conversionError(operation)
+            return hasObjectText(resolved, operation.operationContext) ? "[object Object]" : conversionError(operation)
         },
         undefined,
         operation,
     )
+}
+
+function hasObjectText(value, ctx) {
+    const type = languageValues.typeOf(value, ctx)
+    return type === languageValues.TYPE.ManagedClass ||
+        type === languageValues.TYPE.Record && metadata.requireMeta(value, ctx).admittedPrototype !== null
+}
+
+function observeConversionFailure(value, operation) {
+    if (operation.preparationFailed)
+        observeInputFailure(value, operation, batch => operation.preparationFailed?.(batch))
 }
 
 // These primitives have infallible numeric conversion without host inspection.
@@ -125,10 +129,10 @@ function numericControl(value, owner) {
     const conversion = new OperationOwner(ctx)
     conversion.intrinsicFailures = owner.intrinsicFailures ??= []
     let failed = false, signal, exact, unregister, pending
-    conversion.preparationFailed = () => {
+    conversion.preparationFailed = batch => {
         failed = true
         conversion.preparationFailed = undefined
-        owner.preparationFailed?.()
+        owner.preparationFailed?.(batch)
         if (signal) {
             signal.resolve(pending = new PendingNumericError(exact, ctx, detach))
             signal = undefined
@@ -160,11 +164,13 @@ function conversionError(operation, message = "Cannot convert object to primitiv
     return errorUtils.intrinsicValidationError(operation, errorUtils.ERROR_KIND.ScalarConversionFailed, message, cause)
 }
 
-// Only actual descents extend the persistent path. Siblings share their parent's extension.
-function nestedArrayText(array, ancestry, operation) {
-    const conversions = ancestry.nestedText ??= new WeakMap()
-    let text = conversions.get(array)
-    if (text !== undefined) return text
+function joinNestedText(array, ancestry, operation) { return joinLogicalArray(array, ",", ancestry, operation) }
+
+// Text and its failure proof use the same logical cycle cut. Each walk owns
+// its sibling cache; unresolved identities keep their captured Array until selection.
+function descendArray(array, ancestry, operation, descend) {
+    const children = ancestry.children ??= new WeakMap()
+    if (children.has(array)) return children.get(array)
     const ctx = operation.operationContext
     const index = ancestry.index ??= { domains: new WeakMap(), next: 0 }
     if (!ancestry.path) {
@@ -176,16 +182,17 @@ function nestedArrayText(array, ancestry, operation) {
     const identity = captureIdentity(array, ctx), key = index.domains.get(identity.domain)
     const ancestor = key === undefined ? undefined : findAncestor(activeAncestors(ancestry.path, key), identity, operation)
     const child = { identity, index, parentPath: ancestry.path }
-    if (!languageValues.isPending(ancestor, ctx)) text = ancestor ? "" : joinLogicalArray(array, ",", child, operation)
+    let result
+    if (!languageValues.isPending(ancestor, ctx)) result = ancestor ? "" : descend(array, child, operation)
     else {
         const unread = retainUnreadArray(array, operation)
-        text = internalSteps.continueGraphTransition(ancestor, ctx, same => {
-            try { return same ? "" : joinLogicalArray(unread.array, ",", child, operation) }
+        result = internalSteps.continueGraphTransition(ancestor, ctx, same => {
+            try { return same ? "" : descend(unread.array, child, operation) }
             finally { if (!--unread.uses) unread.release() }
         }, undefined, operation)
     }
-    conversions.set(array, text)
-    return text
+    children.set(array, result)
+    return result
 }
 
 // A pending identity decision has not yet captured this physical Array's placements.
@@ -214,9 +221,12 @@ function retainUnreadArray(array, operation) {
     return unread
 }
 
-function joinLogicalArray(array, separator = ",", ancestry = undefined, operation) {
+function joinLogicalArray(array, separator = ",", ancestry = undefined, operation, whileCapacityPending) {
     ancestry ??= { identity: captureIdentity(array, operation.operationContext) }
-    return consumeArrayValue(array, operation, selected => joinArrayText(selected, separator, ancestry, operation), error => error)
+    whileCapacityPending ??= getArray => observeJoinFailure(ancestry, operation,
+        (path, observer) => inspectTextArray(getArray(), path, observer))
+    return consumeArrayValue(array, operation, selected => joinArrayText(selected, separator, ancestry, operation),
+        error => error, whileCapacityPending)
 }
 
 function joinArrayText(array, separator, ancestry, operation) {
@@ -227,9 +237,16 @@ function joinArrayText(array, separator, ancestry, operation) {
         array = undefined
         if (errorUtils.isPoisonError(capture)) return capture
         const layout = capture.ready
-        const release = languageValues.isPending(layout, operationContext) ? retainOperands(capture.operands, operationContext) : undefined
+        if (!languageValues.isPending(layout, operationContext)) return joinLayout(layout, separator, ancestry, operation)
+        const release = retainOperands(capture.operands, operationContext)
         const unregister = release && releaseOnClose(operation, release)
+        const stop = observeJoinFailure(ancestry, operation, (path, observer) => {
+            const remove = ArrayRegion.observeMembership(capture, undefined, observer,
+                p => observeTextPlacement(p, path, observer), () => observer.found(), { members: textMembership })
+            if (typeof remove === "function") releaseOnClose(observer, remove)
+        })
         return internalSteps.continueGraphTransition(layout, operationContext, node => {
+            stop?.()
             try { return joinLayout(node, separator, ancestry, operation) }
             finally { unregister?.(); release?.() }
         }, undefined, operation)
@@ -249,11 +266,8 @@ function joinArrayText(array, separator, ancestry, operation) {
     errorUtils.catchExternalThrow(() => {
         for (const key of languageProperties.enumerableLanguageKeyCandidates(array, operationContext)) {
             const conversion = errorUtils.catchExternalThrow(() => {
-                const value = propertyVersions.resolvePropertyValueAtKey(array, key, operationContext)
-                return internalSteps.continueGraphTransition(value, operationContext, value => {
-                    if (errorUtils.isPoisonError(value)) return value
-                    return value === undefined || value === null ? "" : toStringValue(value, ancestry, operation)
-                }, undefined, operation)
+                const placement = languageProperties.readLanguagePlacement(array, key, operationContext)
+                return joinPlacementText(placement, ancestry, operation)
             }, operationContext, errorUtils.ERROR_KIND.ScalarConversionFailed)
             keys.push(key)
             conversions.push(internalSteps.continueGraphTransition(conversion, operationContext, converted, undefined, operation))
@@ -288,6 +302,54 @@ function joinArrayText(array, separator, ancestry, operation) {
     return result
 }
 
+function observeJoinFailure(ancestry, operation, inspect) {
+    if (!operation.open || !operation.preparationFailed) return
+    const observer = new ArrayFailureObserver(operation, batch => operation.preparationFailed?.(batch))
+    const path = { identity: ancestry.identity, index: ancestry.index, parentPath: ancestry.parentPath }
+    inspect(path, observer)
+    if (observer.open) return () => observer.close()
+}
+
+function observeTextPlacement(p, ancestry, owner) {
+    if (propertyVersions.placementPoisoned(p)) return owner.found()
+    const ctx = owner.operationContext
+    owner.wait(propertyVersions.observePlacement(p, ctx, value => {
+        if (errorUtils.isPoisonError(value) || typeof value === "symbol") return owner.found()
+        if (isLogicalArray(value, ctx)) return ancestry ? descendArray(value, ancestry, owner, inspectTextArray) :
+            inspectTextArray(value, { identity: captureIdentity(value, ctx) }, owner)
+        if (metadata.isObjectLike(value) && !hasObjectText(value, ctx)) return owner.found()
+    }, owner, undefined, false))
+}
+
+// A successful concat retains these captured placements. Text conversion
+// uses its own rules for nested Arrays, ordinary objects, Symbols and cycles.
+export function textMembershipProof(inspect) {
+    const proof = query => {
+        const owner = new ArrayFailureObserver(query, () => query.found())
+        owner.members = textMembership
+        owner.visitPlacement = p => observeTextPlacement(p, undefined, owner)
+        inspect(owner)
+    }
+    proof.root = proof
+    return proof
+}
+
+function inspectTextArray(array, ancestry, owner) {
+    if (isKnownOversizedArray(array, owner.operationContext)) return owner.found()
+    owner.inspectArrayRange(array, 0, Infinity, p => observeTextPlacement(p, ancestry, owner), textMembership)
+}
+
+// The source is already retained by argument preparation or the capacity
+// question. Stop exposing it when that capture is handed to the next stage.
+function supplyJoinEvidence(work, getArray) {
+    const inspect = query => {
+        const array = getArray()
+        if (array) inspectTextArray(array, { identity: captureIdentity(array, work.operationContext) }, query)
+    }
+    inspect.root = inspect
+    supplyErrorEvidence(work.resultEvidence, inspect)
+}
+
 function joinLayout(node, separator, ancestry, operation) {
     const ctx = operation.operationContext
     const { parts, inputs } = captureJoinParts(node, ancestry, operation)
@@ -311,8 +373,17 @@ function joinLayout(node, separator, ancestry, operation) {
     }, operation)
 }
 
+function joinPlacementText(placement, ancestry, operation) {
+    observeConversionFailure(propertyVersions.placementValue(placement), operation)
+    return propertyVersions.resolveVisiblePlacement(placement, operation.operationContext, selected => {
+        const value = propertyVersions.placementValue(selected)
+        if (errorUtils.isPoisonError(value)) return value
+        return value == null ? "" : toStringValue(value, ancestry, operation)
+    }, operation)
+}
+
 function captureJoinParts(root, ancestry, operation) {
-    const parts = [], inputs = [], seen = new Map(), ctx = operation.operationContext
+    const parts = [], inputs = [], seen = new Map()
     function visit(node) {
         if (seen.has(node)) return seen.get(node)
         let part
@@ -321,10 +392,7 @@ function captureJoinParts(root, ancestry, operation) {
             part = { length: node.length }
             if (node.length && node.placement) {
                 part.input = inputs.length
-                inputs.push(propertyVersions.resolveVisiblePlacement(node.placement, ctx, selected => {
-                    const value = propertyVersions.placementValue(selected)
-                    return value == null ? "" : toStringValue(value, ancestry, operation)
-                }))
+                inputs.push(joinPlacementText(node.placement, ancestry, operation))
             }
         }
         const index = parts.push(part) - 1
@@ -341,6 +409,7 @@ export {
     joinLogicalArray,
     numericControl,
     PendingNumericError,
+    supplyJoinEvidence,
     toIntegerOrInfinity,
     toNumberValue,
     toStringValue,
