@@ -599,3 +599,18 @@ Source: your reply "Agree with your uggestions" to my two open items after v34. 
 | --- | --- |
 | Plan §10.5 item 5 names each decision in one line (date, who decided, the rule); the window doc's §10 is the one full text, marked authoritative. Before cutting, every fact in the plan's D-bullets was checked against the window doc: the probe25 example, the 3,504 dropped Errors, n(n + 3)/2, the 2,670 `fill` pairs, the `flat` bound's 166 of 6,215 and the D16 corrections are all in its §3.3, §3.5, §4.3, §6, §10 and §11 | two full copies needed every change twice (v34 edited D16 in both) |
 | The archive moved to the git ref `refs/snapshots/array-audits`: this folder and every other audit folder, 497 files, without the 107 source-tree copies (each a directory with `src/index.js`: `src-clone`s, `rev-<sha>` and `bis/<sha>` checkouts, and scratch `fix*`, `dbg*` and `exp*` trees; and four git worktrees of the repository, partial checkouts of `47a750d4`, `7ac4b71b` and `c35b001e` with no changes of their own). Plan header, §8.1, Prompt 0 item 2(d), Prompt 1 check (e) and §12 point to it; the %TEMP% folder stays the working copy | %TEMP% cleanup could delete the only copy of the plan history, the checkers, the probes and the audit witnesses that Prompt 0 harvests |
+
+## v36 (8 December 2026)
+
+Source: your goal of 8 December, an audit of v35 in passes. Pass 1 swept the whole plan and window doc v19; you asked to stop after it. Window doc v20 goes with it.
+
+| Change | Reason |
+| --- | --- |
+| §5.2's Validity row, §5.6 and §5.8 state that a value that makes a call invalid still fails the receiver or the copy as a whole: `a.length = -1`, `a[-1] = v` and `a[{}] = v` fail the receiver through the kernel, and `with(5, v)` on two cells fails its copy. A design-killer row and a Prompt 1 L0 item pin it. | §5.6 and §5.8 said that no pending Array control fails a receiver or a copy as a whole, so an empty range answered `false` at once. probe37 shows today's code waits in every mode, correctly: an invalid p fails the whole value. probe37b shows that Array method controls are converted natively, so `with`'s index is the only method control whose value can be invalid. |
+| §5.4's clamp list drops `at` and `with`. | Their negative indexes are rear coordinates, and an index past either end is a range test, not a clamp. |
+| The `Holes(count)` piece becomes `Repeat(hole, count)`. | A hole is a leaf (§5.3), so a separate piece kind added nothing. |
+| §5.6's "breakpoints" are distinguished from §5.4's. | §5.6 counts slope changes of a count in one control; §5.4 counts clamps in a composed map. Prompt 2 item 6's "breakpoint cap" is §5.6's. |
+| §5.2's window read rule cites the window doc's §1 as well as item 7. | The rule is item 5's. |
+| Prompt 0's case format no longer asks for a flag over a structural Error. | D1 removes it; only kernel path and scope failures flag a placement. |
+| Window doc v20: §7 lists invalid values among the whole-Array failures that stay, and corrects "an invalid length gives a window over everything" to a whole-Array failure, which keeps no cell; §3.4 counts an invalid value as one more outcome; §5 lets a pending write whose key may be `length` remove a window. | Today's behavior (probe37). A key may be `length` (§7), and a length write is a way out (§5), so a pending key write must hold the window's certainty. |
+

@@ -1,0 +1,20 @@
+Sequential with("x",z)                  result: [z, B, C]                      receiver: [A, B, C]
+Sequential with(1.5,z)                  result: [A, z, C]                      receiver: [A, B, C]
+Sequential splice!("x",1)               result: [A]                            receiver: [B, C]
+Sequential splice!(null,1)              result: [A]                            receiver: [B, C]
+Sequential length="x"                   result: Err(InvalidArrayLength)        receiver: Err(InvalidArrayLength)
+Sequential length=1.5                   result: Err(InvalidArrayLength)        receiver: Err(InvalidArrayLength)
+Sequential length=-1                    result: Err(InvalidArrayLength)        receiver: Err(InvalidArrayLength)
+Sequential a[{}]=z                      result: Err(InvalidPathSegment)        receiver: Err(InvalidPathSegment)
+Sequential a[-1]=z                      result: Err(PropertyValidation)        receiver: Err(PropertyValidation)
+Sequential fill!(z,"x")                 result: [z, z, z]                      receiver: [z, z, z]
+Unordered  with("x",z)                  result: [z, B, C]                      receiver: [A, B, C]
+Unordered  with(1.5,z)                  result: [A, z, C]                      receiver: [A, B, C]
+Unordered  splice!("x",1)               result: [A]                            receiver: [B, C]
+Unordered  splice!(null,1)              result: [A]                            receiver: [B, C]
+Unordered  length="x"                   result: Err(InvalidArrayLength)        receiver: Err(InvalidArrayLength)
+Unordered  length=1.5                   result: Err(InvalidArrayLength)        receiver: Err(InvalidArrayLength)
+Unordered  length=-1                    result: Err(InvalidArrayLength)        receiver: Err(InvalidArrayLength)
+Unordered  a[{}]=z                      result: Err(InvalidPathSegment)        receiver: Err(InvalidPathSegment)
+Unordered  a[-1]=z                      result: Err(PropertyValidation)        receiver: Err(PropertyValidation)
+Unordered  fill!(z,"x")                 result: [z, z, z]                      receiver: [z, z, z]

@@ -1,0 +1,21 @@
+Sequential a.length=P; hasError(a)        ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Sequential a.length=P; a[0]               ready-invalid: Err(InvalidArrayLength)    pending: WAITS    P=invalid: Err(InvalidArrayLength)    rejected: Err(AssignmentValueFailed)
+Sequential a.length=P; a.slice(0,0) err   ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Sequential b=a.with(P,z); hasError(b)     ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Sequential b=a.with(P,z).slice(0,0) err   ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Sequential b=a.with(P,z)[0]               ready-invalid: Err(InvalidArrayOperation) pending: WAITS    P=invalid: Err(InvalidArrayOperation) rejected: Err(OperationInputFailed)
+Sequential a[P]=z; hasError(a)            ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Complete   a.length=P; hasError(a)        ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Complete   a.length=P; a[0]               ready-invalid: Err(InvalidArrayLength)    pending: WAITS    P=invalid: Err(InvalidArrayLength)    rejected: Err(AssignmentValueFailed)
+Complete   a.length=P; a.slice(0,0) err   ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Complete   b=a.with(P,z); hasError(b)     ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Complete   b=a.with(P,z).slice(0,0) err   ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Complete   b=a.with(P,z)[0]               ready-invalid: Err(InvalidArrayOperation) pending: WAITS    P=invalid: Err(InvalidArrayOperation) rejected: Err(OperationInputFailed)
+Complete   a[P]=z; hasError(a)            ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Unordered  a.length=P; hasError(a)        ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Unordered  a.length=P; a[0]               ready-invalid: Err(InvalidArrayLength)    pending: WAITS    P=invalid: Err(InvalidArrayLength)    rejected: Err(AssignmentValueFailed)
+Unordered  a.length=P; a.slice(0,0) err   ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Unordered  b=a.with(P,z); hasError(b)     ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Unordered  b=a.with(P,z).slice(0,0) err   ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
+Unordered  b=a.with(P,z)[0]               ready-invalid: Err(InvalidArrayOperation) pending: WAITS    P=invalid: Err(InvalidArrayOperation) rejected: Err(OperationInputFailed)
+Unordered  a[P]=z; hasError(a)            ready-invalid: true                       pending: WAITS    P=invalid: true                       rejected: true
