@@ -1,4 +1,4 @@
-checked 114840, unsound 0
+﻿checked 114840, unsound 0
 removed Arrays: checked 16380, unsound 0, with unreported facts 0
 removed losses with no window in the input: 0
 {}
@@ -115,7 +115,14 @@ cases where a window absorbs a known cell or an item, by op: {
 }
 
 === guaranteed members: values every outcome keeps in an Error cell or the window ===
-cases: 5628 (with no window in the result: 153); by op: { splice: 2371, concat: 207, sort: 107, removed: 27, copyWithin: 2916 }
+cases: 5628 (with no window in the result: 153 { splice: 68, sort: 30, 'sort(failed comparator)': 31, removed: 24 } ); by op: {
+  splice: 2371,
+  concat: 207,
+  sort: 53,
+  'sort(failed comparator)': 54,
+  removed: 27,
+  copyWithin: 2916
+}
 positions outside the Error cells and the window: 0
   splice
       splice([-6,0,["I1"]]) on [G] -> [ERR,G] keeps {I1}
@@ -129,6 +136,10 @@ positions outside the Error cells and the window: 0
       sort([]) on [G,x0] -> [ERR,G] keeps {x0}
       sort([]) on [ERR,G,x36,ERR] -> [ERR,ERR,ERR,G] keeps {x36}
       sort([]) on [x91,x92,ERR,ERR,x93,x94,x95] -> [ERR,ERR,ERR,ERR,ERR,ERR,ERR] keeps {x91,x92,x93,x94,x95}
+  sort(failed comparator)
+      sort(["FAIL"]) on [G,x0] -> [ERR,G] keeps {x0}
+      sort(["FAIL"]) on [ERR,G,x36,ERR] -> [ERR,ERR,ERR,G] keeps {x36}
+      sort(["FAIL"]) on [x91,x92,ERR,ERR,x93,x94,x95] -> [ERR,ERR,ERR,ERR,ERR,ERR,ERR] keeps {x91,x92,x93,x94,x95}
   removed
       removed([-4,3,[]]) on [G,x3,x4] -> [ERR,ERR,G] keeps {x3}
       removed([-4,2,[]]) on [G,x9,x10,x11] -> [ERR,ERR] keeps {x9}
@@ -137,3 +148,88 @@ positions outside the Error cells and the window: 0
       copyWithin([-6,-5,null]) on [G,x3,x4] -> [G,ERR,x4] keeps {x3}
       copyWithin([-2,-3,null]) on [x57,x58,G,x59] -> [x57,ERR,G,ERR] keeps {x58}
       copyWithin([-6,0,-1]) on [x108,x109,x110,G,x111] -> [x108,ERR,ERR,G,ERR] keeps {x109,x110}
+
+=== bounded window (BOUND=1, widths 0..m, m = 1, 2, 3) ===
+cases: 143550; left unbounded (failed or windowed concat part, failed comparator): 675
+a bounded maximum above the unbounded one: 0
+one length in every bounded outcome, so Error cells and no window: 6744 {
+  splice: 3108,
+  pop: 1,
+  shift: 1,
+  setIndex: 200,
+  slice: 3312,
+  with: 122
+}
+    splice([-6,null,[]]) on [G], width at most 1: length 0 in every bounded outcome
+    splice([-6,null,["I1"]]) on [G], width at most 1: length 1 in every bounded outcome
+    splice([-6,null,["I1","I2"]]) on [G], width at most 1: length 2 in every bounded outcome
+    splice([-6,1,[]]) on [G], width at most 1: length 0 in every bounded outcome
+    splice([-6,1,["I1"]]) on [G], width at most 1: length 1 in every bounded outcome
+    splice([-6,1,["I1","I2"]]) on [G], width at most 1: length 2 in every bounded outcome
+results that keep a bounded window, each answering absence past its maximum at once: 127325
+bounded facts strictly more than unbounded (count, least length or cells): 33403 {
+  splice: 7534,
+  pop: 1,
+  shift: 1,
+  setLength: 78,
+  setIndex: 200,
+  slice: 4797,
+  with: 122,
+  fill: 2788,
+  copyWithin: 17763,
+  del: 119
+}
+    splice([-6,0,["I1"]]) on [G], width at most 1
+    splice([-6,0,["I1","I2"]]) on [G], width at most 1
+    splice([-6,"FAIL",["I1"]]) on [G], width at most 1
+    splice([-6,"FAIL",["I1","I2"]]) on [G], width at most 1
+    splice([-5,0,["I1"]]) on [G], width at most 1
+    splice([-5,0,["I1","I2"]]) on [G], width at most 1
+
+=== uniform window content (UNIFORM=1) ===
+cases: 48000; results with no window: 2865
+results whose window stays uniform: 25436 {
+  splice: 2688,
+  push: 75,
+  unshift: 50,
+  pop: 22,
+  shift: 22,
+  reverse: 25,
+  length: 25,
+  setIndex: 114,
+  at: 325,
+  slice: 1416,
+  fill: 2198,
+  copyWithin: 18269,
+  with: 124,
+  concat: 25,
+  sort: 16,
+  del: 42
+}
+results whose window is no longer uniform: 19699 {
+  splice: 5058,
+  fill: 3502,
+  del: 133,
+  concat: 200,
+  shift: 3,
+  setIndex: 111,
+  slice: 1448,
+  copyWithin: 9031,
+  with: 201,
+  pop: 3,
+  sort: 9
+}
+    splice([-6,0,["I1"]]) on [G]
+    splice([-6,0,["I1","I2"]]) on [G]
+    splice([-6,1,["I1"]]) on [G]
+    splice([-6,1,["I1","I2"]]) on [G]
+    splice([-6,2,["I1"]]) on [G]
+    splice([-6,2,["I1","I2"]]) on [G]
+results where the repeated value answers more position reads than the best split without it: 94 { setIndex: 18, push: 4, unshift: 4, fill: 68 }
+    setIndex([0,"U"]) on [G]: 2 reads against 1
+    setIndex([2,"U"]) on [G]: 2 reads against 1
+    push([["U"]]) on [G]: 2 reads against 1
+    unshift([["U"]]) on [G]: 2 reads against 1
+    fill(["U"]) on [G,x0]: 2 reads against 1
+    unshift([["U"]]) on [G,x0]: 3 reads against 2
+witness [window | 9].fill!(0): a[0] in {0}, at(-1) in {0}; then a[0] = 7 at lengths 1 and 2: at(-1) in {7,0}

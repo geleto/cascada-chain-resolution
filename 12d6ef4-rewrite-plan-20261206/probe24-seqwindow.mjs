@@ -1087,7 +1087,7 @@ if (process.env.CELLSETS) {
 // Added on 8 December after Codex's review of plan v41: `includes` must find a value that every outcome keeps,
 // even when the value sits in an Error cell or the window because its position became uncertain.
 if (process.env.GUARANTEED) {
-  const gs = { cases: 0, byOp: {}, outside: 0, outsideSamples: [], samples: {}, noWindow: 0 };
+  const gs = { cases: 0, byOp: {}, outside: 0, outsideSamples: [], samples: {}, noWindow: 0, noWindowByOp: {} };
   const shownOf = RT => new Set(RT.filter(c => typeof c === 'string' && c !== 'G' && c !== 'ERR' && c !== 'W' && c !== 'H' && c !== 'undef' && !isUnk(c)));
   const valuesOf = a => new Set(a.map(originOf).filter(o => o && o !== 'WC' && o !== 'PW' && o !== 'CAUSE' && !o.startsWith('ERR@')));
   const look = (T, RT, arrays, label) => {
@@ -1096,8 +1096,8 @@ if (process.env.GUARANTEED) {
     for (const a of arrays.slice(1)) { const s = valuesOf(a); g = new Set([...g].filter(v => s.has(v))); }
     const shown = shownOf(RT), hidden = [...g].filter(v => !shown.has(v));
     if (!hidden.length) return;
-    gs.cases++; const k = label.split('(')[0]; gs.byOp[k] = (gs.byOp[k] || 0) + 1;
-    if (!RT.includes('G')) gs.noWindow++;
+    gs.cases++; const k = label === 'sort(["FAIL"])' ? 'sort(failed comparator)' : label.split('(')[0]; gs.byOp[k] = (gs.byOp[k] || 0) + 1;
+    if (!RT.includes('G')) { gs.noWindow++; gs.noWindowByOp[k] = (gs.noWindowByOp[k] || 0) + 1; }
     (gs.samples[k] ||= []).push(`${label} on [${T.join(',')}] -> [${RT.join(',')}] keeps {${hidden.join(',')}}`);
     // every position such a value takes must be an Error cell or a window cell of the rule's result
     for (const a of arrays) {
@@ -1116,7 +1116,111 @@ if (process.env.GUARANTEED) {
     if (op === 'splice' && args[0] !== FAIL && args[1] !== FAIL) look(T, removedLayout(args[0], args[1], T), results.map(o => o.rm), `removed(${JSON.stringify(args)})`);
   }
   console.log(`\n=== guaranteed members: values every outcome keeps in an Error cell or the window ===`);
-  console.log(`cases: ${gs.cases} (with no window in the result: ${gs.noWindow}); by op:`, gs.byOp);
+  console.log(`cases: ${gs.cases} (with no window in the result: ${gs.noWindow}`, gs.noWindowByOp, `); by op:`, gs.byOp);
   console.log(`positions outside the Error cells and the window: ${gs.outside}`); for (const x of gs.outsideSamples) console.log('   ', x);
   for (const [k, l] of Object.entries(gs.samples)) { console.log(' ', k); for (const x of l.filter((_, i) => i % Math.ceil(l.length / 3) === 0).slice(0, 3)) console.log('     ', x); }
+}
+
+// ---------- a bounded window (BOUND=1): plan v43, D1 revised from Codex's review of plan v41 ----------
+// A window may carry a sound maximum width m. Its worlds are then the widths 0..m only. For each state with a
+// window, each m in {1, 2, 3} and each operation whose outcomes stay bounded (no failed `concat` part, no part with
+// its own window, no failed comparator, which v43 makes a whole-Array failure), compare the facts every bounded
+// outcome shares with the facts every unbounded outcome shares (widths 0..GMAX).
+const bestCount = f => {
+  if (f.same) return 1 + f.F.filter(v => v !== null).length;
+  let best = 0;
+  for (let k = 0; k <= f.minLen; k++) {
+    let c = 0;
+    for (let i = 0; i < k; i++) if (f.F[i] !== null) c++;
+    for (let j = 0; j < f.minLen - k; j++) if (f.B[j] !== null) c++;
+    best = Math.max(best, c);
+  }
+  return best;
+};
+const boundedOp = (op, args) => !(op === 'sort' && args[0] === FAIL) && !(op === 'concat' && args[0].some(p => p === FAIL || (Array.isArray(p) && p.includes('G'))));
+if (process.env.BOUND) {
+  const st = { cases: 0, unbounded: 0, known: 0, knownByOp: {}, more: 0, moreByOp: {}, windowed: 0, maxOver: 0, samples: [], knownSamples: [] };
+  for (const T of states) {
+    const p = T.indexOf('G'); if (p < 0) continue;
+    for (const m of [1, 2, 3]) for (const [op, args] of ops) {
+      st.cases++;
+      if (!boundedOp(op, args)) { st.unbounded++; continue; }
+      const all = [], few = [];
+      worldsOf(T).forEach((w, g) => { for (const o of concreteResults(op, args, w)) { if (!Array.isArray(o.a) || o.a[0] === 'ROOTERR') continue; all.push(o.a); if (g <= m) few.push(o.a); } });
+      if (!few.length || !all.length) continue;
+      const fa = factsOf(all), fb = factsOf(few), label = `${op}(${JSON.stringify(args)})`;
+      const k = label.split('(')[0];
+      // the bounded maximum never exceeds the maximum over every width
+      const maxB = Math.max(...few.map(a => a.length)), maxA = Math.max(...all.map(a => a.length));
+      if (maxB > maxA) st.maxOver++;
+      if (fb.same && !fa.same) { st.known++; st.knownByOp[k] = (st.knownByOp[k] || 0) + 1; if (st.knownSamples.length < 6) st.knownSamples.push(`${label} on [${T.join(',')}], width at most ${m}: length ${fb.minLen} in every bounded outcome`); }
+      else if (!fb.same) st.windowed++;
+      if (bestCount(fb) > bestCount(fa) || (fb.same && !fa.same) || fb.minLen > fa.minLen) { st.more++; st.moreByOp[k] = (st.moreByOp[k] || 0) + 1; if (st.samples.length < 6 && !(fb.same && !fa.same)) st.samples.push(`${label} on [${T.join(',')}], width at most ${m}`); }
+    }
+  }
+  console.log(`\n=== bounded window (BOUND=1, widths 0..m, m = 1, 2, 3) ===`);
+  console.log(`cases: ${st.cases}; left unbounded (failed or windowed concat part, failed comparator): ${st.unbounded}`);
+  console.log(`a bounded maximum above the unbounded one: ${st.maxOver}`);
+  console.log(`one length in every bounded outcome, so Error cells and no window: ${st.known}`, st.knownByOp);
+  for (const s of st.knownSamples) console.log('   ', s);
+  console.log(`results that keep a bounded window, each answering absence past its maximum at once: ${st.windowed}`);
+  console.log(`bounded facts strictly more than unbounded (count, least length or cells): ${st.more}`, st.moreByOp);
+  for (const s of st.samples) console.log('   ', s);
+}
+
+// ---------- uniform window content (UNIFORM=1): plan v43, D5 revised from Codex's review of plan v41 ----------
+// A window may carry one repeated value U: in every outcome, every window cell holds U. Its worlds put U in every
+// window cell. For each state with a window and each operation, (1) does the result keep a uniform window, under
+// some split of the least length, and (2) does that window answer more position reads than the best split without
+// it? Also the witnesses of Codex's review.
+if (process.env.UNIFORM) {
+  const U = 'U';
+  // Error cells hold unknown values, as in worldsOf
+  const uworlds = T => { const p = T.indexOf('G'); const e = c => c === 'ERR' ? unk() : c; const out = []; for (let g = 0; g <= GMAX; g++) out.push([...T.slice(0, p).map(e), ...Array(g).fill(U), ...T.slice(p + 1).map(e)]); return out; };
+  const uops = [...ops.filter(([op, args]) => boundedOp(op, args) || op === 'concat'), ['fill', [U]], ['fill', [U, 1]], ['fill', [U, 0, -1]], ['setIndex', [0, U]], ['setIndex', [2, U]], ['push', [[U]]], ['unshift', [[U]]]];
+  const st = { cases: 0, kept: 0, broken: 0, noWindow: 0, keptByOp: {}, brokenByOp: {}, gained: 0, gainedByOp: {}, brokenSamples: [], gainedSamples: [] };
+  for (const T of states) {
+    const p = T.indexOf('G'); if (p < 0) continue;
+    for (const [op, args] of uops) {
+      st.cases++;
+      const label = `${op}(${JSON.stringify(args)})`, k = label.split('(')[0];
+      const ures = [];
+      for (const w of uworlds(T)) for (const o of concreteResults(op, args, w)) if (Array.isArray(o.a) && o.a[0] !== 'ROOTERR') ures.push(o.a);
+      if (!ures.length) continue;
+      const f = factsOf(ures);
+      if (f.same) { st.noWindow++; continue; }
+      // some split of the least length into a prefix and a suffix leaves only U between them, in every outcome;
+      // with that split, count the position reads the state answers: a front read inside the prefix and a back read
+      // inside the suffix as usual, and a front read past the prefix only when U and every suffix cell that may sit
+      // there agree (the mirror from the end). Without the repeated value, a read past either end reads the Error.
+      let uniform = false, ureads = 0;
+      for (let kf = 0; kf <= f.minLen; kf++) {
+        const kb = f.minLen - kf;
+        if (!ures.every(a => a.slice(kf, a.length - kb).every(c => c === U))) continue;
+        uniform = true;
+        const Pc = f.F.slice(0, kf), Sc = Array.from({ length: kb }, (_, t) => f.B[kb - 1 - t]);
+        let r = 0;
+        for (let i = 0; i < f.minLen; i++) r += i < kf ? (Pc[i] !== null) : Sc.slice(0, i - kf + 1).every(v => v === U);
+        for (let j = 0; j < f.minLen; j++) r += j < kb ? (f.B[j] !== null) : Pc.slice(kf - 1 - (j - kb), kf).every(v => v === U);
+        ureads = Math.max(ureads, r);
+      }
+      if (uniform && ureads > bestCount(f)) { st.gained++; st.gainedByOp[k] = (st.gainedByOp[k] || 0) + 1; if (st.gainedSamples.length < 6) st.gainedSamples.push(`${label} on [${T.join(',')}]: ${ureads} reads against ${bestCount(f)}`); }
+      if (uniform) { st.kept++; st.keptByOp[k] = (st.keptByOp[k] || 0) + 1; }
+      else { st.broken++; st.brokenByOp[k] = (st.brokenByOp[k] || 0) + 1; if (st.brokenSamples.length < 6) st.brokenSamples.push(`${label} on [${T.join(',')}]`); }
+    }
+  }
+  console.log(`\n=== uniform window content (UNIFORM=1) ===`);
+  console.log(`cases: ${st.cases}; results with no window: ${st.noWindow}`);
+  console.log(`results whose window stays uniform: ${st.kept}`, st.keptByOp);
+  console.log(`results whose window is no longer uniform: ${st.broken}`, st.brokenByOp);
+  for (const s of st.brokenSamples) console.log('   ', s);
+  console.log(`results where the repeated value answers more position reads than the best split without it: ${st.gained}`, st.gainedByOp);
+  for (const s of st.gainedSamples) console.log('   ', s);
+  // Codex's witnesses: [window | 9].fill!(0) reads 0 at a[0] and at(-1); a later a[0] = 7 leaves at(-1) undecided
+  const T9 = ['G', 'x9'];
+  const filled = worldsOf(T9).map(w => w.map(() => '0'));
+  const a0 = new Set(filled.map(a => a[0])), last = new Set(filled.map(a => a[a.length - 1]));
+  const after = filled.map(a => { const b = a.slice(); b[0] = '7'; return b; });
+  const last2 = new Set(after.filter(a => a.length <= 2).map(a => a[a.length - 1]));
+  console.log(`witness [window | 9].fill!(0): a[0] in {${[...a0]}}, at(-1) in {${[...last]}}; then a[0] = 7 at lengths 1 and 2: at(-1) in {${[...last2]}}`);
 }
