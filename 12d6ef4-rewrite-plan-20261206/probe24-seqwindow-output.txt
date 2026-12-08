@@ -30,6 +30,17 @@ formula against every width: 114840 cases, 0 differ; removed Arrays: 16380 cases
 
 === flat (RULES=v33) ===
 14205 cases over 2841 Arrays, unsound 0; below the least length: ready depth 0, failed depth 453; a representable state reports more: { 'failed depth': 475 }
+E11 on flat, most facts and then: {
+  'nearest the input prefix: ready depth equal': 11364,
+  'the longer prefix: ready depth equal': 11364,
+  'the longer suffix: ready depth equal': 11364,
+  'nearest the input prefix: failed depth equal': 2366,
+  'the longer prefix: failed depth equal': 2366,
+  'the longer suffix: failed depth equal': 2366,
+  'nearest the input prefix: failed depth better': 475,
+  'the longer prefix: failed depth better': 475,
+  'the longer suffix: failed depth better': 475
+}
 
 === membership ===
 runs per member set: { '1': 176795, '2': 25096, '3': 373 }
@@ -113,3 +124,34 @@ cases where a window absorbs a known cell or an item, by op: {
   sort: 46,
   pop: 3
 }
+
+=== E11: one rule over every outcome (130898 cases) ===
+some split equals the decided rule: 130898; some split reports strictly more: 0; neither: 0
+policy "most facts, then the longer prefix": equal 128942, strictly more 1638, strictly less 0, incomparable 318 {
+  'fill incomparable': 184,
+  'copyWithin incomparable': 134,
+  'copyWithin better': 1638
+}
+policy "most facts, then the longer suffix": equal 128834, strictly more 1569, strictly less 0, incomparable 495 {
+  'copyWithin better': 1569,
+  'fill incomparable': 220,
+  'copyWithin incomparable': 275
+}
+policy "most front facts, then back facts": equal 128942, strictly more 1638, strictly less 0, incomparable 318 {
+  'fill incomparable': 184,
+  'copyWithin incomparable': 134,
+  'copyWithin better': 1638
+}
+policy "most back facts, then front facts": equal 128834, strictly more 1569, strictly less 0, incomparable 495 {
+  'copyWithin better': 1569,
+  'fill incomparable': 220,
+  'copyWithin incomparable': 275
+}
+policy "most facts, then nearest the input prefix": equal 129217, strictly more 1681, strictly less 0, incomparable 0 { 'copyWithin better': 1681 }
+
+=== D10 per cell (every member treated as an Error) ===
+cases with 2+ Error cells: 48112; cells 114946; references with sharing 255627; one per leaf per cell 296976; cells plus distinct leaves 246201
+   highest ratio of shared references to cells plus leaves: 1.88 splice(["FAIL",3,["I1","I2"]]) on [x152,x153,x154,ERR,ERR,x155,x156,x157]: 7 cells, 32 references shared, 32 one per leaf per cell, 10 distinct leaves
+   a.length = 5 on [x0 │ window │ y0..y3]: 4 Error cells, 9 references shared, 18 one per leaf per cell
+   a.length = 9 on [x0 │ window │ y0..y7]: 8 Error cells, 17 references shared, 52 one per leaf per cell
+   a.length = 17 on [x0 │ window │ y0..y15]: 16 Error cells, 33 references shared, 168 one per leaf per cell

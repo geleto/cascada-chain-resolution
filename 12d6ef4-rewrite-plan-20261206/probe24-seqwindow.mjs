@@ -9,6 +9,8 @@
 // Sections: least length, best representable, ready against failed controls, flat, routes (ROUTES=1),
 // per-case claims for probe33 (DUMP=file), the example table (SHOWCASES=1), member sharing (SHARING=1).
 // GMAX sets the widest window tried (default 20; at 9, some slice results look known only because of the cap).
+// E11=1 compares one rule over every outcome with the decided rules; E11W=1 (with GMAX=40) checks that a few derived
+// widths decide each window outcome; CELLSETS=1 counts D10's per-cell Errors as clarified on 8 December.
 // Abstract state = template array of cells:
 //   known token (string), 'ERR' (structural Error, established content),
 //   'W' (window cell: position known, content unknown to Sequential),
@@ -586,7 +588,7 @@ for (const [op, l] of Object.entries(lossByOp)) { console.log(`\n${op}: ${l.leng
 // ---------- best representable: could a state the model can express report strictly more? ----------
 // Facts of a result set: exact length, or the least length plus the front and back cells every world agrees on.
 function factsOf(arrays) {
-  const lens = arrays.map(a => a.length), minLen = Math.min(...lens), same = lens.every(l => l === lens[0]);
+  const lens = arrays.map(a => a.length), minLen = lens.reduce((m, l) => Math.min(m, l), Infinity), same = lens.every(l => l === lens[0]);
   const F = [], B = [];
   for (let i = 0; i < minLen; i++) { const v = arrays[0][i]; F.push(!isUnk(v) && arrays.every(a => a[i] === v) ? v : null); }
   for (let j = 0; j < minLen; j++) { const v = arrays[0][arrays[0].length - 1 - j]; B.push(!isUnk(v) && arrays.every(a => a[a.length - 1 - j] === v) ? v : null); }
@@ -727,6 +729,7 @@ const strictly = (a, b) => covers(a, b) && !covers(b, a);
     return V31 ? pad(r, leastFlat(T, d)) : r;
   }
   let n = 0, bad = 0, gap = 0, gapFail = 0, nb = 0; const badS = [], nbS = [], by = {};
+  const e11f = {}, e11fS = {};
   for (const T of fstates) {
     const ws = [...fworlds(T)];
     for (const d of D) {
@@ -736,15 +739,29 @@ const strictly = (a, b) => covers(a, b) && !covers(b, a);
       const { errs } = compareLayout(RT, arrays);
       const show = `flat(${d === FAIL ? 'failed' : d}) on [${T.map(c => isNest(c) ? c.name + JSON.stringify(c.t.map(x => isNest(x) ? x.name : x)) : isFail(c) ? c.fail : c).join(',')}] -> [${RT.join(',')}]`;
       if (errs.length) { bad++; if (badS.length < 8) badS.push(`${show} | ${errs.slice(0, 2).join('; ')}`); continue; }
-      const minLen = Math.min(...arrays.map(a => a.length)), rp = RT.indexOf('G');
+      const minLen = arrays.reduce((m, a) => Math.min(m, a.length), Infinity), rp = RT.indexOf('G');
       if (rp >= 0 && minLen > RT.length - 1) { if (d === FAIL) gapFail++; else gap++; }
       const best = bestOf(factsOf(arrays)).find(b => strictly(b, claimsOf(RT)));
       if (best) { nb++; const key = (d === FAIL ? 'failed depth' : 'ready depth'); by[key] = (by[key] || 0) + 1; if (nbS.length < 6 && d !== FAIL) nbS.push(`${show}; could add ${[...best.out].filter(x => !claimsOf(RT).out.has(x)).join(' ')}${best.len > claimsOf(RT).len ? ' least length ' + best.len : ''}`); }
+      if (process.env.E11) {
+        const f = factsOf(arrays), r = claimsOf(RT), fin = T.includes('G') ? T.indexOf('G') : T.length, cs = [];
+        if (f.same) { const out = new Set(['len=' + f.minLen]); f.F.forEach((v, i) => { if (v !== null) out.add(`F${i}=${v}`); }); cs.push({ out, len: f.minLen, exact: true, k: f.minLen }); }
+        else for (let k = 0; k <= f.minLen; k++) { const out = new Set(); for (let i = 0; i < k; i++) if (f.F[i] !== null) out.add(`F${i}=${f.F[i]}`); for (let j = 0; j < f.minLen - k; j++) if (f.B[j] !== null) out.add(`B${j}=${f.B[j]}`); cs.push({ out, len: f.minLen, exact: false, k }); }
+        const pickBy = cmp => cs.reduce((a, b) => cmp(b, a) > 0 ? b : a);
+        const pols = { 'nearest the input prefix': pickBy((a, b) => a.out.size - b.out.size || Math.abs(b.k - fin) - Math.abs(a.k - fin) || b.k - a.k),
+          'the longer prefix': pickBy((a, b) => a.out.size - b.out.size || a.k - b.k), 'the longer suffix': pickBy((a, b) => a.out.size - b.out.size || b.k - a.k) };
+        for (const [name, c] of Object.entries(pols)) {
+          const kind = covers(c, r) && covers(r, c) ? 'equal' : strictly(c, r) ? 'better' : strictly(r, c) ? 'worse' : 'incomparable';
+          const key = `${name}: ${d === FAIL ? 'failed' : 'ready'} depth ${kind}`; e11f[key] = (e11f[key] || 0) + 1;
+          if (kind === 'incomparable' && (e11fS[name] ||= []).length < 3) e11fS[name].push(`${show}; policy {${[...c.out].join(' ')}} vs rule {${[...r.out].join(' ')}}`);
+        }
+      }
     }
   }
   console.log(`\n=== flat (RULES=${RULES}) ===\n${n} cases over ${fstates.length} Arrays, unsound ${bad}; below the least length: ready depth ${gap}, failed depth ${gapFail}; a representable state reports more:`, by);
   for (const s of badS) console.log('   UNSOUND', s);
   if (process.env.SAMPLES) for (const s of nbS) console.log('   ', s);
+  if (process.env.E11) { console.log('E11 on flat, most facts and then:', e11f); for (const [k, l] of Object.entries(e11fS)) for (const x of l) console.log('   ', k, 'incomparable:', x); }
 }
 
 // ---------- routes: sequences that give the same Array in every outcome should report the same facts ----------
@@ -924,5 +941,144 @@ if (process.env.SHARING) {
     for (const w of worldsOf(T)) results.push(C.setLength(w, 1 + n).a);
     const truth = truthOf(RT, results), sets = [...truth.values()];
     console.log(`   a.length = ${1 + n} on [x0 │ window │ y0..y${n - 1}]: ${sets.length} Error cells, ${sets.reduce((k, s) => k + s.size, 0)} references exact, ${new Set(sets.flatMap(s => [...s])).size} shared`);
+  }
+}
+
+// ---------- E11: one rule over every width and control value, against the decided rules (E11=1) ----------
+// The generic rule keeps the least length and the cells every concrete result agrees on, split between the
+// two ends by a policy. Each policy is compared with the decided rules, case by case.
+if (process.env.E11) {
+  const splits = f => {
+    if (f.same) { const out = new Set(['len=' + f.minLen]); let nf = 0; f.F.forEach((v, i) => { if (v !== null) { out.add(`F${i}=${v}`); nf++; } }); return [{ out, len: f.minLen, exact: true, k: f.minLen, nf, nb: 0 }]; }
+    const res = [];
+    for (let k = 0; k <= f.minLen; k++) {
+      const out = new Set(); let nf = 0, nb = 0;
+      for (let i = 0; i < k; i++) if (f.F[i] !== null) { out.add(`F${i}=${f.F[i]}`); nf++; }
+      for (let j = 0; j < f.minLen - k; j++) if (f.B[j] !== null) { out.add(`B${j}=${f.B[j]}`); nb++; }
+      res.push({ out, len: f.minLen, exact: false, k, nf, nb });
+    }
+    return res;
+  };
+  const pick = (cs, cmp) => cs.reduce((a, b) => cmp(b, a) > 0 ? b : a);
+  const policies = {
+    'most facts, then the longer prefix': cs => pick(cs, (a, b) => a.out.size - b.out.size || a.k - b.k),
+    'most facts, then the longer suffix': cs => pick(cs, (a, b) => a.out.size - b.out.size || b.k - a.k),
+    'most front facts, then back facts': cs => pick(cs, (a, b) => a.nf - b.nf || a.nb - b.nb || a.k - b.k),
+    'most back facts, then front facts': cs => pick(cs, (a, b) => a.nb - b.nb || a.nf - b.nf || b.k - a.k),
+    'most facts, then nearest the input prefix': (cs, fin) => pick(cs, (a, b) => a.out.size - b.out.size || Math.abs(b.k - fin) - Math.abs(a.k - fin) || b.k - a.k),
+  };
+  const tally = {}, family = { equal: 0, better: 0, other: 0 }, samples = {}, familyOther = [];
+  for (const name of Object.keys(policies)) tally[name] = { equal: 0, better: 0, worse: 0, incomparable: 0, byOp: {} };
+  let cases = 0;
+  const visit = (label, T, RT, arrays) => {
+    if (arrays.some(a => a[0] === 'ROOTERR')) return;
+    cases++;
+    const r = claimsOf(RT), cs = splits(factsOf(arrays));
+    if (cs.some(c => covers(c, r) && covers(r, c))) family.equal++;
+    else if (cs.some(c => strictly(c, r))) family.better++;
+    else { family.other++; if (familyOther.length < 6) familyOther.push(`${label} on [${T.join(',')}] -> [${RT.join(',')}]`); }
+    for (const [name, pol] of Object.entries(policies)) {
+      const fin = T.includes('G') ? T.indexOf('G') : T.length, c = pol(cs, fin), t = tally[name];
+      const kind = covers(c, r) && covers(r, c) ? 'equal' : strictly(c, r) ? 'better' : strictly(r, c) ? 'worse' : 'incomparable';
+      t[kind]++;
+      if (kind !== 'equal') {
+        const key = `${label.split('(')[0]} ${kind}`;
+        t.byOp[key] = (t.byOp[key] || 0) + 1;
+        if (((samples[name] ||= {})[key] ||= []).length < 2) samples[name][key].push(`${label} on [${T.join(',')}] -> rule [${RT.join(',')}]; policy keeps ${c.k} front cells: {${[...c.out].join(' ')}} vs rule {${[...r.out].join(' ')}}`);
+      }
+    }
+  };
+  for (const T of states) for (const [op, args] of ops) {
+    const RT = rule(op, args, T).T, results = [];
+    for (const w of worldsOf(T)) for (const o of concreteResults(op, args, w)) results.push(o);
+    visit(`${op}(${JSON.stringify(args)})`, T, RT, results.map(o => o.a));
+    if (op === 'splice' && args[0] !== FAIL && args[1] !== FAIL) visit(`removed(${JSON.stringify(args)})`, T, removedLayout(args[0], args[1], T), results.map(o => o.rm));
+  }
+  console.log(`\n=== E11: one rule over every outcome (${cases} cases) ===`);
+  console.log(`some split equals the decided rule: ${family.equal}; some split reports strictly more: ${family.better}; neither: ${family.other}`);
+  for (const x of familyOther) console.log('    neither:', x);
+  for (const [name, t] of Object.entries(tally)) {
+    console.log(`policy "${name}": equal ${t.equal}, strictly more ${t.better}, strictly less ${t.worse}, incomparable ${t.incomparable}`, t.byOp);
+    if (process.env.SAMPLES) for (const l of Object.values(samples[name] || {})) for (const s of l) console.log('      ', s);
+  }
+}
+
+// ---------- E11, bounded widths: do a few widths decide a window outcome? (E11W=1, run with GMAX=40) ----------
+// For ready controls, compare the facts of every width 0..GMAX with those of a small set of widths derived from
+// the control values and f and b alone: each breakpoint where a coordinate, or the sum or difference of two, can
+// cross 0, f or f + w, and the next width. Breakpoints alone miss a coordinate sweeping several known cells, which a
+// symbolic evaluator handles as a range of cells; so also check that no width beyond K = the largest control value,
+// sum or difference + f + b + 2 changes any outcome.
+if (process.env.E11W) {
+  let checked = 0, differ = 0, maxSet = 0, differK = 0, maxK = 0; const diffs = [], diffsK = [];
+  const same = (x, y) => x.minLen === y.minLen && x.same === y.same && JSON.stringify(x.F) === JSON.stringify(y.F) && JSON.stringify(x.B) === JSON.stringify(y.B);
+  for (const T of states) {
+    const p = T.indexOf('G'); if (p < 0) continue;
+    const f = p, b = T.length - p - 1;
+    for (const [op, args] of ops) {
+      if (JSON.stringify(args).includes(FAIL) || op === 'sort' || op === 'concat') continue;
+      const nums = [], walk = x => { if (typeof x === 'number' && Number.isFinite(x)) nums.push(x); else if (Array.isArray(x)) x.forEach(walk); };
+      walk(args);
+      if (op === 'splice' && Number.isFinite(args[0]) && Number.isFinite(args[1])) nums.push(args[0] + args[1]);
+      const X = new Set([0]);
+      const cs = [...nums]; for (const c1 of nums) for (const c2 of nums) cs.push(c1 + c2, c1 - c2);
+      for (const c of cs) for (const x of [c, -c]) for (const y of [x, x - f, x - b, x - f - b]) X.add(y);
+      const Wset = new Set();
+      for (const x of X) for (const d of [0, 1]) if (x + d >= 0 && x + d <= GMAX) Wset.add(x + d);
+      Wset.add(Math.min(GMAX, Math.max(...X) + 2));
+      maxSet = Math.max(maxSet, Wset.size);
+      const K = Math.min(GMAX, Math.max(...cs.map(Math.abs), 0) + f + b + 2); maxK = Math.max(maxK, K);
+      const all = [], few = [], upToK = [];
+      worldsOf(T).forEach((w, g) => { for (const o of concreteResults(op, args, w)) { all.push(o.a); if (Wset.has(g)) few.push(o.a); if (g <= K) upToK.push(o.a); } });
+      checked++;
+      if (!same(factsOf(all), factsOf(upToK))) { differK++; if (diffsK.length < 6) diffsK.push(`${op}(${JSON.stringify(args)}) on [${T.join(',')}] up to width ${K}`); }
+      if (!same(factsOf(all), factsOf(few))) { differ++; if (diffs.length < 6) diffs.push(`${op}(${JSON.stringify(args)}) on [${T.join(',')}] with widths {${[...Wset].sort((a, b) => a - b).join(',')}}`); }
+    }
+  }
+  console.log(`\n=== E11: bounded widths (GMAX ${GMAX}) ===\n${checked} ready cases over a window; the derived widths decide the facts in all but ${differ}; at most ${maxSet} widths per case`);
+  for (const d of diffs) console.log('   ', d);
+  console.log(`widths up to K = the largest control value, sum or difference + f + b + 2 (at most ${maxK}) decide every outcome in all but ${differK}`);
+  for (const d of diffsK) console.log('   ', d);
+}
+
+// ---------- D10 as clarified on 8 December: each Error cell holds the cause and its own values' Errors (CELLSETS=1) ----------
+// Worst case: every member value is an Error. Cells with equal sets share one compound; a compound refers to the
+// largest smaller compound it contains, plus its other leaves. Compare with one reference per leaf per cell.
+if (process.env.CELLSETS) {
+  const sum = { cases: 0, cells: 0, perCell: 0, shared: 0, union: 0 }; let worst = null;
+  const count = sets => {
+    const distinct = [...new Map(sets.map(s => [[...s].sort().join('|'), s])).values()].sort((a, b) => a.size - b.size);
+    let shared = 0;
+    distinct.forEach((S, i) => {
+      let inner = null;
+      for (let j = 0; j < i; j++) { const U = distinct[j]; if (U.size < S.size && [...U].every(x => S.has(x)) && (!inner || U.size > inner.size)) inner = U; }
+      shared += inner ? 1 + S.size - inner.size : 1 + S.size;   // the cause, or the inner compound that holds it
+    });
+    return { shared, perCell: sets.reduce((n, s) => n + 1 + s.size, 0), union: new Set(sets.flatMap(s => [...s])).size };
+  };
+  const tally = (label, T, RT, arrays) => {
+    const truth = truthOf(RT, arrays);
+    const sets = [...truth.entries()].filter(([k]) => k !== 'window').map(([, s]) => new Set([...s].filter(o => o !== 'CAUSE')));
+    if (sets.length < 2) return;
+    const c = count(sets);
+    sum.cases++; sum.cells += sets.length; sum.perCell += c.perCell; sum.shared += c.shared; sum.union += c.union;
+    const ratio = c.shared / (sets.length + c.union);
+    if (!worst || ratio > worst.ratio) worst = { ratio, text: `${label} on [${T.join(',')}]: ${sets.length} cells, ${c.shared} references shared, ${c.perCell} one per leaf per cell, ${c.union} distinct leaves` };
+  };
+  for (const T of states) for (const [op, args] of ops) {
+    const RT = rule(op, args, T).T, results = [];
+    for (const w of worldsOf(T)) for (const o of concreteResults(op, args, w)) results.push(o);
+    tally(`${op}(${JSON.stringify(args)})`, T, RT, results.map(o => o.a));
+    if (op === 'splice' && args[0] !== FAIL && args[1] !== FAIL) tally(`removed(${JSON.stringify(args)})`, T, removedLayout(args[0], args[1], T), results.map(o => o.rm));
+  }
+  console.log('\n=== D10 per cell (every member treated as an Error) ===');
+  console.log(`cases with 2+ Error cells: ${sum.cases}; cells ${sum.cells}; references with sharing ${sum.shared}; one per leaf per cell ${sum.perCell}; cells plus distinct leaves ${sum.cells + sum.union}`);
+  console.log('   highest ratio of shared references to cells plus leaves:', worst.ratio.toFixed(2), worst.text);
+  for (const n of [4, 8, 16]) {
+    const T = ['x0', 'G', ...Array.from({ length: n }, (_, i) => 'y' + i)];
+    const RT = rule('setLength', [1 + n], T).T, results = [];
+    for (const w of worldsOf(T)) results.push(C.setLength(w, 1 + n).a);
+    const sets = [...truthOf(RT, results).values()].map(s => new Set(s)), c = count(sets);
+    console.log(`   a.length = ${1 + n} on [x0 │ window │ y0..y${n - 1}]: ${sets.length} Error cells, ${c.shared} references shared, ${c.perCell} one per leaf per cell`);
   }
 }
