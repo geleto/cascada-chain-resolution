@@ -718,3 +718,13 @@ Source: your reply to Claude's explanation of v43's sort repair, "Ok, but only o
 | The capacity tail leaves an Array only by shrinking, a copy that excludes it or replacement, as today; repair leaves it (window doc §3.2, D12; plan item 3). | Follows from D3: the tail is a window. |
 | Repair is no longer a way out of the window, so a pending repair no longer delays D14's early answers (window doc §5). | Follows from D3. |
 | D16's cost note now says a loop copy keeps the Error cells it makes, where it said repair keeps them; window doc §9 no longer lists AGENTS.md's "repair never changes data" for revision. | Follows from D3; no other decision changes. |
+
+## v45 (8 December 2026)
+
+Source: Claude's answer to "Do you think this is better - the repair both removes the flag and truncates?", which recommended it and reported that v44's premise was wrong, then your replies "The loop copy - do you mean lookup? Yes this shall truncate, but do not confuse it with COW? Let us both clear the flag and truncate" and "Doing var b = a - this does a whole array lookup" (quoted as written). Window doc v29 goes with it. v45 is built on v43's text, with v44's repair edits dropped.
+
+| Change | Reason |
+| --- | --- |
+| D3 restored as one step in every mode: repair at the Array's placement clears its own flag, if any, and truncates to the prefix, also after a failed sort over a windowed Array (window doc header, §5, §7, §10 D3, §11; plan §10.5 D3, pilot 6, Prompt 2 item 18). | Your decision. v44's premise was wrong: a whole-Array lookup such as `var b = a` shares the value, window included (window doc §3.5), and a loop that pushes each item leaves a window in its target, because the bodies skipped at the window are a missing contribution of unknown count (D11). So v44 left no way back to a healthy Array except replacing it, and a repair that leaves `hasError` true looks broken to an author who does not know windows. |
+| The truncation is an ordinary write at the repaired placement: every other holder of the value, such as `b` after `var b = a`, keeps the window under copy-on-write; window doc §5 says a whole-Array lookup and a pushing loop are not ways out of the window. | Your caution not to confuse truncation with copy-on-write, and your note that `var b = a` is a whole-Array lookup. |
+| Not changed: a whole-Array lookup into a Sequential or Complete variable keeps the window (window doc §3.5, D8). | Truncating at a lookup would make `b` differ from `a` at the same program position and drop the window's compound Error, against D9. Claude read your "this shall truncate" as referring to repair; if it meant the lookup, that is a separate contract change. |
