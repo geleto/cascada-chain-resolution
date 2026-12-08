@@ -1,0 +1,15 @@
+Sequential [A,B].splice!(0,P) ++ [X] ++ [C,D].splice!(0,P); includes(X)   pending: true       ready: true       rejected: true
+Sequential same; includes(Z)                                              pending: WAITS      ready: false      rejected: Err(OperationInputFailed)
+Sequential [A].concat(P, [X], P); includes(X)                             pending: WAITS      ready: true       rejected: Err(OperationInputFailed)
+Sequential [A,X,B].splice!(P,0,Y); includes(X)                            pending: WAITS      ready: true       rejected: Err(OperationInputFailed)
+Sequential [A,X,B].splice!(P,0,Y); includes(Y)                            pending: WAITS      ready: true       rejected: Err(OperationInputFailed)
+Complete   [A,B].splice!(0,P) ++ [X] ++ [C,D].splice!(0,P); includes(X)   pending: WAITS      ready: true       rejected: Err(OperationInputFailed)
+Complete   same; includes(Z)                                              pending: WAITS      ready: false      rejected: Err(OperationInputFailed)
+Complete   [A].concat(P, [X], P); includes(X)                             pending: WAITS      ready: true       rejected: Err(OperationInputFailed)
+Complete   [A,X,B].splice!(P,0,Y); includes(X)                            pending: WAITS      ready: true       rejected: Err(OperationInputFailed)
+Complete   [A,X,B].splice!(P,0,Y); includes(Y)                            pending: WAITS      ready: true       rejected: Err(OperationInputFailed)
+Unordered  [A,B].splice!(0,P) ++ [X] ++ [C,D].splice!(0,P); includes(X)   pending: true       ready: true       rejected: true
+Unordered  same; includes(Z)                                              pending: WAITS      ready: false      rejected: Err(OperationInputFailed)
+Unordered  [A].concat(P, [X], P); includes(X)                             pending: WAITS      ready: true       rejected: true
+Unordered  [A,X,B].splice!(P,0,Y); includes(X)                            pending: true       ready: true       rejected: true
+Unordered  [A,X,B].splice!(P,0,Y); includes(Y)                            pending: true       ready: true       rejected: true

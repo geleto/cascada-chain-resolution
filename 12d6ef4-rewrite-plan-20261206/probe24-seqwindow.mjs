@@ -1082,3 +1082,41 @@ if (process.env.CELLSETS) {
     console.log(`   a.length = ${1 + n} on [x0 │ window │ y0..y${n - 1}]: ${sets.length} Error cells, ${c.shared} references shared, ${c.perCell} one per leaf per cell`);
   }
 }
+
+// ---------- guaranteed members (GUARANTEED=1): values every outcome keeps, whose position the rule cannot name ----------
+// Added on 8 December after Codex's review of plan v41: `includes` must find a value that every outcome keeps,
+// even when the value sits in an Error cell or the window because its position became uncertain.
+if (process.env.GUARANTEED) {
+  const gs = { cases: 0, byOp: {}, outside: 0, outsideSamples: [], samples: {}, noWindow: 0 };
+  const shownOf = RT => new Set(RT.filter(c => typeof c === 'string' && c !== 'G' && c !== 'ERR' && c !== 'W' && c !== 'H' && c !== 'undef' && !isUnk(c)));
+  const valuesOf = a => new Set(a.map(originOf).filter(o => o && o !== 'WC' && o !== 'PW' && o !== 'CAUSE' && !o.startsWith('ERR@')));
+  const look = (T, RT, arrays, label) => {
+    if (!arrays.length || arrays.some(a => !Array.isArray(a) || a[0] === 'ROOTERR') || RT[0] === 'ROOTERR') return;
+    let g = valuesOf(arrays[0]);
+    for (const a of arrays.slice(1)) { const s = valuesOf(a); g = new Set([...g].filter(v => s.has(v))); }
+    const shown = shownOf(RT), hidden = [...g].filter(v => !shown.has(v));
+    if (!hidden.length) return;
+    gs.cases++; const k = label.split('(')[0]; gs.byOp[k] = (gs.byOp[k] || 0) + 1;
+    if (!RT.includes('G')) gs.noWindow++;
+    (gs.samples[k] ||= []).push(`${label} on [${T.join(',')}] -> [${RT.join(',')}] keeps {${hidden.join(',')}}`);
+    // every position such a value takes must be an Error cell or a window cell of the rule's result
+    for (const a of arrays) {
+      const allowed = new Set(regionsOf(RT, a).flatMap(r => r.pos));
+      for (const v of hidden) {
+        const i = a.findIndex(c => originOf(c) === v);
+        if (!allowed.has(i)) { gs.outside++; if (gs.outsideSamples.length < 8) gs.outsideSamples.push(`${label} on [${T.join(',')}] -> [${RT.join(',')}] ${v} at ${i} of [${a.join(',')}]`); }
+      }
+    }
+  };
+  for (const T of states) for (const [op, args] of ops) {
+    const ruleOut = rule(op, args, T);
+    const results = [];
+    for (const w of worldsOf(T)) for (const o of concreteResults(op, args, w)) results.push(o);
+    look(T, ruleOut.T, results.map(o => o.a), `${op}(${JSON.stringify(args)})`);
+    if (op === 'splice' && args[0] !== FAIL && args[1] !== FAIL) look(T, removedLayout(args[0], args[1], T), results.map(o => o.rm), `removed(${JSON.stringify(args)})`);
+  }
+  console.log(`\n=== guaranteed members: values every outcome keeps in an Error cell or the window ===`);
+  console.log(`cases: ${gs.cases} (with no window in the result: ${gs.noWindow}); by op:`, gs.byOp);
+  console.log(`positions outside the Error cells and the window: ${gs.outside}`); for (const x of gs.outsideSamples) console.log('   ', x);
+  for (const [k, l] of Object.entries(gs.samples)) { console.log(' ', k); for (const x of l.filter((_, i) => i % Math.ceil(l.length / 3) === 0).slice(0, 3)) console.log('     ', x); }
+}
