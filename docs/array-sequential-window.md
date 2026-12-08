@@ -16,6 +16,8 @@ Item 5 of §10.5 in [the rewrite plan](array-rewrite-plan-claude.md).
 
 **Since v19 (8 December):** §10 is the one full text of these decisions; plan §10.5 item 5 only names them. The checkers and probes live in the git ref `refs/snapshots/array-audits` (§11).
 
+**Clarified on 8 December (v20), from Claude's audit of plan v35:** a value that makes a call invalid, such as `a.length = -1`, `a[-1] = v` or `with(5, v)` on two cells, still fails the receiver or the copy as a whole, as today (§7; probe37), and a pending write whose key may be `length` can remove a window (§5). No decision changes.
+
 Every rule in §4 was checked against a possible-worlds model (§11).
 
 ## 1. The model in brief
@@ -151,7 +153,7 @@ The compound holds one cause per failure merged into the window, and collection 
 
 ### 3.4 Pending controls
 
-While a control is pending, Sequential publishes a fact only if it holds when the control succeeds and also under the window rule if it fails. That is AGENTS.md's "availability and failure share one contract". On failure the pending region freezes into the window; the engine already keeps end-relative coordinates for pending lengths (spec §3).
+While a control is pending, Sequential publishes a fact only if it holds when the control succeeds and also under the window rule if it fails. A value that makes the call invalid fails it as a whole (§7), and counts as one more outcome. That is AGENTS.md's "availability and failure share one contract". On failure the pending region freezes into the window; the engine already keeps end-relative coordinates for pending lengths (spec §3).
 
 - **Earlier answers.** Suffix reads after a pending `concat` part or deletion count publish at once; today they wait, because a failure would flag them.
 - **Writes read back at once.** A cell written past a pending count change reads its value at once, as today, because the write keeps it in every outcome (D15).
@@ -445,7 +447,7 @@ The controlled method table has no `findLast`, `reduceRight` or `map`. Script ar
 
 `unshift` and `push` grow the known regions and leave the window as it is. `shift` and `pop` never empty the window.
 
-**Early answers (D14).** A window is certain at a reader's program position when no earlier unfinished operation can remove it in some outcome. Only the ways out above can: a length write, a `splice!` or `toSpliced` to the end whose front start may be at most f + b, a `slice` whose pending bounds may exclude the window or fix its count, repair and replacement. Every other operation keeps, moves or widens the window: `push`, `unshift`, `pop`, `shift`, writes, `reverse`, `sort`, `fill`, `copyWithin`, other splices and failed controls. Once the window is certain, `hasError` is true and a Complete loop fails without running a body, both at once. The Errors they report can still wait, because an earlier pending operation can add to the compound, as a failed control or a pending value falling into the window does (D2); `getErrors` waits for them.
+**Early answers (D14).** A window is certain at a reader's program position when no earlier unfinished operation can remove it in some outcome. Only the ways out above can: a length write, or a write whose pending key may be `length`, a `splice!` or `toSpliced` to the end whose front start may be at most f + b, a `slice` whose pending bounds may exclude the window or fix its count, repair and replacement. Every other operation keeps, moves or widens the window: `push`, `unshift`, `pop`, `shift`, writes, `reverse`, `sort`, `fill`, `copyWithin`, other splices and failed controls. Once the window is certain, `hasError` is true and a Complete loop fails without running a body, both at once. The Errors they report can still wait, because an earlier pending operation can add to the compound, as a failed control or a pending value falling into the window does (D2); `getErrors` waits for them.
 
 For example, `a = [1,2,3]; a.splice!(1, P)` with P rejected leaves `[1 │ window]`.
 
@@ -485,7 +487,7 @@ After a whole-Array failure, nothing works through that path, including `push`, 
 
 Complete today fails the whole Array in every row.
 
-**The least length (D16).** On an Array that already has a window, a row that makes every cell an Error cell turns its f + b cells into Error cells and keeps the window after them. A failed comparator changes nothing when fewer than two values are sortable, in every mode, since no comparator runs (§4.0). A failed `length` keeps no cell, since the length may become 0. A failed key may be `length`, so it keeps min(f + b, v) Error cells before its window when v is a valid length, f + b being the length on an Array without a window, and no cell otherwise, since an invalid length gives a window over everything.
+**The least length (D16).** On an Array that already has a window, a row that makes every cell an Error cell turns its f + b cells into Error cells and keeps the window after them. A failed comparator changes nothing when fewer than two values are sortable, in every mode, since no comparator runs (§4.0). A failed `length` keeps no cell, since the length may become 0. A failed key may be `length`, so it keeps min(f + b, v) Error cells before its window when v is a valid length, f + b being the length on an Array without a window, and no cell otherwise, since an invalid length fails the whole Array, which keeps no cell (§4.0).
 
 **Why Unordered changes too (D7).** Today Unordered still gates every access behind a pending `length` or key write or `sort`. Take `a = [B, P, C]; a.sort!(); a.unshift!(x); a[0]`, where P is a pending element. Today `a[0]` waits for P in every mode (probe25), because a failed sort preparation would block the whole Array. With D6–D8 it answers x at once in every mode. A comparator's result must be synchronous (probe25), so only the elements can hold a sort pending.
 
@@ -499,8 +501,9 @@ Complete today fails the whole Array in every row.
 
 - **The receiver value itself is an Error:** a failed Promise, a failed expression, or a failed receiver or ancestor path. There is no Array to hold a window.
 - **An operation that certainly failed and changed nothing:** an unsupported method or mode, or a failed authority or category check. The data is known, and repair restores it unchanged.
+- **A value that makes the call invalid,** as today in every mode (probe37): an invalid `length` value or key (`a.length = -1`, `a[-1] = v`, `a[{}] = v`) fails the receiver through the kernel, and an out-of-range `with` index, such as `with(5, v)` on two cells, fails its copy. "Failed" in this document means a rejected or poisoned control. Array method controls are converted natively, so `with`'s index is the only one whose value can be invalid. A pending `length` value, key or `with` index therefore also holds the receiver's or the copy's validity (plan §5.6).
 
-Both come from outside the Array's own rules: the receiver's value and path, or the kernel's dispatch and scope rules. No Array operation fails an Array as a whole any more. The kernel still flags what its own failures break, in every mode:
+The first two come from outside the Array's own rules: the receiver's value and path, or the kernel's dispatch and scope rules. The third is a certain failure, not an uncertain layout. No Array operation fails an Array as a whole for an uncertain layout any more. The kernel still flags what its own failures break, in every mode:
 
 - **A scope failure** flags the whole Array when the selected mutation scope is the Array. With scope `a`, a failed `a[0].m(P)` blocks `a[1]` until repair, which restores the retained data; with scope `a[0]`, `a[1]` stays readable (probe30).
 - **A path failure** flags the placement it broke, a hole included. After `a = [1]; a[3].x = 1`, the length is 4, `a[3]` reads the path's Error, and repair leaves `[1, hole, hole, hole]` (probe29).
