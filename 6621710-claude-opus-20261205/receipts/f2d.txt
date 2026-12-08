@@ -1,0 +1,9 @@
+Complete
+   ref: host=["[a,x,x,x]"] call=undefined nested={inner:[a,x,x,x]} two=[[a,x,x,x],[a,x,x,x]]
+   got: host=["[a,x,x,x]"] call=undefined nested={inner:[a,x,x,x]} two=[[a,x,x,x],[a,x,x,x]]
+Sequential
+   ref: host=["[a,x,x,x]"] call=undefined nested={inner:[a,x,x,x]} two=[[a,x,x,x],[a,x,x,x]]
+   got: host=["[a,_,x,x]"] call=undefined nested={inner:[a,_,x,x]} two=[[a,_,x,x],[a,_,x,x]]
+Unordered
+   ref: host=["[a,x,x,x]"] call=undefined nested={inner:[a,x,x,x]} two=[[a,x,x,x],[a,x,x,x]]
+   got: host=["[a,_,x,x]"] call=undefined nested={inner:[a,_,x,x]} two=[[a,_,x,x],[a,_,x,x]]

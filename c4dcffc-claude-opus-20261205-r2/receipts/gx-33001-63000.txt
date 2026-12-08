@@ -1,0 +1,26 @@
+XX seed=41063 mode=Unordered init=[a,b,a,b] controls=[[-3,0,{"fail":true}],["q","r"]]
+   {"kind":"run","chain":0,"method":"toSpliced","args":[{"ctl":0},3,{"ctl":1},"x"],"bang":false,"out":true}
+   {"kind":"obs","chain":1,"what":"read","index":4,"needle":"y"}
+   {"kind":"obs","chain":1,"what":"includes","index":0,"needle":"k","from":4}
+   {"kind":"run","chain":1,"method":"push","args":[],"bang":true,"out":false}
+   {"kind":"obs","chain":1,"what":"indexOf","index":-1,"needle":"k"}
+   WRONG #2 c1.read[4] vector=2,1 kinds=native,native order=1,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected r
+   WRONG #3 c1.includes(k,4) vector=2,1 kinds=native,native order=1,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected false
+   WRONG #4 push! result vector=2,1 kinds=native,native order=1,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected 6
+   WRONG #5 c1.indexOf(k,undefined) vector=2,1 kinds=native,native order=1,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected Err(OperationInputFailed:C0)
+   WRONG final c1.export vector=2,1 kinds=native,native order=1,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected Err(OperationInputFailed:C0)
+   WRONG final c1.hasError vector=2,1 kinds=native,native order=1,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected true
+XX seed=57008 mode=Unordered init=[_,[n1,m1]] controls=[[2,-3,{"fail":true}],[3,1,{"fail":true}],["q",{"fail":true}]]
+   {"kind":"run","chain":0,"method":"splice","args":[{"ctl":0},{"ctl":1},{"ctl":2}],"bang":false,"outMode":0,"out":true}
+   {"kind":"obs","chain":1,"what":"isPoisoned","index":2}
+   {"kind":"obs","chain":0,"what":"at","index":3,"needle":"b"}
+   {"kind":"capture","chain":1,"mode":1}
+   {"kind":"run","chain":2,"method":"copyWithin","args":[4,4,-1],"bang":false,"outMode":1,"out":true}
+   {"kind":"obs","chain":3,"what":"includes","index":2,"needle":"x","from":-1}
+   WRONG #2 c1.isPoisoned[2] vector=1,2,1 kinds=ordered,native,native order=1,2,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected true
+   WRONG #6 c3.includes(x,-1) vector=1,2,1 kinds=ordered,native,native order=1,2,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected Err(OperationInputFailed:C1)
+   WRONG final c1.export vector=1,2,1 kinds=ordered,native,native order=1,2,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected Err{Err(OperationInputFailed:C1)|Err(OperationInputFailed:C2)}
+   WRONG final c1.getErrors vector=1,2,1 kinds=ordered,native,native order=1,2,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected Err{Err(OperationInputFailed:C1)|Err(OperationInputFailed:C2)}
+   WRONG final c2.export vector=1,2,1 kinds=ordered,native,native order=1,2,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected Err{Err(OperationInputFailed:C1)|Err(OperationInputFailed:C2)}
+   WRONG final c2.getErrors vector=1,2,1 kinds=ordered,native,native order=1,2,0: got REJECT:Err(Cannot read properties of undefined (reading '0')) expected Err{Err(OperationInputFailed:C1)|Err(OperationInputFailed:C2)}
+done 30000 programs from 33001: 2 with problems, 0 errors, 538.1s

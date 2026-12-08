@@ -1,0 +1,6 @@
+Complete/ready: alive-before=false alive-after=false after-export=false value=["W","C"]
+Complete/held: alive-before=true alive-after=false after-export=false value=["W","C"]
+Sequential/ready: alive-before=false alive-after=false after-export=false value=["W","C"]
+Sequential/held: alive-before=true alive-after=true after-export=true value=["W","C"]
+Unordered/ready: alive-before=false alive-after=false after-export=false value=["W","C"]
+Unordered/held: alive-before=true alive-after=true after-export=true value=["W","C"]

@@ -1,0 +1,22 @@
+seed 34 Pm=Complete base=["A"] held=true facts={"pushOnly":true,"mayPoisonScope":false,"mayEmitMissingOutput":true} readers=atLast,slice,cursor,p1,indexOf late=assign0 after= kinds=sync
+   late=undefined (ref late=Err(OperationInputFailed:MISS))
+   body={"actions":[{"kind":"nested","inner":{"actions":[{"kind":"gate","g":0}],"used":0}},{"kind":"gate","g":1},{"kind":"missing","markers":false}],"used":1} pre=[] order=[{"g":1},{"g":0},{"c":0}]
+seed 60 Pm=Complete base=["A","B"] held=false facts={"pushOnly":true,"mayPoisonScope":false,"maximumCount":4,"mayEmitMissingOutput":true} readers=atLast,join,indexOf,length late=fill after=length,cursor kinds=native
+   late=[Av] (ref late={})
+   body={"actions":[],"used":0} pre=[{"kind":"splice","c":{"id":0,"outcome":0}},{"kind":"assign","at":0}] order=[{"c":0}]
+seed 66 Pm=Complete base=["A"] held=true facts={"pushOnly":true,"mayPoisonScope":false,"maximumCount":1} readers=export,includes,indexOf,includes,p1 late=assign0 after=cursor,hasError kinds=sync
+   late=undefined (ref late=Err(OperationInputFailed:ER))
+   body={"actions":[{"kind":"nested","max":1,"inner":{"actions":[],"used":0}},{"kind":"gate","g":0}],"used":0} pre=[{"kind":"shift"}] order=[{"c":0},{"g":0}]
+seed 85 Pm=Complete base="sparse" held=true facts={"pushOnly":true,"mayPoisonScope":false,"mayEmitMissingOutput":true} readers=slice,hasError,includes,p3 late=assign0 after=export,length kinds=sync
+   late=undefined (ref late=Err(OperationInputFailed:MISS))
+   body={"actions":[{"kind":"missing","markers":false},{"kind":"push","v":"B01"}],"used":2} pre=[] order=[{"c":0}]
+seed 117 Pm=Complete base="sparse" held=false facts={"pushOnly":true,"mayPoisonScope":false,"maximumCount":2} readers=hasError,slice,p1 late=assign0 after=export,length kinds=sync,sync
+   late=undefined (ref late=Err(OperationInputFailed:E0))
+   body={"actions":[{"kind":"nested","max":2,"inner":{"actions":[],"used":0}},{"kind":"pushCtl","c":{"id":1,"outcome":"ERR"}},{"kind":"push","v":"B02"},{"kind":"gate","g":0}],"used":2} pre=[{"kind":"splice","c":{"id":0,"outcome":"ERR"}},{"kind":"shift"}] order=[{"g":0},{"c":1},{"c":0}]
+seed 123 Pm=Complete base=["A"] held=true facts={"pushOnly":true,"mayPoisonScope":false,"maximumCount":3,"mayEmitMissingOutput":true} readers=p0,indexOf,includes,p3,atLast late=assign0 after=export,hasError kinds=native
+   late=undefined (ref late=Err(OperationInputFailed:MISS))
+   body={"actions":[{"kind":"missing","markers":false},{"kind":"gate","g":0}],"used":1} pre=[{"kind":"assign","at":1}] order=[{"c":0},{"g":0}]
+seed 139 Pm=Complete base="sparse" held=false facts={"pushOnly":true,"mayPoisonScope":false,"maximumCount":4,"mayEmitMissingOutput":true} readers=join,join,p0 late=assign0 after=length kinds=ordered
+   late=undefined (ref late=Err(OperationInputFailed:MISS))
+   body={"actions":[{"kind":"push","v":"B00"},{"kind":"gate","g":0},{"kind":"missing","markers":false}],"used":2} pre=[{"kind":"push","c":{"id":0,"outcome":"P"}},{"kind":"shift"}] order=[{"g":0},{"c":0}]
+done 300 programs from 1: 7 with problems, 0 errors

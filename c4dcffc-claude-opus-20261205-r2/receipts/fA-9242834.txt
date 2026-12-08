@@ -1,0 +1,12 @@
+positive control (deliberately quadratic loop): 100:22.3ms 200:73.7ms 400:256.4ms
+Unordered  witness at(-1)             N=100 push=63ms read=154ms wrong=0 ; N=200 push=98ms read=490ms wrong=0 ; N=400 push=152ms read=1657ms wrong=0 | x4 size -> x8.3 time
+Unordered  witness at(-2)             N=100 push=96ms read=478ms wrong=0 ; N=200 push=146ms read=1401ms wrong=0 ; N=400 push=240ms read=4480ms wrong=0 | x4 size -> x8.2 time
+Unordered  opposite: no reader        N=100 push=22ms read=0ms wrong=0 ; N=200 push=49ms read=0ms wrong=0 ; N=400 push=72ms read=0ms wrong=0 | x4 size -> x3.2 time
+Unordered  opposite: at(0)            N=100 push=16ms read=5ms wrong=0 ; N=200 push=42ms read=11ms wrong=0 ; N=400 push=92ms read=23ms wrong=0 | x4 size -> x5.7 time
+Unordered  opposite: closed concat    N=100 push=11ms read=4ms wrong=0 ; N=200 push=37ms read=13ms wrong=0 ; N=400 push=69ms read=23ms wrong=0 | x4 size -> x6.1 time
+Sequential witness at(-1)             N=100 push=32ms read=138ms wrong=0 ; N=200 push=57ms read=550ms wrong=0 ; N=400 push=169ms read=2039ms wrong=0 | x4 size -> x13.0 time
+Sequential witness at(-2)             N=100 push=31ms read=229ms wrong=0 ; N=200 push=86ms read=1532ms wrong=0 ; N=400 push=237ms read=4937ms wrong=0 | x4 size -> x19.9 time
+Sequential opposite: no reader        N=100 push=13ms read=0ms wrong=0 ; N=200 push=34ms read=0ms wrong=0 ; N=400 push=164ms read=0ms wrong=0 | x4 size -> x12.7 time
+Sequential opposite: at(0)            N=100 push=39ms read=11ms wrong=0 ; N=200 push=63ms read=51ms wrong=0 ; N=400 push=148ms read=31ms wrong=0 | x4 size -> x3.6 time
+Sequential opposite: closed concat    N=100 push=11ms read=4ms wrong=0 ; N=200 push=33ms read=12ms wrong=0 ; N=400 push=65ms read=28ms wrong=0 | x4 size -> x6.1 time
+Complete   witness at(-1)             N=100 push=7ms read=5ms wrong=0 ; N=200 push=20ms read=12ms wrong=0 ; N=400 push=26ms read=12ms wrong=0 | x4 size -> x3.1 time

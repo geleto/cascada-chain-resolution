@@ -1,0 +1,30 @@
+Sequential base [A]
+  reverse,reverse        includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,K hasError=false export=[A,K] length=2 a[0]=A
+  reverse                includes(A)=true includes(X)=false indexOf(A)=1 lastIndexOf(A)=1 join=K,A hasError=false export=[K,A] length=2 a[0]=K
+  reverse,with           includes(A)=true includes(X)=false indexOf(A)=0 lastIndexOf(A)=1 join=A,A hasError=false export=[A,A] length=2 a[0]=A
+  with,reverse           includes(A)=true includes(X)=false indexOf(A)=1 lastIndexOf(A)=1 join=K,A hasError=false export=[K,A] length=2 a[0]=K
+  reverse,push           includes(A)=true includes(X)=false indexOf(A)=1 lastIndexOf(A)=1 join=K,A,P hasError=false export=[K,A,P] length=3 a[0]=K
+  push,reverse           includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=P,K,A hasError=false export=[P,K,A] length=3 a[0]=P
+  reverse,fill           includes(A)=true includes(X)=false indexOf(A)=1 lastIndexOf(A)=1 join=K,A hasError=false export=[K,A] length=2 a[0]=K
+  toReversed,toReversed  includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,K hasError=false export=[A,K] length=2 a[0]=A
+  reverse,toReversed     includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,K hasError=false export=[A,K] length=2 a[0]=A
+Sequential base [A,B]
+  reverse,reverse        includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,B,K hasError=false export=[A,B,K] length=3 a[0]=A
+  reverse                includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,B,A hasError=false export=[K,B,A] length=3 a[0]=K
+  reverse,with           includes(A)=true includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=2 join=A,B,A hasError=false export=[A,B,A] length=3 a[0]=A
+  with,reverse           includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,B,A hasError=false export=[K,B,A] length=3 a[0]=K
+  reverse,push           includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,B,A,P hasError=false export=[K,B,A,P] length=4 a[0]=K
+  push,reverse           includes(A)=true includes(X)=false indexOf(A)=3 lastIndexOf(A)=3 join=P,K,B,A hasError=false export=[P,K,B,A] length=4 a[0]=P
+  reverse,fill           includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,B,A hasError=false export=[K,B,A] length=3 a[0]=K
+  toReversed,toReversed  includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,B,K hasError=false export=[A,B,K] length=3 a[0]=A
+  reverse,toReversed     includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,B,K hasError=false export=[A,B,K] length=3 a[0]=A
+Sequential base [A,,]
+  reverse,reverse        includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,,K hasError=false export=[A,_,K] length=3 a[0]=A
+  reverse                includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,,A hasError=false export=[K,_,A] length=3 a[0]=K
+  reverse,with           includes(A)=true includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=2 join=A,,A hasError=false export=[A,undefined,A] length=3 a[0]=A
+  with,reverse           includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,,A hasError=false export=[K,undefined,A] length=3 a[0]=K
+  reverse,push           includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,,A,P hasError=false export=[K,_,A,P] length=4 a[0]=K
+  push,reverse           includes(A)=true includes(X)=false indexOf(A)=3 lastIndexOf(A)=3 join=P,K,,A hasError=false export=[P,K,_,A] length=4 a[0]=P
+  reverse,fill           includes(A)=true includes(X)=false indexOf(A)=2 lastIndexOf(A)=2 join=K,,A hasError=false export=[K,_,A] length=3 a[0]=K
+  toReversed,toReversed  includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,,K hasError=false export=[A,undefined,K] length=3 a[0]=A
+  reverse,toReversed     includes(A)=<pending> includes(X)=<pending> indexOf(A)=0 lastIndexOf(A)=0 join=A,,K hasError=false export=[A,undefined,K] length=3 a[0]=A

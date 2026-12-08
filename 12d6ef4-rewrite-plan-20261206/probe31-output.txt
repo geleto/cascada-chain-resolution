@@ -1,0 +1,102 @@
+checked 114420; split rule unsound 0; results changed 1705; cases recovering facts 1383; cases losing facts the old rule kept 0
+recovering cases by op { setIndex: 108, splice: 644, fill: 568, with: 42, del: 21 }
+  GAIN setIndex([1,"V"]) on [G]: old [G] new [ERR,V,G] recovers front 1=V
+  GAIN setIndex([4,"V"]) on [ERR,G,ERR]: old [ERR,G] new [ERR,ERR,ERR,ERR,V,G] recovers front 4=V
+  GAIN setIndex([4,"V"]) on [x67,x68,G,x69,x70]: old [x67,x68,G] new [x67,x68,ERR,ERR,V,G] recovers front 4=V
+  GAIN splice([1,0,["I1"]]) on [G,x0]: old [G] new [ERR,I1,G] recovers front 1=I1
+  GAIN splice([3,7,["I1","I2"]]) on [ERR,G,x49,x50,ERR]: old [ERR,G] new [ERR,ERR,ERR,I1,I2,G] recovers front 3=I1, front 4=I2
+  GAIN splice([-4,1,["I1"]]) on [x108,x109,x110,G,x111]: old [G,x111] new [G,I1,ERR,ERR,x111] recovers back 3=I1
+  GAIN fill(["V",null,1]) on [G,x0]: old [G] new [V,G] recovers front 0=V
+  GAIN fill(["V",0,3]) on [ERR,G,x49,x50,ERR]: old [V,G,ERR] new [V,V,V,G,ERR] recovers front 1=V, front 2=V
+  GAIN fill(["V",3,4]) on [ERR,x96,G,x97,x98,ERR]: old [ERR,x96,G,ERR] new [ERR,x96,ERR,V,G,ERR] recovers front 3=V
+  GAIN with([1,"V"]) on [G,x3,x4]: old [G] new [ERR,V,G] recovers front 1=V
+  GAIN with([-4,"V"]) on [ERR,x79,G,x80,ERR]: old [G,x80,ERR] new [G,V,ERR,x80,ERR] recovers back 3=V
+  GAIN with([-5,"V"]) on [x122,x123,x124,G,x125,x126]: old [G,x125,x126] new [G,V,ERR,ERR,x125,x126] recovers back 4=V
+  GAIN del([1]) on [G,x3,x4]: old [G] new [ERR,H,G] recovers front 1=H
+  GAIN del([2]) on [ERR,G,x49,x50,ERR]: old [ERR,G,ERR] new [ERR,ERR,H,G,ERR] recovers front 2=H
+  GAIN del([4]) on [ERR,x96,G,x97,x98,ERR]: old [ERR,x96,G] new [ERR,x96,ERR,ERR,H,G] recovers front 4=H
+
+remaining cases with unreported facts, split rule: { splice: 563, slice: 40, fill: 510, copyWithin: 6153 }
+remaining cases with unreported facts, current rules: {
+  splice: 1207,
+  setIndex: 108,
+  slice: 40,
+  fill: 1078,
+  copyWithin: 6153,
+  with: 42,
+  del: 21
+}
+  STILL splice([2,7,["I1"]]) on [G] -> [G] | lost back 0=I1
+  STILL splice([-5,1,["I1"]]) on [x27,G,x28,x29] -> [G] | lost back 0=x29, back 1=x28
+  STILL splice([-5,1,[]]) on [x67,x68,G,x69,x70] -> [G] | lost back 0=x70, back 1=x69
+  STILL fill(["V",null,null]) on [G,x0] -> [G,V] | lost front 0=V
+  STILL fill(["V",0,-1]) on [x57,x58,G,x59] -> [V,V,G,x59] | lost back 1=V, back 2=V
+  STILL fill(["V",0,null]) on [x108,x109,x110,G,x111] -> [V,V,V,G,V] | lost front 3=V, back 1=V, back 2=V, back 3=V
+current: write pairs 1050, order-dependent 50 [G] a[0],a[1] -> [Vi,Vj,G] vs [Vi,G] | [G] a[1],a[0] -> [Vj,G] vs [Vj,Vi,G]
+split: write pairs 1050, order-dependent 0 
+
+=== membership ===
+non-contiguous source runs: 754
+    splice(["FAIL",0,["I1","I2"]]) on [ERR,ERR,x2] -> [ERR,ERR,ERR,ERR,ERR] cell 2: {ERR@0,I2,I1,x2}
+    splice([-4,3,[]]) on [G,x3,x4] -> [G] window: {x4,WC}
+    splice([-4,3,["I1"]]) on [G,x3,x4] -> [G] window: {I1,x4,WC}
+    splice([-4,3,["I1","I2"]]) on [G,x3,x4] -> [G] window: {I1,I2,x4,WC}
+    splice([-3,2,[]]) on [G,x3,x4] -> [G] window: {x4,WC}
+    splice([-3,2,["I1"]]) on [G,x3,x4] -> [G] window: {I1,x4,WC}
+    splice([-3,2,["I1","I2"]]) on [G,x3,x4] -> [G] window: {I1,I2,x4,WC}
+    splice(["FAIL",0,["I1","I2"]]) on [ERR,x5,x6] -> [ERR,ERR,ERR,ERR,ERR] cell 2: {ERR@0,I2,I1,x6}
+cases where an Error cell may hold a value from a known cell or an item, by op: {
+  splice: 1205,
+  fill: 1536,
+  removed: 1407,
+  setLength: 78,
+  setIndex: 78,
+  slice: 305,
+  with: 42,
+  del: 21
+}
+  splice
+      splice(["FAIL",0,["I1"]]) on [ERR] -> [ERR,ERR] cell 0 may hold {I1,ERR@0}
+      splice([3,2,["I1","I2"]]) on [ERR,G,x49,x50,ERR] -> [ERR,ERR,ERR,I1,I2,G] front 2 may hold {x50,x49,WC}
+      splice(["FAIL",0,["I1"]]) on [x102,x103,x104,ERR] -> [ERR,ERR,ERR,ERR,ERR] cell 0 may hold {I1,x102}
+  fill
+      fill(["V",null,"FAIL"]) on [ERR] -> [ERR] cell 0 may hold {ERR@0,V}
+      fill(["V",0,"FAIL"]) on [ERR,G,x49,x50,ERR] -> [ERR,G,ERR,ERR,ERR] back 2 may hold {x50,V}
+      fill(["V","FAIL",6]) on [x102,x103,x104,ERR] -> [ERR,ERR,ERR,ERR] cell 2 may hold {V,x104}
+  removed
+      removed([-6,1,[]]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      removed([-5,1,[]]) on [ERR,x66,G,ERR] -> [ERR] cell 0 may hold {ERR@0,x66,WC}
+      removed([-4,null,["I1"]]) on [x108,x109,x110,G,x111] -> [ERR,ERR,ERR,x111] cell 0 may hold {x108,x109,x110,WC}
+  setLength
+      setLength([1]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      setLength([6]) on [x21,G,x22] -> [x21,ERR,ERR,ERR,ERR,ERR] cell 1 may hold {x22,WC}
+      setLength([6]) on [x57,x58,G,x59] -> [x57,x58,ERR,ERR,ERR,ERR] cell 4 may hold {x59,WC}
+  setIndex
+      setIndex([1,"V"]) on [G,x0] -> [ERR,V,G] front 0 may hold {x0,WC}
+      setIndex([6,"V"]) on [x21,G,x22] -> [x21,ERR,ERR,ERR,ERR,ERR,V,G] front 1 may hold {x22,WC}
+      setIndex([6,"V"]) on [x57,x58,G,x59] -> [x57,x58,ERR,ERR,ERR,ERR,V,G] front 4 may hold {x59,WC}
+  slice
+      slice([null,1]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      slice([2,4]) on [ERR,x79,G,x80,ERR] -> [ERR,ERR] cell 0 may hold {x80,WC}
+      slice([3,5]) on [x122,x123,x124,G,x125,x126] -> [ERR,ERR] cell 0 may hold {x125,WC}
+  with
+      with([1,"V"]) on [G,x3,x4] -> [ERR,V,G] front 0 may hold {x3,WC}
+      with([-5,"V"]) on [x81,x82,G,x83,x84,x85] -> [G,V,ERR,x83,x84,x85] back 4 may hold {x82,WC}
+      with([-4,"V"]) on [x122,x123,x124,G,x125,x126] -> [x122,G,V,ERR,x125,x126] back 3 may hold {x124,WC}
+  del
+      del([1]) on [G,x3,x4] -> [ERR,H,G] front 0 may hold {x3,WC}
+      del([3]) on [ERR,G,x49,x50,ERR] -> [ERR,ERR,ERR,H,G] front 1 may hold {x49,WC}
+      del([4]) on [x122,x123,x124,G,x125,x126] -> [x122,x123,x124,ERR,H,G] front 3 may hold {x125,WC}
+cases where a window absorbs a known cell or an item, by op: {
+  splice: 7104,
+  fill: 3748,
+  with: 235,
+  concat: 61,
+  removed: 1953,
+  shift: 3,
+  setIndex: 96,
+  slice: 1500,
+  copyWithin: 16558,
+  del: 96,
+  pop: 3
+}

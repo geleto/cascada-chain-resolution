@@ -1,0 +1,141 @@
+checked 114840, unsound 0
+removed Arrays: checked 16380, unsound 0, with unreported facts 0
+removed losses with no window in the input: 0
+{}
+
+fill: 296 cases lose facts; samples:
+   fill(["V",null,null]) on [G,x0] -> [G,V] r=E | lost front 0=V
+   fill(["V",0,null]) on [x37,G,x38,x39,x40] -> [V,G,V,V,V] r=E | lost front 1=V, front 2=V, front 3=V, back 3=V
+   fill(["V",null,-1]) on [x67,x68,G,x69,x70] -> [V,V,G,V,x70] r=E | lost front 2=V, back 2=V, back 3=V
+   fill(["V",0,null]) on [ERR,x96,G,x97,x98,ERR] -> [V,V,G,V,V,V] r=E | lost front 2=V, front 3=V, front 4=V, back 3=V, back 4=V
+   fill(["V",2,-1]) on [ERR,x120,x121,G,ERR] -> [ERR,x120,V,G,ERR] r=E | lost back 1=V
+   fill(["V",0,-4]) on [x140,x141,x142,G,x143,x144,x145] -> [V,V,ERR,G,x143,x144,x145] r=E | lost back 4=V, back 5=V
+
+copyWithin: 1935 cases lose facts; samples:
+   copyWithin([0,-1,null]) on [G,x0] -> [G,x0] r=E | lost front 0=x0
+   copyWithin([1,null,5]) on [x57,x58,G,x59] -> [x57,x57,G,ERR] r=E | lost front 2=x58
+   copyWithin([1,2,-2]) on [x81,x82,G,x83,x84,x85] -> [x81,ERR,G,x83,x84,x85] r=E | lost back 3=x83
+   copyWithin([-2,-1,null]) on [x108,x109,x110,G,x111] -> [x108,x109,ERR,G,x111] r=E | lost back 1=x111
+   copyWithin([4,0,3]) on [x122,x123,x124,G,x125,x126] -> [x122,x123,x124,G,ERR,ERR] r=E | lost front 4=x122
+   copyWithin([2,3,null]) on [x140,x141,x142,G,x143,x144,x145] -> [x140,x141,ERR,G,x144,x145,x145] r=E | lost back 3=x143
+
+=== least length (D16) ===
+formula against every width: 114840 cases, 0 differ; removed Arrays: 16380 cases, 0 differ
+
+=== best representable ===
+114518 cases; a representable state reports strictly more in 1681: { 'copyWithin [cells]': 1681 }
+
+=== ready against failed controls ===
+52260 pairs; the ready call reports less in 0 {}
+
+=== flat (RULES=v32) ===
+6215 cases over 1243 Arrays, unsound 0; below the least length: ready depth 0, failed depth 166; a representable state reports more: { 'failed depth': 178 }
+
+=== routes (RULES=v32) ===
+388619 sequences of up to two operations; 2354 report less than another route to the same Arrays
+commuting pairs 100673; facts depend on the order in 1239; single calls that change nothing but lose facts: 0
+by pair: fill+splice 438/24466, copyWithin+fill 175/3919, fill+setLength 111/2873, copyWithin+splice 97/4911, del+setIndex 83/750, fill+slice 78/2816, splice+splice 45/13619, del+splice 40/4544, del+setLength 40/750, copyWithin+del 28/551, copyWithin+setIndex 25/509, setIndex+splice 24/3195, copyWithin+setLength 19/519, copyWithin+slice 12/537, copyWithin+with 9/562, slice+splice 8/3126, setIndex+slice 7/285
+slice(1, 3)                        -> [B,C]
+slice(1, 4)                        -> [B,C,ERR]
+slice(1, 5)                        -> [B,C,ERR,G]
+slice(-1)                          -> [Z]
+splice!(1, 3) receiver             -> [A,G]
+splice!(1, 3) removed              -> [B,C,ERR]
+splice!(1, 1) removed              -> [B]
+splice!(-1, 1) removed             -> [Z]
+splice!(-6, 2) removed             -> [ERR,ERR]
+copyWithin!(0, 2)                  -> [C,ERR,ERR,G,Z]
+copyWithin!(0, 1, 2)               -> [B,B,C,G,Z]
+pop()                              -> [A,B,C,G] returns Z
+pop() again                        -> [A,B,G] returns E
+
+=== membership ===
+runs per member set: { '1': 176795, '2': 25096, '3': 373 }
+non-contiguous source runs: 9037
+    splice(["FAIL",0,["I1","I2"]]) on [ERR,ERR,x2] -> [ERR,ERR,ERR,ERR,ERR] cell 2: {ERR@0,I2,I1,x2}
+    splice(["FAIL",2,[]]) on [ERR,ERR,x2] -> [ERR,G] front 0: {x2,ERR@0}
+    sort([]) on [ERR,ERR,x2] -> [ERR,ERR,ERR] cell 0: {ERR@0,x2}
+    sort(["FAIL"]) on [ERR,ERR,x2] -> [ERR,ERR,ERR] cell 2: {x2,ERR@0}
+    splice([-4,3,[]]) on [G,x3,x4] -> [G] window: {x4,WC}
+    splice([-4,3,["I1"]]) on [G,x3,x4] -> [ERR,G] window: {x4,I1,WC}
+    splice([-4,3,["I1","I2"]]) on [G,x3,x4] -> [ERR,ERR,G] window: {x4,I2,I1,WC}
+    splice([-3,2,[]]) on [G,x3,x4] -> [G] window: {x4,WC}
+cases where an Error cell may hold a value from a known cell or an item, by op: {
+  splice: 3870,
+  concat: 207,
+  fill: 2916,
+  removed: 2208,
+  setLength: 78,
+  setIndex: 78,
+  slice: 578,
+  copyWithin: 13727,
+  del: 78,
+  sort: 107,
+  with: 42
+}
+  splice
+      splice([-6,0,["I1"]]) on [G] -> [ERR,G] front 0 may hold {I1,WC}
+      splice([-4,1,["I1"]]) on [ERR,G,x36,ERR] -> [ERR,G,x36,ERR] front 0 may hold {I1,ERR@0}
+      splice([4,null,["I1"]]) on [x81,x82,G,x83,x84,x85] -> [x81,x82,ERR,ERR,I1] cell 3 may hold {x84,x83,WC}
+  concat
+      concat([[["C1"],"FAIL",["C2"]]]) on [G] -> [ERR,G,C2] front 0 may hold {C1,WC}
+      concat([[["C1","G","C2"]]]) on [x37,G,x38,x39,x40] -> [x37,ERR,ERR,ERR,ERR,G,C2] front 2 may hold {x39,x38,WC}
+      concat([[["C1"],"FAIL",["C2"]]]) on [ERR,x96,G,x97,x98,ERR] -> [ERR,x96,ERR,ERR,ERR,ERR,G,C2] front 3 may hold {x98,x97,WC}
+  fill
+      fill(["V",null,"FAIL"]) on [ERR] -> [ERR] cell 0 may hold {ERR@0,V}
+      fill(["V",-6,2]) on [ERR,G,x49,x50,ERR] -> [ERR,G,ERR,x50,ERR] back 3 may hold {V,x49}
+      fill(["V",-5,6]) on [x99,x100,x101,G] -> [ERR,ERR,ERR,G] front 1 may hold {V,x100}
+  removed
+      removed([-6,1,[]]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      removed([-5,null,[]]) on [x57,x58,G,x59] -> [ERR,ERR,G,x59] front 1 may hold {x58,WC}
+      removed([-1,3,["I1","I2"]]) on [x99,x100,x101,G] -> [ERR] cell 0 may hold {x101,WC}
+  setLength
+      setLength([1]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      setLength([6]) on [x21,G,x22] -> [x21,ERR,ERR,ERR,ERR,ERR] cell 1 may hold {x22,WC}
+      setLength([6]) on [x57,x58,G,x59] -> [x57,x58,ERR,ERR,ERR,ERR] cell 4 may hold {x59,WC}
+  setIndex
+      setIndex([1,"V"]) on [G,x0] -> [ERR,V,G] front 0 may hold {x0,WC}
+      setIndex([6,"V"]) on [x21,G,x22] -> [x21,ERR,ERR,ERR,ERR,ERR,V,G] front 1 may hold {x22,WC}
+      setIndex([6,"V"]) on [x57,x58,G,x59] -> [x57,x58,ERR,ERR,ERR,ERR,V,G] front 4 may hold {x59,WC}
+  slice
+      slice([null,1]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      slice([-4,null]) on [x57,x58,G,x59] -> [ERR,ERR,G,x59] front 1 may hold {x58,WC}
+      slice([-6,-1]) on [x108,x109,x110,G,x111] -> [ERR,ERR,ERR,G] front 0 may hold {x108,x109,x110,WC}
+  copyWithin
+      copyWithin([-6,null,null]) on [G,x0] -> [G,ERR] back 1 may hold {x0,WC}
+      copyWithin([3,2,5]) on [ERR,G,x49,x50,ERR] -> [ERR,G,ERR,ERR,ERR] back 3 may hold {x49,WC}
+      copyWithin([-4,-2,3]) on [x99,x100,x101,G] -> [ERR,ERR,x101,G] front 0 may hold {x100,x101,x99}
+  del
+      del([1]) on [G,x0] -> [ERR,G] front 0 may hold {x0,WC}
+      del([3]) on [ERR,G,x36,ERR] -> [ERR,ERR,ERR,G] front 1 may hold {x36,WC}
+      del([5]) on [ERR,x79,G,x80,ERR] -> [ERR,x79,ERR,ERR,G] front 3 may hold {ERR@4,x80,WC}
+  sort
+      sort([]) on [G,x0] -> [ERR,G] front 0 may hold {x0,WC}
+      sort([]) on [x51,x52,G] -> [ERR,ERR,G] front 0 may hold {x51,WC}
+      sort([]) on [x105,x106,x107,ERR,ERR] -> [ERR,ERR,ERR,ERR,ERR] cell 4 may hold {x107,ERR@4}
+  with
+      with([1,"V"]) on [G,x3,x4] -> [ERR,V,G] front 0 may hold {x3,WC}
+      with([-5,"V"]) on [x81,x82,G,x83,x84,x85] -> [G,V,ERR,x83,x84,x85] back 4 may hold {x82,WC}
+      with([-4,"V"]) on [x122,x123,x124,G,x125,x126] -> [x122,G,V,ERR,x125,x126] back 3 may hold {x124,WC}
+cases where a window absorbs a known cell or an item, by op: {
+  splice: 6892,
+  fill: 3481,
+  with: 235,
+  concat: 207,
+  removed: 1557,
+  shift: 3,
+  setIndex: 96,
+  slice: 1417,
+  copyWithin: 8427,
+  del: 96,
+  sort: 46,
+  pop: 3
+}
+
+=== sharing (every member treated as an Error) ===
+cases with 2+ Error cells: 48112; Error cells 114946; distinct exact sets 108183; leaf references 182030; one shared set per failure would hold 131255
+   worst: splice(["FAIL",0,["I1","I2"]]) on [x152,x153,x154,ERR,ERR,x155,x156,x157]: 10 Error cells, 10 distinct sets, 34 references, union 10
+   worst: splice(["FAIL",0,["I1","I2"]]) on [x91,x92,ERR,ERR,x93,x94,x95]: 9 Error cells, 9 distinct sets, 30 references, union 9
+   worst: splice(["FAIL",0,["I1","I2"]]) on [x45,ERR,ERR,x46,x47,x48]: 8 Error cells, 8 distinct sets, 26 references, union 8
+   a.length = 5 on [x0 │ window │ y0..y3]: 4 Error cells, 14 references exact, 5 shared
+   a.length = 9 on [x0 │ window │ y0..y7]: 8 Error cells, 44 references exact, 9 shared

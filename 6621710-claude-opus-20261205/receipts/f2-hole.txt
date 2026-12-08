@@ -1,0 +1,8 @@
+Complete ref=[a,x,x,x] wrong=0/32 
+Sequential ref=[a,x,x,x] wrong=8/32 native/native/0,1=[a,_,x,x] native/native/1,0=[a,_,x,x] native/ordered/0,1=[a,_,x,x] native/ordered/1,0=[a,_,x,x] ordered/native/0,1=[a,_,x,x] ordered/native/1,0=[a,_,x,x] ordered/ordered/0,1=[a,_,x,x] ordered/ordered/1,0=[a,_,x,x]
+Unordered ref=[a,x,x,x] wrong=8/32 native/native/0,1=[a,_,x,x] native/native/1,0=[a,_,x,x] native/ordered/0,1=[a,_,x,x] native/ordered/1,0=[a,_,x,x] ordered/native/0,1=[a,_,x,x] ordered/native/1,0=[a,_,x,x] ordered/ordered/0,1=[a,_,x,x] ordered/ordered/1,0=[a,_,x,x]
+variant no assign: ref=[a,x,x,x] ordered=[a,x,x,x] native=[a,x,x,x]
+variant all strings: ref=[a,x,x,x] ordered=[a,_,x,x] native=[a,_,x,x]
+variant fill start 1: ref=[a,x,x,x] ordered=[a,_,x,x] native=[a,_,x,x]
+variant E1 held only: ref=[a,x,x,x] ordered=[a,x,x,x] native=[a,x,x,x]
+variant E0 held only: ref=[a,x,x,x] ordered=[a,x,x,x] native=[a,x,x,x]

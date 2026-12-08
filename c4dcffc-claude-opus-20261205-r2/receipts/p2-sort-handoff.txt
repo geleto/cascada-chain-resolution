@@ -1,0 +1,120 @@
+== Complete/ready/X=c
+  held:     sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false write=undefined s=[a,{k:b},c] note=undefined effects=1 calls=8
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Complete/ready/X=E
+  held:     sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true write=undefined s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Complete/sync/X=c
+  held:     sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false write=undefined s=[a,{k:b},c] note=undefined effects=1 calls=8
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Complete/sync/X=E
+  held:     sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true write=undefined s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Complete/native/X=c
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Complete/native/X=E
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Complete/ordered/X=c
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Complete/ordered/X=E
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Sequential/ready/X=c
+  held:     sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false write=undefined s=[a,{k:b},c] note=undefined effects=1 calls=8
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Sequential/ready/X=E
+  held:     sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true write=undefined s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Sequential/sync/X=c
+  held:     sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false write=undefined s=[a,{k:b},c] note=undefined effects=1 calls=8
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Sequential/sync/X=E
+  held:     sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true write=undefined s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Sequential/native/X=c
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Sequential/native/X=E
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Sequential/ordered/X=c
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Sequential/ordered/X=E
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/ready/X=c
+  held:     sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false write=undefined s=[a,{k:b},c] note=undefined effects=1 calls=8
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Unordered/ready/X=E
+  held:     sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true write=undefined s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/sync/X=c
+  held:     sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false write=undefined s=[a,{k:b},c] note=undefined effects=1 calls=8
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Unordered/sync/X=E
+  held:     sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true write=undefined s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/native/X=c
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Unordered/native/X=E
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/ordered/X=c
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=a sorted.len=3 sorted.hasError=false rec.a[0]={k:z} rec.a[2]=a rec.a[1]=c src[0]=a src.len=3 src.hasError=false
+  after:    src=[a,{k:b},c] sorted=[a,{k:b},c] rec.a=[{k:z},c,a] s=[a,{k:b},c] note=undefined effects=["[a,{k:b},c]"] calls=cb,ac,ac,ab,cb,ac,ac,ab
+  repair:   repair=undefined src[0]=a src[1]={k:b} src[2]=c src.len=3 src.hasError=false sorted=[a,{k:b},c] rec.a=[{k:z},c,a]
+== Unordered/ordered/X=E
+  held:     sorted[0]=<pending> sorted.len=<pending> sorted.hasError=<pending> rec.a[0]={k:z} rec.a[2]=a rec.a[1]=<pending> src[0]=<pending> src.len=<pending> src.hasError=<pending> write=undefined s=<pending> note=<pending> effects=0 calls=0
+  cp-final: sorted[0]=Err(OperationInputFailed:E) sorted.len=Err(OperationInputFailed:E) sorted.hasError=true rec.a[0]={k:z} rec.a[2]=a rec.a[1]=Err(OperationInputFailed:E) src[0]=Err(OperationInputFailed:E) src.len=Err(OperationInputFailed:E) src.hasError=true
+  after:    src=Err(OperationInputFailed:E) sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) s=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) effects=[] calls=
+  repair:   repair=undefined src[0]={k:b} src[1]=Err(OperationInputFailed:E) src[2]=a src.len=3 src.hasError=true sorted=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)

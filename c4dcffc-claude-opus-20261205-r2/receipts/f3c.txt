@@ -1,0 +1,62 @@
+Complete
+  none:
+     [sync/sync sync/native sync/ordered] hasError=true reader=- || after C0: hasError=true reader=-
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=- || after C0: hasError=true reader=-
+  export a[0]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  export a[1]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=undefined || after C0: hasError=true reader=undefined
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=undefined
+  lookup a[0]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  indexOf(K):
+     [sync/sync sync/native sync/ordered] hasError=true reader=-1 || after C0: hasError=true reader=-1
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=-1
+  export a[2]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=undefined || after C0: hasError=true reader=undefined
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=undefined
+  length:
+     [sync/sync sync/native sync/ordered] hasError=true reader=1 || after C0: hasError=true reader=1
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=1
+Sequential
+  none:
+     [sync/sync sync/native sync/ordered native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=- || after C0: hasError=true reader=-
+  export a[0]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  export a[1]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=undefined || after C0: hasError=true reader=undefined
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=undefined
+  lookup a[0]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  indexOf(K):
+     [sync/sync sync/native sync/ordered] hasError=true reader=-1 || after C0: hasError=true reader=-1
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=-1
+  export a[2]:
+     [sync/sync sync/native sync/ordered native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=undefined || after C0: hasError=true reader=undefined
+  length:
+     [sync/sync sync/native sync/ordered] hasError=true reader=1 || after C0: hasError=true reader=1
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=<pending> || after C0: hasError=true reader=1
+Unordered
+  none:
+     [sync/sync sync/native sync/ordered native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=- || after C0: hasError=true reader=-
+  export a[0]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  export a[1]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=undefined || after C0: hasError=true reader=undefined
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=undefined
+  lookup a[0]:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  indexOf(K):
+     [sync/sync sync/native sync/ordered] hasError=true reader=-1 || after C0: hasError=true reader=-1
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=-1
+  export a[2]:
+     [sync/sync sync/native sync/ordered native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=undefined || after C0: hasError=true reader=undefined
+  length:
+     [sync/sync sync/native sync/ordered] hasError=true reader=1 || after C0: hasError=true reader=1
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=<pending> || after C0: hasError=true reader=1

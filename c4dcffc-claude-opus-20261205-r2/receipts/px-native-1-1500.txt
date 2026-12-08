@@ -1,0 +1,5 @@
+seed 60 Pm=Unordered base=[A,B] edits=[{"kind":"slice","c":1},{"kind":"shift"},{"kind":"push","c":"ERR"}] order=1,0
+   MISSED hasError at k=1: fresh=true early pending (final true)
+seed 1083 Pm=Sequential base=[A,B,C] edits=[{"kind":"fill","c":-1,"end":2},{"kind":"poison","at":0},{"kind":"slice","c":3}] order=1,0
+   MISSED hasError at k=1: fresh=true early pending (final true)
+done 1159 programs from 1: 2 with problems, 0 errors, 5897 fresh checks

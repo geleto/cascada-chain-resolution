@@ -1,0 +1,16 @@
+# work counters on src-clone (3f8f77a3cd022b0cb2e660addcc241556423d3ad) Node v24.14.1
+fill Unordered rev inc N=250                     issue 166ms settle 311ms heapΔ 1.3MB    WORK {"transitions":96486,"pointHops":95293,"membershipScans":0} 
+fill Unordered rev inc N=500                     issue 391ms settle 1523ms heapΔ 1.6MB    WORK {"transitions":381708,"pointHops":378085,"membershipScans":0} 
+fill Unordered rev inc N=1000                    issue 603ms settle 7050ms heapΔ 2.0MB    WORK {"transitions":1517206,"pointHops":1506168,"membershipScans":0} 
+fill Unordered rev none N=250                    issue 142ms settle 43ms heapΔ 1.1MB    WORK {"transitions":23111,"pointHops":0,"membershipScans":0} 
+fill Unordered rev none N=500                    issue 254ms settle 74ms heapΔ 1.2MB    WORK {"transitions":46196,"pointHops":0,"membershipScans":0} 
+fill Unordered rev none N=1000                   issue 609ms settle 134ms heapΔ 1.8MB    WORK {"transitions":92365,"pointHops":0,"membershipScans":0} 
+fill Unordered rev cur N=250                     issue 156ms settle 400ms heapΔ 1.3MB    WORK {"transitions":97239,"pointHops":95293,"membershipScans":0} 
+fill Unordered rev cur N=500                     issue 284ms settle 934ms heapΔ 1.5MB    WORK {"transitions":383219,"pointHops":378085,"membershipScans":0} 
+fill Unordered rev cur N=1000                    issue 510ms settle 4615ms heapΔ 2.0MB    WORK {"transitions":1520233,"pointHops":1506168,"membershipScans":0} 
+slice Unordered rev none N=250                   issue 141ms settle 325ms heapΔ 1.3MB    WORK {"transitions":34197,"pointHops":0,"membershipScans":0} 
+slice Unordered rev none N=500                   issue 361ms settle 1539ms heapΔ 1.8MB    WORK {"transitions":135595,"pointHops":0,"membershipScans":0} 
+slice Unordered rev none N=1000                  issue 462ms settle 8791ms heapΔ 2.6MB    WORK {"transitions":551943,"pointHops":0,"membershipScans":0} 
+copy Unordered rev inc N=250                     issue 127ms settle 231ms heapΔ 1.4MB    WORK {"transitions":75633,"pointHops":64251,"membershipScans":0} 
+copy Unordered rev inc N=500                     issue 329ms settle 766ms heapΔ 1.6MB    WORK {"transitions":277108,"pointHops":253501,"membershipScans":0} 
+copy Unordered rev inc N=1000                    issue 482ms settle 3365ms heapΔ 2.2MB    WORK {"transitions":1057907,"pointHops":1007001,"membershipScans":0} 

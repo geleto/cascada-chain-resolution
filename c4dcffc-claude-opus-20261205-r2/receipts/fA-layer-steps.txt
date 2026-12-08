@@ -1,0 +1,9 @@
+Unordered  at(-1)    N=100: issue calls=100 layer steps=10300 (total 10300) bad=0 ; N=200: issue calls=200 layer steps=40600 (total 40600) bad=0 ; N=400: issue calls=400 layer steps=161200 (total 161200) bad=0
+Unordered  at(0)     N=100: issue calls=0 layer steps=0 (total 0) bad=0 ; N=200: issue calls=0 layer steps=0 (total 0) bad=0 ; N=400: issue calls=0 layer steps=0 (total 0) bad=0
+Unordered  no reader N=100: issue calls=0 layer steps=0 (total 0) bad=0 ; N=200: issue calls=0 layer steps=0 (total 0) bad=0 ; N=400: issue calls=0 layer steps=0 (total 0) bad=0
+Sequential at(-1)    N=100: issue calls=100 layer steps=10300 (total 10300) bad=0 ; N=200: issue calls=200 layer steps=40600 (total 40600) bad=0 ; N=400: issue calls=400 layer steps=161200 (total 161200) bad=0
+Sequential at(0)     N=100: issue calls=0 layer steps=0 (total 0) bad=0 ; N=200: issue calls=0 layer steps=0 (total 0) bad=0 ; N=400: issue calls=0 layer steps=0 (total 0) bad=0
+Sequential no reader N=100: issue calls=0 layer steps=0 (total 0) bad=0 ; N=200: issue calls=0 layer steps=0 (total 0) bad=0 ; N=400: issue calls=0 layer steps=0 (total 0) bad=0
+Complete   at(-1)    N=100: issue calls=0 layer steps=0 (total 0) bad=0 ; N=200: issue calls=0 layer steps=0 (total 0) bad=0 ; N=400: issue calls=0 layer steps=0 (total 0) bad=0
+Complete   at(0)     N=100: issue calls=0 layer steps=0 (total 0) bad=0 ; N=200: issue calls=0 layer steps=0 (total 0) bad=0 ; N=400: issue calls=0 layer steps=0 (total 0) bad=0
+Complete   no reader N=100: issue calls=0 layer steps=0 (total 0) bad=0 ; N=200: issue calls=0 layer steps=0 (total 0) bad=0 ; N=400: issue calls=0 layer steps=0 (total 0) bad=0

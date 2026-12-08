@@ -1,0 +1,2 @@
+{"items":5227,"enters":1683,"terms":{"done(return)":658,"done":2046,"REJECT:Err(OperationInputFaile":293,"REJECT:Err{Err(OperationInputF":3}}
+done 3000 programs from 601: 0 with problems, 0 errors

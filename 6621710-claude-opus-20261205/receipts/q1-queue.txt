@@ -1,0 +1,12 @@
+Unordered N=100 shift: live length=1 alive items=3 heapMB=8.1 ms=65
+Unordered N=400 shift: live length=1 alive items=3 heapMB=8.3 ms=125
+Unordered N=1600 shift: live length=1 alive items=3 heapMB=8.6 ms=246
+Unordered N=100 splice0-ready: live length=1 alive items=3 heapMB=8.2 ms=79
+Unordered N=400 splice0-ready: live length=1 alive items=3 heapMB=8.4 ms=164
+Unordered N=1600 splice0-ready: live length=1 alive items=3 heapMB=8.9 ms=548
+Unordered N=100 splice0-each: live length=1 alive items=1 heapMB=8.7 ms=249
+Unordered N=400 splice0-each: live length=1 alive items=1 heapMB=9.3 ms=426
+Unordered N=1600 splice0-each: live length=1 alive items=1 heapMB=9.7 ms=1545
+Unordered N=100 splice0-end: live length=1 alive items=1 heapMB=8.7 ms=1169
+Unordered N=400 splice0-end: live length=1 alive items=1 heapMB=9.0 ms=1993
+Unordered N=1600 splice0-end: live length=1 alive items=1 heapMB=9.8 ms=2980

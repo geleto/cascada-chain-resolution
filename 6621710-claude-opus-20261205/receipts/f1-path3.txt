@@ -1,0 +1,15 @@
+Unordered/held: alive-before=true alive-after=true after-export=true value=["W","C"]
+1 
+  (root)
+  --element[1]--> synthetic:(GC roots)@3
+  --element[19]--> synthetic:(Stack roots)@41
+  --internal.105--> object:Object@7207
+  --property.src--> object:Chain@51373
+  --property._state--> object:Object@50161
+  --property.value--> object:ArrayView@50141
+  --internal.1 / part of key (ArrayView @50141) -> value (Object @50171) pair in WeakMap (table @50151)--> object:Object@50171
+  --property.arrayRange--> object:Object@50803
+  --property.borrowed--> object:Object@50193
+  --property.record--> object:ArrayBacking@50105
+  --property.array--> object:Array@50093
+  --element[0]--> object:Object@50095

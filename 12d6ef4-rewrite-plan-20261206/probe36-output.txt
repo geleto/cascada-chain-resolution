@@ -1,0 +1,12 @@
+Sequential [hole, 1]        direct: [1, hole]      array: [1, hole]              hasError: false
+Sequential [undefined, 1]   direct: [1, undefined] array: [1, undefined]         hasError: false
+Sequential [1]              direct: [1]            array: [1]                    hasError: false
+Sequential [2, 1]           direct: Err(OperationInputFailed) array: Err(OperationInputFailed) hasError: true
+Complete   [hole, 1]        direct: [1, hole]      array: [1, hole]              hasError: false
+Complete   [undefined, 1]   direct: [1, undefined] array: [1, undefined]         hasError: false
+Complete   [1]              direct: [1]            array: [1]                    hasError: false
+Complete   [2, 1]           direct: Err(OperationInputFailed) array: Err(OperationInputFailed) hasError: true
+Unordered  [hole, 1]        direct: [1, hole]      array: [1, hole]              hasError: false
+Unordered  [undefined, 1]   direct: [1, undefined] array: [1, undefined]         hasError: false
+Unordered  [1]              direct: [1]            array: [1]                    hasError: false
+Unordered  [2, 1]           direct: Err(OperationInputFailed) array: Err(OperationInputFailed) hasError: true

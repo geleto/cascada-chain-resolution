@@ -1,0 +1,21 @@
+XX seed=10510 mode=Sequential init=[undefined,b,_,c] controls=[[1,3],[2,-2],[-3,4,{"fail":true}]]
+   {"kind":"run","chain":0,"method":"toSpliced","args":[-1,{"ctl":0},"b"],"bang":false,"out":true}
+   {"kind":"obs","chain":1,"what":"hasError","index":2,"needle":"x"}
+   {"kind":"obs","chain":0,"what":"join","index":3,"needle":"b"}
+   {"kind":"run","chain":1,"method":"copyWithin","args":[-1,{"ctl":1},5],"bang":true,"out":false}
+   {"kind":"obs","chain":1,"what":"length","index":3,"needle":"y"}
+   {"kind":"run","chain":0,"method":"slice","args":[{"ctl":2}],"bang":false,"outMode":1,"out":true}
+   {"kind":"obs","chain":2,"what":"join","index":1,"needle":"k"}
+   {"kind":"run","chain":1,"method":"toReversed","args":[],"bang":false,"out":true}
+   {"kind":"obs","chain":0,"what":"indexOf","index":-1,"needle":"p"}
+   {"kind":"obs","chain":2,"what":"hasError","index":-2}
+   {"kind":"run","chain":3,"method":"copyWithin","args":[0,-1,-2],"bang":true,"outMode":2,"out":false}
+   {"kind":"obs","chain":3,"what":"includes","index":2,"needle":"x","from":0}
+   {"kind":"obs","chain":3,"what":"indexOf","index":1}
+   STALL final c3.export vector=1,0,1 kinds=native,ordered,ordered
+   STALL final c3.hasError vector=1,0,1 kinds=native,ordered,ordered
+   STALL final c3.getErrors vector=1,0,1 kinds=native,ordered,ordered
+   STALL final c3.export vector=0,0,1 kinds=ordered,native,ordered
+   STALL final c3.hasError vector=0,0,1 kinds=ordered,native,ordered
+   STALL final c3.getErrors vector=0,0,1 kinds=ordered,native,ordered
+done 30000 programs from 3001: 1 with problems, 0 errors, 455.8s

@@ -1,0 +1,36 @@
+Complete
+  reader after hasError:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  no shift:
+     [sync/sync sync/native sync/ordered] hasError=true reader=A || after C0: hasError=true reader=A
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=A
+  no slice (C0 unused):
+     [sync/sync sync/native sync/ordered native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=B || after C0: hasError=true reader=B
+  C0=0:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+Sequential
+  reader after hasError:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  no shift:
+     [sync/sync sync/native sync/ordered] hasError=true reader=A || after C0: hasError=true reader=A
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=A
+  no slice (C0 unused):
+     [sync/sync sync/native sync/ordered native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=B || after C0: hasError=true reader=B
+  C0=0:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+Unordered
+  reader after hasError:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+  no shift:
+     [sync/sync sync/native sync/ordered] hasError=true reader=A || after C0: hasError=true reader=A
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=A
+  no slice (C0 unused):
+     [sync/sync sync/native sync/ordered native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=true reader=B || after C0: hasError=true reader=B
+  C0=0:
+     [sync/sync sync/native sync/ordered] hasError=true reader=Err(OperationInputFailed:E1) || after C0: hasError=true reader=Err(OperationInputFailed:E1)
+     [native/sync native/native native/ordered ordered/sync ordered/native ordered/ordered] hasError=<pending> reader=<pending> || after C0: hasError=true reader=Err(OperationInputFailed:E1)

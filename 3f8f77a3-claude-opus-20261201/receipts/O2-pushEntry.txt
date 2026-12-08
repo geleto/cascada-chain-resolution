@@ -1,0 +1,7 @@
+# O-2 push + periodic open entries issuance (HEAD vs 5c340cc)
+src-clone pushEntry Unordered fwd none N=500               issue 345ms settle 76ms heapΔ 1.8MB   
+src-clone pushEntry Unordered fwd none N=1000              issue 1173ms settle 204ms heapΔ 2.9MB   
+src-clone pushEntry Unordered fwd none N=2000              issue 8394ms settle 1512ms heapΔ 5.2MB   
+rev-5c340cc pushEntry Unordered fwd none N=500               issue 315ms settle 56ms heapΔ 1.8MB   
+rev-5c340cc pushEntry Unordered fwd none N=1000              issue 1111ms settle 228ms heapΔ 2.9MB   
+rev-5c340cc pushEntry Unordered fwd none N=2000              issue 7425ms settle 1607ms heapΔ 5.2MB   

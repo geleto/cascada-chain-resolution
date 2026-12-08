@@ -1,0 +1,132 @@
+Complete
+  early only: 
+    sync/sync: early=true fresh=- | after C0: early=true
+    sync/native: early=true fresh=- | after C0: early=true
+    sync/ordered: early=true fresh=- | after C0: early=true
+    native/sync: early=<pending> fresh=- | after C0: early=true
+    native/native: early=<pending> fresh=- | after C0: early=true
+    native/ordered: early=<pending> fresh=- | after C0: early=true
+    ordered/sync: early=<pending> fresh=- | after C0: early=true
+    ordered/native: early=<pending> fresh=- | after C0: early=true
+    ordered/ordered: early=<pending> fresh=- | after C0: early=true
+  fresh only: 
+    sync/sync: early=- fresh=true | after C0: early=-
+    sync/native: early=- fresh=true | after C0: early=-
+    sync/ordered: early=- fresh=true | after C0: early=-
+    native/sync: early=- fresh=<pending> | after C0: early=-
+    native/native: early=- fresh=<pending> | after C0: early=-
+    native/ordered: early=- fresh=<pending> | after C0: early=-
+    ordered/sync: early=- fresh=<pending> | after C0: early=-
+    ordered/native: early=- fresh=<pending> | after C0: early=-
+    ordered/ordered: early=- fresh=<pending> | after C0: early=-
+  both: 
+    sync/sync: early=true fresh=true | after C0: early=true
+    sync/native: early=true fresh=true | after C0: early=true
+    sync/ordered: early=true fresh=true | after C0: early=true
+    native/sync: early=<pending> fresh=<pending> | after C0: early=true
+    native/native: early=<pending> fresh=<pending> | after C0: early=true
+    native/ordered: early=<pending> fresh=<pending> | after C0: early=true
+    ordered/sync: early=<pending> fresh=<pending> | after C0: early=true
+    ordered/native: early=<pending> fresh=<pending> | after C0: early=true
+    ordered/ordered: early=<pending> fresh=<pending> | after C0: early=true
+  no shift: 
+    sync/sync: early=true fresh=- | after C0: early=true
+    sync/native: early=true fresh=- | after C0: early=true
+    sync/ordered: early=true fresh=- | after C0: early=true
+    native/sync: early=<pending> fresh=- | after C0: early=true
+    native/native: early=<pending> fresh=- | after C0: early=true
+    native/ordered: early=<pending> fresh=- | after C0: early=true
+    ordered/sync: early=<pending> fresh=- | after C0: early=true
+    ordered/native: early=<pending> fresh=- | after C0: early=true
+    ordered/ordered: early=<pending> fresh=- | after C0: early=true
+  no slice: all deliveries early=true fresh=- | after C0
+  C1 healthy: 
+    sync/sync: early=false fresh=- | after C0: early=false
+    sync/native: early=false fresh=- | after C0: early=false
+    sync/ordered: early=false fresh=- | after C0: early=false
+    native/sync: early=<pending> fresh=- | after C0: early=false
+    native/native: early=<pending> fresh=- | after C0: early=false
+    native/ordered: early=<pending> fresh=- | after C0: early=false
+    ordered/sync: early=<pending> fresh=- | after C0: early=false
+    ordered/native: early=<pending> fresh=- | after C0: early=false
+    ordered/ordered: early=<pending> fresh=- | after C0: early=false
+  unshift instead: 
+    sync/sync: early=true fresh=- | after C0: early=true
+    sync/native: early=true fresh=- | after C0: early=true
+    sync/ordered: early=true fresh=- | after C0: early=true
+    native/sync: early=<pending> fresh=- | after C0: early=true
+    native/native: early=<pending> fresh=- | after C0: early=true
+    native/ordered: early=<pending> fresh=- | after C0: early=true
+    ordered/sync: early=<pending> fresh=- | after C0: early=true
+    ordered/native: early=<pending> fresh=- | after C0: early=true
+    ordered/ordered: early=<pending> fresh=- | after C0: early=true
+  assign [0] instead: 
+    sync/sync: early=true fresh=- | after C0: early=true
+    sync/native: early=true fresh=- | after C0: early=true
+    sync/ordered: early=true fresh=- | after C0: early=true
+    native/sync: early=<pending> fresh=- | after C0: early=true
+    native/native: early=<pending> fresh=- | after C0: early=true
+    native/ordered: early=<pending> fresh=- | after C0: early=true
+    ordered/sync: early=<pending> fresh=- | after C0: early=true
+    ordered/native: early=<pending> fresh=- | after C0: early=true
+    ordered/ordered: early=<pending> fresh=- | after C0: early=true
+  C0=0: 
+    sync/sync: early=true fresh=- | after C0: early=true
+    sync/native: early=true fresh=- | after C0: early=true
+    sync/ordered: early=true fresh=- | after C0: early=true
+    native/sync: early=<pending> fresh=- | after C0: early=true
+    native/native: early=<pending> fresh=- | after C0: early=true
+    native/ordered: early=<pending> fresh=- | after C0: early=true
+    ordered/sync: early=<pending> fresh=- | after C0: early=true
+    ordered/native: early=<pending> fresh=- | after C0: early=true
+    ordered/ordered: early=<pending> fresh=- | after C0: early=true
+  C0=2: 
+    sync/sync: early=true fresh=- | after C0: early=true
+    sync/native: early=true fresh=- | after C0: early=true
+    sync/ordered: early=true fresh=- | after C0: early=true
+    native/sync: early=<pending> fresh=- | after C0: early=true
+    native/native: early=<pending> fresh=- | after C0: early=true
+    native/ordered: early=<pending> fresh=- | after C0: early=true
+    ordered/sync: early=<pending> fresh=- | after C0: early=true
+    ordered/native: early=<pending> fresh=- | after C0: early=true
+    ordered/ordered: early=<pending> fresh=- | after C0: early=true
+Sequential
+  early only: all deliveries early=true fresh=- | after C0
+  fresh only: all deliveries early=- fresh=true | after C0
+  both: all deliveries early=true fresh=true | after C0
+  no shift: all deliveries early=true fresh=- | after C0
+  no slice: all deliveries early=true fresh=- | after C0
+  C1 healthy: 
+    sync/sync: early=false fresh=- | after C0: early=false
+    sync/native: early=false fresh=- | after C0: early=false
+    sync/ordered: early=false fresh=- | after C0: early=false
+    native/sync: early=<pending> fresh=- | after C0: early=false
+    native/native: early=<pending> fresh=- | after C0: early=false
+    native/ordered: early=<pending> fresh=- | after C0: early=false
+    ordered/sync: early=<pending> fresh=- | after C0: early=false
+    ordered/native: early=<pending> fresh=- | after C0: early=false
+    ordered/ordered: early=<pending> fresh=- | after C0: early=false
+  unshift instead: all deliveries early=true fresh=- | after C0
+  assign [0] instead: all deliveries early=true fresh=- | after C0
+  C0=0: all deliveries early=true fresh=- | after C0
+  C0=2: all deliveries early=true fresh=- | after C0
+Unordered
+  early only: all deliveries early=true fresh=- | after C0
+  fresh only: all deliveries early=- fresh=true | after C0
+  both: all deliveries early=true fresh=true | after C0
+  no shift: all deliveries early=true fresh=- | after C0
+  no slice: all deliveries early=true fresh=- | after C0
+  C1 healthy: 
+    sync/sync: early=false fresh=- | after C0: early=false
+    sync/native: early=false fresh=- | after C0: early=false
+    sync/ordered: early=false fresh=- | after C0: early=false
+    native/sync: early=<pending> fresh=- | after C0: early=false
+    native/native: early=<pending> fresh=- | after C0: early=false
+    native/ordered: early=<pending> fresh=- | after C0: early=false
+    ordered/sync: early=<pending> fresh=- | after C0: early=false
+    ordered/native: early=<pending> fresh=- | after C0: early=false
+    ordered/ordered: early=<pending> fresh=- | after C0: early=false
+  unshift instead: all deliveries early=true fresh=- | after C0
+  assign [0] instead: all deliveries early=true fresh=- | after C0
+  C0=0: all deliveries early=true fresh=- | after C0
+  C0=2: all deliveries early=true fresh=- | after C0

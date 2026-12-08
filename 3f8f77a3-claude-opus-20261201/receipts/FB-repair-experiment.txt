@@ -1,0 +1,56 @@
+# st7 F-B on exp-fixb (repair experiment)
+array Sequential has         early false                  fresh false 
+array Sequential errs        early null                   fresh null 
+array Sequential exp         early ["A","Y","X"]          fresh ["A","Y","X"] 
+array Sequential len         early 3                      fresh 3 
+array Sequential lk2         early "X"                    fresh "X" 
+array Sequential join        early "A,Y,X"                fresh "A,Y,X" 
+array Sequential incX        early true                   fresh true 
+array Sequential idxX        early 2                      fresh 2 
+array Sequential atm1        early "X"                    fresh "X" 
+array Unordered has          early false                  fresh false 
+array Unordered errs         early null                   fresh null 
+array Unordered exp          early ["A","Y","X"]          fresh ["A","Y","X"] 
+array Unordered len          early 3                      fresh 3 
+array Unordered lk2          early "X"                    fresh "X" 
+array Unordered join         early "A,Y,X"                fresh "A,Y,X" 
+array Unordered incX         early true                   fresh true 
+array Unordered idxX         early 2                      fresh 2 
+array Unordered atm1         early "X"                    fresh "X" 
+scalar Sequential has        early false                  fresh false 
+scalar Sequential errs       early null                   fresh null 
+scalar Sequential exp        early ["A","Y","X"]          fresh ["A","Y","X"] 
+scalar Sequential len        early 3                      fresh 3 
+scalar Sequential lk2        early "X"                    fresh "X" 
+scalar Sequential join       early "A,Y,X"                fresh "A,Y,X" 
+scalar Sequential incX       early true                   fresh true 
+scalar Sequential idxX       early 2                      fresh 2 
+scalar Sequential atm1       early "X"                    fresh "X" 
+scalar Unordered has         early false                  fresh false 
+scalar Unordered errs        early null                   fresh null 
+scalar Unordered exp         early ["A","Y","X"]          fresh ["A","Y","X"] 
+scalar Unordered len         early 3                      fresh 3 
+scalar Unordered lk2         early "X"                    fresh "X" 
+scalar Unordered join        early "A,Y,X"                fresh "A,Y,X" 
+scalar Unordered incX        early true                   fresh true 
+scalar Unordered idxX        early 2                      fresh 2 
+scalar Unordered atm1        early "X"                    fresh "X" 
+# st8 F-E on exp-fixb
+Sequential T="F" rest=["Z"]                      early HELD   fresh true  <== STALL
+Sequential T="F" rest=[]                         early HELD   fresh HELD 
+Sequential T=["Q"] rest=["Z"]                    early HELD   fresh true  <== STALL
+Sequential T=["Q"] rest=[]                       early HELD   fresh HELD 
+Sequential T=[] rest=["Z"]                       early HELD   fresh HELD 
+Sequential T=[] rest=[]                          early HELD   fresh HELD 
+Unordered T="F" rest=["Z"]                       early HELD   fresh true  <== STALL
+Unordered T="F" rest=[]                          early HELD   fresh HELD 
+Unordered T=["Q"] rest=["Z"]                     early HELD   fresh true  <== STALL
+Unordered T=["Q"] rest=[]                        early HELD   fresh HELD 
+Unordered T=[] rest=["Z"]                        early HELD   fresh HELD 
+Unordered T=[] rest=[]                           early HELD   fresh HELD 
+Complete T="F" rest=["Z"]                        early true   fresh true 
+Complete T="F" rest=[]                           early true   fresh true 
+Complete T=["Q"] rest=["Z"]                      early true   fresh true 
+Complete T=["Q"] rest=[]                         early HELD   fresh HELD 
+Complete T=[] rest=["Z"]                         early HELD   fresh HELD 
+Complete T=[] rest=[]                            early HELD   fresh HELD 

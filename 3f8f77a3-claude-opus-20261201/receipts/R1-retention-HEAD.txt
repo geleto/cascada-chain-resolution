@@ -1,0 +1,48 @@
+# retention (imported data) HEAD
+Unordered fill!(X,0,1)               excluded(tail held): retained first="X" | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Unordered reverse!;slice(0,-1)       excluded(tail held): retained first=HELD | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Unordered toReversed;slice(0,-1)     excluded(tail held): retained first=HELD | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Unordered splice!(0,1,X)             excluded(tail held): retained first="X" | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Unordered with copy ready            excluded(tail held): collected first="X" | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Sequential fill!(X,0,1)              excluded(tail held): retained first="X" | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Sequential reverse!;slice(0,-1)      excluded(tail held): retained first=HELD | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Sequential toReversed;slice(0,-1)    excluded(tail held): retained first=HELD | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Sequential splice!(0,1,X)            excluded(tail held): retained first="X" | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+Sequential with copy ready           excluded(tail held): collected first="X" | include-control: retained | excluded+live snapshot: retained | excluded, tail settled: collected
+# own-imp matrix HEAD
+Unordered slice(1,P)                         excluded: collected  control: retained 
+Unordered slice(P,-1) child last             excluded: collected  control: retained 
+Unordered concat(T).fill(X,0,1)              excluded: collected  control: retained 
+Unordered toSpliced(0,1,P)                   excluded: collected  control: retained 
+Unordered with(0,P)                          excluded: collected  control: retained 
+Unordered concat(T).shift copy               excluded: collected  control: retained 
+Unordered splice!(0,1) then concat(T)        excluded: collected  control: retained 
+Unordered fill!(X,0,1) after concat          excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Unordered copyWithin(0,1,2) open             excluded: collected  control: retained 
+Unordered reverse!+slice(0,-1) open          excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Unordered toSorted on [child]? at(1)         excluded: collected  control: retained 
+Unordered includes(B) done                   excluded: collected  control: retained 
+Sequential slice(1,P)                        excluded: collected  control: retained 
+Sequential slice(P,-1) child last            excluded: collected  control: retained 
+Sequential concat(T).fill(X,0,1)             excluded: collected  control: retained 
+Sequential toSpliced(0,1,P)                  excluded: collected  control: retained 
+Sequential with(0,P)                         excluded: collected  control: retained 
+Sequential concat(T).shift copy              excluded: collected  control: retained 
+Sequential splice!(0,1) then concat(T)       excluded: collected  control: retained 
+Sequential fill!(X,0,1) after concat         excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Sequential copyWithin(0,1,2) open            excluded: collected  control: retained 
+Sequential reverse!+slice(0,-1) open         excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Sequential toSorted on [child]? at(1)        excluded: collected  control: retained 
+Sequential includes(B) done                  excluded: collected  control: retained 
+Complete slice(1,P)                          excluded: collected  control: retained 
+Complete slice(P,-1) child last              excluded: collected  control: retained 
+Complete concat(T).fill(X,0,1)               excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Complete toSpliced(0,1,P)                    excluded: collected  control: retained 
+Complete with(0,P)                           excluded: collected  control: retained 
+Complete concat(T).shift copy                excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Complete splice!(0,1) then concat(T)         excluded: collected  control: retained 
+Complete fill!(X,0,1) after concat           excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Complete copyWithin(0,1,2) open              excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Complete reverse!+slice(0,-1) open           excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Complete toSorted on [child]? at(1)          excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED
+Complete includes(B) done                    excluded: retained   control: retained   <== EXCLUDED CHILD RETAINED

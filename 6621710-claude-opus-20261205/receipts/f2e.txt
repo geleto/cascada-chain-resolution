@@ -1,0 +1,8 @@
+base/Sequential: ref export=[a,x,x,x] | held export=[a,_,x,x]
+base/Unordered: ref export=[a,x,x,x] | held export=[a,_,x,x]
+holder-before-write/Sequential: ref export=[a,x,x,x] holder=[a,x,x,x] | held export=[a,_,x,x] holder=[a,x,x,x]
+holder-before-write/Unordered: ref export=[a,x,x,x] holder=[a,x,x,x] | held export=[a,_,x,x] holder=[a,x,x,x]
+export-before-write/Sequential: ref export=[a,x,x,x] before=[a,x,x,x] | held export=[a,_,x,x] before=[a,x,x,x]
+export-before-write/Unordered: ref export=[a,x,x,x] before=[a,x,x,x] | held export=[a,_,x,x] before=[a,x,x,x]
+delete-2/Sequential: ref export=[a,x,_,x] | held export=[a,_,_,x]
+delete-2/Unordered: ref export=[a,x,_,x] | held export=[a,_,_,x]

@@ -1,0 +1,15 @@
+Sequential [1].concat(P,[9]); splice!(-3,1); at(-1)         P pending: WAITS    P = [a,b,c,d]: 9
+Sequential [].concat(P,[9]); splice!(1,0); at(-1)           P pending: WAITS    P = [a,b,c,d]: 9
+Sequential [].concat(P,[9]); copyWithin!(2,2,4); at(-1)     P pending: WAITS    P = [a,b,c,d]: 9
+Sequential [1,2,3].concat(P); fill!(0,0,-2); with(2,'z')[0] P pending: 0        P = [a,b,c,d]: 0
+Sequential [7].concat(P,[8,9]); copyWithin!(-1,-3,-2); at(-2) P pending: WAITS    P = [a,b,c,d]: 8
+Complete   [1].concat(P,[9]); splice!(-3,1); at(-1)         P pending: WAITS    P = [a,b,c,d]: 9
+Complete   [].concat(P,[9]); splice!(1,0); at(-1)           P pending: WAITS    P = [a,b,c,d]: 9
+Complete   [].concat(P,[9]); copyWithin!(2,2,4); at(-1)     P pending: WAITS    P = [a,b,c,d]: 9
+Complete   [1,2,3].concat(P); fill!(0,0,-2); with(2,'z')[0] P pending: WAITS    P = [a,b,c,d]: 0
+Complete   [7].concat(P,[8,9]); copyWithin!(-1,-3,-2); at(-2) P pending: WAITS    P = [a,b,c,d]: 8
+Unordered  [1].concat(P,[9]); splice!(-3,1); at(-1)         P pending: WAITS    P = [a,b,c,d]: 9
+Unordered  [].concat(P,[9]); splice!(1,0); at(-1)           P pending: WAITS    P = [a,b,c,d]: 9
+Unordered  [].concat(P,[9]); copyWithin!(2,2,4); at(-1)     P pending: WAITS    P = [a,b,c,d]: 9
+Unordered  [1,2,3].concat(P); fill!(0,0,-2); with(2,'z')[0] P pending: 0        P = [a,b,c,d]: 0
+Unordered  [7].concat(P,[8,9]); copyWithin!(-1,-3,-2); at(-2) P pending: WAITS    P = [a,b,c,d]: 8

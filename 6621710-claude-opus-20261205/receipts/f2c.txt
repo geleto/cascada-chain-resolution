@@ -1,0 +1,5 @@
+Complete: no differences
+Sequential: 
+   export: [a,_,x,x] (expected [a,x,x,x])
+Unordered: 
+   export: [a,_,x,x] (expected [a,x,x,x])

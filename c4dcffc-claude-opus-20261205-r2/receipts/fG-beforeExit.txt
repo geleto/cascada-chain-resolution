@@ -1,0 +1,9 @@
+snapshot Sequential: event loop drained: indexOf=-1 export=<pending> hasError=<pending> getErrors=<pending> fatal=none exit=3
+snapshot Unordered: event loop drained: indexOf=-1 export=<pending> hasError=<pending> getErrors=<pending> fatal=none exit=3
+snapshot Complete: event loop drained: indexOf=-1 export=[c,c,b,a] hasError=false getErrors=null fatal=none exit=0
+920021a Sequential: event loop drained: indexOf=-1 export=<pending> hasError=<pending> getErrors=<pending> fatal=none exit=3
+920021a Unordered: event loop drained: indexOf=-1 export=<pending> hasError=<pending> getErrors=<pending> fatal=none exit=3
+920021a Complete: event loop drained: indexOf=-1 export=[c,c,b,a] hasError=false getErrors=null fatal=none exit=0
+b41e0b3 Sequential: event loop drained: indexOf=-1 export=[c,c,b,a] hasError=false getErrors=null fatal=none exit=0
+b41e0b3 Unordered: event loop drained: indexOf=-1 export=[c,c,b,a] hasError=false getErrors=null fatal=none exit=0
+b41e0b3 Complete: event loop drained: indexOf=-1 export=[c,c,b,a] hasError=false getErrors=null fatal=none exit=0

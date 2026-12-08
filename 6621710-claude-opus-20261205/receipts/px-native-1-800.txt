@@ -1,0 +1,45 @@
+seed 60 Pm=Unordered base=[A,B] edits=[{"kind":"slice","c":1},{"kind":"shift"},{"kind":"push","c":"ERR"}] order=1,0
+   MISSED hasError at k=1: fresh=true early pending (final true)
+seed 111 Pm=Unordered base=[A,B] edits=[{"kind":"slice","c":0},{"kind":"concat","c":["K","L"],"el":"Pe"},{"kind":"delete","at":1}] order=1,0,2
+   WRONG firstItem item@1 vs ready item@0
+   MISSED firstItem at k=1: fresh=item@1 early pending (final item@1)
+seed 140 Pm=Unordered base=[A,B] edits=[{"kind":"pop"},{"kind":"concat","c":["K","L"]},{"kind":"shift"}] order=0
+   WRONG firstItem item@1 vs ready item@0
+seed 164 Pm=Unordered base=[_,B] edits=[{"kind":"copyWithin","t":0,"c":3},{"kind":"copyWithin","t":0,"c":3},{"kind":"length","n":3}] order=0,1
+   WRONG firstItem item@1 vs ready item@0
+seed 168 Pm=Unordered base=[A,B] edits=[{"kind":"slice","c":3},{"kind":"delete","at":3},{"kind":"copyWithin","t":0,"c":2,"end":2}] order=0,1
+   WRONG firstItem item@1 vs ready item@0
+seed 184 Pm=Unordered base=[A,B] edits=[{"kind":"push","c":"Q"},{"kind":"copyWithin","t":0,"c":1,"end":2}] order=1,0
+   WRONG firstItem item@1 vs ready item@0
+seed 190 Pm=Unordered base=[A,B] edits=[{"kind":"push","c":"P"},{"kind":"pop"},{"kind":"fill","c":-1,"end":1}] order=0,1
+   WRONG firstItem item@1 vs ready item@0
+seed 216 Pm=Unordered base=[A,B] edits=[{"kind":"slice","c":2},{"kind":"assign","at":1}] order=0
+   WRONG firstItem item@1 vs ready item@0
+seed 225 Pm=Unordered base=[A,B] edits=[{"kind":"slice","c":1},{"kind":"poison","at":3},{"kind":"assign","at":3}] order=0
+   WRONG firstItem item@2 vs ready item@0
+seed 406 Pm=Unordered base=[A,B,_] edits=[{"kind":"fill","c":1},{"kind":"with","at":0,"c":"Wv"},{"kind":"copyWithin","t":0,"c":2,"end":2}] order=0,1,2
+   WRONG firstItem item@1 vs ready item@0
+seed 435 Pm=Unordered base=[A,B,C] edits=[{"kind":"concat","c":["K","L"]},{"kind":"fill","c":1,"end":2},{"kind":"copyWithin","t":0,"c":1}] order=3,2,1,0
+   WRONG slice13 [K,L] vs ready [C,K]
+   WRONG firstItem item@1 vs ready item@0
+seed 438 Pm=Unordered base=[A,B,_] edits=[{"kind":"splice","at":0,"c":0,"ins":[]}] order=0
+   WRONG firstItem item@2 vs ready item@0
+seed 612 Pm=Unordered base=[A,B,C] edits=[{"kind":"copyWithin","t":0,"c":1,"end":3}] order=0
+   WRONG firstItem item@2 vs ready item@0
+seed 657 Pm=Unordered base=[A,B,C] edits=[{"kind":"copyWithin","t":2,"c":2,"end":2},{"kind":"with","at":1,"c":"Wv"},{"kind":"copyWithin","t":0,"c":1}] order=0,1,2
+   WRONG firstItem item@2 vs ready item@0
+seed 675 Pm=Unordered base=[A,B,C] edits=[{"kind":"copyWithin","t":0,"c":0,"end":2},{"kind":"push"}] order=1,0
+   WRONG firstItem item@1 vs ready item@0
+seed 698 Pm=Unordered base=[A,B,C] edits=[{"kind":"delete","at":2},{"kind":"copyWithin","t":0,"c":2}] order=0
+   WRONG firstItem item@2 vs ready item@0
+seed 723 Pm=Unordered base=[A,B,C] edits=[{"kind":"copyWithin","t":0,"c":0},{"kind":"splice","at":2,"c":2,"ins":["S"]}] order=1,0
+   WRONG firstItem item@2 vs ready item@0
+seed 729 Pm=Unordered base=[A,B,C] edits=[{"kind":"copyWithin","t":2,"c":2},{"kind":"reverse"}] order=0
+   WRONG firstItem item@1 vs ready item@0
+seed 759 Pm=Unordered base=[A,_,C] edits=[{"kind":"fill","c":-1,"end":1}] order=0
+   WRONG firstItem item@1 vs ready item@0
+seed 771 Pm=Unordered base=[A,B,C] edits=[{"kind":"copyWithin","t":0,"c":3,"end":4}] order=0
+   WRONG firstItem item@2 vs ready item@0
+seed 783 Pm=Unordered base=[A,B,C] edits=[{"kind":"copyWithin","t":0,"c":3,"end":3},{"kind":"push","c":"Q"}] order=1,0
+   WRONG firstItem item@2 vs ready item@0
+done 602 programs from 1: 21 with problems, 0 errors, 3178 fresh checks

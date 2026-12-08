@@ -1,0 +1,24 @@
+positive control (quadratic): 200:71.4ms 400:249.1ms 800:782.5ms
+Unordered with chain over held receiver: N=200 i=9 s=21 l=0 ; N=400 i=28 s=34 l=0 ; N=800 i=19 s=54 l=0 | x4: issue 2.0 settle 2.6 late 0.2 total 2.4 | [w796,w797,w798,w799]
+Unordered slice(1) chain over held receiver: N=200 i=4 s=19 l=0 ; N=400 i=16 s=52 l=0 ; N=800 i=11 s=36 l=0 | x4: issue 2.7 settle 1.9 late 0.1 total 2.0 | [800,801,802,803]
+Unordered toSpliced(0,1,x) chain: N=200 i=3 s=11 l=0 ; N=400 i=11 s=19 l=0 ; N=800 i=18 s=37 l=0 | x4: issue 6.5 settle 3.5 late 0.3 total 4.1 | [s799,b,c,d]
+Unordered concat([i]) chain: N=200 i=9 s=19 l=1 ; N=400 i=12 s=31 l=2 ; N=800 i=24 s=53 l=3 | x4: issue 2.8 settle 2.8 late 2.8 total 2.8 | [a,0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
+Unordered toReversed chain: N=200 i=3 s=9 l=0 ; N=400 i=8 s=20 l=0 ; N=800 i=9 s=27 l=0 | x4: issue 2.7 settle 3.2 late 0.1 total 3.0 | [a,b,c,d]
+Unordered point writes behind held splice start: N=200 i=13 s=1 l=0 ; N=400 i=27 s=1 l=0 ; N=800 i=23 s=1 l=0 | x4: issue 1.8 settle 0.6 late 0.1 total 1.7 | [w798,w799,w797]
+Unordered unshift! behind held push: N=200 i=42 s=0 l=3 ; N=400 i=105 s=2 l=4 ; N=800 i=254 s=1 l=2 | x4: issue 6.1 settle 1.0 late 0.8 total 5.7 | [u799,u798,u797,u796,u795,u794,u793,u792
+Unordered fill!(i,0,end_i) pending ends settled forward: N=200 i=30 s=11 l=0 ; N=400 i=53 s=26 l=0 ; N=800 i=95 s=55 l=0 | x4: issue 3.2 settle 5.0 late 0.3 total 3.6 | [f799,f799,f799,d]
+Unordered sort! over held member: N=200 i=7 s=49 l=0 ; N=400 i=10 s=92 l=0 ; N=800 i=30 s=230 l=0 | x4: issue 4.3 settle 4.7 late 0.1 total 4.6 | [z,c,b,a]
+Unordered includes readers on held receiver: N=200 i=3 s=19 l=0 ; N=400 i=7 s=30 l=0 ; N=800 i=15 s=50 l=0 | x4: issue 4.6 settle 2.7 late 0.3 total 3.0 | [k1,k2,x]
+Unordered hasError readers on held member: N=200 i=9 s=1 l=0 ; N=400 i=15 s=3 l=0 ; N=800 i=22 s=6 l=0 | x4: issue 2.5 settle 4.4 late 0.2 total 2.8 | [a,b,c]
+Unordered cursors each pulling one item: N=200 i=2 s=9 l=0 ; N=400 i=11 s=15 l=0 ; N=800 i=9 s=23 l=0 | x4: issue 4.5 settle 2.6 late 0.2 total 2.9 | [a,b]
+Unordered at(-1) interleaved with push! behind open concat: N=200 i=916 s=57 l=2 ; N=400 i=3421 s=87 l=2 ; N=800 i=13646 s=174 l=3 | x4: issue 14.9 settle 3.0 late 1.6 total 14.2  <<< SUPERLINEAR | [a,k,p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p
+Unordered indexOf interleaved with push! behind held receiver: N=200 i=8 s=282 l=1 ; N=400 i=27 s=714 l=3 ; N=800 i=39 s=1753 l=4 | x4: issue 4.8 settle 6.2 late 3.4 total 6.2 | [x,p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11
+Unordered pop! behind held receiver: N=200 i=3 s=16 l=0 ; N=400 i=8 s=27 l=0 ; N=800 i=9 s=45 l=0 | x4: issue 2.7 settle 2.8 late 0.1 total 2.7 | [0,1]
+Unordered shift!/push! queue behind held count: N=200 i=98 s=17 l=0 ; N=400 i=212 s=40 l=0 ; N=800 i=335 s=75 l=0 | x4: issue 3.4 settle 4.4 late 0.2 total 3.6 | [q797,q798,q799]
+Unordered splice!(start_i,1) pending starts settled newest-first: N=200 i=36 s=28 l=0 ; N=400 i=57 s=65 l=0 ; N=800 i=133 s=142 l=0 | x4: issue 3.7 settle 5.1 late 0.3 total 4.3 | [800,801,802]
+Unordered flat(1) chain over nested held: N=200 i=3 s=33 l=0 ; N=400 i=10 s=55 l=0 ; N=800 i=26 s=128 l=0 | x4: issue 7.9 settle 3.9 late 0.1 total 4.3 | [a,b,c]
+Unordered repair/poison cycles on one slot behind held push: N=200 i=34 s=1 l=0 ; N=400 i=47 s=1 l=0 ; N=800 i=84 s=0 l=0 | x4: issue 2.5 settle 0.5 late 0.2 total 2.4 | [a,b,P]
+Unordered enter push-only N times behind held receiver: N=200 i=5 s=124 l=1 ; N=400 i=11 s=254 l=2 ; N=800 i=13 s=348 l=3 | x4: issue 2.6 settle 2.8 late 1.9 total 2.8 | [x,e0,e1,e2,e3,e4,e5,e6,e7,e8,e9,e10,e11
+Unordered capturePath snapshots between push!: N=200 i=11 s=20 l=1 ; N=400 i=22 s=48 l=3 ; N=800 i=30 s=116 l=6 | x4: issue 2.8 settle 5.9 late 4.6 total 4.8 | [x,p0,p1,p2,p3,p4,p5,p6,p7,p8,p9,p10,p11
+Unordered copyWithin!(0,1) chain on fixed-size with held member: N=200 i=38 s=0 l=0 ; N=400 i=54 s=0 l=0 ; N=800 i=116 s=0 l=0 | x4: issue 3.0 settle 0.1 late 0.2 total 3.0 | [d,d,d,d]
+Unordered reverse! chain with held member: N=200 i=27 s=0 l=0 ; N=400 i=46 s=0 l=0 ; N=800 i=98 s=0 l=0 | x4: issue 3.7 settle 0.3 late 0.1 total 3.6 | [a,b,c,d]

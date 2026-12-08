@@ -1,0 +1,15 @@
+Unordered obs=none: N=200 reverses=843 observe=0 settle=16 -> - ; N=400 reverses=3094 observe=0 settle=63 -> - ; N=800 reverses=12046 observe=0 settle=31 -> -
+Unordered obs=export: N=200 reverses=735 observe=0 settle=16 -> [A,B,K] ; N=400 reverses=3094 observe=0 settle=0 -> [A,B,K] ; N=800 reverses=10593 observe=0 settle=31 -> [A,B,K]
+Unordered obs=hasError: N=200 reverses=704 observe=0 settle=0 -> false ; N=400 reverses=3015 observe=0 settle=79 -> false ; N=800 reverses=13437 observe=0 settle=78 -> false
+Unordered obs=includes: N=200 reverses=984 observe=94 settle=16 -> <pending> ; N=400 reverses=4078 observe=0 settle=94 -> <pending> ; N=800 reverses=15046 observe=16 settle=31 -> <pending>
+Unordered obs=a[0]: N=200 reverses=766 observe=0 settle=16 -> A ; N=400 reverses=3734 observe=0 settle=32 -> A ; N=800 reverses=12156 observe=0 settle=31 -> A
+Unordered obs=length: N=200 reverses=891 observe=0 settle=0 -> 3 ; N=400 reverses=3656 observe=0 settle=78 -> 3 ; N=800 reverses=12079 observe=0 settle=31 -> 3
+Sequential obs=none: N=200 reverses=702 observe=0 settle=16 -> - ; N=400 reverses=3047 observe=0 settle=0 -> - ; N=800 reverses=10437 observe=0 settle=31 -> -
+Sequential obs=export: N=200 reverses=453 observe=0 settle=0 -> [A,B,K] ; N=400 reverses=2282 observe=0 settle=453 -> [A,B,K] ; N=800 reverses=9985 observe=0 settle=47 -> [A,B,K]
+Sequential obs=hasError: N=200 reverses=437 observe=0 settle=32 -> false ; N=400 reverses=3140 observe=0 settle=32 -> false ; N=800 reverses=11687 observe=0 settle=31 -> false
+Sequential obs=includes: N=200 reverses=500 observe=0 settle=0 -> <pending> ; N=400 reverses=2188 observe=0 settle=0 -> <pending> ; N=800 reverses=10109 observe=16 settle=15 -> <pending>
+Sequential obs=a[0]: N=200 reverses=547 observe=0 settle=16 -> A ; N=400 reverses=2812 observe=0 settle=78 -> A ; N=800 reverses=10281 observe=0 settle=16 -> A
+Sequential obs=length: N=200 reverses=437 observe=0 settle=0 -> 3 ; N=400 reverses=2125 observe=0 settle=15 -> 3 ; N=800 reverses=9735 observe=0 settle=32 -> 3
+control no-concat Unordered N=200: reverses=0 observe=0 -> true
+control no-concat Unordered N=400: reverses=31 observe=0 -> true
+control no-concat Unordered N=800: reverses=31 observe=0 -> true

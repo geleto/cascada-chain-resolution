@@ -1,0 +1,55 @@
+[a,P,c].join() Complete: "b"=>a,b,c ; 1=>a,1,c ; null=>a,,c ; undefined=>a,,c ; []=>a,,c ; ["x",["y"]]=>a,x,y,c ; "BIG"=>a,2,c ; true=>a,true,c ; "E"=>Err(OperationInputFailed:EP) ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) ; "REC"=>a,[object Object],c ; "NERR"=>Err(ScalarConversionFailed:Cannot convert object to primitive value)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+   DIFF native mismatch "NERR": ours Err(ScalarConversionFailed:Cannot convert object to primitive value) native a,Error: native-data,c
+[a,P,c].join() Sequential: "b"=>a,b,c ; 1=>a,1,c ; null=>a,,c ; undefined=>a,,c ; []=>a,,c ; ["x",["y"]]=>a,x,y,c ; "BIG"=>a,2,c ; true=>a,true,c ; "E"=>Err(OperationInputFailed:EP) ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) ; "REC"=>a,[object Object],c ; "NERR"=>Err(ScalarConversionFailed:Cannot convert object to primitive value)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+   DIFF native mismatch "NERR": ours Err(ScalarConversionFailed:Cannot convert object to primitive value) native a,Error: native-data,c
+[a,P,c].join() Unordered: "b"=>a,b,c ; 1=>a,1,c ; null=>a,,c ; undefined=>a,,c ; []=>a,,c ; ["x",["y"]]=>a,x,y,c ; "BIG"=>a,2,c ; true=>a,true,c ; "E"=>Err(OperationInputFailed:EP) ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) ; "REC"=>a,[object Object],c ; "NERR"=>Err(ScalarConversionFailed:Cannot convert object to primitive value)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+   DIFF native mismatch "NERR": ours Err(ScalarConversionFailed:Cannot convert object to primitive value) native a,Error: native-data,c
+[a,[P,c]].join(-) Complete: "b"=>a-b,c ; "E"=>Err(OperationInputFailed:EP) ; ["q"]=>a-q,c ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[a,[P,c]].join(-) Sequential: "b"=>a-b,c ; "E"=>Err(OperationInputFailed:EP) ; ["q"]=>a-q,c ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[a,[P,c]].join(-) Unordered: "b"=>a-b,c ; "E"=>Err(OperationInputFailed:EP) ; ["q"]=>a-q,c ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[a,b].join(P) Complete: "+"=>a+b ; undefined=>a,b ; null=>anullb ; 3=>a3b ; ["s","t"]=>as,tb ; "E"=>Err(OperationInputFailed:EP) ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) ; "REC"=>a[object Object]b
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[a,b].join(P) Sequential: "+"=>a+b ; undefined=>a,b ; null=>anullb ; 3=>a3b ; ["s","t"]=>as,tb ; "E"=>Err(OperationInputFailed:EP) ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) ; "REC"=>a[object Object]b
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[a,b].join(P) Unordered: "+"=>a+b ; undefined=>a,b ; null=>anullb ; 3=>a3b ; ["s","t"]=>as,tb ; "E"=>Err(OperationInputFailed:EP) ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) ; "REC"=>a[object Object]b
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[].join(P) Complete: "+"=> ; "E"=> ; "SYM"=>
+   DIFF native throws "SYM": ours  native THROW Cannot convert a Symbol value to a string
+[].join(P) Sequential: "+"=> ; "E"=> ; "SYM"=>
+   DIFF native throws "SYM": ours  native THROW Cannot convert a Symbol value to a string
+[].join(P) Unordered: "+"=> ; "E"=> ; "SYM"=>
+   DIFF native throws "SYM": ours  native THROW Cannot convert a Symbol value to a string
+[a].join(P) Complete: "+"=>a ; "E"=>a ; "SYM"=>a
+   DIFF native throws "SYM": ours a native THROW Cannot convert a Symbol value to a string
+[a].join(P) Sequential: "+"=>a ; "E"=>a ; "SYM"=>a
+   DIFF native throws "SYM": ours a native THROW Cannot convert a Symbol value to a string
+[a].join(P) Unordered: "+"=>a ; "E"=>a ; "SYM"=>a
+   DIFF native throws "SYM": ours a native THROW Cannot convert a Symbol value to a string
+[,a,,].join(P) Complete: "+"=>+a+ ; "E"=>Err(OperationInputFailed:EP)
+[,a,,].join(P) Sequential: "+"=>+a+ ; "E"=>Err(OperationInputFailed:EP)
+[,a,,].join(P) Unordered: "+"=>+a+ ; "E"=>Err(OperationInputFailed:EP)
+cyc [a,c,P] c=self Complete: "z"=>a,,z ; "E"=>Err(OperationInputFailed:EP) ; ["w"]=>a,,w
+cyc [a,c,P] c=self Sequential: "z"=>a,,z ; "E"=>Err(OperationInputFailed:EP) ; ["w"]=>a,,w
+cyc [a,c,P] c=self Unordered: "z"=>a,,z ; "E"=>Err(OperationInputFailed:EP) ; ["w"]=>a,,w
+[E1,P].join() Complete: "z"=>Err(OperationInputFailed:E1) ; "E"=>Err{Err(OperationInputFailed:E1)|Err(OperationInputFailed:EP)}
+[E1,P].join() Sequential: "z"=>Err(OperationInputFailed:E1) ; "E"=>Err{Err(OperationInputFailed:E1)|Err(OperationInputFailed:EP)}
+[E1,P].join() Unordered: "z"=>Err(OperationInputFailed:E1) ; "E"=>Err{Err(OperationInputFailed:E1)|Err(OperationInputFailed:EP)}
+[a,P].toString() Complete: "b"=>a,b ; "E"=>Err(OperationInputFailed:EP) ; ["x","y"]=>a,x,y ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[a,P].toString() Sequential: "b"=>a,b ; "E"=>Err(OperationInputFailed:EP) ; ["x","y"]=>a,x,y ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[a,P].toString() Unordered: "b"=>a,b ; "E"=>Err(OperationInputFailed:EP) ; ["x","y"]=>a,x,y ; "SYM"=>Err(ScalarConversionFailed:Cannot convert a Symbol value to a string)
+   DIFF native throws "SYM": ours Err(ScalarConversionFailed:Cannot convert a Symbol value to a string) native THROW Cannot convert a Symbol value to a string
+[E1].join(P) Complete: "+"=>Err(OperationInputFailed:E1) ; "E"=>Err(OperationInputFailed:E1)
+[E1].join(P) Sequential: "+"=>Err(OperationInputFailed:E1) ; "E"=>Err(OperationInputFailed:E1)
+[E1].join(P) Unordered: "+"=>Err(OperationInputFailed:E1) ; "E"=>Err(OperationInputFailed:E1)
+[a,b].join(P) P=[E] Complete: "s"=>asb ; "E"=>Err(OperationInputFailed:EP)
+[a,b].join(P) P=[E] Sequential: "s"=>asb ; "E"=>Err(OperationInputFailed:EP)
+[a,b].join(P) P=[E] Unordered: "s"=>asb ; "E"=>Err(OperationInputFailed:EP)
+done 540 runs, 18 problem groups

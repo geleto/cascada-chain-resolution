@@ -1,0 +1,21 @@
+witness
+   all kinds: result=REJECT:Err(Cannot read properties of undefined (reading '0')) fatal=Cannot read properties of undefined (reading '0')
+witness, Sequential
+   all kinds: result=Err(OperationInputFailed:S) fatal=none
+witness, Complete
+   all kinds: result=Err(OperationInputFailed:S) fatal=none
+opposite: start rejects before payload
+   all kinds: result=false fatal=none
+opposite: ready payload
+   all kinds: result=false fatal=none
+opposite: start resolves 0
+   all kinds: result=false fatal=none
+opposite: includes without fromIndex
+   all kinds: result=Err(OperationInputFailed:S) fatal=none
+variant: indexOf('k', 4)
+   all kinds: result=-1 fatal=none
+variant: lastIndexOf('k', 4)
+   all kinds: result=Err(OperationInputFailed:S) fatal=none
+variant: includes('k', 1)
+   all kinds: result=Err(OperationInputFailed:S) fatal=none
+FAIL: execution became fatal

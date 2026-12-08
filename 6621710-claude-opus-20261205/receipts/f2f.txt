@@ -1,0 +1,37 @@
+slice(0,2) Complete ref{res=[a,x] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=0/32
+slice(0,2) Sequential ref{res=[a,x] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=8/32
+   native/native/0,1: res=[a,_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+   native/native/1,0: res=[a,_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+slice(0,2) Unordered ref{res=[a,x] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=8/32
+   native/native/0,1: res=[a,_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+   native/native/1,0: res=[a,_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+slice(1,2) Complete ref{res=[x] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=0/32
+slice(1,2) Sequential ref{res=[x] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=8/32
+   native/native/0,1: res=[_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+   native/native/1,0: res=[_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+slice(1,2) Unordered ref{res=[x] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=8/32
+   native/native/0,1: res=[_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+   native/native/1,0: res=[_] early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x
+length=2 Complete ref{early=[a,x] late=[a,x] join=a|x} wrong=0/32
+length=2 Sequential ref{early=[a,x] late=[a,x] join=a|x} wrong=8/32
+   native/native/0,1: early=[a,_] late=[a,_] join=a|
+   native/native/1,0: early=[a,_] late=[a,_] join=a|
+length=2 Unordered ref{early=[a,x] late=[a,x] join=a|x} wrong=8/32
+   native/native/0,1: early=[a,_] late=[a,_] join=a|
+   native/native/1,0: early=[a,_] late=[a,_] join=a|
+length=3 Complete ref{early=[a,x,x] late=[a,x,x] join=a|x|x} wrong=0/32
+length=3 Sequential ref{early=[a,x,x] late=[a,x,x] join=a|x|x} wrong=0/32
+length=3 Unordered ref{early=[a,x,x] late=[a,x,x] join=a|x|x} wrong=0/32
+copyWithin(0,1,2) Complete ref{early=[x,x,x,x] late=[x,x,x,x] join=x|x|x|x} wrong=0/32
+copyWithin(0,1,2) Sequential ref{early=[x,x,x,x] late=[x,x,x,x] join=x|x|x|x} wrong=0/32
+copyWithin(0,1,2) Unordered ref{early=[x,x,x,x] late=[x,x,x,x] join=x|x|x|x} wrong=0/32
+delete[2] Complete ref{early=[a,x,_,x] late=[a,x,_,x] join=a|x||x} wrong=0/32
+delete[2] Sequential ref{early=[a,x,_,x] late=[a,x,_,x] join=a|x||x} wrong=8/32
+   native/native/0,1: early=[a,_,_,x] late=[a,x,_,x] join=a|x||x
+   native/native/1,0: early=[a,_,_,x] late=[a,x,_,x] join=a|x||x
+delete[2] Unordered ref{early=[a,x,_,x] late=[a,x,_,x] join=a|x||x} wrong=8/32
+   native/native/0,1: early=[a,_,_,x] late=[a,x,_,x] join=a|x||x
+   native/native/1,0: early=[a,_,_,x] late=[a,x,_,x] join=a|x||x
+none Complete ref{early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=0/32
+none Sequential ref{early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=0/32
+none Unordered ref{early=[a,x,x,x] late=[a,x,x,x] join=a|x|x|x} wrong=0/32

@@ -1,0 +1,48 @@
+witness: toSpliced(-1,P) + copyWithin!(-1,2) + toReversed + indexOf
+   Sequential: export=<pending> hasError=<pending> obs=-1 lateExport=[c,c,b,a]
+   Unordered: export=<pending> hasError=<pending> obs=-1 lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+opposite: no observer
+   Sequential: export=[c,c,b,a] hasError=false obs=- lateExport=[c,c,b,a]
+   Unordered: export=[c,c,b,a] hasError=false obs=- lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=- lateExport=[c,c,b,a]
+opposite: includes observer
+   Sequential: export=[c,c,b,a] hasError=false obs=false lateExport=[c,c,b,a]
+   Unordered: export=[c,c,b,a] hasError=false obs=false lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=false lateExport=[c,c,b,a]
+opposite: lastIndexOf observer
+   Sequential: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Unordered: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+opposite: no copyWithin!
+   Sequential: export=[b,c,b,a] hasError=false obs=-1 lateExport=[b,c,b,a]
+   Unordered: export=[b,c,b,a] hasError=false obs=-1 lateExport=[b,c,b,a]
+   Complete: export=[b,c,b,a] hasError=false obs=-1 lateExport=[b,c,b,a]
+opposite: no toReversed
+   Sequential: export=[a,b,c,c] hasError=false obs=-1 lateExport=[a,b,c,c]
+   Unordered: export=[a,b,c,c] hasError=false obs=-1 lateExport=[a,b,c,c]
+   Complete: export=[a,b,c,c] hasError=false obs=-1 lateExport=[a,b,c,c]
+opposite: ready count
+   Sequential: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Unordered: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+variant: held receiver instead of toSpliced
+   Sequential: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Unordered: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+variant: open concat receiver
+   Sequential: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Unordered: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+variant: fill!(z,-1) instead of copyWithin!
+   Sequential: export=[z,c,b,a] hasError=false obs=-1 lateExport=[z,c,b,a]
+   Unordered: export=[z,c,b,a] hasError=false obs=-1 lateExport=[z,c,b,a]
+   Complete: export=[z,c,b,a] hasError=false obs=-1 lateExport=[z,c,b,a]
+variant: reverse! instead of toReversed
+   Sequential: export=<pending> hasError=<pending> obs=-1 lateExport=[c,c,b,a]
+   Unordered: export=<pending> hasError=<pending> obs=-1 lateExport=[c,c,b,a]
+   Complete: export=[c,c,b,a] hasError=false obs=-1 lateExport=[c,c,b,a]
+variant: slice() instead of toReversed
+   Sequential: export=[a,b,c,c] hasError=false obs=-1 lateExport=[a,b,c,c]
+   Unordered: export=[a,b,c,c] hasError=false obs=-1 lateExport=[a,b,c,c]
+   Complete: export=[a,b,c,c] hasError=false obs=-1 lateExport=[a,b,c,c]

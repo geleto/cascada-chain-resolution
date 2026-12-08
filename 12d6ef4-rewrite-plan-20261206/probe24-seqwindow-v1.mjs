@@ -1,0 +1,354 @@
+// Possible-worlds checker for the Sequential "window" model.
+// Abstract state = template array of cells:
+//   known token (string), 'ERR' (structural Error, established content),
+//   'W' (window cell: position known, content unknown to Sequential),
+//   'G' (gap: unknown count >= 0, unknown content). At most one G.
+// Canonical form: all W/G cells form one contiguous hull; if the hull holds a G,
+// the hull is a single G (count unknown).
+// Concrete worlds: G -> g fresh unknown tokens, g in [0, GMAX]; W -> one fresh unknown.
+// Each rule maps an abstract state to an abstract result. The checker applies the
+// real JS operation to every world and every value of a failed control, then checks
+// that every claim of the rule holds in all results (soundness) and reports facts
+// that hold in all results but the rule does not claim (precision loss).
+
+const GMAX = 9, FAIL = 'FAIL';
+let fid = 0;
+const unk = () => '?' + (fid++);
+const isUnk = t => typeof t === 'string' && t[0] === '?';
+const isWin = c => c === 'W' || c === 'G';
+
+function canon(T) {
+  let a = T.findIndex(isWin), b = T.length - 1 - [...T].reverse().findIndex(isWin);
+  if (a < 0) return T.slice();
+  const hull = T.slice(a, b + 1);
+  if (hull.includes('G')) return [...T.slice(0, a), 'G', ...T.slice(b + 1)];
+  return [...T.slice(0, a), ...hull.map(() => 'W'), ...T.slice(b + 1)];
+}
+function worldsOf(T) {
+  const p = T.indexOf('G');
+  const conc = (cells) => cells.map(c => c === 'W' ? unk() : c);
+  if (p < 0) return [conc(T)];
+  const out = [];
+  for (let g = 0; g <= GMAX; g++) out.push([...conc(T.slice(0, p)), ...Array.from({ length: g }, unk), ...conc(T.slice(p + 1))]);
+  return out;
+}
+
+// ---------- concrete JS semantics on token arrays ----------
+const norm = (L, n) => n < 0 ? Math.max(L + n, 0) : Math.min(n, L);
+const C = {
+  splice(a, s, d, items) { a = a.slice(); const r = d === undefined ? a.splice(s) : a.splice(s, d); a.splice(norm(a.length + r.length, s), 0, ...items); return { a, r: null }; },
+  push(a, items) { return { a: [...a, ...items], r: a.length + items.length }; },
+  unshift(a, items) { return { a: [...items, ...a], r: a.length + items.length }; },
+  pop(a) { return { a: a.slice(0, -1), r: a.length ? a[a.length - 1] : 'undef' }; },
+  shift(a) { return { a: a.slice(1), r: a.length ? a[0] : 'undef' }; },
+  reverse(a) { return { a: a.slice().reverse(), r: null }; },
+  setLength(a, n) { return { a: n <= a.length ? a.slice(0, n) : [...a, ...Array(n - a.length).fill('H')], r: null }; },
+  setIndex(a, i, v) { const b = a.slice(); while (b.length < i) b.push('H'); b[i] = v; return { a: b, r: null }; },
+  fill(a, v, s, e) { const L = a.length, S = norm(L, s ?? 0), E = e === undefined ? L : norm(L, e); return { a: a.map((x, i) => i >= S && i < E ? v : x), r: null }; },
+  slice(a, s, e) { const L = a.length, S = norm(L, s ?? 0), E = e === undefined ? L : norm(L, e); return { a: a.slice(S, Math.max(S, E)), r: null }; },
+  at(a, i) { const L = a.length, k = i < 0 ? L + i : i; return { a, r: k >= 0 && k < L ? a[k] : 'undef' }; },
+  length(a) { return { a, r: a.length }; },
+  concat(a, parts) { return { a: [...a, ...parts.flat()], r: null }; },
+  del(a, i) { const b = a.slice(); if (i < b.length) b[i] = 'H'; return { a: b, r: null }; },
+  copyWithin(a, t, s, e) { return { a: a.slice().copyWithin(t, s, e), r: null }; },
+  with(a, i, v) { const L = a.length, k = i < 0 ? L + i : i; if (k < 0 || k >= L) return { a: ['ROOTERR'], r: null }; const b = a.slice(); b[k] = v; return { a: b, r: null }; },
+};
+// Expand a failed control into its domain for one concrete world.
+function concreteResults(op, args, w) {
+  const L = w.length, dom = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => lo + i);
+  const outs = [];
+  const expand = (vals, k, acc) => {
+    if (k === vals.length) { outs.push(C[op](w, ...acc)); return; }
+    const v = vals[k];
+    if (v === FAIL) {
+      const d = op === 'splice' && k === 1 ? dom(0, L + 1) : dom(-L - 1, L + 1);
+      for (const x of d) expand(vals, k + 1, [...acc, x]);
+    } else if (v && v.failedPart) {
+      // failed concat part: an unknown non-Array value, or an Array of any length
+      for (let n = 0; n <= GMAX; n++) { const parts = acc.length ? acc : []; expand(vals, k + 1, [...acc, Array.from({ length: n }, unk)]); }
+    } else expand(vals, k + 1, [...acc, v]);
+  };
+  if (op === 'concat') {
+    const ps = args[0];
+    const rec = (i, acc) => {
+      if (i === ps.length) { outs.push(C.concat(w, acc)); return; }
+      if (ps[i] === FAIL) { for (let n = 0; n <= GMAX; n++) rec(i + 1, [...acc, Array.from({ length: n }, unk)]); }
+      else rec(i + 1, [...acc, ps[i]]);
+    };
+    rec(0, []);
+    return outs;
+  }
+  expand(args, 0, []);
+  return outs;
+}
+
+// ---------- the proposed window rules ----------
+const W = n => Array(n).fill('W');
+function rule(op, args, T0) {
+  const T = T0.slice(), p = T.indexOf('G'), q = p < 0 ? 0 : T.length - 1 - p;
+  const known = p < 0, L = T.length;
+  const R = (t, r = 'E') => ({ T: canon(t), r });
+  const front = (s, d, items) => {             // splice anchored at front coordinate s >= 0
+    if (known) { const a = T.slice(); d === undefined ? a.splice(s) : a.splice(s, d); a.splice(Math.min(s, a.length), 0, ...items); return a; }
+    if (d === undefined) {
+      if (s <= p) return [...T.slice(0, s), ...items];
+      if (s <= p + q) return [...T.slice(0, p), ...W(s - p), ...items];
+      return [...T.slice(0, p), 'G', ...items];
+    }
+    if (s + d <= p) { const a = T.slice(); a.splice(s, d, ...items); return a; }
+    if (s <= p) return [...T.slice(0, s), ...items, 'G', ...T.slice(p + 1).slice(s + d - p)];
+    if (s <= p + q) return [...T.slice(0, p), 'G', ...T.slice(p + 1).slice(s + d - p)];
+    return [...T.slice(0, p), 'G'];
+  };
+  const back = (t, d, items) => {              // splice anchored at back offset t >= 0
+    if (known) return front(Math.max(L - t, 0), d, items);
+    const B = T.slice(p + 1), F = T.slice(0, p);
+    if (t <= q) { const a = T.slice(); a.splice(L - t, d === undefined ? t : Math.min(d, t), ...items); return a; }
+    if (t > p + q) return d === undefined ? ['G', ...items] : ['G'];
+    const Fk = F.slice(0, p + q - t);
+    if (d === undefined) return [...Fk, 'G', ...items];
+    const dd = Math.min(d, t), after = t - dd;
+    if (after <= q) return [...Fk, 'G', ...items, ...B.slice(q - after)];
+    return [...Fk, 'G', ...B];
+  };
+  const coord = n => n < 0 ? { back: -n } : { front: n };
+  switch (op) {
+    case 'splice': {
+      const [s, d, items] = args;
+      if (s === FAIL || d === FAIL) {
+        if (known) {
+          if (s === FAIL && d !== FAIL) {
+            if (L === 0) return R(items.slice());
+            if (d === undefined) return R(['G', ...items]);
+            if (d === 0) return R(items.length ? W(L + items.length) : T);
+            return R(['G']);
+          }
+          const S = s === FAIL ? null : norm(L, s);
+          if (S === null) return R(L === 0 ? items.slice() : ['G']);
+          if (S === L) return R([...T, ...items]);
+          return R([...T.slice(0, S), ...items, 'G']);
+        }
+        if (s === FAIL) return R(d === undefined ? ['G', ...items] : ['G']);
+        const c = coord(s);
+        if (c.front !== undefined) return R(c.front <= p ? [...T.slice(0, c.front), ...items, 'G'] : [...T.slice(0, p), 'G']);
+        return R([...T.slice(0, c.back <= q ? p : Math.max(0, p + q - c.back)), 'G']);
+      }
+      const c = coord(s);
+      return R(c.front !== undefined ? front(c.front, d, args[2]) : back(c.back, d, args[2]));
+    }
+    case 'push': { const t = back(0, 0, args[0]); return R(t, known ? L + args[0].length : 'E'); }
+    case 'unshift': { const t = front(0, 0, args[0]); return R(t, known ? L + args[0].length : 'E'); }
+    case 'pop': {
+      if (known) return R(T.slice(0, -1), L ? (isWin(T[L - 1]) ? 'E' : T[L - 1]) : 'undef');
+      return R(back(1, 1, []), q >= 1 && !isWin(T[L - 1]) ? T[L - 1] : 'E');
+    }
+    case 'shift': {
+      if (known) return R(T.slice(1), L ? (isWin(T[0]) ? 'E' : T[0]) : 'undef');
+      return R(front(0, 1, []), p >= 1 && !isWin(T[0]) ? T[0] : 'E');
+    }
+    case 'reverse': return R(T.slice().reverse());
+    case 'setLength': {
+      const [n] = args;
+      if (known) return R(n <= L ? T.slice(0, n) : [...T, ...Array(n - L).fill('H')]);
+      return R(n <= p ? T.slice(0, n) : [...T.slice(0, p), ...W(n - p)]);
+    }
+    case 'setIndex': {
+      const [i, v] = args;
+      if (known) { const a = T.slice(); while (a.length < i) a.push('H'); a[i] = v; return R(a); }
+      if (i < p) { const a = T.slice(); a[i] = v; return R(a); }
+      const B = T.slice(p + 1);
+      if (i === p) return R([...T.slice(0, p), v, 'G', ...B.slice(1)]);
+      return R([...T.slice(0, p), 'G', ...B.slice(i - p + 1)]);
+    }
+    case 'fill': {
+      const [v, s, e] = args;
+      if (s === FAIL || e === FAIL) {
+        // uncertain range: every established cell that some range covers becomes ERR
+        const res = T.map((c, idx) => c);
+        const cells = cellCoords(T);
+        for (const k of cells) {
+          const st = coverStatus(T, k, s, e, true);
+          if (st !== 'none') res[k.idx] = 'ERR';
+        }
+        return R(res);
+      }
+      const res = T.slice();
+      const coords = p < 0 ? T.map((c, idx) => ({ c, idx, front: idx })) : cellCoords(T);
+      for (const k of coords) {
+        const st = coverStatus(T, k, s, e, false);
+        if (st === 'all') res[k.idx] = v;
+        else if (st === 'some') res[k.idx] = 'W';
+      }
+      return R(res);
+    }
+    case 'slice': {
+      const [s, e] = args;
+      if (known) return R(C.slice(T, s, e).a.map(c => c));
+      const idxOf = (n, isEnd) => {
+        if (n === undefined) return isEnd ? { i: L } : { i: 0 };
+        if (n >= 0) return n <= p ? { i: n } : null;
+        return -n <= q ? { i: L + n } : null;
+      };
+      const S = idxOf(s ?? 0, false), E = idxOf(e, true);
+      const sameAnchorEmpty = e !== undefined && ((s ?? 0) >= 0) === (e >= 0) && e <= (s ?? 0);
+      if (sameAnchorEmpty) return R([]);
+      if (S && E) { if (S.i <= p && E.i > p) return R(T.slice(S.i, E.i)); return R(T.slice(S.i, Math.max(S.i, E.i))); }
+      if (S && !E) { const lim = e >= 0 ? p : Math.min(p, p + q + e); return R([...T.slice(S.i, Math.max(S.i, lim)), 'G']); }
+      return R(['G']);
+    }
+    case 'at': {
+      const [i] = args;
+      if (known) { const k = i < 0 ? L + i : i; return R(T, k >= 0 && k < L ? (isWin(T[k]) ? 'E' : T[k]) : 'undef'); }
+      if (i >= 0) return R(T, i < p ? T[i] : 'E');
+      return R(T, -i <= q ? T[L + i] : 'E');
+    }
+    case 'length': return R(T, known ? L : 'E');
+    case 'del': {
+      const [i] = args;
+      if (known) { const a = T.slice(); if (i < L) a[i] = 'H'; return R(a); }
+      if (i < p) { const a = T.slice(); a[i] = 'H'; return R(a); }
+      return R([...T.slice(0, p), 'G', ...T.slice(p + 1).slice(i - p + 1)]);
+    }
+    case 'copyWithin': {
+      const [t, s, e] = args;
+      if (known) return R(T.slice().copyWithin(t, s, e));
+      // count unknown: a cell keeps its content if no target range covers it in any length;
+      // it takes a source cell if it is covered in every length and the source is the same
+      // established cell in every length; otherwise it joins the window.
+      const res = T.slice();
+      for (const k of cellCoords(T)) {
+        let all = true, any = false, src = undefined, same = true;
+        for (let g = 0; g <= GMAX + 20; g++) {
+          const L = p + q + g, pos = k.front !== undefined ? k.front : L - 1 - k.back;
+          const tt = norm(L, t), ss = norm(L, s ?? 0), ee = e === undefined ? L : norm(L, e);
+          const cnt = Math.min(ee - ss, L - tt), inside = cnt > 0 && pos >= tt && pos < tt + cnt;
+          any ||= inside; all &&= inside;
+          if (inside) {
+            const sp = pos - tt + ss;                      // source front position at this length
+            const idx = sp < p ? sp : (L - 1 - sp < q ? T.length - 1 - (L - 1 - sp) : -1);
+            const cell = idx < 0 ? null : T[idx];
+            if (src === undefined) src = idx; else if (src !== idx) same = false;
+            if (cell === null || isWin(cell)) same = false;
+          }
+        }
+        if (!any) continue;
+        res[k.idx] = all && same ? T[src] : 'W';
+      }
+      return R(res);
+    }
+    case 'with': {
+      const [i, v] = args;
+      if (known) { const k = i < 0 ? L + i : i; if (k < 0 || k >= L) return R(['ROOTERR']); const a = T.slice(); a[k] = v; return R(a); }
+      const valid = i >= 0 ? i < p + q : -i <= p + q;
+      if (!valid) return R(['G']);                          // validity unknown -> root Error (represented as total loss)
+      const a = T.slice();
+      if (i >= 0 && i < p) a[i] = v;
+      else if (i < 0 && -i <= q) a[L + i] = v;
+      else return R(i >= 0 ? [...T.slice(0, p), 'G', ...T.slice(p + 1).slice(i - p + 1)] : [...T.slice(0, Math.max(0, p + q + i)), 'G', ...T.slice(p + 1).slice(q - (-i - 1))]);
+      return R(a);
+    }
+    case 'concat': {
+      const parts = args[0].map(x => x === FAIL ? ['G'] : x);
+      return R([...T, ...parts.flat()]);
+    }
+  }
+  throw new Error(op);
+}
+// coordinates of established (non-window) cells
+function cellCoords(T) {
+  const p = T.indexOf('G');
+  return T.map((c, idx) => ({ c, idx })).filter(k => !isWin(k.c)).map(k => p < 0 || k.idx < p ? { ...k, front: k.idx } : { ...k, back: T.length - 1 - k.idx });
+}
+// Is the cell inside [norm(s), norm(e)) in all / some / no lengths the state allows?
+function coverStatus(T, k, s, e, failed) {
+  const p = T.indexOf('G'), q = p < 0 ? 0 : T.length - 1 - p;
+  const Ls = p < 0 ? [T.length] : Array.from({ length: GMAX + 20 }, (_, g) => p + q + g);
+  let any = false, all = true;
+  for (const L of Ls) {
+    const pos = k.front !== undefined ? k.front : L - 1 - k.back;
+    const sv = s === FAIL ? Array.from({ length: 2 * L + 3 }, (_, i) => i - L - 1) : [s ?? 0];
+    const ev = e === FAIL ? Array.from({ length: 2 * L + 3 }, (_, i) => i - L - 1) : [e];
+    for (const a of sv) for (const b of ev) {
+      const S = norm(L, a), E = b === undefined ? L : norm(L, b);
+      const inside = pos >= S && pos < E;
+      any ||= inside; all &&= inside;
+    }
+  }
+  return all ? 'all' : any ? 'some' : 'none';
+}
+
+// ---------- checking ----------
+function check(op, args, T) {
+  const ruleOut = rule(op, args, T);
+  const results = [];
+  for (const w of worldsOf(T)) for (const o of concreteResults(op, args, w)) results.push(o);
+  const RT = ruleOut.T, rp = RT.indexOf('G');
+  const errs = [], lost = [];
+  // soundness of the receiver claim
+  for (const { a } of results) {
+    if (rp < 0) {
+      if (a.length !== RT.length) { errs.push(`count ${RT.length} but world ${a.length}`); break; }
+      RT.forEach((c, i) => { if (!isWin(c) && c !== 'ERR' && a[i] !== c) errs.push(`cell ${i}=${c} but world ${a[i]}`); });
+    } else {
+      const F = RT.slice(0, rp), B = RT.slice(rp + 1);
+      if (a.length < F.length + B.length) { errs.push(`needs >= ${F.length + B.length} but world ${a.length}`); break; }
+      F.forEach((c, i) => { if (c !== 'W' && c !== 'ERR' && a[i] !== c) errs.push(`front ${i}=${c} but ${a[i]}`); });
+      B.forEach((c, j) => { const x = a[a.length - B.length + j]; if (c !== 'W' && c !== 'ERR' && x !== c) errs.push(`back cell ${j}=${c} but ${x}`); });
+    }
+    if (errs.length) break;
+  }
+  // soundness of the direct result
+  if (ruleOut.r !== 'E' && ruleOut.r !== null) for (const o of results) if (o.r !== ruleOut.r) { errs.push(`result ${ruleOut.r} but ${o.r}`); break; }
+  // precision: facts true in every world that the rule does not claim
+  const lens = new Set(results.map(o => o.a.length)), minLen = Math.min(...lens);
+  if (lens.size === 1 && rp >= 0) lost.push('count known');
+  const claimF = rp < 0 ? RT : RT.slice(0, rp), claimB = rp < 0 ? [] : RT.slice(rp + 1);
+  for (let i = 0; i < minLen; i++) {
+    const v = results[0].a[i];
+    if (isUnk(v) || !results.every(o => o.a[i] === v)) continue;
+    if (lens.size === 1) { if (rp < 0 ? isWin(RT[i]) : true) { if (!(rp < 0) && !claimF[i] && !(i >= minLen - claimB.length && claimB[claimB.length - (minLen - i)] === v)) lost.push(`front ${i}=${v}`); else if (rp < 0 && isWin(RT[i])) lost.push(`cell ${i}=${v}`); } }
+    else if (i >= claimF.length || claimF[i] !== v) lost.push(`front ${i}=${v}`);
+  }
+  if (lens.size > 1) for (let j = 0; j < minLen; j++) {
+    const v = results[0].a[results[0].a.length - 1 - j];
+    if (isUnk(v) || !results.every(o => o.a[o.a.length - 1 - j] === v)) continue;
+    if (j >= claimB.length || claimB[claimB.length - 1 - j] !== v) lost.push(`back ${j}=${v}`);
+  }
+  const rs = new Set(results.map(o => o.r));
+  if (ruleOut.r === 'E' && rs.size === 1) { const v = [...rs][0]; if (!isUnk(v) && v !== null) lost.push(`result ${v}`); }
+  return { ruleOut, errs, lost };
+}
+
+// ---------- enumeration ----------
+const states = [];
+let tok = 0;
+const toks = n => Array.from({ length: n }, () => 'x' + (tok++));
+for (const f of [0, 1, 2, 3]) for (const b of [0, 1, 2, 3]) {
+  states.push(canon([...toks(f), 'G', ...toks(b)]));
+  for (const w of [1, 2]) states.push(canon([...toks(f), ...W(w), ...toks(b)]));
+}
+for (const n of [0, 1, 3]) states.push(toks(n));
+const nums = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6];
+const ops = [];
+for (const s of [...nums, FAIL]) for (const d of [undefined, 0, 1, 2, 3, 7, FAIL]) for (const items of [[], ['I1'], ['I1', 'I2']]) ops.push(['splice', [s, d, items]]);
+ops.push(['push', [['P1']]], ['push', [['P1', 'P2']]], ['unshift', [['U1']]], ['pop', []], ['shift', []], ['reverse', []], ['length', []]);
+for (const n of [0, 1, 2, 3, 4, 5, 6]) ops.push(['setLength', [n]]);
+for (const i of [0, 1, 2, 3, 4, 5, 6]) ops.push(['setIndex', [i, 'V']]);
+for (const i of nums) ops.push(['at', [i]]);
+for (const s of [undefined, ...nums, FAIL]) for (const e of [undefined, ...nums, FAIL]) { ops.push(['fill', ['V', s, e]]); if (s !== FAIL && e !== FAIL) ops.push(['slice', [s, e]]); }
+for (const t of nums) for (const s2 of [undefined, ...nums]) for (const e of [undefined, -2, -1, 1, 3, 5]) ops.push(['copyWithin', [t, s2, e]]);
+for (const i of nums) ops.push(['with', [i, 'V']]);
+for (const i of [0, 1, 2, 3, 4, 5, 6]) ops.push(['del', [i]]);
+ops.push(['concat', [[FAIL]]], ['concat', [[['C1']]]], ['concat', [[FAIL, ['C1', 'C2']]]], ['concat', [[['C1'], FAIL, ['C2']]]]);
+
+let n = 0, bad = 0;
+const lossByOp = {};
+for (const T of states) for (const [op, args] of ops) {
+  n++;
+  const { ruleOut, errs, lost } = check(op, args, T);
+  const show = `${op}(${JSON.stringify(args)}) on [${T.join(',')}] -> [${ruleOut.T.join(',')}] r=${ruleOut.r}`;
+  if (errs.length) { bad++; if (bad <= 40) console.log('UNSOUND', show, '|', errs.slice(0, 2).join('; ')); }
+  else if (lost.length) { (lossByOp[op] ||= []).push(`${show} | lost ${lost.join(', ')}`); }
+}
+console.log(`checked ${n}, unsound ${bad}`);
+for (const [op, l] of Object.entries(lossByOp)) { console.log(`\n${op}: ${l.length} cases lose facts; samples:`); for (const s of l.filter((_, i) => i % Math.ceil(l.length / 6) === 0).slice(0, 6)) console.log('  ', s); }

@@ -1,0 +1,6 @@
+positive control (quadratic loop)            N=200: 62 ms  N=400: 266 ms  N=800: 1016 ms
+Unordered reverse! behind open concat        N=200: 625 ms  N=400: 2454 ms  N=800: 13015 ms  x20.8 over 4x N  -> [A,B,K]
+Sequential reverse! behind open concat       N=200: 515 ms  N=400: 2859 ms  N=800: 12813 ms  x24.9 over 4x N  -> [A,B,K]
+opposite: Unordered reverse!, no open concat N=200: 16 ms  N=400: 16 ms  N=800: 15 ms  x0.9 over 4x N  -> [A,B]
+opposite: Complete reverse! behind open concat N=200: 47 ms  N=400: 0 ms  N=800: 15 ms  x0.3 over 4x N  -> [A,B,K]
+opposite: Unordered fill! behind open concat N=200: 46 ms  N=400: 63 ms  N=800: 47 ms  x1.0 over 4x N  -> [F,B,K]

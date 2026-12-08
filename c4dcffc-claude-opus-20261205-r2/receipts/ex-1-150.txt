@@ -1,0 +1,90 @@
+seed 25 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runManagedOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:19:16)
+    at Module.run (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:77:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:79:39)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+seed 42 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:13:16)
+    at Module.assignPath (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:93:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:75:44)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+seed 97 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:13:16)
+    at Module.assignPath (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:93:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:74:41)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+seed 113 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:13:16)
+    at Module.deletePath (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:104:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:76:41)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+seed 115 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:13:16)
+    at Module.assignPath (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:93:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:74:41)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+seed 127 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:13:16)
+    at Module.assignPath (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:93:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:74:41)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+seed 139 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:13:16)
+    at Module.deletePath (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:104:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:76:41)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+seed 141 HARNESS FatalError: Cannot mutate through a read-only Chain
+    at createFatalError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:112:25)
+    at failExecution (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:117:9)
+    at runWithFatalGuard (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/error.js:132:9)
+    at runGraphTransition (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:86:18)
+    at runReceivingCommand (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/ownership.js:193:12)
+    at runManagedOperation (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/operation-result.js:19:16)
+    at Module.run (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/index.js:77:12)
+    at bodyOp (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:79:39)
+    at body (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/probes/ex.mjs:85:43)
+    at file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/src-clone/src/enter.js:152:78
+{"items":125,"enters":80,"terms":{"done(return)":28,"done":107,"REJECT:Err(OperationInputFaile":7}}
+done 150 programs from 1: 0 with problems, 8 errors

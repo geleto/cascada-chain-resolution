@@ -1,0 +1,13 @@
+seed 60 Pm=Unordered base=[A,B] edits=[{"kind":"slice","c":1},{"kind":"shift"},{"kind":"push","c":"ERR"}] order=1,0
+   MISSED hasError at k=1: fresh=true early pending (final true)
+seed 435 Pm=Unordered base=[A,B,C] edits=[{"kind":"concat","c":["K","L"]},{"kind":"fill","c":1,"end":2},{"kind":"copyWithin","t":0,"c":1}] order=3,2,1,0
+   WRONG slice13 [K,L] vs ready [C,K]
+seed 1024 Pm=Sequential base=[A,B,_] edits=[{"kind":"concat","c":["K","L"]},{"kind":"reverse"},{"kind":"reverse"}] order=0
+   STALL includesX
+   STALL includesUndef
+seed 1083 Pm=Sequential base=[A,B,C] edits=[{"kind":"fill","c":-1,"end":2},{"kind":"poison","at":0},{"kind":"slice","c":3}] order=1,0
+   MISSED hasError at k=1: fresh=true early pending (final true)
+seed 1111 Pm=Unordered base=[A,_,C] edits=[{"kind":"concat","c":["K"]},{"kind":"reverse"},{"kind":"with","at":1,"c":"Wv"}] order=1,0
+   STALL includesX
+   STALL includesUndef
+done 1159 programs from 1: 5 with problems, 0 errors, 5895 fresh checks

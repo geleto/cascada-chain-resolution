@@ -1,0 +1,4 @@
+positive control (quadratic loop)        N=250: 94 ms  N=500: 390 ms  N=1000: 1548 ms
+copyWithin route, held count: settle     N=250: 1530 ms  N=500: 7860 ms  N=1000: 43266 ms  x28.3 over 4x N
+opposite: fill route, held count         N=250: 31 ms  N=500: 46 ms  N=1000: 93 ms  x3.0 over 4x N
+opposite: copyWithin route, ready count  N=250: 47 ms  N=500: 0 ms  N=1000: 0 ms  x0.0 over 4x N

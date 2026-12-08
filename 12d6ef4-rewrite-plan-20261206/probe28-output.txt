@@ -1,0 +1,6 @@
+Sequential [1..6].fill!(V, rejected): 6 Error cells, 1 distinct objects (1 distinct causes); getErrors(a) has 1 leaf/leaves; direct result is the same object
+Sequential [A..F].splice!(1, rejected): 5 Error cells, 1 distinct objects (1 distinct causes); getErrors(a) has 1 leaf/leaves; direct result is the same object
+Sequential [1,2].concat(rejected, [5,6,7]): 4 Error cells, 1 distinct objects (1 distinct causes); getErrors(a) has 1 leaf/leaves
+Unordered  [1..6].fill!(V, rejected): 6 Error cells, 1 distinct objects (1 distinct causes); getErrors(a) has 1 leaf/leaves; direct result is the same object
+Unordered  [A..F].splice!(1, rejected): 5 Error cells, 1 distinct objects (1 distinct causes); getErrors(a) has 1 leaf/leaves; direct result is the same object
+Unordered  [1,2].concat(rejected, [5,6,7]): 1 Error cells, 1 distinct objects (1 distinct causes); getErrors(a) has 1 leaf/leaves

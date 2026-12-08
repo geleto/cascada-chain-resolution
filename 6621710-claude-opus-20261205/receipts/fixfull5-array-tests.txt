@@ -1,0 +1,495 @@
+
+
+  ........................................................
+  ..................................!.!...!.!..!!.........
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  ........................................................
+  .......................
+
+  1921 passing (56s)
+  6 failing
+
+  1) capacity projection of a captured slot
+       collects the selected suffix cause across the native limit: 1/4294967294/grow=false/marked=true:
+
+      Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   Symbol(pending),
++   Symbol(pending),
++   Symbol(pending)
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   true
+  ]
+
+      + expected - actual
+
+       [
+      -  Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+      +  "PoisonError: tail"
+      +  "PoisonError: tail"
+      +  true
+       ]
+      
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending)
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   true
+    ]
+  
+      at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:34:24)
+
+  2) capacity projection of a captured slot
+       collects the selected suffix cause across the native limit: 1/4294967294/grow=true/marked=true:
+
+      Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   Symbol(pending),
++   Symbol(pending),
++   Symbol(pending)
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   true
+  ]
+
+      + expected - actual
+
+       [
+      -  Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+      +  "PoisonError: tail"
+      +  "PoisonError: tail"
+      +  true
+       ]
+      
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending)
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   true
+    ]
+  
+      at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:34:24)
+
+  3) capacity projection of a captured slot
+       collects the selected suffix cause across the native limit: 2/4294967294/grow=false/marked=true:
+
+      Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   Symbol(pending),
++   Symbol(pending),
++   Symbol(pending)
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   true
+  ]
+
+      + expected - actual
+
+       [
+      -  Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+      +  "PoisonError: tail"
+      +  "PoisonError: tail"
+      +  true
+       ]
+      
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending)
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   true
+    ]
+  
+      at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:34:24)
+
+  4) capacity projection of a captured slot
+       collects the selected suffix cause across the native limit: 2/4294967294/grow=true/marked=true:
+
+      Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
++   Symbol(pending),
++   Symbol(pending),
++   Symbol(pending)
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   PoisonError: tail
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'suffix capacity',
+-     kind: 'OperationInputFailed'
+-   },
+-   true
+  ]
+
+      + expected - actual
+
+       [
+      -  Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+      +  "PoisonError: tail"
+      +  "PoisonError: tail"
+      +  true
+       ]
+      
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  +   Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending)
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   PoisonError: tail
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:17:32)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'suffix capacity',
+  -     kind: 'OperationInputFailed'
+  -   },
+  -   true
+    ]
+  
+      at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:34:24)
+
+  5) capacity projection of a captured slot
+       publishes each certain suffix position and waits for conditional loss in mode 1:
+
+      Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+-   true,
+    Symbol(pending),
+-   'A',
+-   PoisonError: original
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:57:29)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'mixed suffix',
+-     kind: 'OperationInputFailed'
+-   },
+    Symbol(pending),
++   Symbol(pending),
++   Symbol(pending),
++   Symbol(pending)
+  ]
+
+      + expected - actual
+
+       [
+      +  true
+         Symbol(pending)
+      +  "A"
+      +  "PoisonError: original"
+         Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+       ]
+      
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  -   true,
+      Symbol(pending),
+  -   'A',
+  -   PoisonError: original
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:57:29)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'mixed suffix',
+  -     kind: 'OperationInputFailed'
+  -   },
+      Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending)
+    ]
+  
+      at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:78:56)
+
+  6) capacity projection of a captured slot
+       publishes each certain suffix position and waits for conditional loss in mode 2:
+
+      Expected values to be strictly deep-equal:
++ actual - expected
+
+  [
+-   true,
+    Symbol(pending),
+-   'A',
+-   PoisonError: original
+-       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+-       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:57:29)
+-       at callFn (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:366:21)
+-       at Runnable.run (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runnable.js:354:5)
+-       at Runner.runTest (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:715:10)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:838:12
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:630:14)
+-       at C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:640:7
+-       at next (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:523:14)
+-       at Immediate.<anonymous> (C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\6621710-claude-opus-20261205\fixfull5\node_modules\mocha\lib\runner.js:608:5)
+-       at process.processImmediate (node:internal/timers:504:21) {
+-     errorContext: 'mixed suffix',
+-     kind: 'OperationInputFailed'
+-   },
+    Symbol(pending),
++   Symbol(pending),
++   Symbol(pending),
++   Symbol(pending)
+  ]
+
+      + expected - actual
+
+       [
+      +  true
+         Symbol(pending)
+      +  "A"
+      +  "PoisonError: original"
+         Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+      -  Symbol(pending)
+       ]
+      
+  AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
+  + actual - expected
+  
+    [
+  -   true,
+      Symbol(pending),
+  -   'A',
+  -   PoisonError: original
+  -       at Module.validationError (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/src/error.js:249:9)
+  -       at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:57:29)
+  -       at process.processImmediate (node:internal/timers:504:21) {
+  -     errorContext: 'mixed suffix',
+  -     kind: 'OperationInputFailed'
+  -   },
+      Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending),
+  +   Symbol(pending)
+    ]
+  
+      at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/6621710-claude-opus-20261205/fixfull5/test/array-capacity-layout.test.js:78:56)
+
+
+

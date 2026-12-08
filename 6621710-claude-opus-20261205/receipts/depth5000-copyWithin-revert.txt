@@ -1,0 +1,7 @@
+copyWithin 5000 passed
+Array history depth and work verified at 5000
+
+real	0m2.218s
+user	0m0.015s
+sys	0m0.000s
+exit=0

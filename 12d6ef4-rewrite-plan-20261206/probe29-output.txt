@@ -1,0 +1,3 @@
+Complete   write: Err(NullLookup); length 4; a[3] Err(NullLookup); hasError true; toReversed()[0] Err(NullLookup) | after repair a[3]: [1, hole, hole, hole]
+Sequential write: Err(NullLookup); length 4; a[3] Err(NullLookup); hasError true; toReversed()[0] Err(NullLookup) | after repair a[3]: [1, hole, hole, hole]
+Unordered  write: Err(NullLookup); length 4; a[3] Err(NullLookup); hasError true; toReversed()[0] Err(NullLookup) | after repair a[3]: [1, hole, hole, hole]

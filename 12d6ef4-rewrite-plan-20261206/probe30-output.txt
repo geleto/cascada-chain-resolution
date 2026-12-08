@@ -1,0 +1,6 @@
+Complete   scope a   : held a[1] WAITS | rejected a[1] Err(OperationInputFailed)    | repaired a: [{v:1}, B]
+Complete   scope a[0]: held a[1] B     | rejected a[1] B                            | repaired a: [{v:1}, B]
+Sequential scope a   : held a[1] WAITS | rejected a[1] Err(OperationInputFailed)    | repaired a: [{v:1}, B]
+Sequential scope a[0]: held a[1] B     | rejected a[1] B                            | repaired a: [{v:1}, B]
+Unordered  scope a   : held a[1] WAITS | rejected a[1] Err(OperationInputFailed)    | repaired a: [{v:1}, B]
+Unordered  scope a[0]: held a[1] B     | rejected a[1] B                            | repaired a: [{v:1}, B]

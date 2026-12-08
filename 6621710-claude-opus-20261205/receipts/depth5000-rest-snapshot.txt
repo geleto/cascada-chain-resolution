@@ -1,0 +1,16 @@
+reverse 5000 passed
+toReversed 5000 passed
+concat 5000 passed
+toSpliced 5000 passed
+front 5000 passed
+dense 5000 passed
+slice 5000 passed
+cuts 5000 passed
+splice-start 5000 passed
+toSpliced-start 5000 passed
+Array history depth and work verified at 5000
+
+real	0m21.877s
+user	0m0.000s
+sys	0m0.031s
+exit=0

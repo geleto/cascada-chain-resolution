@@ -1,0 +1,18 @@
+Complete   splice!(1, P)  pending: a[0] WAITS after a[0]='z': a[0] WAITS | rejected: a Err(OperationInputFailed); repaired: [A, B, C]
+Complete   length = P     pending: a[0] WAITS after a[0]='z': a[0] WAITS | rejected: a Err(AssignmentValueFailed); repaired: [A, B, C]
+Complete   a[P] = 'v'     pending: a[0] WAITS after a[0]='z': a[0] WAITS | rejected: a Err(PathSegmentFailed); repaired: [A, B, C]
+Complete   push!(P)       pending: a[0] A     after a[0]='z': a[0] z     | rejected: a Err(OperationInputFailed); repaired: Err(OperationInputFailed)
+Sequential splice!(1, P)  pending: a[0] A     after a[0]='z': a[0] z     | rejected: a Err(OperationInputFailed); repaired: Err(OperationInputFailed)
+Sequential length = P     pending: a[0] WAITS after a[0]='z': a[0] WAITS | rejected: a Err(AssignmentValueFailed); repaired: [A, B, C]
+Sequential a[P] = 'v'     pending: a[0] WAITS after a[0]='z': a[0] WAITS | rejected: a Err(PathSegmentFailed); repaired: [A, B, C]
+Sequential push!(P)       pending: a[0] A     after a[0]='z': a[0] z     | rejected: a Err(OperationInputFailed); repaired: Err(OperationInputFailed)
+Unordered  splice!(1, P)  pending: a[0] A     after a[0]='z': a[0] z     | rejected: a Err(OperationInputFailed); repaired: Err(OperationInputFailed)
+Unordered  length = P     pending: a[0] WAITS after a[0]='z': a[0] WAITS | rejected: a Err(AssignmentValueFailed); repaired: [A, B, C]
+Unordered  a[P] = 'v'     pending: a[0] WAITS after a[0]='z': a[0] WAITS | rejected: a Err(PathSegmentFailed); repaired: [A, B, C]
+Unordered  push!(P)       pending: a[0] A     after a[0]='z': a[0] z     | rejected: a Err(OperationInputFailed); repaired: Err(OperationInputFailed)
+Complete   [B,P,C].sort!(); unshift!(x): pending a[0] WAITS | P rejected: a[0] Err(OperationInputFailed)
+Sequential [B,P,C].sort!(); unshift!(x): pending a[0] WAITS | P rejected: a[0] Err(OperationInputFailed)
+Unordered  [B,P,C].sort!(); unshift!(x): pending a[0] WAITS | P rejected: a[0] Err(OperationInputFailed)
+Complete   x = a.concat(P, [5]): pending x[0] WAITS | P rejected: x[0] Err(OperationInputFailed), x.at(-1) Err(OperationInputFailed)
+Sequential x = a.concat(P, [5]): pending x[0] A     | P rejected: x[0] A, x.at(-1) Err(OperationInputFailed)
+Unordered  x = a.concat(P, [5]): pending x[0] A     | P rejected: x[0] A, x.at(-1) 5

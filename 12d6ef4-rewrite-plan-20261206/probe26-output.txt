@@ -1,0 +1,3 @@
+Complete   after splice!(1, P): whole lookup WAITS    ; Unordered b = a, b[0] WAITS     | [P, B]: whole lookup delivered
+Sequential after splice!(1, P): whole lookup delivered; Unordered b = a, b[0] delivered | [P, B]: whole lookup delivered
+Unordered  after splice!(1, P): whole lookup delivered; Unordered b = a, b[0] delivered | [P, B]: whole lookup delivered

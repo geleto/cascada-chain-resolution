@@ -1,0 +1,6 @@
+snapshot exit=1 ::    all kinds: result=REJECT:Err(Cannot read properties of undefined (reading '0')) fatal=Cannot read propertie :: FAIL: execution became fatal
+62da2cd exit=1 ::    all kinds: result=REJECT:Err(Cannot read properties of undefined (reading '0')) fatal=Cannot read propertie :: FAIL: execution became fatal
+733c70b exit=0 ::    all kinds: result=false fatal=none :: PASS
+3f9dae8 exit=1 ::    all kinds: result=REJECT:Err(Cannot read properties of undefined (reading '0')) fatal=Cannot read propertie :: FAIL: execution became fatal
+8bb26ce exit=0 ::    all kinds: result=false fatal=none :: PASS
+c803153 exit=0 ::    all kinds: result=false fatal=none :: PASS

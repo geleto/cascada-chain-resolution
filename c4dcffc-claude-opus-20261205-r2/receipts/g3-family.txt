@@ -1,0 +1,14 @@
+Sequential | toSpliced(-1,P,'b') | copyWithin!(-1,2) | toReversed | obs=indexOf(x): pending out,has
+Sequential | toSpliced(-1,P,'b') | copyWithin!(-1,2) | toReversed | obs=indexOf(c): pending out,has
+Sequential | toSpliced(-1,P,'b') | copyWithin!(-1,2) | toReversed | obs=at(0): pending out,has
+Sequential | toSpliced(-1,P,'b') | copyWithin!(-1,2) | reverse! | obs=indexOf(x): pending out,has
+Sequential | toSpliced(-1,P,'b') | copyWithin!(-1,2) | reverse! | obs=indexOf(c): pending out,has
+Sequential | toSpliced(-1,P,'b') | copyWithin!(-1,2) | reverse! | obs=at(0): pending out,has
+Unordered | toSpliced(-1,P,'b') | copyWithin!(-1,2) | toReversed | obs=indexOf(x): pending out,has
+Unordered | toSpliced(-1,P,'b') | copyWithin!(-1,2) | toReversed | obs=indexOf(c): pending out,has
+Unordered | toSpliced(-1,P,'b') | copyWithin!(-1,2) | toReversed | obs=at(0): pending out,has
+Unordered | toSpliced(-1,P,'b') | copyWithin!(-1,2) | reverse! | obs=indexOf(x): pending out,has
+Unordered | toSpliced(-1,P,'b') | copyWithin!(-1,2) | reverse! | obs=indexOf(c): pending out,has
+Unordered | toSpliced(-1,P,'b') | copyWithin!(-1,2) | reverse! | obs=at(0): pending out,has
+
+done 11760 combinations: 12 stalls, 0 value differences

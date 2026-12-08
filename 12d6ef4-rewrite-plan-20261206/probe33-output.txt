@@ -1,0 +1,22 @@
+114840 cases; v31 reports fewer facts than v30 in 0, more in 21963 (a larger least length in 21884)
+more, by operation: {
+  splice: 3122,
+  concat: 219,
+  slice: 332,
+  fill: 1470,
+  copyWithin: 16702,
+  del: 69,
+  sort: 49
+}
+    splice([-6,0,["I1"]]) on [G]: v30 [G], v31 [ERR,G]
+    copyWithin([5,-4,null]) on [G,x0]: v30 [G], v31 [G,ERR]
+    copyWithin([5,-4,-2]) on [G,x3,x4]: v30 [G], v31 [G,ERR,ERR]
+    copyWithin([5,-4,-2]) on [G,x9,x10,x11]: v30 [G], v31 [G,ERR,ERR,ERR]
+    copyWithin([-6,-4,null]) on [x21,G,x22]: v30 [G], v31 [ERR,G,x22]
+    fill(["V",-1,3]) on [ERR,G,ERR]: v30 [ERR,G], v31 [ERR,G,ERR]
+    fill(["V",-1,6]) on [x27,G,x28,x29]: v30 [x27,G], v31 [x27,G,x28,ERR]
+    fill(["V",-5,5]) on [ERR,G,x36,ERR]: v30 [G], v31 [ERR,G,ERR,ERR]
+    slice([1,6]) on [x37,G,x38,x39,x40]: v30 [G], v31 [ERR,ERR,ERR,G]
+    copyWithin([-6,-6,-1]) on [ERR,G,x49,x50,ERR]: v30 [G,x49,x50,ERR], v31 [ERR,G,x49,x50,ERR]
+    copyWithin([-6,3,-2]) on [x51,x52,G]: v30 [G], v31 [ERR,ERR,G]
+    copyWithin([-1,-3,-2]) on [x57,x58,G,x59]: v30 [x57,x58,G], v31 [x57,x58,G,ERR]

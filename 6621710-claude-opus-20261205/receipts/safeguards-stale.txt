@@ -1,0 +1,4 @@
+stale              array-capture-follows-masked-spans
+                   fault text no longer matches src/array-region.js
+stale              array-copy-observes-surviving-markers
+                   fault text no longer matches src/array-interval.js

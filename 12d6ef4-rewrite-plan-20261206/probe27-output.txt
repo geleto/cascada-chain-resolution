@@ -1,0 +1,3 @@
+Complete   getErrors(a): bad start | getErrors(a[0]): bad start
+Sequential getErrors(a): bad start | getErrors(a[0]): bad start
+Unordered  getErrors(a): bad start | getErrors(a[0]): bad start

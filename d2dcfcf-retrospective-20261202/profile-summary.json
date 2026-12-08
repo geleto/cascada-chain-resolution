@@ -1,0 +1,28 @@
+{
+  "commit": "d2dcfcfd4939f691432783edc0339520cf710041",
+  "fixture": "test/fixtures/array-flat-prefix.mjs",
+  "seeds": 8,
+  "programs": 96,
+  "requests": 26408,
+  "more": 1100,
+  "fewer": 3520,
+  "equal": 21788,
+  "largestExtra": {
+    "ordinal": 11823,
+    "predicate": "wordNeedsOffset",
+    "length": 813,
+    "value": true,
+    "before": 11,
+    "after": 26,
+    "difference": 15
+  },
+  "largestSaving": {
+    "ordinal": 12921,
+    "predicate": "wordHasTerms",
+    "length": 252,
+    "value": true,
+    "before": 42,
+    "after": 0,
+    "difference": -42
+  }
+}

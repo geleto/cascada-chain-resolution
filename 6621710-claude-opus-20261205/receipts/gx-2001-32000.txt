@@ -1,0 +1,7 @@
+XX seed=6241 mode=Unordered init=[a,undefined,d,[n3,m3]] controls=[[2,5],[2,4,{"fail":true}]]
+   {"kind":"run","chain":0,"method":"fill","args":["x",-3,{"ctl":0}],"bang":true,"outMode":0,"out":false}
+   {"kind":"run","chain":0,"method":"copyWithin","args":[1,2,{"ctl":1}],"bang":true,"out":false}
+   {"kind":"assign","chain":0,"index":2,"value":"x"}
+   {"kind":"obs","chain":0,"what":"length","index":2,"needle":"p"}
+   WRONG final c0.export vector=1,1 kinds=ordered,ordered order=0,1: got [a,_,x,x] expected [a,x,x,x]
+done 30000 programs from 2001: 1 with problems, 0 errors, 376.6s

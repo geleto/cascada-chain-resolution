@@ -1,0 +1,113 @@
+checked 114420, unsound 0
+removed Arrays: checked 16380, unsound 0, with unreported facts 0
+removed losses with no window in the input: 0
+{}
+
+splice: 1207 cases lose facts; samples:
+   splice([2,7,["I1"]]) on [G] -> [G] r=E | lost back 0=I1
+   splice([5,7,["I1","I2"]]) on [x18,G] -> [x18,G] r=E | lost back 0=I2, back 1=I1
+   splice([-6,3,[]]) on [x37,G,x38,x39,x40] -> [G] r=E | lost back 0=x40
+   splice([-5,0,[]]) on [ERR,x66,G,ERR] -> [G] r=E | lost front 1=x66
+   splice([5,7,["I1"]]) on [x81,x82,G,x83,x84,x85] -> [x81,x82,G] r=E | lost front 5=I1
+   splice([-4,1,["I1","I2"]]) on [x122,x123,x124,G,x125,x126] -> [x122,G,x125,x126] r=E | lost back 3=I2, back 4=I1
+
+setIndex: 108 cases lose facts; samples:
+   setIndex([1,"V"]) on [G] -> [G] r=E | lost front 1=V
+   setIndex([1,"V"]) on [G,x9,x10,x11] -> [G,x11] r=E | lost front 1=V
+   setIndex([4,"V"]) on [ERR,G,ERR] -> [ERR,G] r=E | lost front 4=V
+   setIndex([2,"V"]) on [ERR,G,x49,x50,ERR] -> [ERR,G,ERR] r=E | lost front 2=V
+   setIndex([4,"V"]) on [x67,x68,G,x69,x70] -> [x67,x68,G] r=E | lost front 4=V
+   setIndex([4,"V"]) on [x108,x109,x110,G,x111] -> [x108,x109,x110,G] r=E | lost front 4=V
+
+slice: 40 cases lose facts; samples:
+   slice([3,-6]) on [G] -> [G] r=E | lost count known
+   slice([6,-5]) on [G] -> [G] r=E | lost count known
+   slice([6,-5]) on [G,x0] -> [G] r=E | lost count known
+   slice([5,-6]) on [x18,G] -> [G] r=E | lost count known
+   slice([6,-5]) on [x21,G,x22] -> [G] r=E | lost count known
+   slice([6,-6]) on [x51,x52,G] -> [G] r=E | lost count known
+
+fill: 1078 cases lose facts; samples:
+   fill(["V",null,null]) on [G,x0] -> [G,V] r=E | lost front 0=V
+   fill(["V",1,null]) on [x27,G,x28,x29] -> [x27,G,V,V] r=E | lost front 1=V, front 2=V
+   fill(["V",-2,null]) on [x51,x52,G] -> [G] r=E | lost back 0=V, back 1=V
+   fill(["V",0,3]) on [ERR,x79,G,x80,ERR] -> [V,V,G,ERR] r=E | lost front 2=V
+   fill(["V",null,-2]) on [x108,x109,x110,G,x111] -> [V,V,G,x111] r=E | lost back 2=V, back 3=V
+   fill(["V",-5,null]) on [ERR,x137,x138,G,x139,ERR] -> [G,V,V] r=E | lost back 2=V, back 3=V, back 4=V
+
+copyWithin: 6153 cases lose facts; samples:
+   copyWithin([-6,null,1]) on [G,x0] -> [G] r=E | lost back 0=x0
+   copyWithin([-5,6,null]) on [x21,G,x22] -> [x21,G] r=E | lost back 0=x22
+   copyWithin([-4,-2,-1]) on [ERR,G,x49,x50,ERR] -> [G,x49,x50,ERR] r=E | lost back 3=x50
+   copyWithin([3,1,null]) on [x67,x68,G,x69,x70] -> [x67,x68,G] r=E | lost front 3=x68
+   copyWithin([-5,-2,5]) on [x99,x100,x101,G] -> [G] r=E | lost front 2=x101
+   copyWithin([-4,-4,-2]) on [ERR,x137,x138,G,x139,ERR] -> [ERR,G,x139,ERR] r=E | lost front 1=x137, front 2=x138
+
+with: 42 cases lose facts; samples:
+   with([1,"V"]) on [G,x3,x4] -> [G] r=E | lost front 1=V
+   with([2,"V"]) on [ERR,G,x49,x50,ERR] -> [ERR,G,ERR] r=E | lost front 2=V
+   with([-4,"V"]) on [ERR,x79,G,x80,ERR] -> [G,x80,ERR] r=E | lost back 3=V
+   with([4,"V"]) on [ERR,x96,G,x97,x98,ERR] -> [ERR,x96,G] r=E | lost front 4=V
+   with([-5,"V"]) on [x122,x123,x124,G,x125,x126] -> [G,x125,x126] r=E | lost back 4=V
+   with([-5,"V"]) on [x140,x141,x142,G,x143,x144,x145] -> [x140,G,x143,x144,x145] r=E | lost back 4=V
+
+del: 21 cases lose facts; samples:
+   del([1]) on [G,x3,x4] -> [G] r=E | lost front 1=H
+   del([2]) on [ERR,G,x36,ERR] -> [ERR,G] r=E | lost front 2=H
+   del([3]) on [ERR,G,x49,x50,ERR] -> [ERR,G] r=E | lost front 3=H
+   del([4]) on [x81,x82,G,x83,x84,x85] -> [x81,x82,G] r=E | lost front 4=H
+   del([4]) on [ERR,x137,x138,G,x139,ERR] -> [ERR,x137,x138,G] r=E | lost front 4=H
+   del([5]) on [ERR,x158,x159,G,x160,x161,ERR] -> [ERR,x158,x159,G] r=E | lost front 5=H
+
+=== membership ===
+non-contiguous source runs: 754
+    splice(["FAIL",0,["I1","I2"]]) on [ERR,ERR,x2] -> [ERR,ERR,ERR,ERR,ERR] cell 2: {ERR@0,I2,I1,x2}
+    splice([-4,3,[]]) on [G,x3,x4] -> [G] window: {x4,WC}
+    splice([-4,3,["I1"]]) on [G,x3,x4] -> [G] window: {I1,x4,WC}
+    splice([-4,3,["I1","I2"]]) on [G,x3,x4] -> [G] window: {I1,I2,x4,WC}
+    splice([-3,2,[]]) on [G,x3,x4] -> [G] window: {x4,WC}
+    splice([-3,2,["I1"]]) on [G,x3,x4] -> [G] window: {I1,x4,WC}
+    splice([-3,2,["I1","I2"]]) on [G,x3,x4] -> [G] window: {I1,I2,x4,WC}
+    splice(["FAIL",0,["I1","I2"]]) on [ERR,x5,x6] -> [ERR,ERR,ERR,ERR,ERR] cell 2: {ERR@0,I2,I1,x6}
+cases where an Error cell may hold a value from a known cell or an item, by op: { splice: 302, fill: 1412, removed: 1407, setLength: 78, slice: 305 }
+  splice
+      splice(["FAIL",0,["I1"]]) on [ERR] -> [ERR,ERR] cell 0 may hold {I1,ERR@0}
+      splice([4,null,["I1","I2"]]) on [x37,G,x38,x39,x40] -> [x37,ERR,ERR,ERR,I1,I2] cell 1 may hold {x38,WC}
+      splice([5,null,[]]) on [ERR,x96,G,x97,x98,ERR] -> [ERR,x96,ERR,ERR,ERR] cell 2 may hold {x97,WC}
+  fill
+      fill(["V",null,"FAIL"]) on [ERR] -> [ERR] cell 0 may hold {ERR@0,V}
+      fill(["V",-5,"FAIL"]) on [ERR,G,x49,x50,ERR] -> [ERR,G,ERR,ERR,ERR] front 0 may hold {ERR@0,V}
+      fill(["V","FAIL",6]) on [x102,x103,x104,ERR] -> [ERR,ERR,ERR,ERR] cell 0 may hold {V,x102}
+  removed
+      removed([-6,1,[]]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      removed([-5,1,[]]) on [ERR,x66,G,ERR] -> [ERR] cell 0 may hold {ERR@0,x66,WC}
+      removed([-4,null,["I1"]]) on [x108,x109,x110,G,x111] -> [ERR,ERR,ERR,x111] cell 0 may hold {x108,x109,x110,WC}
+  setLength
+      setLength([1]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      setLength([6]) on [x21,G,x22] -> [x21,ERR,ERR,ERR,ERR,ERR] cell 1 may hold {x22,WC}
+      setLength([6]) on [x57,x58,G,x59] -> [x57,x58,ERR,ERR,ERR,ERR] cell 4 may hold {x59,WC}
+  slice
+      slice([null,1]) on [G,x0] -> [ERR] cell 0 may hold {x0,WC}
+      slice([2,4]) on [ERR,x79,G,x80,ERR] -> [ERR,ERR] cell 0 may hold {x80,WC}
+      slice([3,5]) on [x122,x123,x124,G,x125,x126] -> [ERR,ERR] cell 0 may hold {x125,WC}
+cases where a window absorbs a known cell or an item, by op: {
+  splice: 7146,
+  setIndex: 126,
+  fill: 3766,
+  with: 235,
+  concat: 61,
+  removed: 1953,
+  shift: 3,
+  slice: 1500,
+  copyWithin: 16558,
+  del: 96,
+  pop: 3
+}
+
+=== sharing (every member treated as an Error) ===
+cases with 2+ Error cells: 32547; Error cells 70867; distinct exact sets 65430; leaf references 79769; one shared set per failure would hold 68028
+   worst: splice(["FAIL",0,["I1","I2"]]) on [x152,x153,x154,ERR,ERR,x155,x156,x157]: 10 Error cells, 10 distinct sets, 34 references, union 10
+   worst: splice(["FAIL",0,["I1","I2"]]) on [x91,x92,ERR,ERR,x93,x94,x95]: 9 Error cells, 9 distinct sets, 30 references, union 9
+   worst: splice(["FAIL",0,["I1","I2"]]) on [x45,ERR,ERR,x46,x47,x48]: 8 Error cells, 8 distinct sets, 26 references, union 8
+   a.length = 5 on [x0 │ window │ y0..y3]: 4 Error cells, 14 references exact, 5 shared
+   a.length = 9 on [x0 │ window │ y0..y7]: 8 Error cells, 44 references exact, 9 shared

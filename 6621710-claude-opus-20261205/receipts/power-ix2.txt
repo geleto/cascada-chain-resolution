@@ -1,0 +1,14 @@
+selected 12 of 344
+DETECT array-copy-within-reads-predecessor problems=2 errors=0 exit=0
+DETECT cursor-close-preserves-issued-pull problems=16 errors=0 exit=0
+miss   array-copy-includes-single-destination problems=0 errors=0 exit=0
+miss   array-cut-keeps-possible-removals problems=0 errors=0 exit=0
+miss   array-cut-wakes-rear-point problems=0 errors=0 exit=0
+miss   array-failed-count-orders-occurrences problems=0 errors=0 exit=0
+miss   array-insertion-preserves-guaranteed-window problems=0 errors=0 exit=0
+miss   array-insertion-preserves-possible-rank problems=0 errors=0 exit=0
+miss   array-membership-wakes-on-selection problems=0 errors=0 exit=0
+miss   array-range-captures-overlapping-sources problems=0 errors=0 exit=0
+miss   complete-skips-preserve-first-cause problems=0 errors=0 exit=0
+miss   skipped-status-becomes-permanent-output problems=0 errors=0 exit=0
+detected 2 / 12

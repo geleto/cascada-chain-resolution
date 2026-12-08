@@ -1,0 +1,10 @@
+# simp1 on HEAD
+F-B early hasError (want false)                                        HELD
+[E,A].concat(T held) hasError (want true)                              true
+  getErrors (may wait)                                                 HELD
+Seq open.splice!(failedStart, held count, X) hasError (want true)      true
+# simp1 on exp-simp (rejected simplification)
+F-B early hasError (want false)                                        false
+[E,A].concat(T held) hasError (want true)                              HELD
+  getErrors (may wait)                                                 HELD
+Seq open.splice!(failedStart, held count, X) hasError (want true)      HELD

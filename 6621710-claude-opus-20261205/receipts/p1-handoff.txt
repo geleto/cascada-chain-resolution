@@ -1,0 +1,177 @@
+== Complete/ready/S=1
+  held:   (n/a, not held) src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Complete/ready/S=0
+  held:   (n/a, not held) src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Complete/ready/S=E
+  held:   (n/a, not held) src[0]={n:A} h[0]=Err(OperationInputFailed:E) rec.a[0]=Err(OperationInputFailed:E) rec.b[0]=Err(OperationInputFailed:E) src.inclX=false rec.a.inclX=Err(OperationInputFailed:E) src.hasError=false src.len=3 removed=Err(OperationInputFailed:E) write=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) repair=undefined effects=0
+  cp-final: src[0]={n:A} h[0]=Err(OperationInputFailed:E) rec.a[0]=Err(OperationInputFailed:E) rec.b[0]=Err(OperationInputFailed:E) src.inclX=false rec.a.inclX=Err(OperationInputFailed:E) src.hasError=false src.len=3 removed=Err(OperationInputFailed:E)
+  after:  src=[{n:A},B,C] h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},B,C] h=[{n:A},B,C] rec.a=Err(OperationInputFailed:E)
+== Complete/sync/S=1
+  held:   (n/a, not held) src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Complete/sync/S=0
+  held:   (n/a, not held) src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Complete/sync/S=E
+  held:   (n/a, not held) src[0]={n:A} h[0]=Err(OperationInputFailed:E) rec.a[0]=Err(OperationInputFailed:E) rec.b[0]=Err(OperationInputFailed:E) src.inclX=false rec.a.inclX=Err(OperationInputFailed:E) src.hasError=false src.len=3 removed=Err(OperationInputFailed:E) write=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) repair=undefined effects=0
+  cp-final: src[0]={n:A} h[0]=Err(OperationInputFailed:E) rec.a[0]=Err(OperationInputFailed:E) rec.b[0]=Err(OperationInputFailed:E) src.inclX=false rec.a.inclX=Err(OperationInputFailed:E) src.hasError=false src.len=3 removed=Err(OperationInputFailed:E)
+  after:  src=[{n:A},B,C] h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=Err(OperationInputFailed:E) note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},B,C] h=[{n:A},B,C] rec.a=Err(OperationInputFailed:E)
+== Complete/native/S=1
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=<pending> rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=<pending> effects=0
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Complete/native/S=0
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=<pending> rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=<pending> effects=0
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Complete/native/S=E
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=<pending> rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=<pending> effects=0
+  cp-final: src[0]={n:A} h[0]=Err(OperationInputFailed:E) rec.a[0]=Err(OperationInputFailed:E) rec.b[0]=Err(OperationInputFailed:E) src.inclX=false rec.a.inclX=Err(OperationInputFailed:E) src.hasError=false src.len=3 removed=Err(OperationInputFailed:E)
+  after:  src=[{n:A},B,C] h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},B,C] h=[{n:A},B,C] rec.a=Err(OperationInputFailed:E)
+== Complete/ordered/S=1
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=<pending> rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=<pending> effects=0
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Complete/ordered/S=0
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=<pending> rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=<pending> effects=0
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Complete/ordered/S=E
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=<pending> rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=<pending> effects=0
+  cp-final: src[0]={n:A} h[0]=Err(OperationInputFailed:E) rec.a[0]=Err(OperationInputFailed:E) rec.b[0]=Err(OperationInputFailed:E) src.inclX=false rec.a.inclX=Err(OperationInputFailed:E) src.hasError=false src.len=3 removed=Err(OperationInputFailed:E)
+  after:  src=[{n:A},B,C] h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},B,C] h=[{n:A},B,C] rec.a=Err(OperationInputFailed:E)
+== Sequential/ready/S=1
+  held:   (n/a, not held) src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Sequential/ready/S=0
+  held:   (n/a, not held) src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Sequential/ready/S=E
+  held:   (n/a, not held) src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=Err(OperationInputFailed:E) rec.a.inclX=Err(OperationInputFailed:E) src.hasError=true src.len=4 removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=0
+  cp-final: src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=Err(OperationInputFailed:E) rec.a.inclX=Err(OperationInputFailed:E) src.hasError=true src.len=4 removed=Err(OperationInputFailed:E)
+  after:  src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Sequential/sync/S=1
+  held:   (n/a, not held) src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Sequential/sync/S=0
+  held:   (n/a, not held) src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Sequential/sync/S=E
+  held:   (n/a, not held) src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=Err(OperationInputFailed:E) rec.a.inclX=Err(OperationInputFailed:E) src.hasError=true src.len=4 removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=0
+  cp-final: src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=Err(OperationInputFailed:E) rec.a.inclX=Err(OperationInputFailed:E) src.hasError=true src.len=4 removed=Err(OperationInputFailed:E)
+  after:  src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Sequential/native/S=1
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Sequential/native/S=0
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Sequential/native/S=E
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=Err(OperationInputFailed:E) rec.a.inclX=Err(OperationInputFailed:E) src.hasError=true src.len=4 removed=Err(OperationInputFailed:E)
+  after:  src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Sequential/ordered/S=1
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Sequential/ordered/S=0
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Sequential/ordered/S=E
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=<pending> rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=Err(OperationInputFailed:E) rec.a.inclX=Err(OperationInputFailed:E) src.hasError=true src.len=4 removed=Err(OperationInputFailed:E)
+  after:  src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/ready/S=1
+  held:   (n/a, not held) src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Unordered/ready/S=0
+  held:   (n/a, not held) src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Unordered/ready/S=E
+  held:   (n/a, not held) src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=true rec.a.inclX=true src.hasError=true src.len=4 removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=0
+  cp-final: src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=true rec.a.inclX=true src.hasError=true src.len=4 removed=Err(OperationInputFailed:E)
+  after:  src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/sync/S=1
+  held:   (n/a, not held) src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Unordered/sync/S=0
+  held:   (n/a, not held) src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}] write=undefined note=undefined repair=undefined effects=1
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Unordered/sync/S=E
+  held:   (n/a, not held) src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=true rec.a.inclX=true src.hasError=true src.len=4 removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=0
+  cp-final: src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=true rec.a.inclX=true src.hasError=true src.len=4 removed=Err(OperationInputFailed:E)
+  after:  src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/native/S=1
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=true rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Unordered/native/S=0
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=true rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Unordered/native/S=E
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=true rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]=Err(OperationInputFailed:E) h[0]=Err(OperationInputFailed:E) rec.a[0]=W rec.b[0]=Err(OperationInputFailed:E) src.inclX=true rec.a.inclX=true src.hasError=true src.len=4 removed=Err(OperationInputFailed:E)
+  after:  src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E) rec.b=Err(OperationInputFailed:E) removed=Err(OperationInputFailed:E) write=undefined note=Err(OperationInputFailed:E) repair=undefined effects=[]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=Err(OperationInputFailed:E) h=Err(OperationInputFailed:E) rec.a=Err(OperationInputFailed:E)
+== Unordered/ordered/S=1
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=true rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]={n:A} h[0]={n:A} rec.a[0]=W rec.b[0]={n:A} src.inclX=true rec.a.inclX=true src.hasError=false src.len=3 removed=[B]
+  after:  src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C] rec.b=[{n:A},X,C] removed=[B] write=undefined note=undefined repair=undefined effects=["[{n:A},X,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[{n:A},X,C] h=[{n:A},X,C] rec.a=[W,X,C]
+== Unordered/ordered/S=0
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=true rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> removed=<pending> write=undefined note=<pending> repair=undefined effects=0
+  cp-final: src[0]=X h[0]=X rec.a[0]=W rec.b[0]=X src.inclX=true rec.a.inclX=false src.hasError=false src.len=3 removed=[{n:A}]
+  after:  src=[X,B,C] h=[X,B,C] rec.a=[W,B,C] rec.b=[X,B,C] removed=[{n:A}] write=undefined note=undefined repair=undefined effects=["[X,B,C]"]
+  repair2: repair(h)=undefined repair(src[3])=undefined src=[X,B,C] h=[X,B,C] rec.a=[W,B,C]
+== Unordered/ordered/S=E
+  held:    src[0]=<pending> h[0]=<pending> rec.a[0]=W rec.b[0]=<pending> src.inclX=true rec.a.inclX=<pending> src.hasError=<pending> src.len=<pending> r

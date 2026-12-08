@@ -1,0 +1,14 @@
+Unordered  at(-1)               N=100: issue steps=10300 total=10300 pend=0 ; N=200: issue steps=40600 total=40600 pend=0 ; N=400: issue steps=161200 total=161200 pend=0
+Unordered  at(-2)               N=100: issue steps=20400 total=20400 pend=0 ; N=200: issue steps=80800 total=80800 pend=0 ; N=400: issue steps=321600 total=321600 pend=0
+Unordered  with(-1,w)           N=100: issue steps=500 total=500 pend=0 ; N=200: issue steps=1000 total=1000 pend=0 ; N=400: issue steps=2000 total=2000 pend=0
+Unordered  slice(-1)            N=100: issue steps=10300 total=10300 pend=0 ; N=200: issue steps=40600 total=40600 pend=0 ; N=400: issue steps=161200 total=161200 pend=0
+Unordered  toSpliced(-1,1)      N=100: issue steps=500 total=500 pend=0 ; N=200: issue steps=1000 total=1000 pend=0 ; N=400: issue steps=2000 total=2000 pend=0
+Unordered  lastIndexOf(p_i)     N=100: issue steps=0 total=0 pend=0 ; N=200: issue steps=0 total=0 pend=0 ; N=400: issue steps=0 total=0 pend=0
+Unordered  export[length-1] via a[-1]? (length) N=100: issue steps=0 total=0 pend=0 ; N=200: issue steps=0 total=0 pend=0 ; N=400: issue steps=0 total=0 pend=0
+Sequential at(-1)               N=100: issue steps=10300 total=10300 pend=0 ; N=200: issue steps=40600 total=40600 pend=0 ; N=400: issue steps=161200 total=161200 pend=0
+Sequential at(-2)               N=100: issue steps=20400 total=20400 pend=0 ; N=200: issue steps=80800 total=80800 pend=0 ; N=400: issue steps=321600 total=321600 pend=0
+Sequential with(-1,w)           N=100: issue steps=500 total=500 pend=0 ; N=200: issue steps=1000 total=1000 pend=0 ; N=400: issue steps=2000 total=2000 pend=0
+Sequential slice(-1)            N=100: issue steps=10300 total=10300 pend=0 ; N=200: issue steps=40600 total=40600 pend=0 ; N=400: issue steps=161200 total=161200 pend=0
+Sequential toSpliced(-1,1)      N=100: issue steps=500 total=500 pend=0 ; N=200: issue steps=1000 total=1000 pend=0 ; N=400: issue steps=2000 total=2000 pend=0
+Sequential lastIndexOf(p_i)     N=100: issue steps=0 total=0 pend=0 ; N=200: issue steps=0 total=0 pend=0 ; N=400: issue steps=0 total=0 pend=0
+Sequential export[length-1] via a[-1]? (length) N=100: issue steps=0 total=0 pend=0 ; N=200: issue steps=0 total=0 pend=0 ; N=400: issue steps=0 total=0 pend=0

@@ -1,0 +1,32 @@
+selected 30 of 344
+DETECT array-copy-includes-single-destination problems=5 errors=0 exit=0
+DETECT array-copy-within-reads-predecessor problems=6 errors=0 exit=0
+DETECT array-cut-keeps-possible-removals problems=2 errors=0 exit=0
+DETECT array-cut-preserves-complete-failure problems=3 errors=0 exit=0
+DETECT array-failed-count-orders-occurrences problems=1 errors=0 exit=0
+DETECT array-insertion-preserves-guaranteed-window problems=1 errors=0 exit=0
+DETECT array-membership-wakes-on-selection problems=17 errors=0 exit=0
+DETECT array-model-requires-final-error-query problems=0 errors=253 exit=0
+DETECT array-range-captures-overlapping-sources problems=1 errors=0 exit=0
+array-capture-follows-masked-spans: FAULT TEXT NOT FOUND
+array-copy-observes-surviving-markers: FAULT TEXT NOT FOUND
+miss   array-backing-keeps-absence-mask problems=0 errors=0 exit=0
+miss   array-concat-borrows-fixed-prefix problems=0 errors=0 exit=0
+miss   array-concat-shares-ready-prefix problems=0 errors=0 exit=0
+miss   array-count-refines-surviving-width problems=0 errors=0 exit=0
+miss   array-crop-preserves-anchored-end problems=0 errors=0 exit=0
+miss   array-cut-flags-only-surviving-slots problems=0 errors=0 exit=0
+miss   array-cut-preserves-failed-start problems=0 errors=0 exit=0
+miss   array-cut-wakes-rear-point problems=0 errors=0 exit=0
+miss   array-insertion-preserves-possible-rank problems=0 errors=0 exit=0
+miss   array-length-awaits-backing-transitions problems=0 errors=0 exit=0
+miss   array-preparation-uses-captured-shape problems=0 errors=0 exit=0
+miss   array-range-preserves-complete-baseline problems=0 errors=0 exit=0
+miss   array-range-protects-unread-inputs problems=0 errors=0 exit=0
+miss   array-range-publishes-write-identity problems=0 errors=0 exit=0
+miss   array-rear-read-observes-absence problems=0 errors=0 exit=0
+miss   array-settled-hole-stays-absent problems=0 errors=0 exit=0
+miss   array-shared-operand-cycle-retires problems=0 errors=0 exit=0
+miss   array-sort-counts-unique-occurrences problems=0 errors=0 exit=0
+miss   array-undecided-cut-current-ceiling problems=0 errors=0 exit=0
+detected 9 / 30

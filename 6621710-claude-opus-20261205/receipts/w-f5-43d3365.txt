@@ -1,0 +1,3 @@
+positive control (quadratic loop)            N=200: 63 ms  N=400: 250 ms  N=800: 985 ms
+Unordered reverse! behind open concat        N=200: 360 ms  N=400: 1500 ms  N=800: 6484 ms  x18.0 over 4x N  -> [A,B,K]
+Sequential reverse! behind open concat       N=200: 328 ms  N=400: 1250 ms  N=800: 7235 ms  x22.1 over 4x N  -> [A,B,K]

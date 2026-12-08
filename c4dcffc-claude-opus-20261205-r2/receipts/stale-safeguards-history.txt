@@ -1,0 +1,30 @@
+array-capture-follows-masked-spans
+   stale file src/array-region.js; anchor last present at: 47b24df 2026-12-01 Preserve determined crop and flat results across pending Array inputs
+   first commit without it: 5e911f9 2026-12-01 Fix Array capture lifetimes and Error query progress while bounding history work
+array-copy-observes-surviving-markers
+   stale file src/array-interval.js; anchor last present at: d1e26c7 2026-12-01 Publish ready managed Array points without leasing the pending history
+   first commit without it: ca43a5f 2026-12-01 Limit pending Array interval readers to their possible source placements
+placement-delivery-releases-version
+   stale file src/property-versions.js; anchor last present at: 733c70b 2026-12-02 Integrate the verified Array cursor, conversion, and search repairs
+   first commit without it: 62da2cd 2026-12-02 Release Array search comparisons and placement readers at their last use
+array-concat-releases-prepared-parts
+   stale file src/array-methods.js; anchor last present at: a3cd2e3 2026-12-02 Allow the pending-history work check to finish on traced runs
+   first commit without it: ba809dd 2026-12-03 Publish certain Complete concat failure while arguments are pending
+sort-releases-impossible-comparator
+   stale file src/array-methods.js; anchor last present at: 054e2f2 2026-12-02 Verify both sides of an indexed Array hole's counter release
+   first commit without it: 51f2979 2026-12-02 Preserve Array flags and bounds through deferred remaps
+logical-conversion-releases-array
+   stale file src/language-conversion.js; anchor last present at: e897e45 2026-12-02 Check retained Array writers with early and fresh readers
+   first commit without it: 733c70b 2026-12-02 Integrate the verified Array cursor, conversion, and search repairs
+flat-preserves-large-depth-residue
+   stale file src/array-flat.js; anchor last present at: 7ce4f75 2026-12-02 Integrate current Array status and membership contracts into finite flat verification
+   first commit without it: 9dc76ca 2026-12-02 Publish compact finite flat prefixes during pending discovery
+flat-counts-expansion-capacity
+   stale file src/array-flat.js; anchor last present at: 7ce4f75 2026-12-02 Integrate current Array status and membership contracts into finite flat verification
+   first commit without it: 9dc76ca 2026-12-02 Publish compact finite flat prefixes during pending discovery
+pending-cycle-comparison
+   stale file src/array-view.js; anchor last present at: e897e45 2026-12-02 Check retained Array writers with early and fresh readers
+   first commit without it: 733c70b 2026-12-02 Integrate the verified Array cursor, conversion, and search repairs
+second-parent-forces-copy
+   stale file src/meta.js; anchor last present at: 3d78176 2026-12-01 Capture only ready logical Array data in external snapshots
+   first commit without it: b41e0b3 2026-12-02 Preserve Array point ownership and Error state across replacement and repair

@@ -1,0 +1,11 @@
+array-capture-follows-masked-spans  (src/array-region.js)
+array-copy-observes-surviving-markers  (src/array-interval.js)
+placement-delivery-releases-version  (src/property-versions.js)
+array-concat-releases-prepared-parts  (src/array-methods.js)
+sort-releases-impossible-comparator  (src/array-methods.js)
+logical-conversion-releases-array  (src/language-conversion.js)
+flat-preserves-large-depth-residue  (src/array-flat.js)
+flat-counts-expansion-capacity  (src/array-flat.js)
+pending-cycle-comparison  (src/array-view.js)
+second-parent-forces-copy  (src/meta.js)
+10 stale of 344 registered safeguards

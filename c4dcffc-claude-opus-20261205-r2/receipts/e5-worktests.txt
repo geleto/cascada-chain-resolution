@@ -1,0 +1,27 @@
+
+
+  !.......................................................
+  ........................................................
+  ........................................................
+  .....................................................
+
+  220 passing (1m)
+  1 failing
+
+  1) Array structural work
+       releases discarded capped-width readers while a saved slice and pending length still work:
+
+      AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+34 !== 0
+
+      + expected - actual
+
+      -34
+      +0
+      
+      at Context.<anonymous> (file:///C:/Users/Gele/AppData/Local/Temp/cascada-array-audits/c4dcffc-claude-opus-20261205-r2/exp/e5-t/test/array-structural-work.test.js:46:16)
+
+
+
+exit=1

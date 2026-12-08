@@ -1,0 +1,2 @@
+{"items":869,"enters":294,"terms":{"done(return)":113,"done":452,"REJECT:Err(OperationInputFaile":35}}
+done 600 programs from 1: 0 with problems, 0 errors

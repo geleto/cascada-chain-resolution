@@ -1,0 +1,79 @@
+# O-1 bounded cursor without onSkip (HEAD)
+tail=[] held=false close=true windowEnd=1                before "REJ:E<bound>"   after "REJ:E<bound>"   len 4
+tail=[] held=false close=true windowEnd=2                before "REJ:E<bound>"   after "REJ:E<bound>"   len 4
+tail=[] held=false close=true windowEnd=undefined        before "REJ:E<bound>"   after "REJ:E<bound>"   len 4
+tail=[] held=false close=false windowEnd=1               before "REJ:E<bound>"   after "REJ:E<bound>"   len 4
+tail=[] held=false close=false windowEnd=2               before "REJ:E<bound>"   after "REJ:E<bound>"   len 4
+tail=[] held=false close=false windowEnd=undefined       before "REJ:E<bound>"   after "REJ:E<bound>"   len 4
+tail=[] held=true close=true windowEnd=1                 before HELD             after "REJ:E<bound>"   len 4
+tail=[] held=true close=true windowEnd=2                 before HELD             after "REJ:E<bound>"   len 4
+tail=[] held=true close=true windowEnd=undefined         before HELD             after "REJ:E<bound>"   len 4
+tail=[] held=true close=false windowEnd=1                before HELD             after "REJ:E<bound>"   len 4
+tail=[] held=true close=false windowEnd=2                before HELD             after "REJ:E<bound>"   len 4
+tail=[] held=true close=false windowEnd=undefined        before HELD             after "REJ:E<bound>"   len 4
+tail=[4] held=false close=true windowEnd=1               before "REJ:E<bound>"   after "REJ:E<bound>"   len 5
+tail=[4] held=false close=true windowEnd=2               before "REJ:E<bound>"   after "REJ:E<bound>"   len 5
+tail=[4] held=false close=true windowEnd=undefined       before "REJ:E<bound>"   after "REJ:E<bound>"   len 5
+tail=[4] held=false close=false windowEnd=1              before "REJ:E<bound>"   after "REJ:E<bound>"   len 5
+tail=[4] held=false close=false windowEnd=2              before "REJ:E<bound>"   after "REJ:E<bound>"   len 5
+tail=[4] held=false close=false windowEnd=undefined      before "REJ:E<bound>"   after "REJ:E<bound>"   len 5
+tail=[4] held=true close=true windowEnd=1                before HELD             after HELD             len 5
+tail=[4] held=true close=true windowEnd=2                before HELD             after HELD             len 5
+tail=[4] held=true close=true windowEnd=undefined        before HELD             after "REJ:E<bound>"   len 5
+tail=[4] held=true close=false windowEnd=1               before HELD             after HELD             len 5
+tail=[4] held=true close=false windowEnd=2               before HELD             after HELD             len 5
+tail=[4] held=true close=false windowEnd=undefined       before HELD             after "REJ:E<bound>"   len 5
+tail=[4,5] held=false close=true windowEnd=1             before "REJ:E<bound>"   after "REJ:E<bound>"   len 6
+tail=[4,5] held=false close=true windowEnd=2             before "REJ:E<bound>"   after "REJ:E<bound>"   len 6
+tail=[4,5] held=false close=true windowEnd=undefined     before "REJ:E<bound>"   after "REJ:E<bound>"   len 6
+tail=[4,5] held=false close=false windowEnd=1            before "REJ:E<bound>"   after "REJ:E<bound>"   len 6
+tail=[4,5] held=false close=false windowEnd=2            before "REJ:E<bound>"   after "REJ:E<bound>"   len 6
+tail=[4,5] held=false close=false windowEnd=undefined    before "REJ:E<bound>"   after "REJ:E<bound>"   len 6
+tail=[4,5] held=true close=true windowEnd=1              before HELD             after HELD             len 6
+tail=[4,5] held=true close=true windowEnd=2              before HELD             after HELD             len 6
+tail=[4,5] held=true close=true windowEnd=undefined      before HELD             after "REJ:E<bound>"   len 6
+tail=[4,5] held=true close=false windowEnd=1             before HELD             after HELD             len 6
+tail=[4,5] held=true close=false windowEnd=2             before HELD             after HELD             len 6
+tail=[4,5] held=true close=false windowEnd=undefined     before HELD             after "REJ:E<bound>"   len 6
+# protocol consumer
+same    slice(0,E) fixed                   "REJ:E<bound>" items 
+same    slice(0,E) concatHeldTail          "REJ:E<bound>" items 
+same    slice(0,E) concatReadyTail         "REJ:E<bound>" items 
+same    fill(X,0,E) fixed                  "REJ:E<bound>" items 
+same    fill(X,0,E) concatHeldTail         "REJ:E<bound>" items 
+same    fill(X,0,E) concatReadyTail        "REJ:E<bound>" items 
+same    toSpliced(0,E) fixed               "REJ:E<bound>" items 
+same    toSpliced(0,E) concatHeldTail      "REJ:E<bound>" items 
+same    toSpliced(0,E) concatReadyTail     "REJ:E<bound>" items 
+same    splice!(0,E) fixed                 "REJ:E<bound>" items 
+same    splice!(0,E) concatHeldTail        "REJ:E<bound>" items 
+same    splice!(0,E) concatReadyTail       "REJ:E<bound>" items 
+same    copyWithin(0,1,E) fixed            "REJ:E<bound>" items 2:"C"
+same    copyWithin(0,1,E) concatHeldTail   "REJ:E<bound>" items 3:"D"
+same    copyWithin(0,1,E) concatReadyTail  "REJ:E<bound>" items 3:"D"
+same    splice!(1,E) fixed                 "REJ:E<bound>" items 0:"A"
+same    splice!(1,E) concatHeldTail        "REJ:E<bound>" items 0:"A"
+same    splice!(1,E) concatReadyTail       "REJ:E<bound>" items 0:"A"
+same    fill(X,1,E) fixed                  "REJ:E<bound>" items 0:"A"
+same    fill(X,1,E) concatHeldTail         "REJ:E<bound>" items 0:"A"
+same    fill(X,1,E) concatReadyTail        "REJ:E<bound>" items 0:"A"
+same    slice(0,E) fixed B=1               E=ready "REJ:E<bound>" skips [3]  |  E=deferred "REJ:E<bound>" skips [3]
+same    slice(0,E) fixed B=2               E=ready "REJ:E<bound>" skips [3]  |  E=deferred "REJ:E<bound>" skips [3]
+same    slice(0,E) concatHeldTail B=1      E=ready "REJ:E<bound>" skips [3,1]  |  E=deferred "REJ:E<bound>" skips [1,1,1,1]
+same    slice(0,E) concatHeldTail B=2      E=ready "REJ:E<bound>" skips [3,1]  |  E=deferred "REJ:E<bound>" skips [1,1,1,1]
+same    fill(X,0,E) fixed B=1              E=ready "REJ:E<bound>" skips [3]  |  E=deferred "REJ:E<bound>" skips [1,2]
+same    fill(X,0,E) fixed B=2              E=ready "REJ:E<bound>" skips [3]  |  E=deferred "REJ:E<bound>" skips [1,1,1]
+same    fill(X,0,E) concatHeldTail B=1     E=ready "REJ:E<bound>" skips [1,1,1,1]  |  E=deferred "REJ:E<bound>" skips [1,1,1,1]
+same    fill(X,0,E) concatHeldTail B=2     E=ready "REJ:E<bound>" skips [1,1,1,1]  |  E=deferred "REJ:E<bound>" skips [1,1,1,1]
+same    copyWithin(0,1,E) fixed B=1        E=ready "2:\"C\"" skips [2]  |  E=deferred "2:\"C\"" skips [2]
+same    copyWithin(0,1,E) fixed B=2        E=ready "2:\"C\"" skips [2]  |  E=deferred "2:\"C\"" skips [2]
+same    copyWithin(0,1,E) concatHeldTail B=1 E=ready "3:\"D\"" skips [1,2]  |  E=deferred "3:\"D\"" skips [1,2]
+same    copyWithin(0,1,E) concatHeldTail B=2 E=ready "3:\"D\"" skips [1,1,1]  |  E=deferred "3:\"D\"" skips [1,1,1]
+same    splice!(0,E) fixed B=1             E=ready "REJ:E<bound>" skips [3]  |  E=deferred "REJ:E<bound>" skips [3]
+same    splice!(0,E) fixed B=2             E=ready "REJ:E<bound>" skips [3]  |  E=deferred "REJ:E<bound>" skips [3]
+same    splice!(0,E) concatHeldTail B=1    E=ready "REJ:E<bound>" skips [3,1]  |  E=deferred "REJ:E<bound>" skips [1,1,1,1]
+same    splice!(0,E) concatHeldTail B=2    E=ready "REJ:E<bound>" skips [3,1]  |  E=deferred "REJ:E<bound>" skips [1,1,1,1]
+same    concat(F) fixed B=1                E=ready "0:\"A\"" skips []  |  E=deferred "0:\"A\"" skips []
+same    concat(F) fixed B=2                E=ready "0:\"A\"" skips []  |  E=deferred "0:\"A\"" skips []
+same    concat(F) concatHeldTail B=1       E=ready "0:\"A\"" skips []  |  E=deferred "0:\"A\"" skips []
+same    concat(F) concatHeldTail B=2       E=ready "0:\"A\"" skips []  |  E=deferred "0:\"A\"" skips []

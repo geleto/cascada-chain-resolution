@@ -1,0 +1,39 @@
+same base
+   ref: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{ex=[a,_,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+same J=1
+   ref: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+same J=3
+   ref: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+same J=0
+   ref: early{ex=[x,x,x,x] p1=x has1=false len=4 inc=0} late{ex=[x,x,x,x] p1=x keys=x|x|x|x}
+   got: early{ex=[x,x,x,x] p1=x has1=false len=4 inc=0} late{ex=[x,x,x,x] p1=x keys=x|x|x|x}
+same J=null
+   ref: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+same V=Q
+   ref: early{ex=[a,x,Q,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,Q,x] p1=x keys=a|x|Q|x}
+   got: early{ex=[a,_,Q,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,Q,x] p1=x keys=a|x|Q|x}
+same fillV=F
+   ref: early{ex=[a,F,x,F] p1=F has1=false len=4 inc=1} late{ex=[a,F,x,F] p1=F keys=a|F|x|F}
+   got: early{ex=[a,_,x,F] p1=F has1=false len=4 inc=1} late{ex=[a,F,x,F] p1=F keys=a|F|x|F}
+same E0=4
+   ref: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{ex=[a,_,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+same E0=3
+   ref: early{ex=[a,x,x,e] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,e] p1=x keys=a|x|x|e}
+   got: early{ex=[a,_,x,e] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,e] p1=x keys=a|x|x|e}
+same E1=3
+   ref: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+same late only
+   ref: early{} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+same t=0,s=1
+   ref: early{ex=[x,x,x,x] p1=x has1=false len=4 inc=0} late{ex=[x,x,x,x] p1=x keys=x|x|x|x}
+   got: early{ex=[x,_,x,x] p1=x has1=false len=4 inc=0} late{ex=[x,x,x,x] p1=x keys=x|x|x|x}
+same init holes
+   ref: early{ex=[a,x,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}
+   got: early{ex=[a,_,x,x] p1=x has1=false len=4 inc=1} late{ex=[a,x,x,x] p1=x keys=a|x|x|x}

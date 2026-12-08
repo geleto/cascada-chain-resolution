@@ -1,0 +1,907 @@
+# Claude's Array rewrite plan (v4)
+
+Claude, 6 December 2026. Written for the person deciding the rewrite and for the agents that run the goal prompts in §11.
+
+**Snapshot.** Commit `12d6ef4`, clean tree. Its ordinary suite passes: 7,723 tests. A clone is in `C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\12d6ef4-rewrite-plan-20261206\src-clone\`. The width/length experiment `4f2bdd6` is preserved as `refs/snapshots/array-design-20261206T141057777Z`.
+
+**Sources.** This version merges the Codex architecture audit ([array-architecture-audit.md](array-architecture-audit.md)), the Codex and Gemini plans ([array-rewrite-plan-codex.md](array-rewrite-plan-codex.md), [array-rewrite-plan-gemini.md](array-rewrite-plan-gemini.md)) and their earlier versions, my earlier versions, and the Codex and Gemini reviews of this plan. §12 summarizes what came from where. Earlier versions, the frozen inputs and the full attribution are in `C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\12d6ef4-rewrite-plan-20261206\`; `inputs/MANIFEST.md` lists them.
+
+## 1. Recommendation
+
+Replace the Array evaluation core with one engine. The evaluation core is the code that decides, for an Array whose layout may still depend on pending inputs:
+
+- which captured placements each reader observes;
+- when the reader can answer;
+- what must be retained meanwhile.
+
+Keep the kernel, physical storage, the determined-layout rope and every public test. Inside the engine, re-host the proven indexes instead of reinventing them.
+
+1. **Freeze main.** Fix fatal errors, wrong values, lost effects, hangs that remain after every input has settled, and required answers that wait forever on an input they do not depend on. Record other answers that only wait while an input is held as catalogue cases.
+2. **Harvest** every hard-learned behavior as implementation-independent test programs.
+3. **Specify** the Array contract as an executable possible-worlds oracle, L0.
+4. **Design** the engine on paper, with work arguments for every known workload. Prototype the pilot routes against L0. Run the five pilot programs (§7.1) through the real kernel in a throwaway spike. Run an extraction control with the same time box on the same programs, trying to serve them from the current code. Then **Gate A**: you choose the rewrite, local extraction, or stopping.
+5. **Build** a naive reference, L1, then the incremental engine, L2. L2 must give L1's answers at every checkpoint.
+6. **Integrate on a branch.** Route every method through the new engine at once, with early answers live, deleting the old pending machinery in the same change.
+7. **Audit the frozen branch candidate** by invariant class. After two independent clean passes on the same revision and passing merge checks, **cut main over once**.
+
+## 2. Evidence
+
+| Measure | Value |
+| --- | --- |
+| Size | 13,728 lines of Array source in 22 modules: `src/array-*.js` has 13,326 and `src/iterate.js` 402. The rest of the runtime is 9,201 lines. |
+| Growth | 2,499 lines on Nov 10, 9,460 at the Nov 28 consolidation `45d3c01`, and 13,728 on Dec 6. |
+| Pending representation | Pending layouts are untyped objects with about 30 optional fields. Different subsets of up to 12 modules read each field, and every wrapper must forward every field (`mappedSequence`, array-sequence.js:593–688). Five modules read `capacityInput` and four read `awaitSelection`. array-sequence-layout.js:47–54 writes use counts onto shared parts. `reverseLayout` caches mirror pointers on shared rope nodes (array-layout.js:408–413). |
+| Separate ready and pending routes | 104 `isPending` branch points. Splice has a ready route, a pending route and a third route for point reads (array-splice.js:353–621). |
+| Method special cases | 86 method-name comparisons in 8 modules. |
+| A second mapping interpreter | `observeArrayCallInput` (array-failure-observer.js:138–204) and the Array projections in error-evidence.js re-describe, method by method, which members survive. This lets `hasError` answer before the receiver resolves. It groups reversal with sort and keeps only whole-Array membership, although the sequence evaluator already knows how to reverse a position. |
+| Measured progress loss (Codex experiments) | Edge selection through 32 edit/read routes missed 648 of 1,116 required early answers. Eight slot roles through 12 consumers missed 174 of 294. One unknown overwrite missed 39 of 87. Sparse/dense reversal composition missed 126 of 162. Every final answer was correct. |
+| Correct waits (Codex) | On the `4f2bdd6` snapshot the sparse probe held all 108 genuinely conditional answers and all 270 exact reports until their prerequisites settled. The candidate must keep these waits. |
+| Known-good control (Codex) | `[7, 8].splice!(pendingStart, 0, 9)` passes all 27 mode/delivery schedules (§5.6). In Unordered mode the receiver answers `hasError` false early, the direct result still owes a possible start failure, and an older capture stays `[7, 8]`. |
+| Fix-induced regressions | Later audits traced regressions to 11 fix commits: `dc515ee`, `a0ab962`, `ac2c07e`, `3f8f77a`, `9242834`, `939afc2`, `ca43a5f`, `146172c`, `43d3365`, `62da2cd`, `920021a`. |
+| Defect inflow | 78 repair families by Nov 28. My seven review passes between Nov 29 and Dec 5 reported 37 more. |
+| Safeguards | 344 source-anchored fault hooks; ten had gone stale by Dec 5. |
+
+**Minimal public replay (Codex).** Run it as an ES module from the repository root. The incumbent prints `true pending`, then `true`. The candidate must print `true true` while the prefix is still held.
+
+```js
+import * as r from "./src/index.js"
+import { setImmediate as nextTurn } from "node:timers/promises"
+
+const ctx = { execution: new r.Execution(), errorContext: "reflected edge" }
+const hold = value => new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
+const call = (chain, method, args = []) => hold(r.run(chain, [], method, args, ctx, {}))
+const status = chain => r.hasError(chain, [], ctx)
+const sample = result => Promise.race([result, nextTurn("pending")])
+
+const prefix = Promise.withResolvers()
+const error = r.createPoisonError("suffix", ctx)
+const joined = call(hold([]), "concat", [prefix.promise, [7, error]])
+const reflected = status(call(call(joined, "toReversed"), "at", [0]))
+console.log(await sample(status(call(joined, "at", [-1]))), await sample(reflected))
+prefix.resolve([])
+console.log(await reflected)
+```
+
+## 3. Why the defects keep coming
+
+| Defect class | Examples | Structural cause |
+| --- | --- | --- |
+| Stalls and lost wakeups: an early reader waits while a fresh reader answers | stale `hasError` (`a0ab962`), stale export after a settled hole, reversed-view front reader (`920021a`), `includes` stall (`146172c`), routes fixed at issuance at four sites, the 648 missed edge answers | Each question kind subscribes to the signals its own walker considers relevant. Nothing guarantees that it waits on everything that can change its answer. |
+| Quadratic work or OOM through histories | settlement retirement N², `reverse!` operand spine N², historical point readers N², join-spine rebuild OOM, depth-5000 `copyWithin` OOM | Each walker traverses history itself. Compression exists separately in each walker. |
+| Wrong data | windowed `copyWithin` applied twice (`ca43a5f`), Complete splice losing an inserted payload (`3f8f77a`), shift crop hole, `sort!` undefined result | The same mapping is computed in the layout, the interval selection, the point capture and the evidence, and the copies drift apart. |
+| Fatal | stack overflow at about 900 edits, take-split loop, a shared threshold reused after close | Recursion through history; shared mutable question objects with ad-hoc ownership. |
+| Retention | point readers keep excluded operands, interval copies hold their source | Each reader closure decides retention itself. |
+
+The retrospective names the cause: "The weakness is repeated interpretation of one fact" (docs/array-iteration-retrospective.md:91). The Nov 28 consolidation worked inside the existing representation. Array code has grown by 4,268 lines since then.
+
+## 4. Answers to your original questions (corrected)
+
+- **Trace the logic instead of finding errors with tests?** Yes. L0 says what every still-possible outcome gives. L1 states the engine's intended answers. L2 must match L1 at every checkpoint. A stall, a premature answer or a wrong value becomes a diff.
+- **Has it gone out of hand?** Yes. More work on this structure adds interpreters (§2–3).
+- **Is checking that values certain to survive aren't Errors enough?** No. The spec's test (§2) is: a fact may publish when every still-possible outcome gives it, including failures. Besides a certain bad survivor, the spec has four other shapes:
+  1. **A count argument.** Two bad positions survive any single overwrite (spec §5, `[child, child].with(i, 0)`). No particular position or occurrence has to stay bad.
+  2. **A position whose every candidate is bad.** In `[A,E,F,Z].copyWithin(1,0,p)`, index 2 gets E or F (spec §6).
+  3. **A certain failure with an unknown cause.** Examples are a Complete control failure and capacity overflow (spec §4).
+  4. **A certain whole-result failure.** An example is failed sort preparation (spec §7).
+
+  §5.6 covers all five with one counting rule.
+- **Is a universal splice-like operation enough?** Yes for:
+  - 13 structural methods;
+  - length writes, indexed writes and deletes;
+  - removed results.
+
+  Flat, sort, concat argument classification, open issuers and capacity are separate node kinds. Comparator calls, conversion Errors, prescribed writes and direct-result obligations always belong to the producing method, even when its geometry is splice-like (Codex).
+- **Do holes, length and reverse fit in the tree?** Yes.
+  - Holes are leaf facts (§5.3).
+  - Length is the root extent.
+  - Reverse is an orientation flag on a piece, and a rear coordinate becomes the linear form `len − 1 − r`.
+- **Rewrite with clear definitions, tested before porting?** Yes, with four amendments:
+  - Design waiting, waking, collapse and retention together with the tree.
+  - Build the oracle first.
+  - Price each early-answer rule before committing to it.
+  - Test the kernel boundary early, in the spike, not only at cutover.
+
+## 5. Target architecture
+
+### 5.1 Principles
+
+1. **One owner per fact.** Each spec §2 fact has exactly one interpretation in the engine:
+   - access validity;
+   - shape;
+   - presence and source selection;
+   - guaranteed membership;
+   - payload availability;
+   - status;
+   - prescribed writes.
+2. **Questions, not walkers.** Every consumer asks a typed question (§5.5). No code outside the engine reads node internals.
+3. **Semantics and indexes are two layers over one node graph.** L1 defines each answer from scratch. L2 computes the same answers with indexes (§5.7).
+4. **Publication is a question.** The value published for a result is the decided part of `Window(0, length)` on the node built at issuance. So an early reader, a newly issued reader and the final publication all derive from the same captured edit. A refinement narrows a captured fact or picks a branch. It never recaptures a later receiver or applies an edit twice.
+5. **A proof authorizes nothing else.** A Boolean `hasError` proof does not supply a cause, admit a cursor body, call a comparator or perform a conversion.
+6. **Settlement order never selects an answer.**
+
+### 5.2 Nodes
+
+Every node has three channels. Every question declares which channels it consumes.
+
+| Channel | Holds | Example consumers |
+| --- | --- | --- |
+| Validity | Root and ancestor access: clear, pending with its deciding controls, or failed with a cause | every read; the Complete gate; `hasError` |
+| Shape | Width: exact count or bounds, with its count producer | `length`, in-range tests, capacity |
+| Content | A piece list over predecessors | points, windows, membership, search, text, Error queries |
+
+| Node kind | Produces |
+| --- | --- |
+| `Rope` | literals, imports and every decided result |
+| `Edit(pred, pieces, controls)` | `push pop shift unshift splice toSpliced slice with fill copyWithin reverse toReversed`, length writes, indexed writes and deletes, removed results |
+| `Concat(parts)` | `concat`. Classifying each part as an Array, a scalar or a failed root is a control. |
+| `Open(pred, issuer)` | push-only entries and open appends with an unknown count |
+| `Capacity(pred)` | logical-count clipping. Both limits are injectable and independent: the native length (`0xffffffff`) and the semantic count (2^53 − 1). Models and tests use small separate values, for example 3 and 5, so native overflow, an existing tail marker and count exhaustion can each occur alone (Codex). |
+| `Flat(pred, depth)` | `flat`. The finite-depth cycle expander becomes a separate pure module (§5.7). |
+| `Sort(pred, comparator)` | `sort`, `toSorted`. The existing preparation and stable sort stay. |
+| `Await(node)` | A diagnostic switch for bisecting integration failures (§5.9). |
+
+**Pieces.**
+
+| Piece | Meaning |
+| --- | --- |
+| `Pred(from, to, orientation)` | Transfers predecessor placements with their roles. |
+| `Insert(rope)` | Creates fresh placements. |
+| `Repeat(placement, count)` | One placement repeated. |
+| `Holes(count)` | A run of holes. |
+
+Transfer and fresh insertion differ observably (spec §10). `b.push(a[i])` stores ordinary payload poison even if `a[i]` was a structural Error. Slice, concat and flat keep the structural role.
+
+**What an `Edit` also carries.**
+
+- **A `dense` flag.**
+- **Its write and identity effect.** For example, a successful `push!()` prescribes a length write even when the length is unchanged, while a normalized self-copy prescribes none. Moving, clearing or replacing a status is a write: copying a clean hole over a flagged hole, or reversing `[flagged hole, clean hole]`, advances identity (spec §10).
+- **A normalizer per control.** Shared normalizers keep correlated cuts correlated: a splice's prefix, removed result and suffix use the same normalized start and count. Two argument positions that hold the same Promise stay independent.
+- **A failure fallback per mode** (table below).
+- **Its capacity behavior, per output.** A splice's successor and its removed Array have separate counts: a valid receiver change commits even when an oversized removed result returns a capacity Error (spec §1).
+
+| Method | Pieces (N is the predecessor length; S, E, T, D, I are normalized controls) |
+| --- | --- |
+| splice / toSpliced | `P[0,S) ++ Ins ++ P[S+D,N)`; the removed result is `P[S,S+D)` |
+| fill | `P[0,S) ++ Repeat(X, max(0,E−S)) ++ P[max(S,E),N)` |
+| copyWithin | `P[0,T) ++ P[S,S+K) ++ P[T+K,N)` with `K = max(0, min(E−S, N−T))`. The copied window reads the pre-write predecessor, including where it overlaps. |
+| with | `P[0,I) ++ X ++ P[I+1,N)`, dense; index validity is a validity-channel condition |
+| slice / pop / shift | `P[S,max(S,E))` / `P[0,max(N−1,0))` / `P[min(1,N),N)`; pop and shift add a one-slot removed result |
+| push / unshift | `P ++ Ins` / `Ins ++ P` |
+| reverse / toReversed | `rev(P[0,N))`; toReversed is dense |
+| length = n | `P[0,min(n,N)) ++ Holes(max(0,n−N))` |
+
+**Failure fallbacks by mode.** This table is adapted from Gemini. Spec §4 and poison-policy-plan.md stay authoritative, and phase 0 checks the last two rows against the code.
+
+| Failure | Complete | Sequential | Unordered |
+| --- | --- | --- | --- |
+| A relevant control fails | The copy becomes a whole-result Error. A mutator's scope is poisoned and keeps its old data. | Uncertain or deleted slots become structural Errors. Survivors whose intended position is unknown get a positional flag. The direct result reports the failure. | Uncertain or deleted slots become structural Errors. Survivors take the deterministic fallback position with no flag. The direct result reports the failure. |
+| The result exceeds `0xffffffff` | Whole-result `InvalidArrayLength`, unless the edit prescribes no write | Positions at or beyond the limit become structural Errors. An existing structural Error keeps its earlier cause. The direct result reports loss only if an unmarked slot crossed. | as Sequential |
+| The logical count exceeds 2^53 − 1 | covered by the row above | Concat saturates without waiting for the right side. `push!` at the cap writes nothing and reports a capacity failure. | as Sequential |
+| sort or toSorted fails | Whole-result failure in every mode. `sort!` settles the owner's status early for repair while the exact causes finish. | same | same |
+
+Notes on the table (Codex):
+
+- **Fallback positions** follow spec §4. Splice takes the latest admissible start, then the smallest admissible delete count. Slice takes the earliest start and the latest end. A failed `flat` depth uses its regional fallback (spec §8).
+- **Capacity is checked per output** (above). Complete reception of an oversized streaming value distinguishes access to existing data, genuine mutating no-ops and newly produced Arrays (spec §1).
+- **Direct results keep their duties** at the count cap and on genuine no-writes.
+
+### 5.3 Leaf facts
+
+A leaf is one placement, or a run of identical placements, with the fields below.
+
+**An undecided leaf is a set of candidate leaves.** Each candidate is a complete leaf (occupant, overlay, availability), and the set stays tied to the selector that chooses among them. Facts still settle separately: an observer answers as soon as every candidate agrees on what it consumes (Gemini). Separate sets per field would lose the correlation (Codex). Spec §6 gives the example: start with a flagged A, a permanent marker F and a healthy B, then run a streaming `copyWithin(0, p, 2)`. Slot 0 is either the flagged A or the permanent F. Both obstruct iteration, so that answer is immediate. Repair waits for p, because it may expose A or leave F. Per-field sets would also admit a healthy unflagged A, which is no possible outcome, and would lose the immediate answer.
+
+| Field | Values |
+| --- | --- |
+| Underlying occupant | absent (a hole), a present payload, or a structural Error with its cause |
+| Overlay | none, or a repairable positional flag whose cause may still be pending |
+| Payload availability | ready, or pending with its producer |
+
+**The overlay covers the underlying occupant and does not replace it.** In Sequential mode, a failed start F can displace a slot that already holds structural Error S. Lookup and collection then see F. Exact repair removes F and exposes S, which stays a structural obstruction (spec §10). A flag over a hole blocks access without creating a present `undefined`, and repair restores the clean hole. Underlying presence drives sparse remapping and parent edges, while status discovery also visits flagged holes. Spec §10 notes that today's `placementPresent` conflates these, so phase 6 audits its Array consumers.
+
+**One observer function per question kind.** Each question kind has one function over these fields, folded over the candidate leaves of an undecided leaf. Generate the table of every reachable leaf and every reachable candidate set against every observer, and check each cell against L0. Spec §10 gives the flagged-hole examples:
+
+- `flat(0)` and `indexOf(undefined)` skip a flagged hole.
+- `includes(undefined)`, `at`, `join`, `toString` and a deep `hasError` are obstructed by it.
+- Sparse `slice` keeps it a flagged hole.
+- `toReversed` makes it a flagged present `undefined`.
+
+Codex adds a pair that separates deep queries from text conversion. A record containing E fails a deep query, but its text conversion can succeed. A Symbol does the opposite.
+
+Do not use a single enum. A six-state slot lattice cannot represent a flag over a structural Error, a flag with a pending cause, or known status with pending presence. Do not split presence and role into separate fields either: that admits impossible leaves such as a hole that is also a structural Error.
+
+### 5.4 Coordinates
+
+**Within one Edit, exact.** Boundaries are integer linear forms over the predecessor length and the normalized controls, with min, max and clamp at normalization points. A guard is the difference of two boundaries, evaluated after cancellation over the box of possible values, splitting min/max regions where needed. For example, in `[A,B].toSpliced(1,k,X).at(-2)` the suffix guard reduces to `1 − D ≥ 2`, which is impossible, so B is never a candidate.
+
+**Across Edits, one-variable breakpoint lists.** Often the only undecided symbol is one predecessor length L, which is the common case in long histories. Then compose boundaries as piecewise-linear functions of L, stored as sorted breakpoint lists:
+
+- A clamp can cross each existing linear segment once, so it adds up to one breakpoint per segment. Only a monotone function is limited to two new breakpoints per clamp. Length functions of signed slices are not monotone: `a.slice(-16,16).slice(-6,6).slice(-2,2)` has 11 breakpoints in L, and appending `.slice(0,1)` makes 15 (Codex).
+- Count the crossings as each clamp composes.
+- Breakpoints outside L's current bounds are pruned as the bounds narrow.
+
+This keeps `slice(-3).slice(0,2).slice(-1)` exact: input lengths 1, 2, 3 and 4 select original indexes 0, 1, 1 and 2. Codex shows that a single clamped affine term cannot represent this.
+
+**A composition barrier.** Keep Edits as separate nodes when a composed boundary would have more than one undecided symbol or more breakpoints than the budget, counted before the composition is committed. Spec §3 permits over-approximation outside the required reductions. The design must show two things:
+
+- every required reduction falls within one Edit or under a named composition rule;
+- the 5,000-edit fixture stays at O(1) amortized boundary work per edit.
+
+### 5.5 Questions and evaluation
+
+**Question kinds:**
+
+- `Point(i, front|rear)`
+- `InRange` and `Length`
+- `Window(a, b)`
+- `Members`: guaranteed and possible occurrences, with multiplicity and rank bounds
+- `ErrorBound(cap)` (§5.6)
+- `ErrorCollect`: exact causes
+- `Search(key, from, direction)`
+- `Text(separator)`
+- `CursorStep(mode, window)`
+- `Publication`
+- `Retention`
+
+Phase 2 tests whether `Point` can be a one-slot `Window` without losing a work bound. If it can, drop `Point` (Codex, Gemini).
+
+`evaluate(question)` returns either an answer or its blockers: the controls and placements whose settlement could change the answer.
+
+- A parked question re-evaluates when a blocker changes. It may resume from its parked frontier.
+- Identical questions on the same node, kind and coordinate are shared.
+- Threshold questions share the power-of-two `WidthQuestions` runs. One threshold subscription can stand for many individual dependencies (Codex).
+- A width change wakes only the questions whose answer can change.
+- A reader that drops its use keeps every dependency that another reader, or a newly selected child, still owns.
+- **Invariant:** a parked answer equals a fresh evaluation. Shadow mode checks this (§6).
+
+Completion rules stay with each consumer (Codex):
+
+| Consumer | Owes |
+| --- | --- |
+| Ordered traversal | the first obstruction |
+| Unordered traversal | exactly-once delivery, bounded credit and terminal reporting |
+| `indexOf`, `lastIndexOf` | the winning index and the first obstruction in their direction |
+| `includes` | finishes on any proven hit |
+| `join` | needs its separator only at length 2 or more |
+
+### 5.6 When an Error is certain: one counting rule
+
+**Definition.** Consider the number of positions in the question's window whose occupant obstructs this observer, capped at c. An outcome in which the root or an ancestor fails counts as c for every observer that failure blocks. Across all still-possible outcomes this number has a least and a greatest value. `ErrorBound(question, cap c)` returns a sound interval `[lo, hi]` containing both:
+
+- **L0** computes the exact extrema.
+- **L1 and L2** may be conservative, using the rules below.
+- **Every contractually required early answer** is pinned by a test, so conservatism cannot silently drop one (Codex).
+
+Conservatism is real. Summing separate minima over pieces that share a cut can lose a proof: in `[E].toSpliced(i, 0, 0)` the prefix and the suffix can each hold no Error, yet together they always hold one. The exact-within-one-Edit and erasure rules recover that case; they do not recover every case across Edits.
+
+- `hasError` is **true** when `lo ≥ 1`.
+- `hasError` is **false** when `hi = 0`. `hi` counts every position that can enter the window in some outcome, even when no particular position is certain to enter it (Gemini). Because root failure counts as c, an empty window still waits while its root can fail.
+- The exact cause is a separate question, `ErrorCollect`, which waits for the selection that decides it.
+
+**Rules.** Each rule is sound, and L0 checks it. L1 fixes which rules production uses.
+
+| Rule | Computes | Covers |
+| --- | --- | --- |
+| Leaf counts | Obstructing positions from rope role summaries, through the observer function. A pending payload contributes [0, 1]. A pending selection contributes the minimum and maximum over its candidates. | a certain survivor |
+| Sum | `lo = lo₁ + lo₂` and `hi = hi₁ + hi₂`, capped, over concatenated pieces. Sound even when pieces share a control, because the minimum of a sum is at least the sum of the minimums, but conservative there. | concat, fixed pieces |
+| Erasure bound | For an Edit that removes or overwrites at most k old positions and inserts I, on a whole-result question: `lo ≥ max(0, lo_pred(cap c + k) − k) + lo_I` and `hi ≤ hi_pred + hi_I`. The predecessor is asked with cap c + k (Gemini). On a restricted window, `lo` uses only predecessor positions mapped into the window in every outcome, and `hi` uses every position mapped into it in some outcome. | the spec §5 `with` rule; carries over to `toSpliced`, `splice`, `fill`, `pop`, `shift` |
+| Exact within one Edit | Each piece's count is piecewise linear in a control. Breakpoints occur only where a boundary crosses a span edge of the predecessor rope, so evaluate the minimum and maximum at the breakpoints. Repeated spans count in bulk. Above a fixed number of breakpoints per question (a design parameter, e.g. 64), fall back to the other rules. | the spec §6 `copyWithin` cases |
+| Failure alternatives | The outcome set includes each mode's fallback layout (§5.2). `lo` is the minimum and `hi` the maximum over success and the fallbacks. | Complete failure versus capacity; a Sequential failed start |
+| Point candidates | The possible sources of one position form at most one window per piece. The answer is true if every candidate window is entirely obstructing. | a position-wise disjunction |
+
+**Count positions, not causes.** The same child at two positions counts twice. Several causes inside one removable child count once (spec §5). Never cache a deep "has Error" bit on physical storage: overlays, captured versions and observer roles differ (Codex).
+
+**Design-killer cases.** The design must answer each on paper before any code. L1 and the spike must reproduce every one that uses their methods.
+
+| Program, while its control is held | Required answer now | Why |
+| --- | --- | --- |
+| Complete `a = [].concat(p, [E])`; `hasError(a.toReversed().at(0))` | true; `getErrors` waits | On success, position 0 maps to E by cancelling the unknown prefix length. On failure the root fails. |
+| Complete `a = [7].slice(0, p).concat([E])`; `hasError(a.at(-1))` | true; the incumbent waits in Complete mode, while both streaming modes already answer | Success puts E last; a failed p fails the slice's root and with it the result. |
+| Complete `[].concat(p, [7]).slice(0, 0)`, `hasError` | waits | An empty window: success gives false, and a failed prefix fails the root (Codex). |
+| `[E].toSpliced(i, 0, 0)`, whole result | true | E survives at a position that depends on i. Separate minima of prefix and suffix are both 0; the erasure bound with k = 0 gives 1. |
+| `[child, child].with(i, 0)`, whole-result query | true; each point query waits | Erasure bound 2 − 1 = 1. An invalid i fails the root. |
+| Ready Complete `[E, F].with(i, 0)`, whole result and each point | whole result true; both points wait | The same bound. The incumbent already answers this; keep it (Codex). |
+| `[0, 0].with(i, E)` | true | A valid i stores E; an invalid i fails the result. |
+| `[child, 0].with(i, 0)`, two causes inside child | waits | 1 − 1 = 0 |
+| `[E1, E2].toSpliced(i, 1, 0)`, whole-result query | true is permitted; today it waits (Codex) | Erasure bound with k = 1. Whether to require it is a contract-cost item (§10.5). |
+| `[A,E,F,Z].copyWithin(1, 0, p)`, whole result and `at(2)` | true | Exact counts over p are 2, 1, 1, 2. The candidates for index 2 are {E, F}. |
+| `[A,E,Z].copyWithin(1, 0, p)` | waits | The counts are 1, 0. |
+| N repeated `[E,F]` marker slots followed by B; `copyWithin(0, p, N)` | true, in work proportional to spans | The counts (N − p) + p are constant over one span pair. |
+| The last slot of a Complete concat with a held prefix is a flagged hole; take it as a one-slot slice; `reverse()`, then `flat(0)` | waits | Success drops the hole. |
+| The same with `toReversed()` instead of `reverse()` | true; the incumbent waits (Codex) | The dense copy keeps the flag. Failure fails the root. |
+| `[7, 8].splice!(pendingStart, 0, 9)`, in each mode | Complete: receiver status and length wait. Sequential: length 3, status waits. Unordered: length 3, status false. In every mode the direct result waits for the start, and an older capture is still `[7, 8]`. On a rejected start the Unordered receiver is `[7, 8, 9]` and the direct result reports the failure. | A known-good control: the incumbent passes all 27 mode/delivery schedules. In Unordered mode every outcome is healthy below capacity, and failure only chooses the fallback position. |
+| Sequential nonempty `splice!(failedStart, pendingCount, X)` | true; the causes wait | Every count obstructs every old position (spec §10). |
+| Native length limit 2, an open append of zero or one item after `[E, 0]` | `at(0)` and `hasError` true; the full report waits | spec §2, native diagnostic list capacity |
+| `slice(-3).slice(0,2).slice(-1)` with length pending in 1–4 | Each answer equals L0's. | Non-compressible composition (§5.4) |
+| `a.slice(-16,16).slice(-6,6).slice(-2,2).slice(0,1)` with the length of a pending over 0–40 | Answers L0 requires stay exact; composition stops at the breakpoint budget | A non-monotone length: 11 breakpoints, then 15 (§5.4) |
+| Repeated `s = s.concat(s)` | Answers within the work bounds | Shared subgraphs |
+| `const c = [X]; c.push(c)`, then `[A, c, B].flat(Infinity)` | Complete: the result fails. Streaming: `[A, X, marker, B]` | A logical cycle on the active ancestry (spec §8) |
+| `const a = []; a[0] = a`, then `a.flat(1e300)`; a branching cycle at the same depth | One retained cyclic value. The branching case saturates its length and projects capacity without enumerating output or mutating layout nodes. | Finite depth counts physical cycles; repeated Number subtraction fails beyond 2^53 (spec §8) |
+| Sequential failed start F displacing structural S, then exact repair at that slot | Lookup gives F; after repair, S | Overlay over the underlying occupant (§5.3) |
+
+### 5.7 Work: L2 indexes and collapse
+
+L2 re-hosts proven structures behind the question interface (Gemini). Codex agrees wherever they fit the new interface. Deleting one requires a measured replacement on its original workload.
+
+| Structure | Source today | Role in L2 |
+| --- | --- | --- |
+| Width index: binary-counter block tree, `CutBounds`, `ConcatWidths`, power-of-two `WidthQuestions` runs with compaction, threshold slack splitting | array-width.js, with the `4f2bdd6` length merge | the shape channel and shared threshold questions |
+| Insertion ranks and thresholds | array-insertion-ranks.js | rank bounds for Unordered insertions in `Members` |
+| Rope: `LayoutBuilder`, run-length spans, `placementCounts`, `compactLayout`, `individualFixedSlots`, `FixedDelivery` | array-layout.js | the `Rope` node and leaf summaries. An orientation flag replaces mirror caches. |
+| Copy geometry: `copiedIndexes`, `selfCopyRange`, `hasCopyFailure`, `copySkipEnd`, `lengthSamples` | array-interval.js | Kept only if the general Edit evaluator misses a measured bound |
+| Sort preparation and stable sort | array-methods.js | the `Sort` node |
+| Finite-depth cycle expander | array-flat.js | A pure module with no rope or engine imports: `(cycle graph, depth) → symbolic word` (Gemini) |
+
+**Collapse and composition.**
+
+- Decided nodes collapse into Ropes.
+- Edits decided relative to one undecided ancestor compose (§5.4).
+- Identical questions are shared.
+- All history traversal uses explicit worklists.
+- Every question reports engine counters.
+
+**Measured performance controls that must survive.** Rerun each on its original workload.
+
+- **Dense 100,000-element copies.** `splice!(1,1)`, `with(0,9)` and `toReversed()` copy descriptors directly: median 78–94 ms, against 1.7–2.0 s when a layout node was built per value (simplifications.md).
+- **Representation specializations.** Keep the borrowed prefix, the captured exact length and the sparse-enumeration thresholds. A single-route trial without them lost 13 progress checks and 9 work/lifetime checks (simplifications.md:26; that trial was Claude's).
+- **Shared splice cut.** It reduced width work by 96.4% on the 480-edit shrinking history. Unconditional span sharing with managed children nearly doubled parent additions on its 160-step workload (docs/array-structural-rewrite.md, cited by Codex).
+- **Repeated values.** Repeating a managed value 1e9 times registers neither 1e9 backing entries nor 1e9 parent edges.
+- **Other limits.** `sliceOutput` compaction beyond 64 overrides; the guards against `a = a.concat(a)` blow-up (Gemini).
+
+### 5.8 Retention
+
+A source is held only while a live question or an unfinished publication can still select it. That set of selectable sources is its may-set. Track may-sets per channel (Codex):
+
+- **Validity.** A prefix that can still fail the whole result keeps its validity decision live after its contents are released.
+- **Shape.** A shape-only reader keeps a payload only while classification can still change its answer. For example, `[p].flat(1)` keeps p while p can still turn out to be a scalar or an empty Array (spec §11).
+- **Content.** Released as soon as no live question can select it.
+
+Narrowing a may-set releases the rest. Switching a selection retains the new choice before releasing the old one (Gemini).
+
+### 5.9 Kernel adapter
+
+- **Dispatch** builds nodes at issuance, including over a pending receiver that is a known engine result. An execution-local `WeakMap` maps the exact kernel result Promise to its node. This replaces the Array-specific pre-receiver evidence. An arbitrary new host Promise carries no node (Codex).
+- **Error evidence.** The generic transport in error-evidence.js stays. enter.js, invocation.js, observations.js, operation-result.js, path-operation.js and property-versions.js use it. Only its Array projections are deleted.
+- **Publication** asks the `Publication` question on each output node. That is two questions for a two-output mutator. It writes the decided part into ArrayView, backing and placement versions, with gates on the undecided parts. The Complete gate is the validity channel.
+- **Leases and copy-on-write** derive from the retention sets. Operation owners close their questions.
+- **The ready executor.** When every control is ready, the same piece list runs directly on physical storage. Rope and physical execution are tested for equivalence on every method.
+- **Synchronous delivery.** A ready answer returns at issuance, with no result Promise and no microtask delay. Only work that actually waits returns pending (AGENTS.md, Boundary Completion).
+- **`Await(node)`, a diagnostic switch.** Integration runs with every family's early answers live. `CASCADA_ARRAY_AWAIT=splice,…` puts the named families in Await mode to bisect a failure. Then:
+  - a failure that remains is in the adapter or the ready executor;
+  - a failure that disappears is in the family's incremental path.
+
+  In Await mode a node decides nothing structural until its controls and its predecessor's shape settle, then runs the ready executor. Payloads keep their pending versions. An Array with pending elements still publishes at once, and a loop body can consume an element whose successor's producer waits on that body. Never apply Await to `Open`, or to any node whose inputs can depend on readers of its own result: entry bodies would deadlock.
+
+### 5.10 Clients
+
+The cursor (iterate.js), searches, join and toString, export, getErrors and hasError ask engine questions. They own only their completion rules (§5.5).
+
+### 5.11 Guardrails
+
+Check these in CI so the engine cannot drift back (Gemini):
+
+1. No circular imports among the Array modules, and imports point one way (Gemini):
+
+   | Layer | May import |
+   | --- | --- |
+   | Storage and indexes: rope, ArrayView, width (which defines `MAX_COUNT`), insertion ranks, ancestry, the flat cycle module | each other, acyclically; nothing above |
+   | Engine and the L1 reference | storage and indexes |
+   | Lowering table, including the Flat and Sort lowering | engine |
+   | Kernel adapter and ready executor | lowering, engine, storage, kernel modules |
+   | Clients: cursor, searches, text, queries, export hooks | the adapter's question API |
+
+2. In shadow mode, engine and rope nodes are sealed after construction, so adding an ad-hoc field fails immediately.
+3. Method names appear only in the lowering table.
+4. No module outside the engine reaches node internals. The engine exports the question API only.
+5. Every question kind reports its counters.
+6. The design document fills every cell of the node kind × question kind matrix. Each cell gets one transfer or fold rule, or a stated reason it is impossible. This is Gemini's node × capability matrix re-indexed to these kinds.
+
+### 5.12 Modules and budgets
+
+| Modules today | Lines | Fate |
+| --- | ---: | --- |
+| array-sequence, array-sequence-layout, array-region, array-occurrences, array-append, array-splice, array-layout-methods, array-failure-observer; the Array projections in error-evidence | 5,322 plus the projections | Delete. Region's publication bridge moves into the adapter. |
+| array-width, array-length, array-insertion-ranks | 1,385 | Re-host as L2 indexes. Length merges into width as in `4f2bdd6`. |
+| array-interval | 1,284 | Delete, keeping copy geometry only if measured (§5.7). |
+| array-methods, array-search, iterate, array-flat, array-flat-stream | 3,605 | Rewrite as the lowering table and clients. Keep sort preparation and the finite-flat algorithm as a pure module. |
+| array-layout, array-view, array-remap, array-invocation, array-ancestry | 2,132 | Keep. Encapsulate the rope: orientation instead of mirror caches, children through an accessor, no external field writes. Prune remap functions left without callers. |
+
+| New or re-hosted component | Budget (lines) |
+| --- | ---: |
+| Engine core: nodes, coordinates, evaluator, questions, collapse, retention | ≤ 3,000 |
+| Re-hosted indexes: width with length, ranks, and copy geometry if kept | ≤ 1,400 |
+| Lowering table and mode fallbacks | ≤ 1,000 |
+| Flat node and the pure cycle module | ≤ 900 |
+| Sort node | ≤ 600 |
+| Kernel adapter, including the ready executor | ≤ 1,500 |
+| Clients | ≤ 900 |
+| Kept storage after encapsulation | about 2,000 |
+
+The target is about 11,300 lines against 13,728 today. It is higher than the earlier 9,500 because it keeps the indexes this version re-hosts. L1 has its own budget of at most 1,500 lines; it loads only in shadow mode and is not counted here.
+
+Line counts do not decide success; the metrics in §5.13 do. A component that exceeds its budget needs a written justification. Adding a node kind or question kind needs your decision.
+
+### 5.13 Acceptance metrics
+
+These come from Codex. Compare the baseline, the spike and the final candidate on the same public scenarios.
+
+1. **Duplicated decisions.** Independent sites that interpret coordinates, decide survival or choose a failure scope. Target: one per fact.
+2. **Private-field reads.** Reads of engine-private fields outside the engine. Target: 0.
+3. **Method-name comparisons outside the lowering table.** Today there are 86 in 8 modules. Target: 0.
+4. **Code churn.** Production lines added and deleted.
+5. **Progress.** Required early answers delivered: all of them. Early answers that the incumbent gives and the candidate does not: none, unless adjudicated.
+6. **Cost.** Work counters and growth exponents, and the sources retained at each checkpoint.
+
+## 6. Verification
+
+| Layer | What it is | Role |
+| --- | --- | --- |
+| **L0**: executable contract | The contract run over every possible world of the pending inputs, on small domains, with both capacity limits injectable. For every undetermined observation it prints two completions that differ on it (Codex). | Safety oracle, and the upper bound on progress |
+| **L1**: naive reference | The engine's semantics recomputed from scratch at every checkpoint | Defines precision; carries the required-reduction witnesses |
+| **L2**: production engine | Incremental and work-bounded | Must give L1's answers at every checkpoint |
+
+| Invariant | Check | Catches |
+| --- | --- | --- |
+| Soundness | L1 against L0 exhaustively on small programs; L2 through parity | premature or wrong answers |
+| Required progress | the catalogue's must-progress cases on L1, L2 and the runtime; the incumbent's correct waits (§2) stay waits | stalls on required facts; premature answers |
+| Answer parity | Shadow mode (`CASCADA_ARRAY_SHADOW=1`) runs under every suite. After each delivery batch, every live question's L2 answer must equal L1's. Blocker sets are diagnostics only, because L2 may legitimately use one shared threshold where L1 lists separate dependencies (Codex). Shadow mode records each host outcome once (comparator results, conversions, getters, Proxy traps) and replays it to L1, which never calls host code. Live call counts, effect order and write identity are compared on separate fresh executions (Codex). | stale parked questions, lost wakeups, routes fixed at issuance |
+| Synchronous delivery | A ready answer is available at issuance, before any microtask runs. | ready answers turned into Promises |
+| Quiescence | When every input of a test has settled, no question remains parked. | hangs |
+| Route equivalence | Programs that must agree at every checkpoint (below), run at sizes beyond L0's reach | drift between routes at scale |
+| Incumbent differential | The catalogue runner records what the old runtime answers at each checkpoint. | progress regressions |
+| Work | Counters per workload against budgets, and a growth-exponent fit at N = 500 to 10,000 | quadratic work, OOM |
+| Wakeups | Wakeups per question are bounded by changes to its may-set, measured separately from answers (Codex). | wake storms |
+| Stack | History depth 10,000 in every phase and settlement order | recursion fatals |
+| Retention | Heap oracle: a source is collectable exactly when it leaves every live may-set, measured separately (Codex). | leaks, premature release |
+
+**Route-equivalence sets.** Each set holds programs whose answers must agree. A fact that one route proves and another loses then becomes a diff, even at large N, which is the class behind Codex's 648 misses. Each set names its observation, its preconditions on indexes, holes, capacity and root validity, and whether the programs agree at every checkpoint or only in their final answers. Without preconditions a set can be wrong: on `[E]`, `hasError(a.at(-1))` is true while `hasError(a.slice(-1, 0))` is false, because `slice(-1, 0)` is empty (Codex).
+
+A route whose index or argument is computed from the length legitimately waits for that length: a computed key or argument is an independent control. On `a = [7].slice(0, p).concat([E])` in either streaming mode, `hasError(a.at(-1))` is already true while `hasError(a[a.length − 1])` waits for p (Codex). Such routes must agree at every checkpoint only once the length is ready. Earlier agreement is permitted, not required.
+
+| Programs | Observation | Agree | Preconditions |
+| --- | --- | --- | --- |
+| `a.at(-1)`, `a.toReversed().at(0)`, `a.slice(-1).at(0)` | value, `hasError`, `getErrors` | every checkpoint | a within the native length limit |
+| the row above and `a[a.length − 1]` | value, `hasError`, `getErrors` | final answers; every checkpoint once the length of a is ready | a nonempty, within the native length limit |
+| `a.at(i)` and `a.slice(i, i + 1).at(0)` | value, `hasError` | every checkpoint | integer i with i ≥ 0 or i ≤ −2; i = −1 is the first row |
+| `a.with(i, v)` and `a.toSpliced(i, 1, v)` | value, length; `hasError` once the §10.5 `toSpliced` item is decided | every checkpoint | integer i with −length ≤ i < length in every world |
+| `x.toSpliced(0, 0)` and `x.toReversed().toReversed()` (two dense copies) | value, `hasError` | every checkpoint | x within the native length limit |
+| `a.concat(b).slice(a.length)` and `b` | value, length, `hasError` | final answers; every checkpoint once the length of a is ready | a and b are Arrays with roots that cannot fail; combined length within the native limit |
+
+On ready data these sets already agree on `12d6ef4`, in all three modes, over nine inputs that include holes, flagged holes, payload Errors and nested Errors. Their value is at held checkpoints.
+
+**Harness.**
+
+- Controls are manual resolvers or synchronous custom thenables. A value can also be ready or rejected.
+- Schedules include "never".
+- Both capacity limits are injectable.
+- Checkpoints (Codex):
+  - at issuance, before any microtask runs;
+  - after each synchronous callback;
+  - after runnable microtasks drain and before the next delivery.
+- Each run reports progress coverage per checkpoint: the facts L0 finds unanimous, the required facts, the facts the incumbent answers, and the facts the candidate answers.
+
+**Mutation checks (Codex).** Inject one fault at a time into L1 or L2:
+
+- flip an orientation;
+- coalesce aliases by identity;
+- drop an own flag;
+- advance identity on a no-write;
+- miss a threshold wake;
+- retain an obsolete range.
+
+Each fault must fail a public witness that has an opposite control, and the run must show that the faulty route actually ran.
+
+**Class-driven audit (repeatable).**
+
+1. Reduce the finding.
+2. Name the violated invariant and its matrix cells.
+3. Close the lead with opposite cases (Codex). Vary one dimension at a time:
+   - front/back and preserve/reverse;
+   - read before/after publication;
+   - retained/removed and observed/unobserved predecessor;
+   - direct result/receiver;
+   - the nine producer/receiver mode pairs;
+   - failure as well as success.
+4. For each cell, answer Codex's five questions:
+   1. What does the all-ready program select, validate, write and return?
+   2. Which facts agree across every outcome, and which are required now?
+   3. Could the proof give a false positive or false negative next to a neighboring healthy case?
+   4. Who owns each selection and diagnostic after each transition?
+   5. Which other producers and consumers ask for the same fact?
+5. Write a generator for those cells and run it until it finds nothing new.
+6. Only then look elsewhere.
+
+Adding schedules for one symptom earns no coverage credit for a different invariant.
+
+## 7. Phases
+
+| Phase | Output | Exit criteria |
+| --- | --- | --- |
+| **0. Freeze and harvest** | Freeze policy in effect; `test/array-cases/` format, runner and catalogue; `INVARIANTS.md`; special-handling inventory of the old code; route-equivalence sets; the pilot programs (§7.1) as cases | Every spec example, safeguard, retrospective family, audit witness and Codex experiment maps to a case or a written reason. Gemini's invariant list (§8.2) is verified item by item. Incumbent answers, including its correct waits, are recorded per checkpoint. `src/` is unchanged. |
+| **1. L0 oracle** | `test/reference/array-worlds/` | Healthy worlds match native Arrays on at least 1M sparse and aliased mappings. All-ready programs match the runtime on at least 10k programs. L0 agrees with the required and permitted labels of the Codex experiments. Every disagreement is adjudicated. The mutation power check passes. |
+| **2. Engine design** | `docs/array-engine-design.md`, a prototype evaluator, the contract-cost table | Every question in prompt 2 is answered. The prototype matches L0 on all 13 structural methods at N ≤ 5 with zero unsound results, and composes Concat and Edit chains for the pilot routes. Every design-killer case is answered. An independent review is done, and your contract-cost decisions are recorded. |
+| **3. Spike and Gate A** | Throwaway branches `array-engine-spike` and `array-extraction-control`, with the same time box, agreed with you before either starts; a comparison report | Both arms run the five pilot programs (§7.1) through the real kernel. The spike deletes the superseded projections on its routes. You choose the rewrite, extraction or stop. |
+| **4. L1 reference** | `src/array/reference/`, at most 1,500 lines, loaded only in shadow mode | Zero soundness violations against L0, exhaustive to depth 3 over all methods × modes × pending kinds × settlement orders. Every required witness, design-killer case and route-equivalence set passes. The precision report has been reviewed with you. |
+| **5. L2 engine** | `src/array/` engine, standalone, with the re-hosted indexes | Zero answer-parity diffs on at least 100k generated programs. Every injected fault of §6 is caught. Quiescence holds, and ready answers are available at issuance. Work, wakeup and stack budgets are met at N up to 10,000 under forward, reverse, shuffled and interleaved settlement. The heap check is clean and the guardrails pass. Line budgets are met or justified. |
+| **6. Integration on branch `array-engine`** | The adapter. Every method goes through the new engine with early answers live, and the old pending code is deleted in the same change. | Non-progress failures (wrong values, fatals, effects, identity, retention) and progress regressions against the incumbent are reported separately; both reach zero. The catalogue passes against L0 at every checkpoint, with shadow parity. The full campaigns pass with and without shadow mode, with no `Await` switch set. The safeguards are rebuilt. |
+| **7. Audit and cutover** | Class-driven audits of the frozen branch candidate; then main switched over | Before the merge: two complete independent clean passes on one unchanged revision, and passing merge checks (docs/array-testing-and-review.md, release decision) |
+
+Phases 4 and 5 can overlap once the design is frozen.
+
+Integration runs with early answers live because the rewrite exists to remove waits on answers that are already knowable. Deliberate waits would hide exactly those regressions (Codex). Gemini preferred starting every family in `Await`; §10.7 records the choice.
+
+**Bring-up order in phase 6.** Fix failures in this order, using `CASCADA_ARRAY_AWAIT` to separate adapter failures from a family's incremental path (§5.9):
+
+1. Open and entries.
+2. The pilot routes.
+3. The remaining structural methods.
+4. Searches and the cursor.
+5. Text.
+6. Flat.
+7. Sort.
+
+### 7.1 Pilot programs
+
+These five programs are the acceptance set for both arms of Gate A (Codex). Compare the incumbent and each arm on the same captured inputs, delivery checkpoints and observable effects, while a prerequisite is held and after release. Deliver success, rejection and, where it applies, overflow.
+
+| Program | Acceptance |
+| --- | --- |
+| Complete `concat(held, [E])` through `reverse`, `toReversed`, `slice`, `at`, an indexed path and `reverse!` | Both edge orientations, a one-slot range, the mutator's receiver and direct result, and an older snapshot each select the correct version. Required positive Booleans finish early; the minimal replay (§2) prints `true true`. The neighboring healthy point and the exact collector wait while root failure is still possible. |
+| A sparse slice through `reverse` or `toReversed`, then `flat(0)` and `join` | Cover a clean hole, a flagged hole, a flagged present `undefined`, an ordinary payload Error, a structural marker, a nested Error and a Symbol. A known empty success window can still wait for its root. Presence, cause and ordinary access are correct at the final checkpoint. |
+| An unpublished `with`, a correlated splice and an overlapping `copyWithin` | Distinguish two bad positions, one removable child with two causes, a certainly bad replacement and a healthy neighbor. Include a cropped copy, a self-copy, and a clean hole over a flagged hole. Compare bounded symbolic pieces with the specialized cut and interval indexes on the same L0 worlds and work counters. |
+| `[7, 8].splice!(heldStart, 0, 9)` | The three-mode answers of §5.6, over all 27 mode/delivery schedules. The receiver and the direct result keep independent outcomes, including capacity. |
+| Mixed boundaries, two readers and an open issuer | A pending incumbent result feeds a candidate method, and the reverse. A kernel result re-wrapped in a fresh host Promise carries no node and acts as a new availability boundary. Each is correct; early answers are not required across these boundaries. Release one reader while the other still needs the decision, mutate a sibling, seal the issuer through a view, and check GC. |
+
+## 8. Knowledge transfer
+
+### 8.1 Sources that must survive
+
+- **Contracts:** AGENTS.md, docs/array-method-specification.md, iterate-plan.md §1–§13, poison-policy-plan.md, docs/array-view.md, docs/work-bounds.md, and the Array parts of docs/data-limitations.md.
+- **Public tests:** 40 `test/array-*.test.js` files (16,258 lines) and the rest of the suite. They run unchanged.
+- **Fixtures:** 25 Array fixtures in `test/fixtures`, including history depth, pending history, excluded point, region memory, sequence lifetimes and range work. Also the committed 120/240/480 historical lookup workloads.
+- **Safeguards:** 344 `guards` sentences, which form an invariant catalogue, with their public witnesses. The source-anchored fault edits die with the old code; the registry is rebuilt from the engine's invariants.
+- **History:** docs/array-iteration-retrospective.md (78 families and regression routes), docs/array-interaction-audit.md, docs/array-structural-*.md and simplifications.md.
+- **Audit witnesses:** `C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\*\`. This includes `report-*.md`, `witness/`, `probes/`, the early-versus-fresh oracle, the checkpoint unanimity oracle, and the retention and scale probes.
+- **Codex experiments:** `test/experiments/array-architecture-audit.mjs`, `test/experiments/array-selection-model.mjs` and `test/experiments/array-sparse-selection-audit.mjs`, with their required and permitted labels.
+- **The `4f2bdd6` width/length consolidation:** its diff against `12d6ef4` is 16 files, +644/−495, and the Array suite passed on that tree (1,973 tests).
+
+### 8.2 Hard-learned invariants
+
+This is Gemini's inventory, condensed. Phase 0 verifies each item against the code.
+
+1. **Two capacity limits.** `MAX_ARRAY_LENGTH` is `0xffffffff` and `MAX_COUNT` is 2^53 − 1.
+   - Tail markers keep earlier causes.
+   - A direct capacity failure fires only when an unmarked slot crosses the limit.
+   - Concat saturation at `MAX_COUNT` does not wait for the right side.
+   - `push!` at `MAX_COUNT` writes nothing and reports a capacity failure.
+2. **Repeated-span compaction.** Repeating a managed or pending value 1e9 times never registers 1e9 backing entries or parent edges. `individualFixedSlots` and `inheritSpliceSlots` enable sibling-independent `FixedDelivery`.
+3. **Ownership switching.**
+   - Retain the new choice before releasing the old, with a shared retained set, so shared descendants never transiently reach zero.
+   - Reader leases add no graph parent edges.
+   - Active-only caches evict on selection or suspension.
+4. **No recursion over history.** Every traversal whose depth follows command history is iterative: point, crop, materialize, retain/release, Error queries, enumeration, width-notification drain and cut path compression.
+5. **Sub-quadratic work.**
+   - `WidthQuestions` runs come in powers of two and compact when 2 × live < length.
+   - Block-tree widths use threshold slack.
+   - `sliceOutput` compacts beyond 64 overrides.
+   - `tryExtendEnd` refuses `range.start > logicalLength`.
+   - `sharesScalarBacking` avoids reusing backing when the Array has outgoing placements.
+   - DAG guards prevent blow-up on `a = a.concat(a)`.
+6. **Backing retirement versus consumer lifetime.** A region with no users suspends publication and releases its leases, then resumes on re-entry. Delivered points, cursor metadata (`index`, `revindex`, `first`, `last`) and relative search bounds outlive backing and cursor closure.
+7. **Exact write presence.**
+   - Self-copy, a clean hole copied onto a clean hole, reversing fewer than two slots or only clean holes, and `sort!` on an empty or all-clean-hole Array prescribe no write. There is no identity change and no Complete capacity failure.
+   - Moving, clearing or replacing a status is a write. Copying a clean hole over a flagged hole, or reversing `[flagged hole, clean hole]`, advances identity (spec §6, §10).
+   - Receiver-reusing range writes still record an identity publication.
+   - A returned receiver with a pending direct failure retains its output and attaches whole-Array evidence before suspending.
+8. **Lazy Error-stack hygiene.** Clear spent bindings around fallible host reflection. Avoid `args.map` where synchronous reflection can throw.
+9. **Control arguments.**
+   - Controls run under a child operation owner. An unused never-settling control is released when another bound proves the range empty, while a pending numeric diagnostic stays retained.
+   - Primitive bounds are evaluated before pending or object bounds: `fill(v, pendingObj, 0)` never observes `pendingObj`.
+10. **Edge cases.**
+    - **Holes and density.**
+      - Dense projection fills holes only inside the range.
+      - A clean hole at an uncertain cut settles without waiting.
+      - Flagged holes disappear under `flat`, while payload poison and structural Errors survive any depth.
+      - `ArrayView.clipBacking` keeps sparse regrowth from resurrecting truncated slots.
+      - Contiguous skip credits never cross a pending splice cut or the length limit.
+    - **Methods.**
+      - `pop`, `shift` and `at` reject registered mutable external identities. The removed Array of `splice!` keeps such an identity as inert data until export.
+      - Sorting fewer than two defined values never validates or calls the comparator, and keeps hole order and flags.
+      - `compareExported` rejects thenables and non-numbers. `sortRecords` catches only the exact comparator failure.
+      - Finite `flat` depth counts physical cycles, keeping exact low bits for depths beyond 2^53. Unlimited depth detects logical identity cycles.
+    - **Search and preparation.**
+      - `includes` queues pending candidates so a ready match wins.
+      - A Proxy throw on a sparse prefix checks absence and narrows against a later bound.
+      - Argument preparation runs before `assembleExternalSnapshot`.
+
+### 8.3 Mechanical migration checklist
+
+This list is Gemini's; phase 6 verifies it.
+
+- **Source-anchored instrumentation.** Migrate the anchors and keep every assertion and witness in:
+  - test/trace-runtime.js
+  - test/fixtures/internal-stage-failure.js
+  - test/experiments/array-splice-work.mjs
+  - test/fixtures/array-enumeration-work.js
+  - test/fixtures/array-flat-work.mjs
+  - test/fixtures/array-history-depth.mjs
+  - test/fixtures/array-pending-history.mjs
+  - test/fixtures/array-region-memory.mjs
+  - test/fixtures/array-review-work.mjs
+  - test/fixtures/ownership-work.js
+  - test/fixtures/completed-work-retention.js
+  - test/fixtures/length-fork-work.js
+  - test/support.js (`lengthNotificationCount`)
+  - test/safeguards/registry.mjs
+- **External readers of rope children.** These must move to an accessor:
+  - language-conversion.js `captureJoinParts`
+  - array-flat-stream.js
+  - array-methods.js `sortCapturedEntries` and `tiedSortRuns`
+  - array-interval.js `uncertainCopy` and `attachIntervalPartition`
+  - array-occurrences.js
+  - array-region.js `observeMembership`
+- **`MAX_COUNT`.** array-width.js imports it from array-layout.js. Define it in width, or the import-direction guardrail (§5.11) fails.
+- **Length instrumentation.** The white-box tests of `LengthState` were already ported in `4f2bdd6`, with changed claims (§10.3). test/runtime-loaders.test.js expects that muting `__countLengthNode` fails with "Length work instrumentation must count an active refresh". Keep an equivalent instrumentation contract, or update the test with a stated reason.
+- **`placementPresent`.** Audit its Array consumers (spec §10).
+
+## 9. Risks and stop rules
+
+| Risk | Mitigation |
+| --- | --- |
+| The contract asks more than a uniform engine can give | Phase 2 contract-cost table with witnesses; decide before code. |
+| Kernel integration surprises | Phase 3 spike with a two-output mutator; the adapter is the only publication point. |
+| Reinventing proven indexes | Re-host them (§5.7). Deleting one needs a measured replacement on its original workload. |
+| Coordinate expressions grow with history | The composition barrier and its work argument (§5.4). |
+| `Await` misuse | A diagnostic switch only; it waits on structure, never payloads; never for `Open` or self-dependent nodes; the quiescence check. |
+| Shadow mode changes host effects | Host outcomes are recorded once and replayed to L1 (§6). |
+| Second-system effect | Budgets; node and question kinds fixed in the design; guardrails. |
+| Cascada work waits on the rewrite | The public API does not change, and main keeps the frozen core. |
+| Losing hard-won cases | The phase 0 catalogue, §8.2, and the cutover gate. |
+| Main keeps known slow answers for months | The freeze still fixes hangs that remain after settlement. Only progress gaps wait for cutover. |
+
+**Stop and re-plan if:**
+
+- L1 needs a method-specific special case for a required reduction;
+- L2 cannot match L1 within budget on a canonical workload;
+- the adapter needs more than a handful of route-specific exceptions;
+- the spike cannot delete the superseded projections on its own routes.
+
+## 10. Decisions for you
+
+1. **Direction.** Rewrite the evaluation core oracle-first, with Gate A after the spike. Recommended.
+2. **Freeze policy on main.** Fix fatal errors, wrong values, lost effects, and hangs that remain after every input has settled. Also fix the narrow case Codex asked for: a required answer that waits forever on an input it does not depend on under the irrelevant-argument rule (AGENTS.md, Errors). For example, `[1].indexOf(2, neverSettling)` must return −1. In production such a wait is a permanent hang, not a slow answer. Every other answer that waits only while an input is held becomes a catalogue case, even when it is already decidable from the settled inputs. Each fix on main lands with a regression case. Recommended.
+3. **Branch baseline.** Apply the `4f2bdd6` width/length change when creating the branch, after reviewing its test changes. In test/array-length.test.js it changed the claims of two tests ("one notification per source" became "independent bounds"), removed two and added one; Codex counted 1,973 Array tests passing on that tree against 1,976 on `12d6ef4`. Each changed assertion needs a replacement of equal strength, or the original stays. Recommended with that review.
+4. **Spec disputes.** You adjudicate each one L0 exposes, from its smallest program. Record them in `docs/array-engine-decisions.md`.
+5. **Contract cost, in phase 2.** For each rule: keep, demote to "may wait", or drop. Seeded items:
+   1. Boolean answers across pending receivers. These become cheap with the Promise-to-node registry.
+   2. The erasure bound for `toSpliced`, `splice`, `fill`, `pop` and `shift`. It is permitted today and free under §5.6. Should it be required, like `with`?
+   3. Per-slot capacity causes in streaming modes.
+   4. Early Unordered membership under pending structural controls.
+   5. Sequential positional flags.
+   6. Huge finite cyclic `flat` depth (Gemini). The default is to keep it, isolated as a pure module.
+6. **Gate A, at the end of phase 3.** Choose the rewrite, extraction or stop, from the comparison report. Both arms had the same time box and the same pilot programs.
+7. **Integration and cutover.** All families at once on the branch with early answers live, `Await` only for bisecting; main switches once. Recommended, and Codex agrees. Gemini preferred integrating every family in `Await` first and enabling families one at a time; that hides the progress regressions the rewrite exists to remove.
+
+## 11. Goal prompts
+
+Each prompt is self-contained. Every prompt assumes these shared rules.
+
+> **Shared rules.** Read AGENTS.md, docs/array-method-specification.md, iterate-plan.md, poison-policy-plan.md, and docs/array-rewrite-plan-claude.md first. Work only on the branch the prompt names. Main follows the freeze policy in plan §10.2. Never weaken or delete an existing test to make progress. Bring any contract ambiguity to the user as the smallest program, the competing observable outcomes and the clauses involved; do not guess. Record decisions in docs/array-engine-decisions.md. Report the exact commit, commands, seeds and counts behind every claim.
+
+### Prompt 0: freeze and harvest
+
+```text
+GOAL: Capture every hard-learned Array behavior as implementation-independent programs, and inventory the old code's special handling, so the rewrite cannot lose either. Do not change src/.
+
+1. Define a program format under test/array-cases/:
+   - initial Arrays: labeled payloads, holes, present undefined, own flags (including a flag over a structural Error), structural markers, aliases;
+   - the Chain mode;
+   - ordered commands: method and args as literals or control ids, mutation or observation;
+   - controls: ready value, rejected, pending through a manual resolver, or a synchronous custom thenable; a settlement schedule that can include "never";
+   - checkpoints at issuance (before any microtask), after each synchronous callback, and after given deliveries once microtasks drain. Each lists observations: value with holes, length, hasError, getErrors kinds and causes, data after repair, identity change, host effects, and pending versus settled. Label each observation must-progress, must-wait or may-wait, citing its clause.
+2. Harvest cases from:
+   (a) every example in docs/array-method-specification.md, iterate-plan.md, poison-policy-plan.md, docs/array-view.md and docs/work-bounds.md;
+   (b) the 78 families and regression routes in docs/array-iteration-retrospective.md, plus docs/array-interaction-audit.md and docs/array-structural-*.md;
+   (c) each entry of test/safeguards/registry.mjs, keeping its guards sentence and witness test names;
+   (d) the witnesses and report-*.md files under C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\*\;
+   (e) the three experiments test/experiments/array-architecture-audit.mjs, array-selection-model.mjs and array-sparse-selection-audit.mjs, keeping their required and permitted labels;
+   (f) the design-killer table in plan §5.6 and the pilot programs in plan §7.1;
+   (g) the invariant list in plan §8.2: verify each item against src/ at 12d6ef4, record its code location, and give it a case or mark it wrong.
+   Tag each case with its source and the clause it exercises.
+3. Add the route-equivalence sets of plan §6 as cases whose answers must agree, each with its named observation, preconditions and agreement level (every checkpoint, or final answers until the length is ready).
+4. Write a runner that executes cases through the public kernel API on the current runtime. Record the incumbent's answer at every checkpoint, including the waits it gets right. Record failures as known; do not fix them.
+5. Write a special-handling inventory of src/array-*.js, src/iterate.js and the Array parts of src/error-evidence.js. For each special case record: operation and reader, rule and source location, expected result, covering case, and a mark (share, keep specialized, remove, open).
+6. Write test/array-cases/INVARIANTS.md: the deduplicated guards sentences, grouped by fact kind (spec §2) × producer method × consumer question.
+
+DONE WHEN: every spec example, safeguard, retrospective family, audit witness and experiment maps to at least one case or has a written reason; every §8.2 item is verified or marked wrong; the runner reports per-checkpoint incumbent answers; the inventory and INVARIANTS.md exist; src/ is unchanged.
+REPORT: case counts by source and clause, incumbent failures, uncovered clauses, and §8.2 items found wrong.
+```
+
+### Prompt 1: L0 executable contract
+
+```text
+GOAL: Implement the Array contract as a possible-worlds oracle (L0). For any small program and checkpoint it returns, for each observation, either the value all still-possible worlds agree on or "undetermined".
+
+1. Build a pure model under test/reference/array-worlds/, independent of src/. Start from test/experiments/array-selection-model.mjs. Model:
+   - leaves as plan §5.3 defines them: underlying occupant, overlay flag, payload availability, with an undecided leaf as a set of complete candidate leaves tied to its selector; then length;
+   - all 22 controlled methods; indexed writes, deletes and length writes; repair; the three Chain modes;
+   - failure fallbacks (spec §3–§4, poison-policy §2) and Complete root gates;
+   - capacity with two independent injectable limits, native length and semantic count, checked per output; dense versus sparse;
+   - write-based identity (spec §5–§6) and prescribed writes;
+   - removed results and scalar results;
+   - search, at and join results, and intrinsic Error sharing (spec §2);
+   - sort and flat, including cycles and failed depth.
+2. Give controls finite domains: every normalized value reachable from the captured lengths, plus failure. Enumerate worlds with pruning. Make settlement order a parameter and check that observations do not depend on it. For every "undetermined" observation, print two completions that differ on it.
+3. Validate:
+   (a) healthy worlds against native Arrays on at least 1M random sparse and aliased mappings;
+   (b) all-ready programs against the current runtime on at least 10k generated programs;
+   (c) every case in test/array-cases;
+   (d) the labels of the three Codex experiments: L0 must find a unanimous answer for every checkpoint they mark required, and the expected answer must match. Every answer they record as correctly held must stay undetermined.
+   List each disagreement with its clause and the competing outcomes, for the user to adjudicate.
+   Power check by mutation: break 10 model rules one at a time and show that some check fails for each.
+
+DONE WHEN: (a), (b) and (d) show zero unexplained differences; every disagreement is adjudicated and logged; the power check passes; a depth-3 program over all worlds runs in under 1 s.
+REPORT: model size; coverage per method × mode × failure kind; the adjudication list.
+```
+
+### Prompt 2: engine design and prototype
+
+```text
+GOAL: Write docs/array-engine-design.md, a complete design for one Array evaluation engine following plan §5, and prove it feasible with a prototype and work arguments before any production code.
+
+The design must answer:
+1. Nodes: the three channels; each node kind; pieces; the lowering of every method, including indexed writes, deletes and length writes; mode fallbacks; prescribed writes and identity; direct and removed results.
+2. A per-method specification row, for success and for each failure alternative of all 22 methods and the nine mutation forms. Columns: input capture, spatial effect, occurrence effect, failure and control, publication and completion. Cover every obligation in the "Trace by operation family" table of docs/array-architecture-audit.md and in the method porting table of docs/array-rewrite-plan-codex.md.
+3. Coordinates: the exact single-edit procedure, one-variable breakpoint composition, and the composition barrier. For every required reduction in spec §2–§10, name the rule that delivers it.
+4. Leaf fields and the generated observer table (plan §5.3).
+5. Every question kind: definition, a rule for every node kind (fill the node × question matrix), completion rule, blocker set, may-sets per channel, and mode differences. Decide whether Point is a one-slot Window (plan §5.5).
+6. ErrorBound: the plan §5.6 rules with soundness arguments, including lo and hi on restricted windows, the breakpoint cap, and answers to every design-killer case.
+7. Incremental evaluation: parking, waking, resuming, sharing and threshold questions, ordered against FIFO continuations and synchronous re-entry (AGENTS.md Promise Continuations). Ready answers return synchronously at issuance.
+8. Collapse and composition, with a work argument and expected counters for each canonical workload:
+   - history depth 5000 in all phases and settlement orders;
+   - non-monotone signed-slice chains such as a.slice(-16,16).slice(-6,6).slice(-2,2).slice(0,1), counting breakpoint crossings against the budget;
+   - H historical point readers with reverse settlement, suffix and mixed shapes;
+   - concat chains with early hasError;
+   - an open concat with crops at both ends;
+   - fill and copyWithin histories with pending payloads and selectors;
+   - a repeated [E,F] prefix under copyWithin(0, p, N);
+   - pending-start splice chains at the front and end;
+   - reverse! mixed with splice!(-1, k);
+   - N shift!/pop! over N pending payloads;
+   - repeated s = s.concat(s);
+   - sparse length 2**32-1;
+   - the 120/240/480 historical lookup workloads;
+   - 100k dense ready copies;
+   - each quadratic or fatal case found by the audits.
+9. Retention per channel, and its interaction with leases, copy-on-write and pending publication.
+10. Capacity and the virtual tail, per output, with both limits as parameters.
+11. L2 indexes: which proven structures are re-hosted (plan §5.7), their new interfaces, and the measured control each must keep.
+12. The Flat and Sort nodes; the pure cycle module.
+13. Cursors: occurrence identity under sharing, exactly-once Unordered delivery, window credit, terminal status, the Sequential obstruction rule.
+14. The kernel adapter: the exact kernel functions used; the Promise-to-node registry; publication of one and two outputs; gates; leases; removing the error-evidence Array projections; the Await diagnostic switch.
+15. The ready executor and its equivalence test.
+16. Guardrails (plan §5.11), deletion list, budgets and acceptance metrics (plan §5.12–§5.13).
+17. A contract-cost table seeded with plan §10.5, plus every rule the uniform engine cannot meet without a special case, each with its witness, cost and options.
+
+Prototype: a standalone evaluator with Point, InRange, Members and ErrorBound over interval-valued controls. It handles every single edit and composes chains of Concat and Edit nodes, enough for the routes of the pilot programs in plan §7.1. Compare it with L0:
+- all 13 structural methods at N ≤ 5;
+- front and rear indexes;
+- every control domain and failure;
+- every design-killer case;
+- the pilot routes.
+Report exact, conservative (sound but weaker) and unsound counts. Unsound must be zero.
+
+DONE WHEN: every question above is answered; the prototype shows zero unsound results and lists every conservative case against the required-reduction list; an independent reviewer (fresh session, review-only) finds no blocking issue; the user's contract-cost decisions are recorded.
+```
+
+### Prompt 3: kernel spike, extraction control and Gate A
+
+```text
+GOAL: Test the design against the real kernel before building it in full, and give the user the evidence for Gate A. Both branches are throwaway; nothing is merged.
+
+Time box: agree it with the user before Part A starts; Parts A and B get the same one. When it runs out, stop and report coverage per pilot program. Do not extend the spike toward a production engine; Gate A decides on what was reached.
+
+Part A, spike, on branch array-engine-spike from 12d6ef4 (plus the 4f2bdd6 width/length change if the user approved it):
+1. Wire the phase 2 prototype through a minimal adapter: dispatch with the Promise-to-node registry, Publication, the Complete gate and leases.
+2. Cover the producers and consumers of the five pilot programs in plan §7.1. Producers: concat with a held operand, reverse, toReversed, slice, with, a correlated splice, copyWithin, splice! with both its receiver and its removed result, and a push-only entry with an open issuer. Consumers: at, an indexed path, hasError, getErrors, flat(0), join and export. Methods outside these routes keep their incumbent code.
+3. Delete the superseded projections for these routes: the corresponding observeArrayCallInput cases, the error-evidence Array projections, and capturedConcatRanges where these routes used it.
+4. Verify in all three producing modes, all nine producer/receiver mode pairs where they can differ, and with fulfillment, rejection, a synchronous custom thenable, overflow and "never":
+   - the acceptance column of every pilot program, including the minimal replay of plan §2 printing true true;
+   - every required checkpoint of test/experiments/array-architecture-audit.mjs and test/experiments/array-sparse-selection-audit.mjs on these routes, while every answer they record as correctly held stays held;
+   - the design-killer cases of plan §5.6 that use these methods, including the three-mode splice! control and the toSpliced erasure case;
+   - ready answers are available at issuance, before any microtask;
+   - an early reader, a newly issued reader and the final publication agree at every checkpoint;
+   - GC of an excluded operand while a sibling stays pending;
+   - an older capture stays unchanged;
+   - the existing ordinary suites for these methods.
+
+Part B, extraction control, on branch array-extraction-control from the same baseline, with the same time box as Part A: make the existing pending-receiver path reuse the sequence evaluator's mapping (mappedSequence, sequencePoint) for reversal and slice, and the existing position count for with, instead of its own projections. Extend it to the other pilot routes as far as the time box allows. Run the same pilot programs and checks.
+
+Part C, report: give plan §5.13 metrics for the baseline, the spike and the control. Apply the decision rule:
+- choose local extraction if the existing sequence serves the pilot programs while retiring the duplicate projections without adding decision sites;
+- choose the rewrite if the spike passes and deletes its routes' projections, and the control fails cases or leaves duplicate decision sites;
+- otherwise stop, keep the incumbent, and list the failed obligations.
+Recommend one; the user decides.
+
+DONE WHEN: both branches' results, metrics and a recommendation are delivered and the user's Gate A decision is recorded.
+```
+
+### Prompt 4: L1 naive reference
+
+```text
+GOAL: Implement the L1 reference in src/array/reference/, at most 1,500 lines, loaded only when CASCADA_ARRAY_SHADOW=1. It computes every question's answer and blocker set from scratch, from the node graph and the current control and placement states, exactly as docs/array-engine-design.md specifies. No caching, no incrementality.
+
+1. Build node graphs from the public method semantics without kernel publication; a small harness supplies controls and placements. L1 never calls host code: comparator results, conversions, getters and Proxy outcomes come from a log that shadow mode records once.
+2. Soundness against L0: exhaustive small programs to depth 3 over all methods × modes × pending kinds × settlement orders, including "never", with both capacity limits small. L1 must never answer when L0 says undetermined, and its answers must equal L0's.
+3. Required progress: every must-progress case in test/array-cases, every design-killer case and every route-equivalence set. The incumbent's correct waits stay waits.
+4. Precision report: the fraction of L0-unanimous facts L1 delivers, by method, question and mode, listing the conservative cases.
+
+DONE WHEN: zero soundness violations; every required case passes; the precision report has been reviewed with the user. Any required case L1 misses is a design bug: fix the design document first, then the code.
+```
+
+### Prompt 5: L2 production engine
+
+```text
+GOAL: Implement the incremental engine in src/array/. It must give L1's answers at every checkpoint and meet the work, wakeup, stack and line budgets. Kernel integration comes in prompt 6.
+
+1. Implement collapse, composition, parked and shared questions, iterative traversal and per-channel retention from the design.
+2. Re-host the proven indexes listed in plan §5.7 behind the question interface. Encapsulate the rope: orientation instead of mirror caches, children through an accessor, no external field writes. A structure may be dropped only with a measured replacement on its original workload.
+3. Engine counters per operation: nodes built, node visits, question evaluations, wakeups, collapses, retained ranges.
+4. Answer parity: after every delivery batch, every live question's answer must equal L1's, with host outcomes replayed from the recorded log. Record blocker differences as diagnostics. Run at least 100k generated programs that mix all node kinds, modes, failures and settlement orders. Check quiescence at the end of every program, and that ready answers are available at issuance.
+5. Mutation check: inject each fault listed in plan §6 one at a time. Each must fail a public witness that has an opposite control, and coverage must show that the faulty route ran.
+6. Work and wakeups: run every canonical workload from the design at N = 500 to 10,000 with forward, reverse, shuffled and interleaved settlement, with zero, one and several simultaneous readers. Fit growth exponents and compare the counters with the design's expected values.
+7. Stack: history depth 10,000 in every phase.
+8. Retention: a standalone heap check that each source becomes collectable exactly when it leaves every live may-set.
+9. Turn on the plan §5.11 guardrails in CI.
+
+DONE WHEN: zero parity diffs; every injected fault is caught; quiescence holds; every workload is within its budget and exponent; no stack overflow; the heap check is clean; the guardrails pass; line budgets are met or justified in the design document.
+```
+
+### Prompt 6: integration on the branch
+
+```text
+GOAL: On branch array-engine, route every controlled Array method, query and cursor through the new engine behind the unchanged public API, with early answers live, and delete the old pending machinery.
+
+1. Build the adapter from the design: dispatch with the Promise-to-node registry; Publication into ArrayView, backing and placement versions; the Complete gate as the validity channel; leases and copy-on-write from retention sets; operation-owner closure; synchronous return of ready answers.
+2. In one change: route every method through the new engine with early answers live. Delete the modules plan §5.12 marks for deletion and the Array projections of error-evidence.js.
+3. Report failures in two lists: non-progress failures (wrong values, fatals, effects, identity, retention) and progress regressions against the incumbent's recorded answers. Fix both lists to zero, in the bring-up order of plan §7. Use CASCADA_ARRAY_AWAIT=<family> to tell an adapter or ready-executor failure from a failure in the family's incremental path (plan §5.9). For each family check:
+   - the catalogue against L0 at every checkpoint;
+   - shadow parity;
+   - no answer the incumbent gives early may be missing, and the incumbent's correct waits stay waits;
+   - the family's work and lifetime fixtures.
+4. Test equivalence of the ready executor with Rope execution on every method.
+5. Work through the plan §8.3 checklist. Rebuild test/safeguards for the engine's invariants: one removable line per invariant, each with a failing public witness.
+6. Final verification, with and without CASCADA_ARRAY_SHADOW=1:
+   - ordinary and instrumented suites;
+   - all scaled families at 1,600 seeds and all eight conflict shards;
+   - publication pairs, the ownership model, and the depth, work and lifetime fixtures;
+   - test/array-cases through the public API against L0 at every checkpoint;
+   - plan §5.13 metrics against the baseline.
+
+DONE WHEN: both failure lists are empty with no Await switch set; everything passes with zero shadow diffs; the deleted modules are gone; Array source is within budget; a frozen candidate is handed to independent review.
+```
+
+### Prompt 7: class-driven audit (repeatable, review-only)
+
+```text
+GOAL: Audit the integrated engine one invariant class at a time, exhausting each class before moving to the next. Review only: no edits outside a scratch copy.
+
+Classes: soundness, required progress, parity (stalls), quiescence (hangs), synchronous delivery, route equivalence, work, wakeups, stack, retention, mode fallback, capacity, identity and effects, kernel lifetime.
+
+For each class:
+1. Build or reuse a generator over node kinds × question kinds × modes × pending kinds × settlement orders.
+2. Run it at the stated scale, with a mutation power check.
+3. Reduce every finding and name its matrix cell. Close it with opposite cases (plan §6) and answer the five questions for each cell. Check every route through that cell.
+4. Compare with the incumbent's recorded answers.
+5. Stop the class only when a full run finds nothing new.
+
+DONE WHEN: every class has a completed run with its scale, seeds and power check recorded, and either reduced findings or a clean result. Two complete independent clean passes on one unchanged revision, with passing merge checks, close the rewrite; only then does the user merge the branch into main.
+```
+
+## 12. Provenance
+
+- **Codex** supplied the audit and its public witnesses, the pilot programs and minimal replay, the shape/contents/validity split, answer parity with blockers as diagnostics, per-output capacity, two capacity limits, synchronous checkpoints, host-outcome replay, the mutation fault list, the route-equivalence corrections, breakpoint crossing counts, `ErrorBound` as a sound interval, correlated candidate leaves, auditing before the merge and the narrow freeze exception.
+- **Gemini** supplied the hard-learned invariants (§8.2) and migration checklist (§8.3), the mode × failure table, re-hosted indexes, rope encapsulation, the pure flat cycle module, the erasure cap c + k, the restricted-window `hi` rule and the CI guardrails.
+- **Claude** supplied the engine direction, L0/L1/L2 with shadow parity, the counting rule over positions with exact evaluation over span edges, the overlay leaf model, breakpoint composition, publication as a question, the quiescence check, route-equivalence sets, the design-killer table and the goal prompts.
+
+The full attribution, the proposals not adopted with reasons, and the corrections to earlier versions are in `claude-plan-provenance.md` in `C:\Users\Gele\AppData\Local\Temp\cascada-array-audits\12d6ef4-rewrite-plan-20261206\`.

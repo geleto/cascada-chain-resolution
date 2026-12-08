@@ -1,0 +1,10 @@
+import { r, context, control, turns, show, track } from "./lib.mjs"
+const mode = r.CHAIN_MODE[process.env.MODE ?? "Sequential"], ctx = context("f4t")
+const C = control("native", { value: ["K"] })
+const a = new r.Chain(r.run(new r.Chain(["A"], ctx, mode), [], "concat", [C.input], ctx, {}), ctx, mode)
+r.run(a, [], "reverse", [], ctx, { mutationScopeDepth: 0 })
+r.run(a, [], "reverse", [], ctx, { mutationScopeDepth: 0 })
+console.log("-- includes")
+const inc = track(r.run(a, [], "includes", ["A"], ctx, {}))
+await turns(2); console.log("-- settle"); C.settle(); await turns(30)
+console.log("includes:", show(inc))

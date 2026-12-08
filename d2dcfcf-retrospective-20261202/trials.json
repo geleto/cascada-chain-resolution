@@ -1,0 +1,163 @@
+{
+  "commit": "d2dcfcfd4939f691432783edc0339520cf710041",
+  "node": "v24.14.1",
+  "seeds": 24,
+  "rows": [
+    {
+      "fixture": "opposite-controls",
+      "mode": "baseline",
+      "args": [
+        "node_modules/mocha/bin/mocha.js",
+        "--no-config",
+        "--reporter",
+        "dot",
+        "--grep",
+        "adjacent repeated references|separates a proved prefix",
+        "test/array-flat-prefix.test.js"
+      ],
+      "code": 0,
+      "stdout": "\n\n  ..................\n\n  18 passing (354ms)\n\nWORD_TRIAL {\"mode\":\"baseline\",\"calls\":1904,\"evaluated\":924}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "baseline",
+        "calls": 1904,
+        "evaluated": 924
+      }
+    },
+    {
+      "fixture": "opposite-controls",
+      "mode": "lazy",
+      "args": [
+        "node_modules/mocha/bin/mocha.js",
+        "--no-config",
+        "--reporter",
+        "dot",
+        "--grep",
+        "adjacent repeated references|separates a proved prefix",
+        "test/array-flat-prefix.test.js"
+      ],
+      "code": 0,
+      "stdout": "\n\n  ..................\n\n  18 passing (864ms)\n\nWORD_TRIAL {\"mode\":\"lazy\",\"calls\":1904,\"evaluated\":924}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "lazy",
+        "calls": 1904,
+        "evaluated": 924
+      }
+    },
+    {
+      "fixture": "opposite-controls",
+      "mode": "eager",
+      "args": [
+        "node_modules/mocha/bin/mocha.js",
+        "--no-config",
+        "--reporter",
+        "dot",
+        "--grep",
+        "adjacent repeated references|separates a proved prefix",
+        "test/array-flat-prefix.test.js"
+      ],
+      "code": 0,
+      "stdout": "\n\n  ..................\n\n  18 passing (289ms)\n\nWORD_TRIAL {\"mode\":\"eager\",\"calls\":1712,\"evaluated\":468}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "eager",
+        "calls": 1712,
+        "evaluated": 468
+      }
+    },
+    {
+      "fixture": "differential-24-seeds",
+      "mode": "baseline",
+      "args": [
+        "test/fixtures/array-flat-prefix.mjs"
+      ],
+      "code": 0,
+      "stdout": "{\"programs\":288,\"prefixes\":23520,\"finals\":288}\nWORD_TRIAL {\"mode\":\"baseline\",\"calls\":197236,\"evaluated\":92032}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "baseline",
+        "calls": 197236,
+        "evaluated": 92032
+      }
+    },
+    {
+      "fixture": "differential-24-seeds",
+      "mode": "lazy",
+      "args": [
+        "test/fixtures/array-flat-prefix.mjs"
+      ],
+      "code": 0,
+      "stdout": "{\"programs\":288,\"prefixes\":23520,\"finals\":288}\nWORD_TRIAL {\"mode\":\"lazy\",\"calls\":197236,\"evaluated\":92032}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "lazy",
+        "calls": 197236,
+        "evaluated": 92032
+      }
+    },
+    {
+      "fixture": "differential-24-seeds",
+      "mode": "eager",
+      "args": [
+        "test/fixtures/array-flat-prefix.mjs"
+      ],
+      "code": 0,
+      "stdout": "{\"programs\":288,\"prefixes\":23520,\"finals\":288}\nWORD_TRIAL {\"mode\":\"eager\",\"calls\":184820,\"evaluated\":55592}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "eager",
+        "calls": 184820,
+        "evaluated": 55592
+      }
+    },
+    {
+      "fixture": "complete-128mb",
+      "mode": "baseline",
+      "args": [
+        "--max-old-space-size=128",
+        "test/fixtures/finite-flat.mjs"
+      ],
+      "code": 0,
+      "stdout": "499 finite flattening cases passed\nWORD_TRIAL {\"mode\":\"baseline\",\"calls\":0,\"evaluated\":0}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "baseline",
+        "calls": 0,
+        "evaluated": 0
+      }
+    },
+    {
+      "fixture": "complete-128mb",
+      "mode": "lazy",
+      "args": [
+        "--max-old-space-size=128",
+        "test/fixtures/finite-flat.mjs"
+      ],
+      "code": 0,
+      "stdout": "499 finite flattening cases passed\nWORD_TRIAL {\"mode\":\"lazy\",\"calls\":0,\"evaluated\":0}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "lazy",
+        "calls": 0,
+        "evaluated": 0
+      }
+    },
+    {
+      "fixture": "complete-128mb",
+      "mode": "eager",
+      "args": [
+        "--max-old-space-size=128",
+        "test/fixtures/finite-flat.mjs"
+      ],
+      "code": 0,
+      "stdout": "499 finite flattening cases passed\nWORD_TRIAL {\"mode\":\"eager\",\"calls\":0,\"evaluated\":0}\n",
+      "stderr": "",
+      "counts": {
+        "mode": "eager",
+        "calls": 0,
+        "evaluated": 0
+      }
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+# st12 F-G modes/methods on HEAD
+Complete splice! base=[_,"A"] (2,0,Y) pay,start              got [_,"A",_] want [_,"A","Y"]
+Complete splice! base=[_,"A"] (2,1,Y) pay,start              got [_,"A",_] want [_,"A","Y"]
+Complete splice base=[_,"A"] (2,0,Y) pay,start               got [_,"A",_] want [_,"A","Y"]
+Complete splice base=[_,"A"] (2,1,Y) pay,start               got [_,"A",_] want [_,"A","Y"]
+Complete splice!             bad 14 of 60
+Complete splice              bad 14 of 60
+Complete toSpliced           bad 0 of 60
+Sequential splice!           bad 0 of 60
+Sequential splice            bad 0 of 60
+Sequential toSpliced         bad 0 of 60
+Unordered splice!            bad 0 of 60
+Unordered splice             bad 0 of 60
+Unordered toSpliced          bad 0 of 60

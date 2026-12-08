@@ -1,0 +1,19 @@
+# F-A hasError over reverse!+splice! newest-first (HEAD)
+revsplice Unordered rev has N=100                issue 105ms settle 799ms heapΔ 1.7MB   
+peak heap MB 156
+revsplice Unordered rev has N=200                issue 143ms settle 5252ms heapΔ 1.9MB   
+peak heap MB 677
+revsplice Unordered rev has N=300                issue 191ms settle 19763ms heapΔ 2.1MB   
+peak heap MB 2081
+revsplice Unordered fwd has N=100                issue 71ms settle 38ms heapΔ 1.3MB   
+revsplice Unordered fwd has N=200                issue 116ms settle 47ms heapΔ 0.5MB   
+revsplice Unordered fwd has N=300                issue 153ms settle 61ms heapΔ 0.5MB   
+revsplice Unordered shuf has N=100               issue 94ms settle 170ms heapΔ 1.7MB   
+revsplice Unordered shuf has N=200               issue 189ms settle 235ms heapΔ 0.5MB   
+revsplice Unordered shuf has N=300               issue 176ms settle 324ms heapΔ 0.4MB   
+revsplice Complete rev has N=100                 issue 16ms settle 54ms heapΔ 0.3MB   
+revsplice Complete rev has N=200                 issue 17ms settle 100ms heapΔ 0.2MB   
+revsplice Complete rev has N=300                 issue 14ms settle 99ms heapΔ 0.2MB   
+revsplice Unordered rev none N=100               issue 145ms settle 111ms heapΔ 1.3MB   
+revsplice Unordered rev none N=200               issue 127ms settle 142ms heapΔ 0.7MB   
+revsplice Unordered rev none N=300               issue 152ms settle 251ms heapΔ 0.1MB   

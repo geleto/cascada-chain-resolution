@@ -1,0 +1,13 @@
+ok   Sequential native two reversals, early includes: true
+ok   Sequential native opposite: one reversal: true
+ok   Sequential native opposite: includes after settlement: true
+ok   Sequential ordered two reversals, early includes: true
+ok   Sequential ordered opposite: one reversal: true
+ok   Sequential ordered opposite: includes after settlement: true
+ok   Unordered native two reversals, early includes: true
+ok   Unordered native opposite: one reversal: true
+ok   Unordered native opposite: includes after settlement: true
+ok   Unordered ordered two reversals, early includes: true
+ok   Unordered ordered opposite: one reversal: true
+ok   Unordered ordered opposite: includes after settlement: true
+ok   opposite: Complete native two reversals: true

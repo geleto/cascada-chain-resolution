@@ -1,0 +1,47 @@
+witness: 32 stalled of 64
+   Sequential C0=1 C1=2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=native,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   ... 26 more
+no observer (opposite): 0 stalled of 64
+observer indexOf('b'): 32 stalled of 64
+   Sequential C0=1 C1=2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=native,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   ... 26 more
+observer includes(undefined): 0 stalled of 64
+observer lastIndexOf(undefined): 0 stalled of 64
+no hole: [undefined,b,h,c] (opposite): 32 stalled of 64
+   Sequential C0=1 C1=2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=native,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   ... 26 more
+no undefined: [a,b,_,c]: 32 stalled of 64
+   Sequential C0=1 C1=2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=native,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=-2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   ... 26 more
+no reversal (opposite): 0 stalled of 64
+no copyWithin (opposite): 0 stalled of 64
+ready C0: 0 stalled of 64
+ready C1: 64 stalled of 64
+   Sequential C0=1 C1=2 kinds=native,native order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=native,native order=C0>C1 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=ordered,ordered order=C0>C1 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=native,ordered order=C1>C0 pending=export,hasError
+   Sequential C0=1 C1=2 kinds=native,ordered order=C0>C1 pending=export,hasError
+   ... 58 more
+done 1056 runs, 192 stalls

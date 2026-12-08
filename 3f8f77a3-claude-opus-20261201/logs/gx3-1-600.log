@@ -1,0 +1,115 @@
+programs 509 checks 57738 {"PREMATURE":17,"FINAL":17}
+seed 165 PREMATURE E:lk1 k=2 got u unanimous "Y" :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:lk1 got "u" want "Y" :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE E:exp k=2 got ["A",_,_] unanimous ["A","Y",_] :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:exp got "[\"A\",_,_]" want ["A","Y",_] :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE E:join k=2 got "A--" unanimous "A-Y-" :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:join got "\"A--\"" want "A-Y-" :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE E:cur k=2 got "A" ; u ; u | END unanimous "A" ; "Y" ; u | END :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:cur got "\"A\" ; u ; u | END" want "A" ; "Y" ; u | END :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE E:curB k=2 got "A" ; u ; u | END unanimous "A" ; "Y" ; u | END :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:curB got "\"A\" ; u ; u | END" want "A" ; "Y" ; u | END :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE E:str k=2 got "A,," unanimous "A,Y," :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:str got "\"A,,\"" want "A,Y," :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE E:rexp k=2 got {a:["A",_,_],t:"t0"} unanimous {a:["A","Y",_],t:"t0"} :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:rexp got "{a:[\"A\",_,_],t:\"t0\"}" want {a:["A","Y",_],t:"t0"} :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE E:R1 k=2 got ["A",_,_] unanimous ["A","Y",_] :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL E:R1 got "[\"A\",_,_]" want ["A","Y",_] :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 PREMATURE F1:lk1 k=2 got u unanimous "Y" :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+seed 165 FINAL F1:lk1 got "u" want "Y" :: {"seed":165,"mode":"Complete","base":[null,"A"],"steps":[{"kind":"mut","holder":0,"m":"splice","args":[{"held":"h0"},{"lit":1},{"held":"h1"}],"root":true},{"kind":"mut","holder":0,"m":"sort","args":[],"root":false}],"held":[{"name":"h0","dom":[0,2],"kind":"idx","shape":"native"},{"name":"h1","dom":["X","Y"],"kind":"pay","shape":"native"}],"anc":true,"open":false,"final":0} actual={"h0":2,"h1":"Y"} order=h1,h0 batch=false
+unanimous-wait Complete/R0 13
+unanimous-wait Complete/R1 9
+unanimous-wait Complete/R2 5
+unanimous-wait Complete/atE 85
+unanimous-wait Complete/atm1 50
+unanimous-wait Complete/cur 26
+unanimous-wait Complete/cur1 63
+unanimous-wait Complete/curB 26
+unanimous-wait Complete/errs 97
+unanimous-wait Complete/exp 27
+unanimous-wait Complete/has 120
+unanimous-wait Complete/idxA 97
+unanimous-wait Complete/idxAE 100
+unanimous-wait Complete/idxU 126
+unanimous-wait Complete/incA 96
+unanimous-wait Complete/incAE 113
+unanimous-wait Complete/incU 106
+unanimous-wait Complete/incX 80
+unanimous-wait Complete/isp 103
+unanimous-wait Complete/join 33
+unanimous-wait Complete/joinE 80
+unanimous-wait Complete/len 47
+unanimous-wait Complete/lidxA 103
+unanimous-wait Complete/lk0 64
+unanimous-wait Complete/lk1 72
+unanimous-wait Complete/lk2 73
+unanimous-wait Complete/lk3 74
+unanimous-wait Complete/lkt 40
+unanimous-wait Complete/meta 45
+unanimous-wait Complete/rexp 11
+unanimous-wait Complete/sexp 7
+unanimous-wait Complete/str 33
+unanimous-wait Sequential/R0 23
+unanimous-wait Sequential/R1 19
+unanimous-wait Sequential/R2 2
+unanimous-wait Sequential/atE 33
+unanimous-wait Sequential/atm1 81
+unanimous-wait Sequential/cur 23
+unanimous-wait Sequential/cur1 29
+unanimous-wait Sequential/curB 23
+unanimous-wait Sequential/errs 107
+unanimous-wait Sequential/exp 40
+unanimous-wait Sequential/has 99
+unanimous-wait Sequential/idxA 68
+unanimous-wait Sequential/idxAE 74
+unanimous-wait Sequential/idxU 130
+unanimous-wait Sequential/incA 70
+unanimous-wait Sequential/incAE 127
+unanimous-wait Sequential/incU 109
+unanimous-wait Sequential/incX 82
+unanimous-wait Sequential/isp 19
+unanimous-wait Sequential/join 49
+unanimous-wait Sequential/joinE 48
+unanimous-wait Sequential/len 47
+unanimous-wait Sequential/lidxA 111
+unanimous-wait Sequential/lk0 30
+unanimous-wait Sequential/lk1 32
+unanimous-wait Sequential/lk2 51
+unanimous-wait Sequential/lk3 71
+unanimous-wait Sequential/lkt 12
+unanimous-wait Sequential/meta 48
+unanimous-wait Sequential/rexp 28
+unanimous-wait Sequential/sexp 12
+unanimous-wait Sequential/str 49
+unanimous-wait Unordered/R0 20
+unanimous-wait Unordered/R1 6
+unanimous-wait Unordered/atE 31
+unanimous-wait Unordered/atm1 67
+unanimous-wait Unordered/cur 18
+unanimous-wait Unordered/cur1 56
+unanimous-wait Unordered/curB 18
+unanimous-wait Unordered/errs 96
+unanimous-wait Unordered/exp 31
+unanimous-wait Unordered/has 105
+unanimous-wait Unordered/idxA 67
+unanimous-wait Unordered/idxAE 77
+unanimous-wait Unordered/idxU 121
+unanimous-wait Unordered/incA 68
+unanimous-wait Unordered/incAE 114
+unanimous-wait Unordered/incU 97
+unanimous-wait Unordered/incX 67
+unanimous-wait Unordered/isp 26
+unanimous-wait Unordered/join 32
+unanimous-wait Unordered/joinE 35
+unanimous-wait Unordered/len 31
+unanimous-wait Unordered/lidxA 92
+unanimous-wait Unordered/lk0 39
+unanimous-wait Unordered/lk1 28
+unanimous-wait Unordered/lk2 42
+unanimous-wait Unordered/lk3 50
+unanimous-wait Unordered/lkt 11
+unanimous-wait Unordered/meta 6
+unanimous-wait Unordered/rexp 18
+unanimous-wait Unordered/sexp 10
+unanimous-wait Unordered/str 32
+exit 0
