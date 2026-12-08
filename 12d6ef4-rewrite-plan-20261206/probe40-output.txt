@@ -1,0 +1,9 @@
+Unordered  [A,B,C,D].splice!(1,P); shift!(); a[3]   P held: undefined
+Unordered  [A,B,C,D].splice!(1,P); pop!(); a[3]     P held: undefined
+Unordered  [A,B,C,D].splice!(1,P); a[4]             P held: undefined
+Sequential [A,B,C,D].splice!(1,P); shift!(); a[3]   P held: undefined
+Sequential [A,B,C,D].splice!(1,P); pop!(); a[3]     P held: undefined
+Sequential [A,B,C,D].splice!(1,P); a[4]             P held: undefined
+Complete   [A,B,C,D].splice!(1,P); shift!(); a[3]   P held: WAITS
+Complete   [A,B,C,D].splice!(1,P); pop!(); a[3]     P held: WAITS
+Complete   [A,B,C,D].splice!(1,P); a[4]             P held: WAITS

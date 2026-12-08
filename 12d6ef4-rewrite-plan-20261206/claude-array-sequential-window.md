@@ -22,6 +22,8 @@ Item 5 of §10.5 in [the rewrite plan](array-rewrite-plan-claude.md).
 
 **Decided on 8 December (v22), on Claude's recommendation:** the capacity tail ends a loop as a window does (D13, D14). Sequential runs the bodies below the native limit, then stops with the tail's Error; a Complete loop runs no body and fails as soon as the tail is certain; Unordered delivers the cells below the limit, then one Error item. Without this, a loop over an Array past the limit would owe one body per tail position, up to 2^53 − 1 (§3.2, §4.4).
 
+**Clarified on 8 December (v23), from Gemini's review of plan v38:** one internal structure serves every shared Error (§3.3), a suffix cell's parent key is projected from its storage position, so pushes re-key nothing, and retirement and re-entry keep the compound's count without subscribing again (§3.6). No decision changes.
+
 Every rule in §4 was checked against a possible-worlds model (§11).
 
 ## 1. The model in brief
@@ -146,6 +148,8 @@ Both effects happen only after a failure and only on reads of Error cells. Value
 
 **Growth over many failures.** A shared Error refers to earlier compounds instead of copying their leaves. It is flattened into AGENTS.md's leaf-only compound only when read, once per object. A run of m failures on one Array then costs O(m) until something reads the result, not O(m²); a read costs the size of what it returns.
 
+**One structure for every shared Error.** The window's compound (D2), an operation's shared Error for its Error cells (D10), the capacity tail's Error (D12) and the Error cell of Unordered's rendering (D4) are one internal structure: causes, member Errors and pending members, all held by reference; a pending member is dropped when it settles healthy, as above; the structure is flattened into AGENTS.md's leaf-only compound once, on first read, and never reaches language data unflattened (Gemini).
+
 **Reads return the whole compound.** A read inside the window, a front read past the prefix, and `length` all return it.
 
 - While an absorbed value is pending, the read waits for it, so the answer does not depend on settlement order.
@@ -249,8 +253,8 @@ In the engine the window is the `Window` piece; Error cells and the capacity tai
 
 **Ownership and Errors.**
 
-- Suffix cells keep their storage keys, so ownership, copy-on-write and retirement work as they do today. A suffix cell has no front index, so its parent relationship records a key counted from the end. With R in `a`'s suffix and `b = [R]`, `b[0].x = 1` copies R first, as it would for a prefix cell.
-- The compound lies in no placement, so it counts as one Error contribution of its Array, and as one Promise contribution while it still waits for absorbed pending values (D2). A deep `hasError`, `getErrors` or export through a record that holds the Array finds it.
+- Suffix cells keep their storage keys, so ownership, copy-on-write and retirement work as they do today. A suffix cell has no front index, so its parent key counts from the end. Its key is projected from the cell's storage position through the view's bounds, as ArrayView already projects a front key as `index − start` (array-view.js:37–65), so no key is stored and `push`, `pop` and `reverse` re-key no suffix cell (Gemini). With R in `a`'s suffix and `b = [R]`, `b[0].x = 1` copies R first, as it would for a prefix cell.
+- The compound lies in no placement, so it counts as one Error contribution of its Array, and as one Promise contribution while it still waits for absorbed pending values (D2). A deep `hasError`, `getErrors` or export through a record that holds the Array finds it. Retirement drops these counts with the other optional counters; rebuilding recounts them from the window state, and re-entry subscribes to nothing again (AGENTS.md, Work Bounds).
 - After a failure, healthy settled cells that join the window are released at once. The window keeps only the values its compound needs: pending ones and ones that are or contain an Error (§3.3).
 
 **Sharing.**
