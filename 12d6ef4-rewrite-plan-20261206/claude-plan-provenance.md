@@ -707,3 +707,14 @@ Source: your reply "Agree with the codex changes" to v42, read as agreeing to al
 | Window doc §3.5 said D7 removed today's gate behind a pending `length`, key or `sort`. Since v20 an invalid value still fails the Array as a whole, so a pending one holds validity; v27 says the gate stays and D7 changes only what a rejection leaves. | Noted while preparing v43. |
 | Plan: three design-killer rows (the maximum, the repeated value with `a[0] = 7`, and a pending sort), pilot 6's bounded-failure case, two injected faults, Prompt 2 items 1, 4 and 18, and the L0 sort item. | To pin the three revisions before code. |
 | Considered and not changed: the window's maximum adds nothing to Capacity's bound, because a window never pushes a known cell past the limit; the route check (`ROUTES=1`) is not rerun with the maximum, and window doc §11 says so. | — |
+
+## v44 (8 December 2026)
+
+Source: your reply to Claude's explanation of v43's sort repair, "Ok, but only one repair, the user does not know what a window is. The ""over a windowed Array also truncates it to the prefix" functionality can be acheived by just copying to a ordered variable" (quoted as written), given in answer to "Should I make that change in the window doc and plan, and commit it?". Window doc v28 goes with it.
+
+| Change | Reason |
+| --- | --- |
+| Repair has one meaning in every mode: it clears a placement's own failure status, from a kernel path or scope failure or a failed sort, and gives back the retained data unchanged, windows and Error cells included. It never truncates. A script that wants only the known cells copies the Array with a Sequential loop, which delivers the prefix, Error cells as Error items, and stops at the window with its cause (D3 revised; window doc header, §1, §3.5, §4.0, §4.4 isPoisoned, §5, §7, §9, §10 D3, §11; plan pilot 6, §10.5 D3, Prompt 2 item 18). | Your decision: script authors do not see windows, so one repair is all they should need, and a Sequential loop copy already keeps only the known cells. Claude read it as revising D3 in general, not only after a failed sort, because the narrow reading leaves a second, truncating repair. This reverses D3 as decided on 7 December, which Codex's review of v41 had recommended keeping, and v43's text under which repair after a failed sort also truncated a windowed Array. |
+| The capacity tail leaves an Array only by shrinking, a copy that excludes it or replacement, as today; repair leaves it (window doc §3.2, D12; plan item 3). | Follows from D3: the tail is a window. |
+| Repair is no longer a way out of the window, so a pending repair no longer delays D14's early answers (window doc §5). | Follows from D3. |
+| D16's cost note now says a loop copy keeps the Error cells it makes, where it said repair keeps them; window doc §9 no longer lists AGENTS.md's "repair never changes data" for revision. | Follows from D3; no other decision changes. |
