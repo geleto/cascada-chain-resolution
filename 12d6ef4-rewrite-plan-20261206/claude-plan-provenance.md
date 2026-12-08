@@ -626,3 +626,11 @@ Source: Codex's audit of v36, which you pasted. Window doc v21 and checker v10 (
 | The cursor's reference and Prompt 2's workloads add lazy Error runs: exact body counts over a tail with a small injected limit, and one item from a 2^53 − 1 run, then close, in bounded work. | Codex: under D13 a loop owes one body per tail cell; today's test bulk-skips the run (test/array-capacity-layout.test.js:715). |
 | Window doc v21: §3.3 and §4.4 give `getErrors` of the whole Array its prefix and suffix cells' Errors with the compound; the false claim that today waits on calls that write nothing is removed; probe37's paragraph, missing from v20, is added to §11. | Codex: on `[P │ window(W) │ S]`, `length` reports W, but `getErrors(a)` owes P, W and S. |
 
+## v38 (8 December 2026)
+
+Source: your agreement, on 8 December, to Claude's recommendation on D13 and the capacity tail, raised after Codex's audit of v36. Window doc v22 goes with it.
+
+| Change | Reason |
+| --- | --- |
+| The capacity tail ends a loop as a window does, in every mode (D13, D14): Sequential runs the bodies below the native limit and stops with the tail's Error; a Complete loop runs no body and fails once the tail is certain, that is once the length's lower bound passes the limit; Unordered delivers the cells below the limit and then one Error item. A loop body skipped at the tail is a missing contribution of unknown count (D11). | Under D13 as first written, a loop over an Array past the native limit owed one body per tail position, up to 2^53 − 1, which never finishes; today's cursor credits such a run in bulk (test/array-capacity-layout.test.js:715). Codex's v36 audit asked for the work check that exposed it. |
+| Plan §5.15's cursor row and Prompt 2 item 8's Error-run workload count bodies below the limit only, and take one item from a long run of Error cells or markers below the limit before closing. | The tail no longer owes bodies, so the bounded-release check moves to runs below the limit. |
