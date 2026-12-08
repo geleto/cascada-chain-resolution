@@ -1,5 +1,8 @@
 // Possible-worlds checker for the Sequential "window" model (with D15 and D16, 8 December 2026).
-// RULES=v32 (default): v31, and a failed flat depth's region keeps a least count that includes its nested Arrays
+// RULES=v33 (default): v32, and a failed flat depth's window covers only elements whose cell count depends on the depth;
+// an element with one cell at every depth (a scalar, or a chain of one-element Arrays ending in a scalar) whose content
+// does depend on it becomes an Error cell in place, as D1 requires when the count is known (Codex, 8 December).
+// RULES=v32: v31, and a failed flat depth's region keeps a least count that includes its nested Arrays
 // (FLATDEEP=1 applies that count recursively to every nesting level instead of one).
 // RULES=v31: D16's least length, and D15's mirror split for a fill from the end with an omitted end.
 // RULES=v30: the rules of plan v30, with D15. RULES=pre15: before D15.
@@ -19,7 +22,7 @@
 // that hold in all results but the rule does not claim (precision loss).
 
 const GMAX = +(process.env.GMAX || 20), FAIL = 'FAIL';
-const RULES = process.env.RULES || 'v32', V32 = RULES === 'v32', V31 = RULES === 'v31' || V32, FLATDEEP = !!process.env.FLATDEEP;
+const RULES = process.env.RULES || 'v33', V33 = RULES === 'v33', V32 = RULES === 'v32' || V33, V31 = RULES === 'v31' || V32, FLATDEEP = !!process.env.FLATDEEP;
 let fid = 0;
 const unk = () => '?' + (fid++);
 const isUnk = t => typeof t === 'string' && t[0] === '?';
@@ -667,7 +670,8 @@ const strictly = (a, b) => covers(a, b) && !covers(b, a);
   const isScalar = c => typeof c === 'string' && c !== 'G';
   let uid = 0;
   const mk = { x: () => 'x' + (uid++), N1: () => ({ name: 'N' + (uid++), t: ['a' + uid, 'b' + uid] }), N2: () => ({ name: 'N' + (uid++), t: ['c' + uid, 'G', 'd' + uid] }),
-    N3: () => { const inner = { name: 'N' + (uid++), t: ['f' + uid, 'g' + uid] }; return { name: 'N' + (uid++), t: [inner, 'e' + uid] }; }, N4: () => ({ name: 'N' + (uid++), t: [] }), FX: () => ({ fail: 'FX' + (uid++) }) };
+    N3: () => { const inner = { name: 'N' + (uid++), t: ['f' + uid, 'g' + uid] }; return { name: 'N' + (uid++), t: [inner, 'e' + uid] }; }, N4: () => ({ name: 'N' + (uid++), t: [] }), S1: () => ({ name: 'N' + (uid++), t: ['h' + uid] }),
+    S2: () => { const inner = { name: 'N' + (uid++), t: ['k' + uid] }; return { name: 'N' + (uid++), t: [inner] }; }, FX: () => ({ fail: 'FX' + (uid++) }) };
   const kinds = Object.keys(mk), fstates = [];
   const seqs = [[]]; for (let len = 1; len <= 3; len++) for (const s of seqs.filter(s => s.length === len - 1)) for (const k of kinds) seqs.push([...s, k]);
   for (const s of seqs) for (let gp = -1; gp <= s.length; gp++) {
@@ -704,8 +708,11 @@ const strictly = (a, b) => covers(a, b) && !covers(b, a);
   const expand = (cells, d) => cells.flatMap(c => isScalar(c) ? [c] : c === 'G' ? ['G'] : isNest(c) ? (d >= 1 ? expand(c.t, d - 1) : [c.name]) : (d >= 1 ? ['G'] : [c.fail]));
   function flatRule(T, d) {
     if (d === FAIL) {
-      const dep = T.map(c => !isScalar(c)), a = dep.indexOf(true), b = dep.lastIndexOf(true);
-      if (a < 0) return T.slice();
+      // v33: an element keeps one cell at every depth when it is a scalar or a one-element Array whose element does too.
+      const one = c => isScalar(c) || (isNest(c) && c.t.length === 1 && one(c.t[0]));
+      const dep = T.map(c => V33 ? !one(c) : !isScalar(c)), a = dep.indexOf(true), b = dep.lastIndexOf(true);
+      const keep = cs => V33 ? cs.map(c => isScalar(c) ? c : 'ERR') : cs;
+      if (a < 0) return keep(T);
       // a failed depth: a window from the first element whose contribution depends on the depth to the last, after
       // Error cells for the region's least count. v32: the smaller of its count at depth 0 (one cell per element, none
       // for a window) and a bound on its count at every larger depth: its scalars plus each nested Array's own scalars,
@@ -714,7 +721,7 @@ const strictly = (a, b) => covers(a, b) && !covers(b, a);
       const count0 = cs => cs.filter(c => c !== 'G').length, sc = cs => cs.filter(isScalar).length;
       const R = cs => Math.min(count0(cs), sc(cs) + cs.filter(isNest).reduce((m, x) => m + (FLATDEEP ? R(x.t) : sc(x.t)), 0));
       const region = T.slice(a, b + 1), inRegion = V32 ? R(region) : region.filter(isScalar).length;
-      return [...T.slice(0, a), ...(V31 ? ERRn(inRegion) : []), 'G', ...T.slice(b + 1)];
+      return [...keep(T.slice(0, a)), ...(V31 ? ERRn(inRegion) : []), 'G', ...keep(T.slice(b + 1))];
     }
     const r = canon(expand(T, d));
     return V31 ? pad(r, leastFlat(T, d)) : r;

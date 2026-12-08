@@ -1,0 +1,9 @@
+Sequential [1,2,3].concat(P,[5,6]).at(-1)                 held: WAITS    P=[]: 6                      P=huge: Err(InvalidArrayLength)
+Sequential hasError([1,2,3].concat(P,[5,6]).at(-1))       held: WAITS    P=[]: false                  P=huge: true
+Sequential getErrors([].concat(P,[E]).toReversed().at(0)) held: WAITS    P=[]: Err(E)                 P=huge: Err(InvalidArrayLength)
+Complete   [1,2,3].concat(P,[5,6]).at(-1)                 held: WAITS    P=[]: 6                      P=huge: Err(InvalidArrayLength)
+Complete   hasError([1,2,3].concat(P,[5,6]).at(-1))       held: WAITS    P=[]: false                  P=huge: true
+Complete   getErrors([].concat(P,[E]).toReversed().at(0)) held: WAITS    P=[]: Err(E)                 P=huge: Err(InvalidArrayLength)
+Unordered  [1,2,3].concat(P,[5,6]).at(-1)                 held: WAITS    P=[]: 6                      P=huge: Err(InvalidArrayLength)
+Unordered  hasError([1,2,3].concat(P,[5,6]).at(-1))       held: WAITS    P=[]: false                  P=huge: true
+Unordered  getErrors([].concat(P,[E]).toReversed().at(0)) held: WAITS    P=[]: Err(E)                 P=huge: Err(InvalidArrayLength)

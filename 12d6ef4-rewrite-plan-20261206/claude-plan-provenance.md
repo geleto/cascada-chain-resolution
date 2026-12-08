@@ -614,3 +614,15 @@ Source: your goal of 8 December, an audit of v35 in passes. Pass 1 swept the who
 | Prompt 0's case format no longer asks for a flag over a structural Error. | D1 removes it; only kernel path and scope failures flag a placement. |
 | Window doc v20: §7 lists invalid values among the whole-Array failures that stay, and corrects "an invalid length gives a window over everything" to a whole-Array failure, which keeps no cell; §3.4 counts an invalid value as one more outcome; §5 lets a pending write whose key may be `length` remove a window. | Today's behavior (probe37). A key may be `length` (§7), and a length write is a way out (§5), so a pending key write must hold the window's certainty. |
 
+## v37 (8 December 2026)
+
+Source: Codex's audit of v36, which you pasted. Window doc v21 and checker v10 (`probe24-seqwindow.mjs`, `RULES=v33`) go with it.
+
+| Change | Reason |
+| --- | --- |
+| §5.2 states that a cell read from the end is a known suffix cell only while the upper bound keeps it below the native limit. Pilots 1 and 6, and design-killer rows 331, 343 and 349, require their early suffix answers only behind a held part of bounded length; behind a host Promise they wait. Row 331's `getErrors` waits. | Codex ran pilot 6's read: P = [] gives 6, and P of 2^32 − 5 elements gives `InvalidArrayLength`. probe38 confirms this in every mode, with today's code correctly waiting. probe38b shows that behind a held `slice` of a known Array, today's Sequential and Unordered already answer at once and Complete waits. So probe32's suffix waits were correct capacity waits, and the window doc's claim that D16 removes them was wrong for host Promises. |
+| The failed-depth `flat` rule keeps an element with one cell at every depth (a one-element Array whose element is a scalar or again such an Array) as an Error cell, not part of the window. | Codex: `[[7]].flat(failed)` has length 1 in every outcome, but the rule gave an Error cell plus a window, which D1 forbids when the count is known. The checker's domain had no one-element Arrays. With them (14,205 cases): 0 unsound; the least-length shortfall falls from 878 to 453, all from cells nested two levels down (0 with `FLATDEEP=1`). |
+| The `flat` fix may add only settled prefix values' Errors to the tail Error. | Codex: a pending prefix value in the tail Error makes tail reads wait, perhaps forever, so the over-approximation changed completion, not only attribution. |
+| The cursor's reference and Prompt 2's workloads add lazy Error runs: exact body counts over a tail with a small injected limit, and one item from a 2^53 − 1 run, then close, in bounded work. | Codex: under D13 a loop owes one body per tail cell; today's test bulk-skips the run (test/array-capacity-layout.test.js:715). |
+| Window doc v21: §3.3 and §4.4 give `getErrors` of the whole Array its prefix and suffix cells' Errors with the compound; the false claim that today waits on calls that write nothing is removed; probe37's paragraph, missing from v20, is added to §11. | Codex: on `[P │ window(W) │ S]`, `length` reports W, but `getErrors(a)` owes P, W and S. |
+

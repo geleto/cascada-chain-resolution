@@ -28,26 +28,8 @@ formula against every width: 114840 cases, 0 differ; removed Arrays: 16380 cases
 === ready against failed controls ===
 52260 pairs; the ready call reports less in 0 {}
 
-=== flat (RULES=v32) ===
-6215 cases over 1243 Arrays, unsound 0; below the least length: ready depth 0, failed depth 166; a representable state reports more: { 'failed depth': 178 }
-
-=== routes (RULES=v32) ===
-388619 sequences of up to two operations; 2354 report less than another route to the same Arrays
-commuting pairs 100673; facts depend on the order in 1239; single calls that change nothing but lose facts: 0
-by pair: fill+splice 438/24466, copyWithin+fill 175/3919, fill+setLength 111/2873, copyWithin+splice 97/4911, del+setIndex 83/750, fill+slice 78/2816, splice+splice 45/13619, del+splice 40/4544, del+setLength 40/750, copyWithin+del 28/551, copyWithin+setIndex 25/509, setIndex+splice 24/3195, copyWithin+setLength 19/519, copyWithin+slice 12/537, copyWithin+with 9/562, slice+splice 8/3126, setIndex+slice 7/285
-slice(1, 3)                        -> [B,C]
-slice(1, 4)                        -> [B,C,ERR]
-slice(1, 5)                        -> [B,C,ERR,G]
-slice(-1)                          -> [Z]
-splice!(1, 3) receiver             -> [A,G]
-splice!(1, 3) removed              -> [B,C,ERR]
-splice!(1, 1) removed              -> [B]
-splice!(-1, 1) removed             -> [Z]
-splice!(-6, 2) removed             -> [ERR,ERR]
-copyWithin!(0, 2)                  -> [C,ERR,ERR,G,Z]
-copyWithin!(0, 1, 2)               -> [B,B,C,G,Z]
-pop()                              -> [A,B,C,G] returns Z
-pop() again                        -> [A,B,G] returns E
+=== flat (RULES=v33) ===
+14205 cases over 2841 Arrays, unsound 0; below the least length: ready depth 0, failed depth 453; a representable state reports more: { 'failed depth': 475 }
 
 === membership ===
 runs per member set: { '1': 176795, '2': 25096, '3': 373 }
@@ -131,11 +113,3 @@ cases where a window absorbs a known cell or an item, by op: {
   sort: 46,
   pop: 3
 }
-
-=== sharing (every member treated as an Error) ===
-cases with 2+ Error cells: 48112; Error cells 114946; distinct exact sets 108183; leaf references 182030; one shared set per failure would hold 131255
-   worst: splice(["FAIL",0,["I1","I2"]]) on [x152,x153,x154,ERR,ERR,x155,x156,x157]: 10 Error cells, 10 distinct sets, 34 references, union 10
-   worst: splice(["FAIL",0,["I1","I2"]]) on [x91,x92,ERR,ERR,x93,x94,x95]: 9 Error cells, 9 distinct sets, 30 references, union 9
-   worst: splice(["FAIL",0,["I1","I2"]]) on [x45,ERR,ERR,x46,x47,x48]: 8 Error cells, 8 distinct sets, 26 references, union 8
-   a.length = 5 on [x0 │ window │ y0..y3]: 4 Error cells, 14 references exact, 5 shared
-   a.length = 9 on [x0 │ window │ y0..y7]: 8 Error cells, 44 references exact, 9 shared
