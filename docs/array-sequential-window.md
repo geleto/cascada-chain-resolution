@@ -4,7 +4,9 @@ Item 5 of §10.5 in [the rewrite plan](array-rewrite-plan-claude.md).
 
 **Decided on 7 December:** D1–D12 (§10). Complete uses the same rules as Sequential (D8). Unordered keeps its fallbacks, turns today's whole-Array cases into Error cells (D7), and reads a window as its prefix and one Error cell (D4). No Error is lost, in any mode (D9), and each operation creates at most one new Error, shared by every cell it makes uncertain (D10). A missing contribution of unknown count, such as a skipped loop body, leaves a window (D11), and the capacity tail keeps the Errors of the values past the limit (D12).
 
-**Decided on 8 December:** a loop body receives every one-slot Error as an Error item, and only a window stops a loop (D13). A Complete loop over a window runs no body; it fails, and `hasError` answers true, as soon as no earlier operation can remove the window (D14).
+**Decided on 8 December:** a loop body receives every one-slot Error as an Error item, and only a window stops a loop (D13). A Complete loop over a window runs no body; it fails, and `hasError` answers true, as soon as no earlier operation can remove the window (D14). A write or edit at a position that certainly exists keeps its value: the cells it skips become Error cells, and the window starts after it (D15).
+
+**Also decided on 8 December:** the prefix and the suffix always count the Array's least length (D16). A cell whose position certainly exists never joins the window: if its content becomes uncertain, it becomes an Error cell, and only an uncertain count joins the window. A call that writes nothing leaves the Array unchanged, and a `splice` from the end whose start may clamp to 0 keeps the cells behind its deletion.
 
 Every rule in §4 was checked against a possible-worlds model (§11).
 
@@ -21,7 +23,9 @@ In Sequential and Complete mode, a failure can make the number of some elements,
 - **The window's width is always unknown.** When a failure leaves the count known, there is no window. Each cell whose content became uncertain is an Error cell at its known position instead.
 - A read inside the window, or from the front anywhere past the prefix, returns the window's Error. So does `length`.
 - `reverse` swaps the prefix and the suffix.
-- **The window stores no cells.** A cell that joins it is gone: operations on the window are uncertain, so they may have moved, overwritten or erased it. The window keeps only its compound Error, which holds every Error that fell inside it (§3.3).
+- **The window stores no cells.** Only a cell whose existence is uncertain joins it, and it is then gone: operations on the window are uncertain, so they may have moved, overwritten or erased it. The window keeps only its compound Error, which holds every Error that fell inside it (§3.3).
+- **A write past the prefix keeps its value (D15).** At a position the Array certainly has, or that the write creates, the cells it skips become Error cells and the window starts after it. So `a[4] = 1; a[3] = 1` gives the same Array as `a[3] = 1; a[4] = 1`.
+- **The prefix and the suffix count the least length (D16).** f + b is the fewest cells the Array has in any outcome. A cell that certainly exists but loses its content or its indexes becomes an Error cell; it never joins the window. A call that writes nothing, such as `splice!(s, 0)` with no items, leaves the Array unchanged.
 - **The suffix has positions only from the end.** Anything that needs a front index treats its cells like window cells. Repair keeps only the prefix (D3), and Unordered reads the window as the last element of a stream (D4).
 - **Sequential and Complete share these rules (D8).** Complete differs only in pacing: it hands out a whole Array, to a lookup or to iteration, only once the Array's layout is decided. Reads into the Array do not wait for that. "Sequential" in §2–§8 covers both modes. Unordered has no window (§3.5).
 - **Only a window stops a loop (D13, D14).** Every one-slot Error, such as an Error cell, reaches the loop body as an Error item, in every mode. At a window, Sequential stops after the prefix, and a Complete loop runs no body (§4.4).
@@ -51,9 +55,10 @@ They also need one repair per cell, and a flag on a lost hole makes a flagged ho
 
 An edit anchored at the front changes nothing before its start. An edit anchored at the end changes nothing after its deletion. So every failure leaves a known prefix and a known suffix, with the uncertain cells between them.
 
-- **New uncertainty joins the existing window.** A cell between two uncertain runs is absorbed, so the result is again one window.
-- **Merging two windows loses nothing.** A cell between them has neither a front index nor an index from the end.
-- **Cells after the last window are never absorbed by a merge.** Their positions count from the end, whatever the windows' widths.
+- **New uncertainty of count joins the existing window,** so there is again one window.
+- **Merging keeps the count (D16).** A known cell between two uncertain runs, or between two merged windows, has neither a front index nor an index from the end, but it exists in every outcome. It becomes an Error cell after the prefix, so f + b still counts it.
+- **Cells after the last window keep their indexes from the end,** whatever the windows' widths.
+- **Uncertain content at a certain position never joins the window (D16).** It makes an Error cell (§3.2).
 
 ### 3.2 What creates or widens the window
 
@@ -63,11 +68,11 @@ Sequential and Complete create windows. Unordered substitutes its fallback for a
 | --- | --- |
 | Changes the count: failed deletion count, failed start with a deletion, failed `flat` depth where the nested width varies, failed `slice` bounds | A window |
 | A contribution of unknown count is missing (D11): a failed `concat` part or nested `flat` expansion, a `flat(Infinity)` edge that closes a cycle, a loop body skipped at a window or failed before its count was known, a failed push-only entry or open producer | A window at the contribution's position. Unordered leaves one marker there instead. |
-| Moves guaranteed survivors, count unchanged: `splice(failedStart, 0, X)` | No window. Every position the start could select becomes an Error cell; with no bounds on the start, every cell does. |
-| A failure whose region covers the window and cells around it, for example `splice(1, failedCount)` on `[1,2 │ window │ 9]` | One window over the whole region: `[1 │ window]`. Cells 2 and 9 and the old window are absorbed. |
-| An edit or write whose coordinate falls inside the window (§4) | Cells whose position becomes unknown join the window |
-| Today's whole-Array cases on an existing Array (§7, D6) | A failed `length` or key: a window over everything. A failed `delete` key, `sort` or `toSorted`, or `with(failedIndex)`: every cell becomes an Error cell. |
-| Uncertain content at known positions: failed `fill` or `copyWithin` bounds, a `flat` contribution of fixed width | Error cells at those positions, as today, but holding §3.3's members, in every mode (D9, D10) |
+| Moves guaranteed survivors, count unchanged: `splice(failedStart, 0, X)` | No window. Every position the start could select becomes an Error cell; with no bounds on the start, every cell does. With no items the call writes nothing and changes nothing (D16). |
+| A failure whose region covers the window and cells around it, for example `splice(1, failedCount)` on `[1,2 │ window │ 9]` | One window over the whole region: `[1 │ window]`. Cells 2 and 9 and the old window are absorbed, since the count may delete all of them. Cells that exist in every outcome stay as Error cells (D16): `splice(failedStart, 1)` on the same Array gives `[Error, Error │ window]`. |
+| An edit or write past the prefix or before the suffix (§4) | At a position that certainly exists, the cells it skips become Error cells and it keeps its value (D15). Otherwise its value joins the window, and the cells whose position becomes unknown become Error cells after the prefix, as far as the least length counts them (D16). |
+| Today's whole-Array cases on an existing Array (§7, D6) | A failed `length` or key: a window, after only the cells that the new length certainly keeps (§7, D16). A failed `delete` key, `sort` or `toSorted`, or `with(failedIndex)`: every cell becomes an Error cell, and a window the Array already has stays after them. |
+| Uncertain content at known positions: failed `fill` or `copyWithin` bounds, ready bounds that cover a cell at some widths only, a `flat` contribution of fixed width | Error cells at those positions (D16), as today, but holding §3.3's members, in every mode (D9, D10) |
 | A stored Error value, a rejected payload, or a failed write to one cell | Unchanged: an Error in that cell |
 | Capacity | Positions past the native limit are tail cells that share one Error: the tail cause and the Errors of every value past the limit (D12). A window never pushes known cells past the limit. |
 
@@ -100,7 +105,7 @@ The state is:
 - `fill!(v, failedStart)` turns every cell it may cover into an Error cell, because each keeps its value or takes v. They share one Error holding the cause, v's Errors and the old Errors of those cells.
 - `splice!(-4, 3)` on `[window │ x, y]` keeps y's Errors in the window, but not x's: x is deleted in every outcome.
 
-Members are found by the same coordinate tests that decide the layout. They are the old window plus a few runs of prefix cells, suffix cells, old cells and inserted items, and the Errors over a run are a range question, so no cell is visited one by one. Members need not be adjacent: in the last example the window and y belong, but x, between them, does not. The checker computes the exact members of every window and Error cell (§11).
+Members are found by the same coordinate tests that decide the layout. They are the old window plus at most three runs of prefix cells, suffix cells, old cells and inserted items in every checked case, and the Errors over a run are a range question, so no cell is visited one by one. Members need not be adjacent: in the last example the window and y belong, but x, between them, does not. The checker computes the exact members of every window and Error cell (§11).
 
 **One Error per origin (D10).** Every Error is created once, where it first occurs, and afterwards travels only by reference. No cell, window, copy or direct result wraps an existing Error again.
 
@@ -122,7 +127,7 @@ Both effects happen only after a failure and only on reads of Error cells. Value
 | --- | --- | --- | --- |
 | `a.length = 9` on `[x0 │ window │ y0..y7]` | 8 | 8 compounds, 44 references | 1 compound, 9 references |
 | n suffix cells | n | n(n + 3)/2 references | n + 1 references |
-| All checked cases with 2 or more Error cells | 70,867 | 65,430 distinct compounds | one per operation |
+| All checked cases with 2 or more Error cells | 114,946 | 108,183 distinct compounds | one per operation |
 
 **Growth over many failures.** A shared Error refers to earlier compounds instead of copying their leaves. It is flattened into AGENTS.md's leaf-only compound only when read, once per object. A run of m failures on one Array then costs O(m) until something reads the result, not O(m²); a read costs the size of what it returns.
 
@@ -140,7 +145,9 @@ The compound holds one cause per failure merged into the window, and collection 
 While a control is pending, Sequential publishes a fact only if it holds when the control succeeds and also under the window rule if it fails. That is AGENTS.md's "availability and failure share one contract". On failure the pending region freezes into the window; the engine already keeps end-relative coordinates for pending lengths (spec §3).
 
 - **Earlier answers.** Suffix reads after a pending `concat` part or deletion count publish at once; today they wait, because a failure would flag them.
-- **One later answer.** Reading back a cell written past a pending count change now waits (§8, loss 1).
+- **Writes read back at once.** A cell written past a pending count change reads its value at once, as today, because the write keeps it in every outcome (D15).
+- **Cells behind an edit, and calls that write nothing.** `a = [1].concat(P, [9]); a.splice!(-3, 1); a.at(-1)` and `a = [].concat(P, [9]); a.splice!(1, 0); a.at(-1)` read 9 at once, because a failed P leaves 9 last as well (D16). Today both wait, in every mode (probe32).
+- **Cells that certainly exist.** `a = [1,2,3].concat(P); a.fill!(0, 0, -2); a.with(2, "z")[0]` reads 0 at once, as today in Sequential: a failed P leaves `[0, Error, Error │ window]` after the `fill` (D16), and `with(2, "z")` is valid in every outcome.
 
 ### 3.5 Other modes
 
@@ -218,13 +225,34 @@ So Complete has no failure rules of its own:
 
 - F is the prefix, with f cells, and B is the suffix, with b cells.
 - `items` are the inserted values.
-- A front coordinate i is **resolved** when i ≤ f.
+- A front coordinate i is **resolved** when i ≤ f, and **clamp-safe** when i ≤ f + b: the Array certainly has every cell before it, and the cell at i itself when i < f + b.
 - A back offset t counts cells from the end: `at(-t)`, or `splice(-t, …)`.
   - It is **resolved** when t ≤ b.
   - It is **clamp-safe** when t ≤ f + b: the Array certainly has that many cells, so the position does not clamp to index 0.
   - Beyond f + b the position may clamp to 0, and is then unknown from both ends.
 
-A cell that joins the window brings every cell between it and the window, so the window stays one run.
+A cell that joins the window brings every cell between it and the window, so the window stays one run. Those cells keep their count, as Error cells after the prefix (D16).
+
+**The least length (D16).** The prefix and the suffix always count the Array's least length, the fewest cells it has in any outcome. Only cells whose existence is uncertain join the window:
+
+- a cell whose content becomes uncertain at a position that certainly exists becomes an Error cell in place, as with `fill` and `copyWithin`;
+- where the rules below leave the prefix and the suffix with fewer cells than the least length, Error cells after the prefix make up the difference, so a cell that lost its indexes keeps its count. Sequential iteration delivers them as Error items (D13), and repair keeps them (D3), as it keeps D15's.
+
+The least length is the new length at the shortest possible old length, f + b, minimized over the values a failed control may take. A `concat` part with a window counts its own f + b, and a failed part counts no cell. This works because every new length grows with the old one, with one exception: a `slice` from a start counted from the end to a front end shrinks to `[]` as the Array grows, so on an Array with a window its least length is 0. `splice`'s removed Array counts what the call removes at old length f + b. An outcome that leaves no Array, or a window over everything, counts as 0: a `with` whose validity depends on the window keeps no cell (§4.2). A failed `flat` depth is the one exception to the formula (§4.3). The checker finds the formula equal to the minimum over every width (§11).
+
+**Calls that write nothing change nothing (D16).** Under write-based identity, AGENTS.md treats an Array operation that writes nothing as a no-op, and an argument irrelevant to the result must not introduce poison. So these leave the Array unchanged, whatever their other arguments, a failed start or comparator included:
+
+- `splice(s, 0)` with no items;
+- `copyWithin`, at each cell that every width covering it would copy onto itself; with identical starts that is every cell (AGENTS.md: "controlled `copyWithin` with proved identical source/destination starts ignores `end`");
+- `sort` and `toSorted` of at most one element, where no comparator runs.
+
+**The split (D15).** A write or edit at a clamp-safe front coordinate s > f first splits the window at s:
+
+- the positions f to s − 1 certainly exist, so they become Error cells, sharing the operation's one Error (D10);
+- the suffix loses its first s − f cells, which may lie among them;
+- the window starts at s, and the operation applies at the prefix's end.
+
+Assignment splits at any index, because it creates its position. From the end, a split at a clamp-safe back offset t > b is the mirror: the cells from back offset b to t − 1 become Error cells at the front of the suffix, and the prefix keeps its first f + b − t cells. A split moves the window but never removes it. The tables below give the combined results, with D16's Error cells, and the checker finds that none loses a fact the rules before D15 or D16 reported (§11).
 
 **An Array without a window** follows native rules. Its Error cells (§3.2) are cells like any other.
 
@@ -243,10 +271,10 @@ A count **reaches the end** when it is omitted or `Infinity`, or when it is at l
 | s + d ≤ f | Ordinary inside F |
 | To the end, s ≤ f | F[0:s] + items. The window is gone and the length is known again. |
 | To the end, f < s ≤ f + b | F, then s − f Error cells, then items. The window is gone and the length is known again. |
-| To the end, s > f + b | F, window, items as the new suffix |
+| To the end, s > f + b | F, then b Error cells (D16), window, items as the new suffix |
 | s ≤ f < s + d (spans into the window) | F[0:s] + items, window, B without its first s + d − f cells |
-| f < s ≤ f + b | F, window, B without its first s + d − f cells; the items join the window |
-| s > f + b | F, window; B and the items join the window |
+| f < s ≤ f + b | F, then s − f Error cells, then the items, window, B without its first s + d − f cells (D15) |
+| s > f + b | F, then b + items Error cells, then a window: B and the items lose their indexes, and the deletion may miss them all (D16) |
 
 `splice(-t, d, items)` (deletion runs toward the end):
 
@@ -254,18 +282,20 @@ A count **reaches the end** when it is omitted or `Infinity`, or when it is at l
 | --- | --- |
 | t ≤ b | Ordinary inside B |
 | b < t ≤ f + b, to the end | The first f + b − t cells of F, window, items as the suffix |
-| b < t ≤ f + b, d given; r = t − d | The first f + b − t cells of F, then the window. If r ≤ b, items followed by the last r cells of B form the suffix; otherwise B stays the suffix and the items join the window. |
-| t > f + b | Everything joins the window. To the end, the items become the suffix. |
+| b < t ≤ f + b, d given; r = t − d | The first f + b − t cells of F, then the window, then the items followed by the last r cells of B. If r > b, r − b Error cells come before B (D15). |
+| t > f + b, to the end | A window, with the items as the suffix: a start that clamps to 0 deletes everything |
+| t > f + b, d given | The start may clamp to index 0, but the cells behind the deletion keep their offsets from the end: the last min(b, f + b − d) cells of B stay in the suffix, none when d ≥ f + b. Error cells before the window make up the least length, f + b − min(d, f + b) + items (D16). |
 
 Failed controls:
 
 | Case | Result |
 | --- | --- |
 | Start failed, d = 0, no window | Every cell becomes an Error cell; the length grows by the number of items. With no items the call changes nothing. |
-| Start failed, any other case | Everything joins a window. To the end, the items become the suffix. |
+| Start failed, d = 0, no items | Nothing changes, with or without a window (D16) |
+| Start failed, any other case | Every cell loses its indexes: f + b − min(d, f + b) + items Error cells, then a window (D16). To the end, a window with the items as the suffix. |
 | d failed, front start s ≤ f | F[0:s] + items, then a window, with no suffix |
 | d failed, start at the end of an Array without a window | An ordinary append |
-| d failed, any other start | F, then a window. A start t > b from the end keeps only the first f + b − t cells of F, none when t ≥ f + b. |
+| d failed, any other start | F, then a window. A start t > b from the end keeps only the first f + b − t cells of F, none when t ≥ f + b. Error cells before the window make up the least length: the start's index at old length f + b, plus the items (D16). After a clamp-safe front start the items keep their place (D15). |
 
 Derived methods:
 
@@ -274,26 +304,26 @@ Derived methods:
 - **`length = n`** with n ≤ f truncates and removes the window. With n > f, the result is F followed by n − f Error cells, and the window is gone.
 - **`reverse()`** swaps F and B, each reversed. **`toSpliced`** and **`toReversed`** are copy forms of the rules above.
 - **`splice`'s removed Array** is the deleted range, copied by `slice`'s rules (§4.3): `slice(s, s + d)` for a front start. For a start t from the end it is `slice(-t, -t + d)`, or `slice(-t)` when d ≥ t, as long as t ≤ f + b. A larger t may clamp to index 0:
-  - deleting to the end gives a window followed by the whole suffix, which is deleted in every outcome;
+  - deleting to the end gives f Error cells, then a window, then the whole suffix, which is deleted in every outcome (D16);
   - a count d ≤ f + b gives d Error cells, since d cells are deleted in every outcome;
-  - any other count gives a window.
+  - any other count gives f + b Error cells, then a window (D16).
 
   With d = 0 the removed Array is empty. With a failed start or count it is the failure's Error. The checker finds this rule exact (§11).
 
 ### 4.2 Width-preserving writes
 
-Positions do not move. A write whose target lies inside the window joins it (§8, loss 1).
+Positions do not move. A write at a position that certainly exists keeps its value (D15). A write whose position may not exist joins the window, and the cells it may hit keep their count as Error cells (D16, §8).
 
-- **`a[i] = v`.** With i < f the write is ordinary. With i = f, v joins the prefix and the suffix loses its first cell, because the window may be empty and the write may have hit that cell. With i > f, the suffix loses its first i − f + 1 cells and v joins the window.
-- **`delete a[i]`** follows `a[i] = v` with a hole for v, except that `delete` never grows the Array. With an empty suffix, index f may lie past the end, so a hole there joins the window instead of the prefix.
+- **`a[i] = v`.** With i < f the write is ordinary. With i = f, v joins the prefix and the suffix loses its first cell, because the window may be empty and the write may have hit that cell. With i > f, the cells from f to i − 1 become Error cells and v follows them in the prefix (D15): the write makes the length at least i + 1, so all those positions exist. The suffix loses its first i − f + 1 cells, which the write may have overwritten or skipped.
+- **`delete a[i]`** follows `a[i] = v` with a hole for v when i < f + b. `delete` never grows the Array, so a larger i may lie past the end: the hole joins the window, and the suffix's first i − f + 1 cells, which the hole may hit, become Error cells after the prefix (D16). `delete a[5]` on `[1,2 │ window │ 9]` gives `[1, 2, Error │ window]`.
 - **`with(i, v)`** is certainly valid when i < f + b, or −i ≤ f + b. A valid call with i ≥ 0 follows `a[i] = v`. For a valid `with(-t, v)` the suffix is untouched:
   - t ≤ b is ordinary;
   - t = b + 1 adds v to the front of the suffix and removes the last prefix cell;
-  - a larger t keeps the first f + b − t prefix cells, and v joins the window.
+  - a larger t keeps the first f + b − t prefix cells, and v, then t − b − 1 Error cells, join the front of the suffix (D15).
 
-  Otherwise its validity depends on the window, so the copy is a window over everything, as for a failed index (§7).
-- **`fill(v, s, e)`**, including ranges that span the window such as `fill(v, 1, -1)`. A cell takes v if every possible width puts it in range, keeps its value if none does, and joins the window otherwise. With s or e failed, every cell that some value could cover becomes an Error cell. They share one Error holding the cause, v's Errors and the old Errors of those cells (§3.3). Today's rule, shared with Unordered, keeps only the cause (probe27); D9 changes it in every mode.
-- **`copyWithin(t, s, e)`.** A cell keeps its value if no width puts it in the target range. It takes its source if every width covers it and the source is the same known cell for every width. Otherwise it joins the window.
+  Otherwise its validity depends on the window, so the copy is a window over everything: in some outcomes the call fails and there is no copy, so it keeps no cell (D16).
+- **`fill(v, s, e)`**, including ranges that span the window such as `fill(v, 1, -1)`. A cell takes v if every possible width puts it in range, keeps its value if none does, and otherwise becomes an Error cell in place (D16). When e is a front index and s is omitted or a front index, the window is first split at the smaller of e and f + b; when s counts from the end and e is omitted or counts from the end, at the smaller of −s and f + b from the end (D15). So `fill!(0, -5)` on `[1 │ window │ 8,9]` gives `[window │ 0, 0, 0]`. Other ranges are not split: they start at the front and run to the end, or mix ends, and the same cells cannot be known from both ends (§8). With s or e failed, every cell that some value could cover becomes an Error cell. They share one Error holding the cause, v's Errors and the old Errors of those cells (§3.3). Today's rule, shared with Unordered, keeps only the cause (probe27); D9 changes it in every mode.
+- **`copyWithin(t, s, e)`.** A cell keeps its value if no width puts it in the target range, or if every width that does would copy it onto itself (D16). It takes its source if every width covers it and the source is the same known cell for every width. Otherwise it becomes an Error cell in place (D16). It is not split (§8).
 
 ### 4.3 Copies
 
@@ -303,10 +333,10 @@ A result that is only partly known needs no extra rule. It is an Array with its 
 | --- | --- |
 | `slice(1, 3)` | `[B, C]`: wholly inside the prefix |
 | `slice(1, 4)` | `[B, C, Error]`: three cells in every outcome; the third may be a window cell or Z, so it holds both's Errors |
-| `slice(1, 5)` | `[B, C │ window]`: the count depends on the width |
+| `slice(1, 5)` | `[B, C, Error │ window]`: the count depends on the width, and is at least 3 (D16) |
 | `slice(-1)` | `[Z]`: from the end |
 | `splice!(1, 3)` | Receiver `[A │ window]`; removed `[B, C, Error]` |
-| `copyWithin!(0, 2)` | `[C │ window │ Z]`: cell 0 always takes C, cell 1's source is unknown, and Z is never a target |
+| `copyWithin!(0, 2)` | `[C, Error, Error │ window │ Z]`: cell 0 always takes C, cells 1 and 2 take a window cell or Z (D16), and Z is never a target |
 | `pop()`, then `pop()` | Z, then the window's Error; the receiver becomes `[A,B │ window]` |
 
 - **`slice(s, e)`.** Ranges use the same "in range for every width" test as `fill`.
@@ -314,13 +344,15 @@ A result that is only partly known needs no extra rule. It is an Array with its 
   - **Empty for every width.** Same anchor with e ≤ s, an end of 0, or a start t from the end with a front end e ≤ f + b − t. The result is `[]`.
   - **Otherwise** the copy is:
     - the prefix cells that every width puts in range, when the start is a front index;
+    - then Error cells, up to the least length (D16);
     - then a window;
     - then the suffix cells that every width puts in range, when the end is omitted or counts from the end.
 
-    Examples: `slice(-5)` on `[1 │ window │ 8,9]` gives `[window │ 8,9]`, and `slice(1, -1)` on `[1,2,3 │ window │ 9]` gives `[2,3 │ window]`.
-- **`concat`.** A failed part root contributes a window at its position. Windows merge, and parts without a window extend the suffix.
-- **`flat(depth)`.** Nested windows merge as with `concat`. A failed nested expansion, or a `flat(Infinity)` edge that closes a cycle, contributes a window at its position (D11). A failed depth gives a window from the first element whose contribution depends on the depth to the last such element. The cells before and after it stay known, so `[[A,B],C].flat(failed)` gives `[window │ C]`; today it gives `[Error, C⚑]`.
-- **`sort!`, `toSorted`.** With a window, every output position depends on the window's unknown values, so the result is a window over everything. A failed comparator on an Array without a window makes every cell an Error cell (§7).
+    Examples: `slice(-5)` on `[1 │ window │ 8,9]` gives `[Error │ window │ 8,9]`, and `slice(1, -1)` on `[1,2,3 │ window │ 9]` gives `[2,3 │ window]`.
+- **`concat`.** A failed part root contributes a window at its position. Windows merge, and the cells between them become Error cells after the prefix, since they exist in every outcome (D16). Parts without a window extend the suffix.
+- **`flat(depth)`.** Nested windows merge as with `concat`, and a ready depth keeps the least length, each element counting its own least length at that depth (D16). A failed nested expansion, or a `flat(Infinity)` edge that closes a cycle, contributes a window at its position (D11). A failed depth gives a window from the first element whose contribution depends on the depth to the last such element. The cells before and after it stay known, and each non-Array element inside it becomes an Error cell after the prefix (D16). So `[[A,B],C].flat(failed)` gives `[window │ C]`; today it gives `[Error, C⚑]`.
+  - **D16's one exception.** A nested Array inside that region adds no Error cell, although it may contribute cells at every depth. Its fewest cells over all depths need a walk through every nesting level, which `flat`'s walk does not do. The checker finds the exception in 1,062 of 6,215 `flat` cases, all with a failed depth (§11).
+- **`sort!`, `toSorted`.** An Array of at most one element is unchanged: no comparator runs, so even a failed one changes nothing (D16). With a window, every output position depends on the window's unknown values, so the f + b cells become Error cells before the window (D16). A failed comparator on an Array without a window makes every cell an Error cell (§7).
 
 ### 4.4 Reads and searches
 
@@ -365,14 +397,11 @@ The controlled method table has no `findLast`, `reduceRight` or `map`. Script ar
 
 **The window becomes Error cells** when the count is known again: `a.length = n` with n > f, or `a.splice!(s)` with f < s ≤ f + b. A same-anchor, clamp-safe `slice` copy also has Error cells instead of a window.
 
-**The boundary moves** only through single-cell writes at its edge:
-
-- `a[f] = v`, `splice!(f, 1, v)` and, when b ≥ 1, `delete a[f]` add one cell to the prefix and take one from the suffix;
-- `splice!(-(b + 1), 1, v)` does the mirror.
+**The boundary moves** through writes and edits at positions that certainly exist (D15). The prefix grows to the end of the written cells, the cells skipped become Error cells, and the suffix loses the cells that may lie before the written ones. Writes and edits from the end do the mirror. For example, `a[f] = v` adds one cell to the prefix and takes one from the suffix, and `a[f + 2] = v` adds two Error cells and v and takes three.
 
 `unshift` and `push` grow the known regions and leave the window as it is. `shift` and `pop` never empty the window.
 
-**Early answers (D14).** A window is certain at a reader's program position when no earlier unfinished operation can remove it in some outcome. Only the ways out above can: a length write, a `splice!` or `toSpliced` to the end whose front start may be at most f + b, a `slice` whose pending bounds may exclude the window or fix its count, repair and replacement. Every other operation keeps or widens the window: `push`, `unshift`, `pop`, `shift`, writes, `reverse`, `sort`, `fill`, `copyWithin`, other splices and failed controls. Once the window is certain, `hasError` is true and a Complete loop fails without running a body, both at once. The Errors they report can still wait, because an earlier pending operation can add to the compound, as a failed control or a pending value falling into the window does (D2); `getErrors` waits for them.
+**Early answers (D14).** A window is certain at a reader's program position when no earlier unfinished operation can remove it in some outcome. Only the ways out above can: a length write, a `splice!` or `toSpliced` to the end whose front start may be at most f + b, a `slice` whose pending bounds may exclude the window or fix its count, repair and replacement. Every other operation keeps, moves or widens the window: `push`, `unshift`, `pop`, `shift`, writes, `reverse`, `sort`, `fill`, `copyWithin`, other splices and failed controls. Once the window is certain, `hasError` is true and a Complete loop fails without running a body, both at once. The Errors they report can still wait, because an earlier pending operation can add to the compound, as a failed control or a pending value falling into the window does (D2); `getErrors` waits for them.
 
 For example, `a = [1,2,3]; a.splice!(1, P)` with P rejected leaves `[1 │ window]`.
 
@@ -390,12 +419,12 @@ These are the cases from your list, gathered from §4.
 - **Deletion runs into the window.** `splice(s, d)` with s ≤ f < s + d. The prefix keeps [0, s) and the items. The suffix loses its first s + d − f cells, because they may be deleted, and the window stays.
 - **Deletion to the end** from inside the prefix removes the window and the suffix.
 - **Ranges with one end at each side.** `fill(v, s, -t)`, `copyWithin(…, -t)` and `slice(s, -t)` change prefix and suffix cells that are inside the range for every width. The window's cells stay unreadable, and a `slice` keeps the window inside its copy.
-- **Edits from the end** delete toward the end, so they reach across the window only by starting inside it. The prefix then keeps its first f + b − t cells, and the suffix keeps the cells behind the deletion.
+- **Edits from the end** delete toward the end, so they reach across the window only by starting inside it. The prefix then keeps its first f + b − t cells, and the suffix keeps the cells behind the deletion. A clamp-safe start keeps the items too, with Error cells for the cells it skips (D15). A start that may clamp to index 0 still keeps the last min(b, f + b − d) suffix cells, which lie behind the deletion in every outcome, and the other cells that exist in every outcome, the items included, become Error cells (D16).
 
 **Operations that create a window swallowing the existing one:**
 
-- A failed start or a failed deletion count starting in the prefix covers everything from its start, including the window and the suffix.
-- `concat` of two Arrays with windows merges them into one window that also covers the cells between them. The cells after the second window stay known from the end: `[A │ window │ B].concat(failedPart, [C])` gives `[A │ window │ C]`.
+- A failed start or a failed deletion count starting in the prefix covers everything from its start, including the window and the suffix. The cells that exist in every outcome stay as Error cells (D16): `[1,2 │ window │ 9].splice!(failedStart, 1)` gives `[Error, Error │ window]`. With no deletion and no items, a failed start changes nothing.
+- `concat` of two Arrays with windows merges them into one window. The cells between them exist in every outcome, so they become Error cells after the prefix (D16), and the cells after the second window stay known from the end: `[A │ window │ B].concat(failedPart, [C])` gives `[A, Error │ window │ C]`.
 
 ## 7. Whole-Array failure
 
@@ -405,12 +434,14 @@ After a whole-Array failure, nothing works through that path, including `push`, 
 
 | Failure | Sequential and Complete (D6, D8) | Unordered (D7) | Today, in both streaming modes |
 | --- | --- | --- | --- |
-| `a.length = failed`, or `a[failedKey] = v` | A window over everything; the key may be `length` | The length stays, and every cell becomes an Error cell | Repairable status over the current data (iterate-plan.md, "Assigned length validity") |
+| `a.length = failed`, or `a[failedKey] = v` | A window over everything for a failed `length`. A failed key may be `length`, so it keeps only the cells that every new length keeps, as Error cells (D16, below) | The length stays, and every cell becomes an Error cell | Repairable status over the current data (iterate-plan.md, "Assigned length validity") |
 | `delete a[failedKey]` | Every cell an Error cell: `delete` keeps positions, and any cell may become the hole | The same | Repairable status over the current data |
 | `sort!` with a failed comparator or preparation | Every cell an Error cell: the order is some permutation | The same | Repairable status over the unsorted data |
 | `toSorted` with the same failure, `with(failedIndex, v)` | A copy whose every cell is an Error cell | The same | Root Error |
 
 Complete today fails the whole Array in every row.
+
+**The least length (D16).** On an Array that already has a window, a row that makes every cell an Error cell turns its f + b cells into Error cells and keeps the window after them. `sort!` and `toSorted` of at most one element change nothing, in every mode, since no comparator runs. A failed `length` keeps no cell, since the length may become 0. A failed key may be `length`, so it keeps min(f + b, v) Error cells before its window when v is a valid length, f + b being the length on an Array without a window, and no cell otherwise, since an invalid length gives a window over everything.
 
 **Why Unordered changes too (D7).** Today Unordered still gates every access behind a pending `length` or key write or `sort`. Take `a = [B, P, C]; a.sort!(); a.unshift!(x); a[0]`, where P is a pending element. Today `a[0]` waits for P in every mode (probe25), because a failed sort preparation would block the whole Array. With D6–D8 it answers x at once in every mode. A comparator's result must be synchronous (probe25), so only the elements can hold a sort pending.
 
@@ -438,39 +469,51 @@ After a window or Error cells, `push`, `unshift`, insertions and writes all work
 - **A failed part** (`concat`, `flat`): one marker cell where the part would be, and the later cells stay healthy.
 - **A failed deletion count:** nothing is deleted, and every cell from the start whose survival is uncertain becomes a structural Error. For example, `[A,B,C].splice!(1, rejected)` gives `[A, Error, Error]`.
 
-## 8. Coarse rules and what they lose (D5, decided)
+## 8. Coarse rules and what they lose (D5, revised by D15 and D16)
 
 Two simplifications make the rules coarse:
 
-- **One window per Array.** A known cell between two uncertain runs is absorbed. Storing no cells does not change this, because it is about how many windows are tracked: two windows would be a list of regions, which is per-region status again.
-- **No bounds on the window's width.** Every position at or after the window's start is unreachable from the front. The suffix stays reachable from the end, with `at(-k)` and `pop`, and from the front after `reverse`. A new window absorbs every known cell it may overlap.
+- **One window per Array.** A known cell between two uncertain runs loses its indexes; since D16 it keeps its count as an Error cell. Storing no cells does not change this, because it is about how many windows are tracked: two windows would be a list of regions, which is per-region status again.
+- **No bounds on the window's width.** Every position at or after the window's start is unreachable from the front. The suffix stays reachable from the end, with `at(-k)` and `pop`, and from the front after `reverse`. A new window takes the indexes of every known cell it may overlap, and the cells that exist in every outcome stay as Error cells (D16).
 
-Two kinds of fact hold in every possible outcome but are not reported:
+Two kinds of fact used to be lost. D15 recovers both where the position certainly exists:
 
-1. **A write inside the window joins it.**
-   - Example: on `[1,2 │ window │ 9]`, `a[4] = "v"` puts "v" at index 4 in every outcome. But cells 2 and 3 are unknown, so "v" joins the window, and so does 9, because the write may have hit it.
-   - The visible cost is with pending values: in Sequential, `a.splice!(1, pendingCount); a[4] = "v"; a[4]` reads "v" at once today, and would wait for `pendingCount`.
-2. **An edit that starts inside the window joins it.** Example: on `[1 │ window │ 9]`, `a.splice!(-2, 0, "x")` always puts "x" third from the end. But one unknown cell sits between "x" and 9, so "x" joins the window.
+1. **A write past the prefix.** On `[1,2 │ window │ 9]`, `a[4] = "v"` puts "v" at index 4 in every outcome. D15 gives `[1,2, E, E, "v" │ window]`: cells 2 and 3 certainly exist with unknown content, and 9 loses its index from the end, because the write may have hit it. Cells 2 and 3 may hold it, and so may the window (D16). Before D15 "v" joined the window too, and `a.splice!(1, pendingCount); a[4] = "v"; a[4]` waited for `pendingCount`; it now reads "v" at once, as today.
+2. **An edit that starts inside the window.** On `[1 │ window │ 9]`, `a.splice!(-2, 0, "x")` always puts "x" third from the end. D15 gives `[ │ window │ "x", E, 9]`. Cell 1 loses its front index, because "x" may land before it; the Error cell may hold it (D16).
+
+D16 then recovered the count. Before it, cells that certainly exist could join the window, so the least length was lost, and calls that write nothing could change the Array. On the checked cases it reports more facts in 21,963 and fewer in none (§11).
+
+Facts still not reported:
+
+- the value of a write or edit at a position that may not exist: `delete a[i]` with i ≥ f + b, and `splice` starts beyond f + b from either end. Assignment has no such limit, because it creates its position. The cells involved keep their count as Error cells (D16);
+- a fact that holds at both ends of one cell. When the window may be empty, one cell can have both a front index and an index from the end, and the model keeps each cell at one end. On `[window │ 9]`, `fill!(0)` gives `[window │ 0]`, so `at(-1)` reads 0, but `a[0]`, also 0 in every outcome, reads the window's Error. `fill` ranges that start at the front and run to the end, or mix ends, lose such facts;
+- `copyWithin`, which is not split. It could be, as later work: scripts rarely call it;
+- the cells of nested Arrays inside a failed `flat` depth's region (§4.3, D16's exception);
+- any upper bound on the length.
 
 Two earlier losses are gone:
 
 - **Merged windows of known width.** Error cells now keep every known index.
 - **`slice`.** Its "in range for every width" rule (§4.3) keeps the cells that every width puts in range.
 
-Each remaining loss needs a failure followed by an operation into the window. Recovering either would need per-cell status or width bounds, and adding them later would be a contract change.
+Recovering the first two facts still not reported would need width bounds or several uncertain regions, which is per-region status again.
 
-**A healthy write into the window still has an effect.** Its value is dropped, so only an Error value adds to the compound. But a write past the prefix can also hit a suffix cell when the window is narrow, so those suffix cells join the window too. On `[1,2 │ window │ 9]`, `a[4] = "v"` absorbs 9, because with a window two cells wide 9 sits at index 4. Edits behave the same.
+**A write past the prefix still takes suffix cells' indexes.** It may hit a suffix cell when the window is narrow: on `[1,2 │ window │ 9]`, `a[4] = "v"` gives `[1, 2, Error, Error, "v" │ window]`, because with a window two cells wide 9 sits at index 4. A write whose position may not exist, such as `delete a[i]` with i ≥ f + b, joins the window: the cells it may hit become Error cells (D16), and its value is dropped, so only an Error value adds to the compound. Edits behave the same.
 
-**Failed controls absorb more:**
+**Failed controls take more indexes:**
 
-- a failed count starting inside the window absorbs the whole suffix;
-- a failed start absorbs the prefix too, because the start may be 0 (§4.1).
+- a failed count starting inside the window takes the whole suffix's indexes;
+- a failed start takes the prefix's too, because the start may be 0 (§4.1).
+
+The cells that exist in every outcome stay as Error cells (D16).
 
 ## 9. What changes from today
 
 - **`length`.** After a count-changing failure, `length` and the counts `push` and `unshift` return read the window's Error. Today they read the fallback count.
 - **Appends.** An append after a count-changing failure has an unknown front index. Today it is healthy at its fallback index.
-- **Lost cells.** Cells inside the window are dropped. A position-only failure turns its cells into Error cells. Today both stay stored at their fallback positions, behind flags.
+- **Writes past a failure** keep their value at their index, as today. The cells between the prefix and the write become Error cells, where today they keep their values behind flags (D15).
+- **Lost cells.** Only cells whose existence is uncertain are dropped into the window. A cell that exists in every outcome but lost its content or its indexes becomes an Error cell (D16). Today both stay stored at their fallback positions, behind flags.
+- **Calls that write nothing** change nothing, whatever their arguments (D16): `splice!(s, 0)` with no items, a `copyWithin!` whose cells would copy onto themselves, and `sort!` of at most one element, even with a failed comparator. Today such a call can still wait for a pending control: `a = [].concat(P, [9]); a.splice!(1, 0); a.at(-1)` waits for P in every mode (probe32).
 - **Error contents.** A window or Error cell keeps the Errors of every value that may be in it (§3.3). Today a structural Error keeps only its cause (probe27). The cells one operation makes still share one Error object, as today (D10, probe28).
 - **Repair** truncates to the prefix (D3). Today it clears flags one cell at a time.
 - **Whole-Array cases.** In Sequential and Complete, a failed `length` or key becomes a window, and a failed `delete` key, `sort`, `toSorted` or `with(failedIndex)` becomes Error cells (D6, D8). In Unordered all of them become Error cells (D7).
@@ -489,7 +532,7 @@ Each remaining loss needs a failure followed by an operation into the window. Re
   - Complete's access gate and its whole-Array classification of failed Array controls;
   - Complete's capacity failure for new Arrays, and its special case for receiving an oversized streaming value;
   - the repairable whole-Array status for today's whole-Array cases, in every mode.
-- **What is added:** the window state, the rules in §4, the rendering for Unordered (§3.5), and the early answers over a certain window (§5). Unordered keeps its fallback.
+- **What is added:** the window state, the rules in §4, the rendering for Unordered (§3.5), the split (§4.0, D15), the least length (§4.0, D16), and the early answers over a certain window (§5). Unordered keeps its fallback.
 - **Docs and tests to revise:**
   - spec §3–§5, and §10's flagged-hole edge cases;
   - iterate-plan §4 (sparse status), §9, "Assigned length validity", §13's sort contract, "Complete mode: strict access", "Complete mode receiving an oversized value" and "Oversized removed result in complete mode";
@@ -514,7 +557,7 @@ Claude decided D11 and D12 under your rule of 7 December, which covers open item
 - **D2. Every Error inside the window is kept in one compound, and reads return all of it.** Decided on 7 December. The window stores no cells. Reads wait for absorbed pending values. A compound with pending children is later work.
 - **D3. Repair truncates to the prefix.** Decided on 7 December. Suffix cells have no front index, so they are no more valid than window cells.
 - **D4. Unordered reads the prefix, then the window's compound as the last element.** Decided on 7 December. The rendering is applied at read time, and copy-on-write applies on the first write (§3.5). With D8, Complete keeps the window instead. Added on 8 December by Claude, to keep D9: the last element also holds the dropped suffix's Errors.
-- **D5. Accept the coarse rules and the two losses in §8.** Decided on 7 December. Writes and edits inside the window join it; only Error values change its compound. They can still absorb suffix cells, and failed controls can absorb more (§8).
+- **D5. Accept the coarse rules and the two losses in §8.** Decided on 7 December. Writes and edits inside the window join it; only Error values change its compound. They can still absorb suffix cells, and failed controls can absorb more (§8). Revised on 8 December by D15, which recovers both losses where the position certainly exists, and again by D16: a cell joins the window only when its existence is uncertain, so absorbed cells that certainly exist keep their count as Error cells.
 - **D6. Today's whole-Array cases on an existing Array become a window or Error cells in Sequential** (§7). Decided on 7 December. Whole-Array failure stays for an Error receiver and for an operation that certainly failed and changed nothing.
 - **D7. The same per-cell rule in Unordered, instead of whole-Array failure** (§7). Decided on 7 December. Repair can no longer restore old data, and the sort contract is revised.
 - **D9. No Error is lost, in any mode** (§3.3). Decided on 7 December (your rule). Windows and Error cells keep the Errors of every value that may be in them, in Unordered too. Today a structural Error keeps only its cause, in every mode (probe27). A read of such a cell waits for a pending value that may be in it, as D2 already requires for the window; the later compound with pending children removes that wait.
@@ -524,24 +567,37 @@ Claude decided D11 and D12 under your rule of 7 December, which covers open item
 - **D12. The capacity tail follows D9** (§3.2). Decided on 7 December by Claude; agreed on 8 December. Like the window, the tail stores no values, only that Error. Plan item 3's tail kept only its cause, so an Error that moved past the limit was lost. The tail's one shared Error now also holds the Errors of the values past the limit, by reference (D10), and is reused when nothing new moves in, so an operation that writes nothing still retags no tail cell.
 - **D13. A loop body receives every one-slot Error as an Error item, in every mode** (§4.4). Decided on 8 December. Stored Errors, Error cells, Unordered markers and placements flagged by a kernel path failure all reach the body. Only a window stops a loop, and a whole-Array failure still fails it. Copying an Array with a loop gives the same Array. Today structural Errors are not delivered as items, and Sequential stops at the first one.
 - **D14. A Complete loop over a window runs no body, and fails as early as possible** (§3.5, §5). Decided on 8 December; it was item 3 of the 7 December review. The loop starts only on a decided layout. Once no earlier unfinished operation can remove the window, the loop fails with the window's Error, and `hasError` is true, both at once; the Errors reported may still wait for pending members. The cost is concurrency.
+- **D15. A write or edit at a position that certainly exists keeps its value** (§4.0, §8). Decided on 8 December: your proposal, in its Error-cell form. The cells it skips become Error cells sharing its one Error, and the window starts after it; from the end, the mirror. Assignment applies it at any index, because it creates its position. Writes at different indexes then give the same Array in either order: before D15, 50 of 1,050 pairs depended on order, and none do now. A write past a pending count change reads back at once, as today. Repair keeps the written values and the gap's Error cells. The checker finds 0 unsound cases, and 1,383 cases with more facts and none with fewer (§11). `copyWithin` is not split. v15 of this doc completes the mirror for `fill`: a range from the end with an omitted end is split too, as `fill(v, 0, e)` is at the front.
+- **D16. The prefix and the suffix always count the Array's least length** (§4.0). Decided on 8 December, on Claude's review of omissions like D15's. A cell whose position certainly exists never joins the window: if its content becomes uncertain it becomes an Error cell in place, and cells that keep their count but lose their indexes, such as the cells between two merged windows, become Error cells after the prefix. Only cells whose existence is uncertain join the window. The least length is the new length at old length f + b, minimized over a failed control's values. Calls that write nothing leave the Array unchanged, whatever their arguments: `splice(s, 0)` with no items, `copyWithin` cells that would copy onto themselves, and `sort` or `toSorted` of at most one element (AGENTS.md: write-based identity and irrelevant arguments). A `splice` from the end whose start may clamp to 0 keeps the cells behind its deletion. One exception: a failed `flat` depth counts only its region's non-Array elements (§4.3). The costs: Sequential loops deliver more Error items before stopping at the window (D13), and repair keeps these Error cells (D3). The checker finds 0 unsound cases; against v30's rules, 21,963 cases report more facts and none fewer, a ready control never reports less than a failed one, and order-dependent commuting pairs fall from 11,416 to 1,239 of about 100,000 (§11).
 
 ## 11. Checkers
 
 These are in the plan archive (`cascada-array-audits/12d6ef4-rewrite-plan-20261206/`).
 
-**`probe24-seqwindow.mjs`** checks the edit, write and copy rules of §4.1–§4.3, except `flat` and `sort`.
+**`probe24-seqwindow.mjs`** checks the edit, write and copy rules of §4.1–§4.3, with D15's split and D16's least length, `sort` and windowed `concat` parts included. `RULES=v30` and `RULES=pre15` run the rules of plan v30 and the rules before D15 in the same checker, and every number below counts the least length as a fact.
 
 - **States:**
-  - a prefix of 0–3 cells and a suffix of 0–3 cells around a window, tried at every width from 0 to 9;
+  - a prefix of 0–3 cells and a suffix of 0–3 cells around a window, tried at every width from 0 to 20 (`GMAX`);
   - the same with an Error cell at each end;
   - Arrays without a window, with or without 1–2 Error cells in the middle.
-- **Arguments:** −6 to 6 and `Infinity`, omitted counts and ends, failed controls expanded over their whole domain, and failed `concat` parts of every length up to 9.
-- **Result:** 0 unsound cases out of 114,420.
-- **Facts not reported:** every case needs a window in the input. They are §8's two losses, plus some `slice` results that look known only because the width stops at 9.
-- **`splice`'s removed Array** (§4.1) is checked separately, against the native removed Array in every world: 0 unsound cases out of 16,380 and no unreported facts. Run with `SHOWCASES=1` to print §4.3's example table.
-- **Members (§3.3).** The checker records where each cell of every world comes from: a prefix or suffix cell, an inserted item, an old Error cell or the old window. For every window and Error cell in every result, it computes the exact set of values that may land there; L0 must reproduce these sets. In 3,504 cases an Error cell may hold a value from a known cell or an inserted item (`splice` 302, `fill` 1,412, removed Arrays 1,407, `length` 78, `slice` 305): the doc's earlier rules dropped those values' Errors. Its output is in `probe24-seqwindow-output.txt`.
-- **Sharing (D10).** Run with `SHARING=1` to compare exact sets per cell with one shared Error per operation, treating every member as an Error: 70,867 Error cells in 32,547 cases would need 65,430 distinct compounds, and `a.length = n + 1` on `[x0 │ window │ y0..y(n−1)]` needs n(n + 3)/2 references instead of n + 1.
-- **Earlier versions** are `probe24-seqwindow-v3.mjs` (before the removed-Array check), `-v4.mjs` (before the member sets) and `-v5.mjs` (before the sharing count).
+- **Arguments:** −6 to 6 and `Infinity`, omitted counts and ends, failed controls expanded over their whole domain, failed `concat` parts of every length up to 20, `concat` parts with a window of their own (widths up to 8), and `sort` with a ready comparator (window values sorted first or last) or a failed one (three permutations).
+- **Result:** 0 unsound cases out of 114,840.
+- **Facts not reported:** only §8's remaining losses, each needing a window in the input: `fill` 296 cases and `copyWithin` 1,935. Under v30's rules there were also `splice` 3,122, `slice` 332, `concat` 219, `delete` 69 and `sort` 48, with `fill` 1,689 and `copyWithin` 16,706.
+- **The least length.** D16's formula equals the minimum over every width in all 114,840 cases, and for the removed Arrays in all 16,380.
+- **Best representable.** For each case the checker builds every state the model can express from the facts all outcomes share, splitting them between the two ends, and asks whether one reports strictly more than the rules. It does in 1,681 cases, all `copyWithin`, which is not split (§8). Under v30's rules it did in 21,963.
+- **Ready against failed controls.** Over 52,260 pairs, a call with a ready control never reports less than the same call with that control failed. Under v30's rules, 2,670 `fill` pairs did: a failed bound made Error cells where a ready one let cells join the window.
+- **`flat`** (§4.3), on Arrays of up to three elements: scalars, nested Arrays with and without a window, doubly nested and empty Arrays and failed elements, with or without a window in the receiver, whose cells may be scalars, empty Arrays, pairs or nested pairs. Depths 0, 1, 2, `Infinity` and failed: 0 unsound cases out of 6,215. With a ready depth the rules always keep the least length, where v30's fell short in 1,650 cases; with a failed depth they fall short in 1,062, which is D16's exception.
+- **Routes.** Run with `ROUTES=1`. For each state with a window, every sequence of up to two operations from a list of 127 is applied in every world, and sequences that give the same Arrays in every world should report the same facts. 2,354 of 388,619 sequences report less than another route to the same Arrays (v30: 38,637). The facts of 1,239 of 100,673 commuting pairs depend on the order (v30: 11,416; before D15: 10,824), and no single call that changes nothing loses a fact (v30: 110). What remains is inherent: the window has no upper bound, a fact true at both ends of one cell is kept at one end, and a `delete` at a position that may not exist leaves no record. Two assignments at different indexes depended on the order in 25 of 375 pairs before D15, and none do now.
+- **`splice`'s removed Array** (§4.1) is checked separately, against the native removed Array in every world: 0 unsound cases out of 16,380 and no unreported facts; v30's rules lost the least length in 948. Run with `SHOWCASES=1` to print §4.3's example table.
+- **Members (§3.3).** The checker records where each cell of every world comes from: a prefix or suffix cell, an inserted item, an old Error cell or the old window. For every window and Error cell in every result, it computes the exact set of values that may land there; L0 must reproduce these sets. Every set is at most three runs of the source. In 23,889 cases an Error cell may hold a value from a known cell or an inserted item (`copyWithin` 13,727, `splice` 3,870, `fill` 2,916, removed Arrays 2,208, `slice` 578, `concat` 207, `sort` 107, assignment, `delete` and `length` 78 each, `with` 42): keeping only the cause would drop those values' Errors (D9). Its output is in `probe24-seqwindow-output.txt`.
+- **Sharing (D10).** Run with `SHARING=1` to compare exact sets per cell with one shared Error per operation, treating every member as an Error: 114,946 Error cells in 48,112 cases would need 108,183 distinct compounds, and `a.length = n + 1` on `[x0 │ window │ y0..y(n−1)]` needs n(n + 3)/2 references instead of n + 1.
+- **Earlier versions** are `probe24-seqwindow-v3.mjs` (before the removed-Array check), `-v4.mjs` (before the member sets), `-v5.mjs` (before the sharing count), `-v6.mjs` (before D15) and `-v7.mjs` (before D16), with the outputs of the last two in `probe24-seqwindow-v6-output.txt` and `-v7-output.txt`. They tried widths up to 9.
+
+**`probe31-window-split.mjs`** runs the rules before and after D15 side by side over the same 114,420 cases: 0 unsound cases after D15, 1,383 cases with more facts and none with fewer, and of 1,050 pairs of writes at different indexes, 50 that depended on order before D15 and none after. Its output is in `probe31-output.txt`.
+
+**`probe33-least-length.mjs`** runs `probe24-seqwindow.mjs` under v30's rules and under D16's and compares every case: D16 reports fewer facts in none of the 114,840 cases and more in 21,963, a larger least length in 21,884 of them. Its output is in `probe33-output.txt`.
+
+**`probe32-incumbent.mjs`** runs on the 12d6ef4 snapshot and shows which of five reads answer while a `concat` part P is pending, in each mode (§3.4). D16's rules give each read the same answer in every outcome of P, so Sequential and Complete can publish it at once. Today only `a = [1,2,3].concat(P); a.fill!(0, 0, -2); a.with(2, "z")[0]` answers at once, in Sequential and Unordered. v30's rules would have made it wait and then fail, losing that early answer. Its output is in `probe32-output.txt`.
 
 **`probe24-search.mjs`** checks §4.4's searches with `fromIndex`, and the length of §4.3's same-anchor `slice` copies.
 
@@ -549,23 +605,23 @@ These are in the plan archive (`cascada-array-audits/12d6ef4-rewrite-plan-202612
 - **Result:** 0 unsound cases out of 24,990.
 - **Facts not reported:** with `GMAX=9`, only lengths of empty `slice` copies, which the first checker covers. Every search fact is reported.
 
-Each step's results lie within the next state's possibilities, so soundness carries over to any sequence of operations. The windows and Error cells over everything in §7 are sound trivially: they claim nothing but the length, and they claim that only when it is certain.
+Each step's results lie within the next state's possibilities, so soundness carries over to any sequence of operations. §7's rows claim nothing but the length or the least length, and claim it only when it is certain.
 
 **Argued, not checked:**
 
-- `sort`, `flat`, iteration and loop metadata, and the early answers over a certain window (§5);
-- failed `copyWithin` and `with` arguments;
+- iteration and loop metadata, and the early answers over a certain window (§5);
+- `flat` beyond three top-level elements and two levels of nesting;
+- failed `copyWithin`, `with`, `delete` and key arguments, and `toSorted`, with their least lengths (§7);
 - capacity, and the tail's members (D12);
 - missing contributions of loops, entries and producers (D11);
 - the rendering for Unordered, with the suffix's Errors (§3.5);
-- `concat` of parts that have windows of their own;
 - repair of an Array that has both a window and its own flag (§5);
 - what is published while a control is pending (§3.4), and Complete's handoff timing (§3.5);
 - member sets for the cases above, including flagged cells.
 
 The checkers apply to Complete unchanged, since Complete uses the same rules (D8).
 
-**`probe24-today.mjs`** reproduces §2's "today" column on the current kernel. The previous checker versions are kept as `probe24-seqwindow-v1.mjs` to `-v5.mjs`.
+**`probe24-today.mjs`** reproduces §2's "today" column on the current kernel. The previous checker versions are kept as `probe24-seqwindow-v1.mjs` to `-v7.mjs`.
 
 **`probe25-complete-lookup.mjs`** runs on the current kernel and shows which pending controls gate a prefix lookup in each mode (§3.5), and that a comparator's result must be synchronous (§7). Its output is in `probe25-output.txt`.
 
