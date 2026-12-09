@@ -888,3 +888,46 @@ Source: your request "This shall become a rule/section for all similar contracts
 | Codex's review of §5.16: three verdicts for an early answer (rule 4), a reason for every wait, and audit steps that challenge waits and look for hangs. | Codex: v54 and v55 called an early `a[1]` after `["b", "b"].copyWithin!(1, 0, K)` an opportunity, but a rejected K makes it an Error, so answering early is incorrect; waits needed the same scrutiny as early answers, including the `windowEnd: 2` cursor that must deliver A before its caller releases `held`. |
 | Rules 2, 3 and 6 judge net cost: who creates, carries and releases a fact, what work disappears, and whether a rare failure makes successful calls wait; a branch for one rare case is suspect, not forbidden, when it reduces total machinery. | Codex: a kept fact is not necessarily cheap to read, and one check at an existing boundary can remove a walk or caller obligations. |
 | Only approved register rows override another rule, in the plan and in the oracle; the search row is about Error cells, not D18; the sort row says two or more possibly sortable values. | Codex: check (f) accepted any registered rule, including the proposed `flat` row; D18 concerns rejected values, while the `fill!("V", K)` example concerns a rejected control; `[P].sort!()` already has length 1 while P is held. |
+
+## v56 (9 December 2026)
+
+Source: your answers to the seven questions of §5.16 ("1. Agree ... 7. Agree ..."), Claude's reply, and your "Great, update the plan", taken as accepting Claude's recommendations on the Unordered marker cell, fatal capacity and full-copy lookups. Window doc v38 applies the same decisions.
+
+| Change | Reason |
+| --- | --- |
+| D19: only kept facts prove a search miss; an Error cell keeps no record of the values it may hold, so it obstructs every miss in its range. Plan §5.2's transfer paragraph and window doc §4.4 lose the possible-values wording. | Your decision 1. Keeping every Error cell's possible values through edits and copies serves only such misses; logged in §5.16. |
+| Principle 11 and D20: every failure of an argument that could have changed the Array leaves an Error `hasError` detects on it; in Unordered a failed `length` value or key on an empty Array leaves one Error cell; `assignPath` and `deletePath` return `undefined`; `repairPath` and method results unchanged. | Your decision 2: the return value is no substitute except for an observation's value, and assignment already returns `undefined` when it suspends. |
+| Question 8 opened: Unordered's position-only fallback keeps an insertion's survivors healthy when its start fails, so `[7, 8].splice!(rejected, 0, 9)` leaves no Error in the Array. Claude recommends keeping it as the one exception. | Found while applying principle 11; AGENTS.md and data-limitations.md prescribe the healthy fallback, so it is your call. |
+| D12 and §10.5 item 3: a certain overflow fails the execution with a `FatalError`; reads never consider the limit; the maximum length clamps to it; a D4 rendering cell past the limit is an overflow; the tail, its Error, v53's pending-length-and-push wait and repair's truncation to the limit go. Rows 334, 350, 356, 358, 363, 364, 386, 387 and 388, §8.2 item 1, the freeze-policy `flat` fix, E3, E10, the component table and Prompts 1 and 2 follow. | Your decision 3, which accepts the AGENTS.md revision (Prompt 1 step 4) and the effects that may run before an overflow is decided; it reverses v51's withdrawal of Claude's proposal. |
+| D14: a Complete loop waits only while a window or whole-Array failure can appear; pending values and Error cells are items. The audit prompt classifies pending controls by whether their failure can leave a window. | Your decision 4: `[1, 2, 3].copyWithin!(1, 0, K)` must not hold a loop. |
+| Principle 12 and D21: a lookup copies the whole Array at once in every mode; iteration and export receive the prefix and the window's Error; observation and mutation reach every element. D14's lookup half, pilot 6's Complete lookup cases and the §5.9 witness change. | Your decision 5. You described the lookup as prefix plus window Error; Claude recommended the full copy, which gives the same iteration and export without a wait to decide the cut, and your answer accepted it. |
+| Truncation keeps today's wait (log row). | Your decision 6. |
+| The two-level `flat` rule is approved; the Flat row, design-killer row 383, window doc §4.3 and D16 state it. | Your decision 7. |
+| §5.16's register becomes a log of declined optimizations and coarse rules, with a column for when to reconsider each; rule 3's example becomes the `fill!`/`includes` pair; rule 6 counts algorithmic work. | Your request to log every declined optimization, and to mention algorithmic complexity in the rules. |
+
+## v57 (9 December 2026)
+
+Source: your request to do the evaluations your answers to §5.16's questions called for ("My last reply mentioned in a few places that we have to evaluate for similar cases - is this done ... Do all necessary evaluations"). Claude ran probe42 and probe43 on the current kernel and checked both documents. Window doc v39 applies the same findings.
+
+| Change | Reason |
+| --- | --- |
+| §5.2: the Shape channel's window fact follows E11's rule, so a control whose failure leaves only Error cells, an irrelevant control, an equal-count `flat` depth, a copy within the least length or suffix, and a later remover leave none. | Your answer 4 asked for a thorough analysis of cases where no window can appear despite pending operations; a fact derived by control kind would make loops wait needlessly. |
+| §5.6: a design-killer row pins probe42's fifteen programs and four controls for the Complete loop's start and whole lookup. | Probe42: today's Complete loop and whole lookup wait for K in eleven of the fifteen, `copyWithin!(1, 0, K)` among them, the systemic wait you suspected. |
+| §5.6: a design-killer row pins probe43's visible failures in each mode. | Your answer 2: every failure of an operation that could mutate must stay visible; a copy carries its own. |
+| Question 8 covers `toSpliced`; Claude's recommendation moves from (a) to (c), a marker after the inserted items. | Probe43: Unordered `[7,8].toSpliced(K, 0, 9)` with K rejected returns a healthy `[7, 8, 9]`, so K's failure appears nowhere; (c) follows your D20 reasoning. |
+| Principle 11: the other controls tried are visible; a failed repair needs no new Error. | Probe43; a valid repair only clears an Error the Array already shows. |
+| Principle 12, window doc §1 and D21: the window's Error is D13's final item with the suffix's Errors, so a failing export reports what `getErrors` finds; an Unordered reader reads D4's rendering for every access. | Your answer 5 asked to check every operation against the access split; these were the two gaps in the wording. |
+| Audit step 8 and window doc §3.5: the controls that hold a Complete loop are stated by the window fact, adding loops that push, kernel gates (a mutation scoped at the Array, an open mutating entry) and controls irrelevant to the count. | The v56 list was by control kind and held loops for a `flat` depth with equal counts and for D17-irrelevant controls. |
+| Log: four rows (interval bounds, independent argument positions, searches that do not combine pending comparisons, complete Errors); row 1 names D2; semantic decisions stay in window doc §10; Phase 2's accepted conservative cases are added. | Your answers 6 and 7 asked for a log of every case where the fastest solution was declined; these existed before v56 but were not logged. |
+| Window doc §8 no longer says E11 recovers nested `flat` facts. | The two-level rule, approved in v56, declines them. |
+
+## v58 (9 December 2026)
+
+Source: your answers to v57's report: "I think the log shall be in a seperate file" and "Yes, I too select 8c". Window doc v40 and the new `docs/declined-optimizations.md` apply them.
+
+| Change | Reason |
+| --- | --- |
+| The log of declined optimizations and coarse rules moved from §5.16 to `docs/declined-optimizations.md`, rows unchanged apart from plan-relative references, with a statement of status, scope, who adds rows and its link from data-limitations.md after the rewrite; §5.16 keeps a pointer, and every reference in the plan and window doc points to the file. | Your request; the log must outlive the plan, which is retired after the rewrite. |
+| Question 8 decided as D22: an Unordered insertion whose start fails keeps its survivors healthy and adds one Error marker after its items, in the receiver and in a `toSpliced` copy; `hasError` and `length` wait for the start; a start D17 makes irrelevant adds nothing. | Your choice of option (c), Claude's recommendation since v57 (probe43: the copy reported the failure nowhere). |
+| Principle 11, the design-killer rows for `[7, 8].splice!(pendingStart, 0, 9)` and for visible failures, the evidence row, item 5's list, Prompt 1's model list and step 4's revisions (AGENTS.md line 169, data-limitations.md line 345, the method specification line 64, poison-policy-plan.md line 194, array-iteration-technical-analysis.md lines 75 and 89) follow D22. | Consistency with D22. |
+| §5.16 has no open question; its audit runs when you ask. | Questions 1–8 are decided. |

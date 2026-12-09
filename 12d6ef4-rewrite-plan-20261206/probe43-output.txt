@@ -1,0 +1,45 @@
+﻿--- Unordered
+splice!(K, 0, 9) on [7,8]        direct Error(K rejected); receiver hasError false, length 3, a[0] 7
+splice!(K, 1) on [7,8,9]         direct Error(K rejected); receiver hasError true, length 3, a[0] Error(K rejected)
+splice!(1, K) on [7,8,9]         direct Error(K rejected); receiver hasError true, length 3, a[0] 7
+copyWithin!(K, 0) on [7,8,9]     direct Error(K rejected); receiver hasError true, length 3, a[0] 7
+fill!(V, K) on [7,8,9]           direct Error(K rejected); receiver hasError true, length 3, a[0] Error(K rejected)
+length = K on [7,8]              direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+a[K] = v on [7,8]                direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+delete a[K] on [7,8]             direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+foo!() (unsupported) on [7,8]    direct Error(Unsupported Array method: foo); receiver hasError true, length Error(Unsupported Array method: foo), a[0] Error(Unsupported Array method: foo)
+toSpliced(K, 0, 9) on [7,8]      copy hasError false, length 3, getErrors none, cells [7,8,9]
+slice(0, K) on [7,8]             copy hasError true, length 2, getErrors yes, cells Error(K rejected)
+with(K, v) on [7,8]              copy hasError true, length Error(K rejected), getErrors yes, cells Error(K rejected)
+concat(K) on [7,8]               copy hasError true, length 3, getErrors yes, cells Error(K rejected)
+[[1,2],[3]].flat(K)              copy hasError true, length 2, getErrors yes, cells Error(K rejected)
+--- Sequential
+splice!(K, 0, 9) on [7,8]        direct Error(K rejected); receiver hasError true, length 3, a[0] Error(K rejected)
+splice!(K, 1) on [7,8,9]         direct Error(K rejected); receiver hasError true, length 3, a[0] Error(K rejected)
+splice!(1, K) on [7,8,9]         direct Error(K rejected); receiver hasError true, length 3, a[0] 7
+copyWithin!(K, 0) on [7,8,9]     direct Error(K rejected); receiver hasError true, length 3, a[0] 7
+fill!(V, K) on [7,8,9]           direct Error(K rejected); receiver hasError true, length 3, a[0] Error(K rejected)
+length = K on [7,8]              direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+a[K] = v on [7,8]                direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+delete a[K] on [7,8]             direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+foo!() (unsupported) on [7,8]    direct Error(Unsupported Array method: foo); receiver hasError true, length Error(Unsupported Array method: foo), a[0] Error(Unsupported Array method: foo)
+toSpliced(K, 0, 9) on [7,8]      copy hasError true, length 3, getErrors yes, cells Error(K rejected)
+slice(0, K) on [7,8]             copy hasError true, length 2, getErrors yes, cells Error(K rejected)
+with(K, v) on [7,8]              copy hasError true, length Error(K rejected), getErrors yes, cells Error(K rejected)
+concat(K) on [7,8]               copy hasError true, length 3, getErrors yes, cells Error(K rejected)
+[[1,2],[3]].flat(K)              copy hasError true, length 2, getErrors yes, cells Error(K rejected)
+--- Complete
+splice!(K, 0, 9) on [7,8]        direct Error(K rejected); receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+splice!(K, 1) on [7,8,9]         direct Error(K rejected); receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+splice!(1, K) on [7,8,9]         direct Error(K rejected); receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+copyWithin!(K, 0) on [7,8,9]     direct Error(K rejected); receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+fill!(V, K) on [7,8,9]           direct Error(K rejected); receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+length = K on [7,8]              direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+a[K] = v on [7,8]                direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+delete a[K] on [7,8]             direct undefined; receiver hasError true, length Error(K rejected), a[0] Error(K rejected)
+foo!() (unsupported) on [7,8]    direct Error(Unsupported Array method: foo); receiver hasError true, length Error(Unsupported Array method: foo), a[0] Error(Unsupported Array method: foo)
+toSpliced(K, 0, 9) on [7,8]      copy hasError true, length Error(K rejected), getErrors yes, cells Error(K rejected)
+slice(0, K) on [7,8]             copy hasError true, length Error(K rejected), getErrors yes, cells Error(K rejected)
+with(K, v) on [7,8]              copy hasError true, length Error(K rejected), getErrors yes, cells Error(K rejected)
+concat(K) on [7,8]               copy hasError true, length Error(K rejected), getErrors yes, cells Error(K rejected)
+[[1,2],[3]].flat(K)              copy hasError true, length Error(K rejected), getErrors yes, cells Error(K rejected)

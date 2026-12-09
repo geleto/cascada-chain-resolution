@@ -1,0 +1,21 @@
+﻿Complete Chain today; 'now' = settled within one timer tick while K is held
+scenario                                     window/whole possible  loop first item  whole lookup
+copyWithin!(1, 0, K) on [1,2,3]              no                     WAITS            WAITS
+copyWithin!(K, 0) on [1,2,3]                 no                     WAITS            WAITS
+fill!(V, 1, K) on [1,2,3]                    no                     WAITS            WAITS
+fill!(V, K) on [1,2,3]                       no                     WAITS            WAITS
+delete a[K] on [1,2,3]                       no                     WAITS            WAITS
+splice!(K, 0) on [1,2,3]                     no                     now              now
+splice!(K, 0, x) on [1,2,3]                  no                     WAITS            WAITS
+splice!(3, K) on [1,2,3]                     no (D17)               now              now
+[1,2,3].with(K, z), loop over the copy       no                     WAITS            WAITS
+[[1,2],[]].flat(K), loop over the copy       no (two-level)         WAITS            WAITS
+[P].sort!() with P pending                   no (one value)         now              now
+push!(P) on [1,2,3]                          no (payload)           now              now
+splice!(1, K); length = 0                    no (removed)           WAITS            WAITS
+splice!(1, K); loop over slice(0, 1)         no (excluded)          WAITS            WAITS
+[1,2].concat(K, [8,9]).slice(-2)             no (suffix)            WAITS            WAITS
+splice!(1, K) on [1,2,3]                     YES                    WAITS            WAITS
+a[K] = v on [1,2,3]                          YES                    WAITS            WAITS
+length = K on [1,2,3]                        YES                    WAITS            WAITS
+[1,2].concat(K)                              YES                    WAITS            WAITS
