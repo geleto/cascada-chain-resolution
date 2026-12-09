@@ -1,0 +1,15 @@
+﻿Unordered  [E,A,F].copyWithin(K,1,3) copy, hasError         held: WAITS        after K: now true
+Unordered  [E,A,F].copyWithin!(K,1,3), hasError(a)          held: WAITS        after K: now true
+Unordered  [A,E,F,Z].copyWithin(1,0,K) copy, hasError       held: now true     after K: now true
+Unordered  [A,E,F,Z].copyWithin(1,0,K) copy, hasError at(2) held: WAITS        after K: now true
+Unordered  [A,E,Z].copyWithin(1,0,K) copy, hasError         held: WAITS        after K: now false
+Sequential [E,A,F].copyWithin(K,1,3) copy, hasError         held: WAITS        after K: now true
+Sequential [E,A,F].copyWithin!(K,1,3), hasError(a)          held: WAITS        after K: now true
+Sequential [A,E,F,Z].copyWithin(1,0,K) copy, hasError       held: now true     after K: now true
+Sequential [A,E,F,Z].copyWithin(1,0,K) copy, hasError at(2) held: WAITS        after K: now true
+Sequential [A,E,Z].copyWithin(1,0,K) copy, hasError         held: WAITS        after K: now false
+Complete   [E,A,F].copyWithin(K,1,3) copy, hasError         held: WAITS        after K: now true
+Complete   [E,A,F].copyWithin!(K,1,3), hasError(a)          held: WAITS        after K: now true
+Complete   [A,E,F,Z].copyWithin(1,0,K) copy, hasError       held: WAITS        after K: now true
+Complete   [A,E,F,Z].copyWithin(1,0,K) copy, hasError at(2) held: WAITS        after K: now true
+Complete   [A,E,Z].copyWithin(1,0,K) copy, hasError         held: WAITS        after K: now false

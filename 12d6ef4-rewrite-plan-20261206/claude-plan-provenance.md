@@ -931,3 +931,26 @@ Source: your answers to v57's report: "I think the log shall be in a seperate fi
 | Question 8 decided as D22: an Unordered insertion whose start fails keeps its survivors healthy and adds one Error marker after its items, in the receiver and in a `toSpliced` copy; `hasError` and `length` wait for the start; a start D17 makes irrelevant adds nothing. | Your choice of option (c), Claude's recommendation since v57 (probe43: the copy reported the failure nowhere). |
 | Principle 11, the design-killer rows for `[7, 8].splice!(pendingStart, 0, 9)` and for visible failures, the evidence row, item 5's list, Prompt 1's model list and step 4's revisions (AGENTS.md line 169, data-limitations.md line 345, the method specification line 64, poison-policy-plan.md line 194, array-iteration-technical-analysis.md lines 75 and 89) follow D22. | Consistency with D22. |
 | §5.16 has no open question; its audit runs when you ask. | Questions 1–8 are decided. |
+
+## v59 (9 December 2026)
+
+Source: your own revision, committed as 6696fde ("Array rewrite plan: include failure markers in bounds and indexed reads"), with window doc v41. Archived with v60; Claude did not write it.
+
+| Change | Reason |
+| --- | --- |
+| Pending point reads use the widths and placements of each possible D22 layout; width and Error bounds carry the possible marker through later edits; §5.6's examples separate an immediately readable prefix, an undecided marker position and an index beyond every outcome; window doc §3.5 gives the reads while the insertion start is held. | Your clarification of how the approved D22 layout reaches bounds and indexed reads. |
+
+## v60 (9 December 2026)
+
+Source: Codex's combined summary of several reviews (Claude's contract-cost review among them), Claude's agreement, and Codex's reply, whose seven actionable items you asked Claude to apply while you answer its two decisions. Window doc v42 and one new row in `docs/declined-optimizations.md` apply them. Probe45 checks the `copyWithin` witness on the current runtime.
+
+| Change | Reason |
+| --- | --- |
+| §5.5: on Unordered `[E].splice!(P, 0, 7)`, `hasError(a)` is true at once but `getErrors(a)` waits for P, and `getErrors(a.slice(0, 2))` returns E at once; likewise for `[E1].splice!(P, 0, E2)`. | Stale since v58: D22's marker adds the start's Error on rejection, so only the slice keeps the early collection (Codex). |
+| Window doc §3.3, D10, §11 and Prompt 2 item 4: a compound Error refers to the source ranges its edit selected; the claim that referring to a contained smaller set keeps references linear is withdrawn; a workload measures construction, one point read and one collection apart from all flattened lists. | Codex's counterexample: a window of width 0 to 64 before 128 distinct Errors gives 64 cells of `slice(0, 128)` with 66 overlapping Errors each, 4,224 leaf references for 129 Errors; `CELLSETS=1` measured only small states. |
+| §5.4, §5.7, §5.14, the risk table, the stop rule, Prompt 2 item 3 and Prompt 5: composition folds in one canonical order from the undecided ancestor, caching only such folds, tested with cold and warm caches, reversed settlement and long histories; no search for a freely regrouping representation; Gemini's affine-only form may replace it if it keeps every owed answer. | Removes an open obligation with no owed answer behind it; the fold keeps the witness's one breakpoint (Codex). |
+| §5.6, its three `copyWithin` design-killer rows and Prompt 2 item 6: point, span, copy-survival and erasure proofs first; the breakpoint counting only for a named owed answer they miss; `[E,A,F].copyWithin(K, 1, 3)` an oracle diagnostic; a log row. | Codex; probe45 confirms the witness waits today in all three modes, and method specification §2 requires no general constraint solver. |
+| Window doc §3.3, plan §5.8 and Prompt 2 items 8 and 9: carrying a value `fill` supplies is priced apart from discovering equal candidates, with three overlapping-read workloads, +0/−0 and hole/`undefined` checks, and release of a managed repeat. | Codex: the two have different costs; covering writes stay for primitives and managed values. |
+| Window doc §3.3 and Prompt 2 items 8 and 18: guaranteed members keep positions through the shared range mapping, pinned by `left.concat(["L", "X"], right)` and its swap. | Codex: a flat member set cannot tell the two histories apart, and dropping membership would delay successful runs. |
+| E6, E11 and Prompt 2 item 13: interval bounds tried in place of the rank tree against both cursor cases, stacked insertions, closed-cursor metadata and D22 markers; E11's work measured on long spans; a proposal to keep fewer cells must name the changed result. | Codex. |
+| Not applied: Decision 1 (an Unordered owner reads the window it received) and Decision 2 (identity advances on a write some admitted width prescribes). | They wait for your answers. |
