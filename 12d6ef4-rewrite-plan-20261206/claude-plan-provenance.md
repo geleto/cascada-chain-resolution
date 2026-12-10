@@ -1031,3 +1031,14 @@ Source: your naming decision, "Don't like this bang thing. MutationCalledAsObser
 | `InvalidArrayOperation` keeps the invalid controlled results; a `!` on a String keeps `UnsupportedMutation`. | Those diagnoses do not involve a misplaced `!` (Claude). |
 | Prompt 1 step 4 also revises docs/error-handling.md's authoritative kind table and its `InvalidArrayOperation` sentence, and the tests that expect that kind for an observer with `!`; src/error.js gains both kinds with the implementation. | The table must change with a new kind (docs/error-handling.md). |
 | The follow-ups add standard host mutators matched by the resolved function, not its name (`Map.prototype.set`, `Set.prototype.add`, `Date` setters); records and other host methods rely on the compiler rule. | Claude's proposal, which your reply accepted with new names; a class's own `sort` or `add` never matches a built-in function. |
+
+## v67 (10 December 2026)
+
+Source: your answer to question 2 of Codex's combined review of v66, "We can forbid using dynamic keys for array length? We can allow a.length = 1, but not somekey = 'length', a[somekey] = 1", and "Add it as a planned limitation ... to the plan as planned ... So we won't forget to add it to that file". Window doc v49 applies it as D25. Codex had found that a failed key, which might be `length`, kept a number of cells that depended on converting the assigned value after the key had failed, and proposed one window with no kept cell. Claude, Gemini and Codex's audit findings on v66 are agreed but not yet applied, and Codex's questions 1 and 3 are on hold at your request.
+
+| Change | Reason |
+| --- | --- |
+| A computed key on a logical Array names an index, never `length`; `a.length = n` keeps the static spelling, and `a[k] = v` or `delete a[k]` with `k` equal to `"length"` fails like any other non-index key, with a message naming `a.length` (D25). | Your proposal: an indexed write never truncates, so a failed key is a failed index write whatever the assigned value. |
+| A failed key keeps the Array's f + b cells as Error cells before its window; pending keys, the Complete loop's controls and the ways out of a window no longer consider `length` (window doc §3.3, §3.5, §5, §7). | D16 stays whole; Codex's no-prefix rule, an exception to D16, is unnecessary. |
+| A read `a[k]` still returns the length, and native external Arrays keep native behavior. | Claude: a read changes no shape, and the kernel reads an invalid Array key as `undefined` without an Error; the window rules cover logical Arrays only. |
+| Prompt 1 step 4 adds the rule to docs/data-limitations.md's "Logical Arrays" as a planned limitation, with the kernel check in src/language-properties.js and its tests; data-limitations.md is not edited yet. | Your request, so the limitation is not forgotten; the kernel already marks computed segments with `firstDynamicSegment`. |
