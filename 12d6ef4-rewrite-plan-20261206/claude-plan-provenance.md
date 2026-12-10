@@ -1053,3 +1053,15 @@ Source: Codex's review of commit `62723f3` (v67), four corrections that follow f
 | A failed assignment key keeps max(f + b, 1) Error cells; on an empty Array one Error cell, then a window (window doc §7's empty-receiver row split). | Every index leaves at least one position (D16); `a.slice(0, 1).length` is 1 while the key is pending. |
 | A failed assignment key is a width cause; a failed delete key stays a member (window doc §3.3, §7). | A valid index may grow the Array: on `[1 │ window of at most 1]` `length` owes both causes and waits for no assigned value. |
 | The static spelling is advice for assignment only; a computed delete of `length` follows the failed-delete row; only an assignment key holds a Complete loop. | `length` cannot be deleted, and a pending delete key leaves every position known. |
+
+## v69 and v70 (10 December 2026)
+
+The v69 decision (window v51) drops a pure Unordered insertion whose effective start fails, records its failure on the source without an index and discards the independent Error of a dropped payload. The v70 decision (window v52) places the unplaced contribution in one final indexed Error cell on handoff. The v69/v51 snapshots come from their earlier Git blobs. The v70/v52 snapshots match the main checkout's index when archived.
+
+## v71 (10 December 2026)
+
+The user specified that a moved Array gives the loop copy in every destination mode at every nesting depth. An ordered window supplies the prefix and one indexed Error with the window and omitted suffix causes. The v71/v53 working texts were saved before the review follow-up.
+
+## v72 (10 December 2026)
+
+Sources were Claude's v70 review, Gemini's attached review, Codex's reconciliation and the subsequent transfer decision. The revisions cover separator demand and argument failure precedence, local and transferred concat/flat operands, splice removal and explicit reset, sort failure and repair. Acceptance cases cover cursor credit, slice timing, stacked insertion lengths and empty receivers. The unplaced cause is already indexed after a move; the unaffected prefix of a received child can answer at issuance. Q1 includes both terminal-cell overflows at the native limit. Q1 and Q3 remain deferred. Window v54 restores dated D9, D20 and D22 history and records the cost of D26 and its rejected alternatives. The v72/v54 snapshots and cost log capture the reviewed working texts separately from the staged v70/v52 pair.

@@ -35,5 +35,6 @@ Not copied:
 - **`streaming-compound-error-causes-plan-20261209.md`**: docs/streaming-compound-error-causes-plan.md as you opened it on 2026-12-09 (untracked in the repo), a proposed future phase; see `../claude-plan-provenance.md`, v50.
 - **`streaming-compound-error-causes-plan-revised-20261209.md`**: the same file after Claude's revision at your request; see `../claude-plan-provenance.md`, v50.
 - **`streaming-compound-error-causes-plan-uncommitted-20261209.md`**: the same file as the working tree held it when v51 was archived, with uncommitted changes made after commit 9332e79 that Claude did not make; see `../claude-plan-provenance.md`, v51.
+- **Claude and Gemini's 10 December 2026 D26 reviews and the user's transfer clarification.** The v69-v72 entries in the plan provenance record their source revisions and dispositions.
 
 The three `.mjs` experiments take the directory of a kernel checkout as their argument. Example: `node --unhandled-rejections=strict inputs/array-architecture-audit.mjs C:/path/to/checkout`. `array-selection-model.mjs` needs no argument.
