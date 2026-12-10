@@ -1,0 +1,6 @@
+﻿Sequential includes!: Err(InvalidArrayOperation:Array method includes cannot be used as a mutation)  a Err(InvalidArrayOperation:Array method includes cannot be used as a mutation)  hasError(a) true
+Sequential push:      [object Object]  b [1,2]  hasError(b) false
+Unordered  includes!: Err(InvalidArrayOperation:Array method includes cannot be used as a mutation)  a Err(InvalidArrayOperation:Array method includes cannot be used as a mutation)  hasError(a) true
+Unordered  push:      [object Object]  b [1,2]  hasError(b) false
+Complete   includes!: Err(InvalidArrayOperation:Array method includes cannot be used as a mutation)  a Err(InvalidArrayOperation:Array method includes cannot be used as a mutation)  hasError(a) true
+Complete   push:      [object Object]  b [1,2]  hasError(b) false

@@ -1,0 +1,54 @@
+﻿Sequential record       outer[1]      value {k:1}                          hasError false  getErrors null                           same true
+Sequential record       outer.at(1)   value {k:1}                          hasError false  getErrors null                           same true
+Sequential record       outer.pop!()  value {k:1}                          hasError false  getErrors null                           same true
+Sequential record       loop item 1   value {k:1}                          hasError false  getErrors null                           same true
+Sequential array        outer[1]      value [1,2]                          hasError false  getErrors null                           same true
+Sequential array        outer.at(1)   value [1,2]                          hasError false  getErrors null                           same true
+Sequential array        outer.pop!()  value [1,2]                          hasError false  getErrors null                           same true
+Sequential array        loop item 1   value [1,2]                          hasError false  getErrors null                           same true
+Sequential payloadError outer[1]      value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Sequential payloadError outer.at(1)   value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Sequential payloadError outer.pop!()  value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Sequential payloadError loop item 1   value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Sequential flagged      outer[1]      value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Sequential flagged      outer.at(1)   value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Sequential flagged      outer.pop!()  value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Sequential flagged      loop item 1   value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Sequential y = a.reverse!()           y [3,{k:1},1]  [a].includes(y) true  [before].includes(y) false  a after push/write [3,{k:2},1,9]
+Sequential a.reverse!(); y = a        y [3,{k:1},1]  [a].includes(y) true  [before].includes(y) false  a after push/write [3,{k:2},1,9]
+Unordered  record       outer[1]      value {k:1}                          hasError false  getErrors null                           same true
+Unordered  record       outer.at(1)   value {k:1}                          hasError false  getErrors null                           same true
+Unordered  record       outer.pop!()  value {k:1}                          hasError false  getErrors null                           same true
+Unordered  record       loop item 1   value {k:1}                          hasError false  getErrors null                           same true
+Unordered  array        outer[1]      value [1,2]                          hasError false  getErrors null                           same true
+Unordered  array        outer.at(1)   value [1,2]                          hasError false  getErrors null                           same true
+Unordered  array        outer.pop!()  value [1,2]                          hasError false  getErrors null                           same true
+Unordered  array        loop item 1   value [1,2]                          hasError false  getErrors null                           same true
+Unordered  payloadError outer[1]      value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Unordered  payloadError outer.at(1)   value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Unordered  payloadError outer.pop!()  value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Unordered  payloadError loop item 1   value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Unordered  flagged      outer[1]      value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Unordered  flagged      outer.at(1)   value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Unordered  flagged      outer.pop!()  value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Unordered  flagged      loop item 1   value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Unordered  y = a.reverse!()           y [3,{k:1},1]  [a].includes(y) true  [before].includes(y) false  a after push/write [3,{k:2},1,9]
+Unordered  a.reverse!(); y = a        y [3,{k:1},1]  [a].includes(y) true  [before].includes(y) false  a after push/write [3,{k:2},1,9]
+Complete   record       outer[1]      value {k:1}                          hasError false  getErrors null                           same true
+Complete   record       outer.at(1)   value {k:1}                          hasError false  getErrors null                           same true
+Complete   record       outer.pop!()  value {k:1}                          hasError false  getErrors null                           same true
+Complete   record       loop item 1   value {k:1}                          hasError false  getErrors null                           same true
+Complete   array        outer[1]      value [1,2]                          hasError false  getErrors null                           same true
+Complete   array        outer.at(1)   value [1,2]                          hasError false  getErrors null                           same true
+Complete   array        outer.pop!()  value [1,2]                          hasError false  getErrors null                           same true
+Complete   array        loop item 1   value [1,2]                          hasError false  getErrors null                           same true
+Complete   payloadError outer[1]      value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Complete   payloadError outer.at(1)   value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Complete   payloadError outer.pop!()  value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Complete   payloadError loop item 1   value Err(OperationInputFailed:E)    hasError true   getErrors Err(OperationInputFailed:E)    same Err(OperationInputFailed:E)
+Complete   flagged      outer[1]      value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Complete   flagged      outer.at(1)   value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Complete   flagged      outer.pop!()  value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Complete   flagged      loop item 1   value Err(NullLookup:Cannot access property through missing or primitive value) hasError true   getErrors Err(NullLookup:Cannot access property through missing or primitive value) same Err(NullLookup:Cannot access property through missing or primitive value)
+Complete   y = a.reverse!()           y [3,{k:1},1]  [a].includes(y) true  [before].includes(y) false  a after push/write [3,{k:2},1,9]
+Complete   a.reverse!(); y = a        y [3,{k:1},1]  [a].includes(y) true  [before].includes(y) false  a after push/write [3,{k:2},1,9]

@@ -954,3 +954,80 @@ Source: Codex's combined summary of several reviews (Claude's contract-cost revi
 | Window doc §3.3 and Prompt 2 items 8 and 18: guaranteed members keep positions through the shared range mapping, pinned by `left.concat(["L", "X"], right)` and its swap. | Codex: a flat member set cannot tell the two histories apart, and dropping membership would delay successful runs. |
 | E6, E11 and Prompt 2 item 13: interval bounds tried in place of the rank tree against both cursor cases, stacked insertions, closed-cursor metadata and D22 markers; E11's work measured on long spans; a proposal to keep fewer cells must name the changed result. | Codex. |
 | Not applied: Decision 1 (an Unordered owner reads the window it received) and Decision 2 (identity advances on a write some admitted width prescribes). | They wait for your answers. |
+
+## v61 (10 December 2026)
+
+Source: your decision on Decision 1 after Codex's comments: "I choose cut at whole-Array lookup, with the boundary defined by the operation", then "All these handoffs use lookup" and, on Complete loops, "once the copy is cut, the last error is just an error, not a window". Window doc v43 applies it. Decision 2 is still open.
+
+| Change | Reason |
+| --- | --- |
+| A whole-Array lookup receives the prefix and one Error cell holding the window's Error and the omitted suffix's Errors, in every mode; every handoff of an Array written as a name or path is one (`b = a`, `b = r.list`, `r.x = a`, `[a]`, `f(a)`, `x.concat(a)`). | Your decision: lookup, iteration and export hand out the same thing. |
+| The boundary is the operation: a record lookup keeps the Arrays inside it, a path and a method's receiver are addressed directly, a method result keeps its layout when bound to its destination, and a compiler temporary cuts nothing (Prompt 1 step 4 extends the temporary-inheritance rule). | Codex: an answer must not depend on a holder or temporary; replaces Claude's rule that the holder where a window was made keeps it, which Claude withdrew. |
+| While a window is possible, a copy's length and reads past its prefix wait, even on a run that succeeds; its prefix reads answer at once. | You accepted this cost. |
+| A lookup that cuts nothing forwards identity; a cut copy has its own identity, derived from its source version so that every lookup of one version shares it, keeps no guaranteed member of the window, and keeps its Error cell through repair, which truncates the source to its prefix (D3). | Consequences Claude listed and you did not object to; the derived identity keeps `[a].includes(a)` true on a windowed `a`, since every argument is a lookup. |
+| A Complete loop over a cut copy runs a body for each cell, the Error cell delivered as an item (D13); D14 applies only to an Array that keeps its window. | Your answer: once cut, the last Error is an ordinary Error. |
+| D4's read-time rendering goes: an Unordered Chain reaches a window through a record or a method result and applies its own rules over it by E11's rule; a failed `length` value or key on an Array that may be empty only because of its window takes the empty row at width 0, giving `[Error │ window]`. | Follows from the operation boundary; the empty-receiver case follows from D20 and E11. |
+| Principle 12, §5.2, the capacity rows, the sharing witnesses, two design-killer rows (one new), pilot 6, audit step 9, item 5's D4, D8, D13 and D21, Prompts 1 and 2, window doc §2, §3.3, §3.5, §3.6, §4.4, §5, §9, §10 (D4, D8, D12, D13, D14, D21) and §11, and the log's scope note follow. | Consistency. |
+| Not adopted: keeping the window in every holder (Claude's recommendation and Codex's original Decision 1). | You chose the cut. |
+
+## v62 (10 December 2026)
+
+Source: your answer "yes" to adopting Decision 2 as Claude recommended, after you asked whether `a.fill!(P, 2, 5)` could affect `b`; it cannot, under either rule, since `b = a` copies. Window doc v44 applies it as D23.
+
+| Change | Reason |
+| --- | --- |
+| An edit that would write a cell at any width a settled window allows gives the Array a new identity at once, whatever value it writes; only a pending control that decides whether any width takes a write waits (D23). | Codex's Decision 2, recommended by Claude: v35's rule let the written value (an Error or not) decide publication, against AGENTS.md's write-based identity. |
+| `fill` writes nothing only over a range empty at every width the window allows; the §3.6 example now shows `fill!(P, 2, 5)` giving `false` at once and `fill!(0, 3, 5)` keeping `true`, with `b` holding the cut `[1, Error]`. | Follows from D23 and v43's cut. |
+| The design-killer row, item 5's D23, a mutation check that keeps identity on a write only some widths take, and Prompt 1 step 4's data-limitations.md revision follow; the window doc's v35 header sentence notes its replacement. | Consistency. |
+| Not adopted: v35's rule (identity only on a known cell or a changed window fact). | Replaced by your decision. |
+
+## v63 (10 December 2026)
+
+Source: Codex's review of staged v62, which agreed with both decisions and listed six fixes that follow from them, plus one boundary question. Claude checked each fix against the documents and applied all six; window doc v45 applies them. The boundary question waits for you.
+
+| Change | Reason |
+| --- | --- |
+| The lookup design-killer row and pilot 6 split by producer: an Unordered producer's failed part leaves a marker and no window, so its lookup cuts nothing (`b.at(-1)` 6 at once, rejection `[1,2,3,Error,5,6]`) and a Complete reader's loop starts at once; principle 12 notes that a Complete loop over a window itself runs no body. | Codex: the row claimed the cut in every producer mode. |
+| A copy's read waits only while the cut can change its answer; after `a = [7].slice(0, K); b = a`, `b[1]` is `undefined` at once, pinned beside the footer case that must wait. | Codex: the blanket wait contradicted D1's absence rule. |
+| The concat/slice route compares against `c = b; c.slice(0)`; the computed-index rows exclude a window in every mode. | Codex: `b.slice(0)` reads b as a receiver while the `concat` argument cuts it. |
+| D23 counts every prescribed logical write, a same-value `length` write included: `splice!(0, 0)` gives `false`, `fill!(0, 0, 0)` keeps `true`. | Codex: "would write a cell" missed `splice!`'s length write. |
+| An Unordered failed `length` on a may-be-empty window keeps the window's maximum one less; at most one gives `[Error]` with no window. | Codex: follows from §7's nonempty row and E11. |
+| The hidden-member pin and §3.3 example pass `right.slice(0)` / `b.slice(0)`; the named-Array cases stay as lookup tests. | Codex: a named argument arrives cut, so X sat in the ordinary suffix. |
+
+## v64 (10 December 2026)
+
+Source: your answer to Codex's boundary question: "Good catch, outer[0] and outer.at(0) shall be equivalent. Same for pop, shift returns. If making the return has a cost - the compiler can provide an argument if a return is required". Window doc v46 applies it.
+
+| Change | Reason |
+| --- | --- |
+| A method result that hands out an existing Array is a whole-Array lookup when bound, as a path is: `at`, `pop!`, `shift!`. | Your decision. |
+| The same rule covers a loop item and the receiver a mutating call returns (`y = a.reverse!()` equals `a.reverse!(); y = a`). | Claude, by your equivalence; listed in the question you answered, flagged in the report. `find` and `findLast`, in the first draft, are not supported Array methods (probe46). |
+| Only an Array the call builds keeps its layout; as a receiver every extracted value is addressed directly (`outer.at(0).at(-1)` reads 9, as `outer[0].at(-1)` does). | Follows from the operation boundary and the temporary rule. |
+| Outside the window the current kernel already returns the same value, Errors, identity and isolation through a path, `at`, `pop!`, `shift!`, a loop item and a returned receiver, in all three modes; recorded as evidence. | Your question "does the return really work as lookup, not just for the array case?"; probe46 and probe46b. |
+| No compiler argument marking a needed result. | Your offer was conditional on a cost; the cut is a view and costs nothing extra; integration.md excludes such an argument. |
+| Principle 12, item 5's D21, a new design-killer row, pilot 6, audit step 9, Prompts 1 and 2, window doc §3.5, §9 and D21 follow; live text saying Unordered reaches a window "through a method result" now says "an Array a method builds". | Consistency. |
+
+## v65 (10 December 2026)
+
+Source: your decision on mutators called without `!`: "the compiler will require ! in any methods where the return is unused ... where the return is used - it is ok to return an error, no lock", after rejecting a result-only Error as silent and weighing a receiver lock; and Codex's review of v64. Window doc v47 applies both.
+
+| Change | Reason |
+| --- | --- |
+| On a logical Array the nine mutators without `!` return `InvalidArrayOperation`, consume no argument and leave the receiver untouched; the observation-mode copies and their routes go (principle 13, D24). | Your decision: the mistake is common and the observation form is almost never intended. Mirrors the existing `includes!` rejection in src/array-invocation.js. |
+| Cascada's compiler requires `!` on every method call whose result is unused, for every name and receiver; recorded for docs/integration.md at Prompt 1 step 4. | Your decision; a discarded observation does nothing, so the rule cannot reject a meaningful program. |
+| Not adopted: locking the receiver with an Error marker; adding `!` implicitly for unused results; reserved names or a per-variable declaration. | The lock makes an observation write and is unseen when the Array is not read again (Claude); implicit `!` would be forgotten where a result is used (you); names cannot tell a class's mutators apart (you). |
+| A managed class's declared mutating methods: follow-up outside this plan. | Your agreement to Claude's proposal. |
+| Examples that used observation forms now use `!` or copy methods (`copyWithin!` rows, `fill!` read, `push!`, `toSorted`, `toSpliced`; the log's copyWithin row). | Follows from D24. |
+| A handoff is shallow, so Unordered reaches a window inside any container it receives; an extracted Array passed as an argument is cut and a loop's source is addressed directly; audit step 9 compares only the Array value handed out; receiver publication never waits for the returned value, with run.md's aliasing sentence qualified. | Codex's four clarifications of v64. |
+
+## v66 (10 December 2026)
+
+Source: your naming decision, "Don't like this bang thing. MutationCalledAsObservable and vice-versa? ... or asObservation", after Claude proposed dedicated kinds for a missing or extra `!`. Window doc v48 applies it. probe47 (`probe47-observer-bang.mjs`, `probe47-output.txt`) shows that today `includes!` on a healthy Array returns `InvalidArrayOperation` and marks the receiver with it in every mode, while `push` without `!` returns a copy and leaves the receiver healthy.
+
+| Change | Reason |
+| --- | --- |
+| A mutator called without `!` returns `MutationCalledAsObservation`, with a message naming the call with `!` (principle 13, D24, design-killer row, Prompt 1 lists). | Your decision: a dedicated kind tells the writer at once that the `!` is missing; AGENTS.md splits a kind when a materially useful diagnosis differs. |
+| An observer called with `!` returns `ObservationCalledAsMutation` instead of `InvalidArrayOperation` and still marks its receiver, as today (probe47). | Your "vice-versa"; the check already exists at the same dispatch site. |
+| `InvalidArrayOperation` keeps the invalid controlled results; a `!` on a String keeps `UnsupportedMutation`. | Those diagnoses do not involve a misplaced `!` (Claude). |
+| Prompt 1 step 4 also revises docs/error-handling.md's authoritative kind table and its `InvalidArrayOperation` sentence, and the tests that expect that kind for an observer with `!`; src/error.js gains both kinds with the implementation. | The table must change with a new kind (docs/error-handling.md). |
+| The follow-ups add standard host mutators matched by the resolved function, not its name (`Map.prototype.set`, `Set.prototype.add`, `Date` setters); records and other host methods rely on the compiler rule. | Claude's proposal, which your reply accepted with new names; a class's own `sort` or `add` never matches a built-in function. |

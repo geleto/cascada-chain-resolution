@@ -1,0 +1,84 @@
+﻿Sequential primitive    outer[0]        value 7                hasError false  [b].includes(x) true  
+Sequential primitive    outer.at(0)     value 7                hasError false  [b].includes(x) true  
+Sequential primitive    outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Sequential primitive    outer.shift!()  value 7                hasError false  [b].includes(x) true  
+Sequential record       outer[0]        value {k:1}            hasError false  [b].includes(x) true   | after outer[0].k=2: x {k:1}, outer[0] {k:2}
+Sequential record       outer.at(0)     value {k:1}            hasError false  [b].includes(x) true   | after outer[0].k=2: x {k:1}, outer[0] {k:2}
+Sequential record       outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find) | after outer[0].k=2: x Err(MissingFunction:Unsupported Array method: find), outer[0] {k:2}
+Sequential record       outer.shift!()  value {k:1}            hasError false  [b].includes(x) true  
+Sequential array        outer[0]        value [1,2]            hasError false  [b].includes(x) true  
+Sequential array        outer.at(0)     value [1,2]            hasError false  [b].includes(x) true  
+Sequential array        outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Sequential array        outer.shift!()  value [1,2]            hasError false  [b].includes(x) true  
+Sequential payloadError outer[0]        value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Sequential payloadError outer.at(0)     value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Sequential payloadError outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Sequential payloadError outer.shift!()  value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Sequential hole         outer[0]        value undefined        hasError false  [b].includes(x) true  
+Sequential hole         outer.at(0)     value undefined        hasError false  [b].includes(x) true  
+Sequential hole         outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Sequential hole         outer.shift!()  value undefined        hasError false  [b].includes(x) true  
+Sequential flagged      outer[0]        value Err(:F)          hasError false  [b].includes(x) true  
+Sequential flagged      outer.at(0)     value Err(:F)          hasError false  [b].includes(x) true  
+Sequential flagged      outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Sequential flagged      outer.shift!()  value Err(:F)          hasError false  [b].includes(x) true  
+Sequential pending      outer[0]        value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Sequential pending      outer.at(0)     value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Sequential pending      outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find) | resolved: value Err(MissingFunction:Unsupported Array method: find) same Err(MissingFunction:Unsupported Array method: find)
+Sequential pending      outer.shift!()  value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Unordered  primitive    outer[0]        value 7                hasError false  [b].includes(x) true  
+Unordered  primitive    outer.at(0)     value 7                hasError false  [b].includes(x) true  
+Unordered  primitive    outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Unordered  primitive    outer.shift!()  value 7                hasError false  [b].includes(x) true  
+Unordered  record       outer[0]        value {k:1}            hasError false  [b].includes(x) true   | after outer[0].k=2: x {k:1}, outer[0] {k:2}
+Unordered  record       outer.at(0)     value {k:1}            hasError false  [b].includes(x) true   | after outer[0].k=2: x {k:1}, outer[0] {k:2}
+Unordered  record       outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find) | after outer[0].k=2: x Err(MissingFunction:Unsupported Array method: find), outer[0] {k:2}
+Unordered  record       outer.shift!()  value {k:1}            hasError false  [b].includes(x) true  
+Unordered  array        outer[0]        value [1,2]            hasError false  [b].includes(x) true  
+Unordered  array        outer.at(0)     value [1,2]            hasError false  [b].includes(x) true  
+Unordered  array        outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Unordered  array        outer.shift!()  value [1,2]            hasError false  [b].includes(x) true  
+Unordered  payloadError outer[0]        value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Unordered  payloadError outer.at(0)     value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Unordered  payloadError outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Unordered  payloadError outer.shift!()  value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Unordered  hole         outer[0]        value undefined        hasError false  [b].includes(x) true  
+Unordered  hole         outer.at(0)     value undefined        hasError false  [b].includes(x) true  
+Unordered  hole         outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Unordered  hole         outer.shift!()  value undefined        hasError false  [b].includes(x) true  
+Unordered  flagged      outer[0]        value Err(:F)          hasError false  [b].includes(x) true  
+Unordered  flagged      outer.at(0)     value Err(:F)          hasError false  [b].includes(x) true  
+Unordered  flagged      outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Unordered  flagged      outer.shift!()  value Err(:F)          hasError false  [b].includes(x) true  
+Unordered  pending      outer[0]        value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Unordered  pending      outer.at(0)     value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Unordered  pending      outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find) | resolved: value Err(MissingFunction:Unsupported Array method: find) same Err(MissingFunction:Unsupported Array method: find)
+Unordered  pending      outer.shift!()  value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Complete   primitive    outer[0]        value 7                hasError false  [b].includes(x) true  
+Complete   primitive    outer.at(0)     value 7                hasError false  [b].includes(x) true  
+Complete   primitive    outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Complete   primitive    outer.shift!()  value 7                hasError false  [b].includes(x) true  
+Complete   record       outer[0]        value {k:1}            hasError false  [b].includes(x) true   | after outer[0].k=2: x {k:1}, outer[0] {k:2}
+Complete   record       outer.at(0)     value {k:1}            hasError false  [b].includes(x) true   | after outer[0].k=2: x {k:1}, outer[0] {k:2}
+Complete   record       outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find) | after outer[0].k=2: x Err(MissingFunction:Unsupported Array method: find), outer[0] {k:2}
+Complete   record       outer.shift!()  value {k:1}            hasError false  [b].includes(x) true  
+Complete   array        outer[0]        value [1,2]            hasError false  [b].includes(x) true  
+Complete   array        outer.at(0)     value [1,2]            hasError false  [b].includes(x) true  
+Complete   array        outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Complete   array        outer.shift!()  value [1,2]            hasError false  [b].includes(x) true  
+Complete   payloadError outer[0]        value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Complete   payloadError outer.at(0)     value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Complete   payloadError outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Complete   payloadError outer.shift!()  value Err(OperationInputFailed:E) hasError true   [b].includes(x) Err(OperationInputFailed:E)
+Complete   hole         outer[0]        value undefined        hasError false  [b].includes(x) true  
+Complete   hole         outer.at(0)     value undefined        hasError false  [b].includes(x) true  
+Complete   hole         outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Complete   hole         outer.shift!()  value undefined        hasError false  [b].includes(x) true  
+Complete   flagged      outer[0]        value Err(:F)          hasError false  [b].includes(x) true  
+Complete   flagged      outer.at(0)     value Err(:F)          hasError false  [b].includes(x) true  
+Complete   flagged      outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find)
+Complete   flagged      outer.shift!()  value Err(:F)          hasError false  [b].includes(x) true  
+Complete   pending      outer[0]        value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Complete   pending      outer.at(0)     value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
+Complete   pending      outer.find(f)   value Err(MissingFunction:Unsupported Array method: find) hasError true   [b].includes(x) Err(MissingFunction:Unsupported Array method: find) | resolved: value Err(MissingFunction:Unsupported Array method: find) same Err(MissingFunction:Unsupported Array method: find)
+Complete   pending      outer.shift!()  value WAITS            hasError WAITS  [b].includes(x) WAITS  | resolved: value {k:1} same true
