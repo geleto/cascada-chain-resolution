@@ -1042,3 +1042,14 @@ Source: your answer to question 2 of Codex's combined review of v66, "We can for
 | A failed key keeps the Array's f + b cells as Error cells before its window; pending keys, the Complete loop's controls and the ways out of a window no longer consider `length` (window doc §3.3, §3.5, §5, §7). | D16 stays whole; Codex's no-prefix rule, an exception to D16, is unnecessary. |
 | A read `a[k]` still returns the length, and native external Arrays keep native behavior. | Claude: a read changes no shape, and the kernel reads an invalid Array key as `undefined` without an Error; the window rules cover logical Arrays only. |
 | Prompt 1 step 4 adds the rule to docs/data-limitations.md's "Logical Arrays" as a planned limitation, with the kernel check in src/language-properties.js and its tests; data-limitations.md is not edited yet. | Your request, so the limitation is not forgotten; the kernel already marks computed segments with `firstDynamicSegment`. |
+
+## v68 (10 December 2026)
+
+Source: Codex's review of commit `62723f3` (v67), four corrections that follow from D25, and your "Update and commit". Window doc v50 applies them. Codex verified that `rows[i].length = 1` and `rows[i][k] = 1` both reach the current kernel as `[0, "length"]` with `firstDynamicSegment` 0, and ran 130 existing Array-length and path-operation tests, all passing.
+
+| Change | Reason |
+| --- | --- |
+| The compiler passes one trusted fact saying whether a mutation's final key is computed, or lowers `a.length = n` as its own operation; entry preserves it; Prompt 1 step 4 adds it to docs/integration.md's path protocol. | `firstDynamicSegment` marks only a static prefix, so it cannot separate a static `.length` after a computed segment from a computed `"length"` key. |
+| A failed assignment key keeps max(f + b, 1) Error cells; on an empty Array one Error cell, then a window (window doc §7's empty-receiver row split). | Every index leaves at least one position (D16); `a.slice(0, 1).length` is 1 while the key is pending. |
+| A failed assignment key is a width cause; a failed delete key stays a member (window doc §3.3, §7). | A valid index may grow the Array: on `[1 │ window of at most 1]` `length` owes both causes and waits for no assigned value. |
+| The static spelling is advice for assignment only; a computed delete of `length` follows the failed-delete row; only an assignment key holds a Complete loop. | `length` cannot be deleted, and a pending delete key leaves every position known. |
