@@ -87,8 +87,8 @@ describe("captured Array interval selection", () => {
         for (const method of ["fill", "copyWithin"]) for (const mutate of [false, true])
         for (const initial of [2, 4]) {
             const ctx = { execution: new r.Execution(), errorContext: "open interval" }, p = Promise.withResolvers()
-            const q = Promise.withResolvers(), stream = new r.Chain([1, 2, 3, 4], ctx, r.CHAIN_MODE.Scatter)
-            const value = r.run(stream, [], "concat", [p.promise, q.promise], ctx, {})
+            const q = Promise.withResolvers(), scatter = new r.Chain([1, 2, 3, 4], ctx, r.CHAIN_MODE.Scatter)
+            const value = r.run(scatter, [], "concat", [p.promise, q.promise], ctx, {})
             const a = new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
             const cause = r.validationError("end", ctx, r.ERROR_KIND.OperationInputFailed)
             const args = method === "fill" ? ["X", initial, cause] : [0, initial, cause]

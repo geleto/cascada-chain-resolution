@@ -131,7 +131,7 @@ The source implements Phase 9D-B and the [public higher-runtime API](docs/integr
 
 ### `new Chain(initialValue, operationContext, mode = CHAIN_MODE.Scatter)`
 
-The optional mode controls Array access through this Chain. Scatter (the default) can deliver a guaranteed occurrence before its index settles. Stream pulls in index order. Complete checks the captured Array for whole-Array failure before handing out an item. [Public mode constants](docs/integration.md#array-modes)
+The optional mode controls Array access through this Chain. A Stream cursor delivers occurrences in increasing index order. A Scatter cursor (the default) can scatter a guaranteed occurrence before its index settles. Copies and loop effects still follow logical order. Complete checks the captured Array for whole-Array failure before handing out an item. [Public mode constants](docs/integration.md#array-modes)
 
 Creates a mutation-capable Chain rooted at an existing Cascada value. It prepares
 fresh available structure and records parent placements without importing it;

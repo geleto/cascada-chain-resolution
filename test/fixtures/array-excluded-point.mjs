@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../../src/index.js"
 
-const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
+const streamAndScatter = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 function intervalCopy(mode, method, saved, mask) {
     const ctx = { execution: new r.Execution(), errorContext: "interval copy" }
     const wrap = value => new r.Chain(value, ctx, mode)
@@ -25,8 +25,8 @@ function failedFill(mode) {
     failed.reject(new Error("start"))
     return { ctx, bound, result, payload: new WeakRef(payload) }
 }
-const failedCopies = streams.map(failedFill)
-for (const mode of streams) for (const saved of [false, true])
+const failedCopies = streamAndScatter.map(failedFill)
+for (const mode of streamAndScatter) for (const saved of [false, true])
     for (const [method, mask] of [["fill", false], ["copyWithin", false], ["copyWithin", true]])
         copies.push(intervalCopy(mode, method, saved, mask))
 for (let i = 0; i < 8; i++) { await new Promise(setImmediate); global.gc() }
@@ -64,7 +64,7 @@ function issue(method, mode, route, snapshot) {
 }
 
 const cases = []
-for (const mode of streams) for (const method of ["concat", "splice", "join then splice"])
+for (const mode of streamAndScatter) for (const method of ["concat", "splice", "join then splice"])
 for (const route of ["at", "lookup", "capture"]) for (const snapshot of [false, true])
     cases.push({ mode, method, route, snapshot, ...issue(method, mode, route, snapshot) })
 // Index 4 belongs to the full copy. Only the placement at 5 can supply the
@@ -89,7 +89,7 @@ function indexedPoint(mode, snapshot, openTail) {
     return { ctx, low, high, lower, higher, selected, saved, point, excluded: new WeakRef(excluded) }
 }
 const indexed = []
-for (const mode of streams) for (const saved of [false, true]) for (const openTail of [false, true])
+for (const mode of streamAndScatter) for (const saved of [false, true]) for (const openTail of [false, true])
     indexed.push(indexedPoint(mode, saved, openTail))
 for (let i = 0; i < 6; ++i) { await new Promise(setImmediate); global.gc() }
 const retained = []
@@ -149,11 +149,11 @@ function cropReader(mode, open, cursor, snapshot, deletion, windows, childAtEnd 
 const crops = []
 for (const nested of [false, true])
 for (const windows of nested ? [[[2, 3]], [[-1]]] : [[[2, 4]], [[-1]], [[2, -1]], [[-2, -1]], [[-2], [1]], [[1], [-1]]])
-for (const mode of streams) for (const open of [false, true]) for (const cursor of [false, true])
+for (const mode of streamAndScatter) for (const open of [false, true]) for (const cursor of [false, true])
 for (const saved of [false, true]) for (const deletion of [0, 4, "reject"])
     crops.push(cropReader(mode, open, cursor, saved, deletion, windows, false, nested))
 // An empty tail and zero deletion can still select X without any snapshot.
-const candidates = streams.flatMap(mode => [false, true].map(cursor => cropReader(mode, true, cursor, false, 0, [[-1]], true)))
+const candidates = streamAndScatter.flatMap(mode => [false, true].map(cursor => cropReader(mode, true, cursor, false, 0, [[-1]], true)))
 for (let i = 0; i < 8; i++) { await new Promise(setImmediate); global.gc() }
 for (const { ctx, mode, ref, tail, count, cursor, result } of candidates) {
     const child = ref.deref()
@@ -240,7 +240,7 @@ function heldWindow(method, mode, saved) {
     r.deletePath(owner, [], ctx)
     return { method, tail, old, result, ref: new WeakRef(child), ctx }
 }
-const windows = streams.flatMap(mode => [false, true].flatMap(saved =>
+const windows = streamAndScatter.flatMap(mode => [false, true].flatMap(saved =>
     ["at", "lookup", "slice", "copyWithin"].map(method => heldWindow(method, mode, saved))))
 for (let i = 0; i < 6; i++) { await new Promise(setImmediate); global.gc() }
 for (const { method, tail, old, result, ref, ctx } of windows) {

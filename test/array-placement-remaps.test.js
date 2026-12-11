@@ -6,7 +6,7 @@ import { flushMicrotasks } from "./support.js"
 const context = () => ({ execution: new r.Execution(), errorContext: "Array placement remaps" })
 const mutation = { mutationScopeDepth: 0 }
 const failure = ctx => r.validationError("flag cause", ctx, r.ERROR_KIND.OperationInputFailed)
-const streaming = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
+const streamAndScatter = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 
 // This supported source delivers its FIFO continuations in the settlement
 // transition, including continuations on the returned custom thenable.
@@ -82,7 +82,7 @@ describe("Array remaps preserve placement flags", () => {
         })
     }
 
-    for (const mode of streaming) for (const delivery of ["native", "ordered"]) {
+    for (const mode of streamAndScatter) for (const delivery of ["native", "ordered"]) {
         it(`validates a needed comparator before an unrelated flag cause: ${mode}/${delivery}`, async () => {
             const ctx = context(), cause = deferred(delivery), start = deferred(delivery)
             const source = new r.Chain(["A", undefined, "B"], ctx, mode)
@@ -100,7 +100,7 @@ describe("Array remaps preserve placement flags", () => {
         })
     }
 
-    for (const mode of streaming) for (const pending of [false, true]) for (const cyclic of [false, true]) {
+    for (const mode of streamAndScatter) for (const pending of [false, true]) for (const cyclic of [false, true]) {
         it(`flat retains repair data at a depth boundary: ${mode}/pending=${pending}/cycle=${cyclic}`, async () => {
             const ctx = context(), cause = deferred("native"), handoff = deferred("native"), error = failure(ctx)
             const child = new r.Chain(["A"], ctx, mode)

@@ -10,9 +10,11 @@ The current kernel selects the Array mode on each Chain. `CHAIN_MODE` exposes th
 
 | Mode | Value | Current Array access |
 | --- | --- | --- |
-| `CHAIN_MODE.Scatter` | 2 (default) | A cursor may deliver a guaranteed occurrence before its numeric index is known. The embedding orders effects and early exits by logical position. |
-| `CHAIN_MODE.Stream` | 1 | A cursor pulls in increasing index order as each position becomes available. |
+| `CHAIN_MODE.Scatter` | 2 (default) | A cursor can scatter a guaranteed occurrence while an earlier position is unresolved. The occurrence's own index may also be pending. The embedding orders effects and early exits by logical position. |
+| `CHAIN_MODE.Stream` | 1 | A cursor streams occurrences in increasing index order, waiting at the first unresolved position. |
 | `CHAIN_MODE.Complete` | 0 | Exclude an earlier whole-Array failure before the first successful pull, then follow index order. Item payloads can still be pending. |
+
+For example, after `[7, 8].splice!(K, 0, 9)` with the start held, a Stream cursor waits at index 0. An unbounded Scatter cursor can already deliver 7 or 8 with a pending index. If `K` resolves to 0, both modes give the indexed Array `[9, 7, 8]`. A delivered item can itself have a pending payload in either mode.
 
 The Array rewrite gives each logical Array version its own edit mode and specifies per-Array conversions. Its proposed order-free collection is separate from Scatter. [Rewrite §5.17](array-rewrite-plan-claude.md#517-array-modes-and-conversion)
 

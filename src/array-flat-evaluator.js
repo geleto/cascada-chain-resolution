@@ -44,7 +44,7 @@ function invalidate(first) {
     }
 }
 
-function flatStream(args, work) {
+function evaluateFlat(args, work) {
     const ctx = work.operationContext, producer = new OperationOwner(ctx)
     const streamMode = work.mode === CHAIN_MODE.Stream
     const append = (left, right) => appendContribution(left, right, streamMode, ctx)
@@ -558,4 +558,4 @@ function captureFlatInput(array, ctx, inspect) {
     } finally { array = undefined }
 }
 
-export { flatStream }
+export { evaluateFlat }

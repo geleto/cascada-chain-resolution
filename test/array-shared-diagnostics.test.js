@@ -9,7 +9,7 @@ const MAX = 0xffffffff
 const turn = () => new Promise(setImmediate)
 const context = errorContext => ({ execution: new r.Execution(), errorContext })
 const modes = Object.values(r.CHAIN_MODE)
-const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
+const streamAndScatter = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 const diagnostic = (ctx, label) => r.validationError(label, ctx, r.ERROR_KIND.OperationInputFailed)
 
 describe("Array failures across capture, conversion and repair", () => {
@@ -285,7 +285,7 @@ describe("Array failures across capture, conversion and repair", () => {
         })
     }
 
-    for (const mode of streams) {
+    for (const mode of streamAndScatter) {
         it(`skips reflection inside a reached oversized Array and still inspects its sibling in mode ${mode}`, () => {
             const ctx = context("query"), data = new Array(MAX)
             let hidden = 0, armed = false, failSibling = false

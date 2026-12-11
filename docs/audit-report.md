@@ -177,7 +177,7 @@ Both full suites pass 6,437 tests. All ten affected safeguard removals produce
 their expected witnesses. The extended preparation-output GC fixture covers
 16 completed-range/live-source cases while an unused control remains pending,
 at stack limits 10, 50 and 1,000 through the full suites. Other argument
-reductions and the persistent-layout/streaming cutovers remain future work.
+reductions and the persistent-layout and incremental Array delivery changes remain future work.
 
 All nine generated families pass at 1,600 seeds with publication tracing,
 including 12,800 pending histories. All eight conflict partitions pass
@@ -313,8 +313,8 @@ is qualified by the verification section.
 
 The controlled Array inventory includes all currently dispatched mutators,
 copying/structural methods, identity searches, join/toString, flat, default sort
-and toSorted, and scalar argument conversion. Callback iteration/stream modes,
-persistent-layout cutovers and streaming integration remain F01-F05 future work;
+and toSorted, and scalar argument conversion. Callback iteration and the Stream and Scatter modes,
+persistent-layout cutovers and incremental Array delivery remain F01-F05 future work;
 core status-only repair is implemented by D01.
 Their design probes were read and their consistency reviewed; passing a design
 prototype does not certify production implementation.

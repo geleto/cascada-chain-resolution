@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../../src/index.js"
 
-const streaming = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
+const streamAndScatter = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 
 function terminalSkip() {
     const ctx = { execution: new r.Execution(), errorContext: "terminal skip" }
@@ -202,15 +202,15 @@ async function failedRange(mode, method) {
 }
 
 const selections = await Promise.all([false, true].map(closeBeforeSelection))
-const pulls = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(keep =>
+const pulls = await Promise.all(streamAndScatter.flatMap(mode => [false, true].flatMap(keep =>
     ["paused", "waiting", "close"].map(demand => pendingPull(mode, keep, demand)))))
-const edits = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(deferred =>
+const edits = await Promise.all(streamAndScatter.flatMap(mode => [false, true].flatMap(deferred =>
     [false, true].flatMap(lagging => (mode === r.CHAIN_MODE.Scatter ? [false, true] : [false])
         .flatMap(outOfOrder => (outOfOrder ? [true] : [false, true]).map(borrowed =>
             consumedCursorEdit(mode, deferred, lagging, outOfOrder, borrowed)))))))
 const failed = await Promise.all(Object.values(r.CHAIN_MODE).flatMap(mode =>
     ["splice", "fill", "copyWithin"].map(method => failedRange(mode, method))))
-const pending = streaming.flatMap(mode => ["splice", "toSpliced"].flatMap(method =>
+const pending = streamAndScatter.flatMap(mode => ["splice", "toSpliced"].flatMap(method =>
     [pendingSplice(mode, method, true), pendingSplice(mode, method, false)]))
 const fills = Object.values(r.CHAIN_MODE).map(pendingFill)
 const closedPoints = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Complete].flatMap(mode =>

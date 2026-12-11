@@ -4,7 +4,7 @@ The working tree implements the continuation, lease-ledger, settled-scalar, shar
 
 Point reads through pending splice histories use the iterative selector at both ends. Known fixed scalars and ordinary rejected payloads use the shared captured slot. Delivered children and repairable flags use ordinary backing placements. Completing a requested gate releases it before outstanding width work finishes. A splice within a fixed prefix carries its source's proof that each retained occurrence appears once. The memory fixture checks head, moving middle and tail insertions, held snapshots, early payload delivery and retirement. [Array region memory tests](../test/fixtures/array-region-memory.mjs)
 
-Splice width and start notifications can outlive their data. Streaming publications protect the selected and removed ranges independently. A Complete mutation keeps the inputs an outstanding whole-Array decision can still use. Success, failure, historical reads and later root replacement have separate lifetime checks. [Work bounds](work-bounds.md#controlled-array-work) · [Lifetime tests](../test/fixtures/array-sequence-lifetimes.mjs)
+Splice width and start notifications can outlive their data. Publications in Stream and Scatter protect the selected and removed ranges independently. A Complete mutation keeps the inputs an outstanding whole-Array decision can still use. Success, failure, historical reads and later root replacement have separate lifetime checks. [Work bounds](work-bounds.md#controlled-array-work) · [Lifetime tests](../test/fixtures/array-sequence-lifetimes.mjs)
 
 | Review workload on Node 24.14.1 | Before review fixes | With review fixes |
 | --- | ---: | ---: |

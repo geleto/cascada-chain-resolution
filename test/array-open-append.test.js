@@ -662,9 +662,9 @@ describe("ordered open append contributions", () => {
             for (const delivery of ["ready", "sync", "count-first", "close-first"])
             for (const amount of [1, 3, 10, "reject"]) for (const append of [false, true]) {
                 const ctx = context(), wrap = v => new r.Chain(v, ctx, mode)
-                const stream = wrap(["A", "B", "C"]), close = Promise.withResolvers(), count = Promise.withResolvers()
+                const source = wrap(["A", "B", "C"]), close = Promise.withResolvers(), count = Promise.withResolvers()
                 let issuer
-                const entry = r.enter(stream, [], ctx, { ...access, maximumCount: 1 }, inner => {
+                const entry = r.enter(source, [], ctx, { ...access, maximumCount: 1 }, inner => {
                     issuer = inner
                     return close.promise
                 })
@@ -678,7 +678,7 @@ describe("ordered open append contributions", () => {
                 let input = count.promise
                 if (delivery === "ready") input = fails ? cause : amount
                 if (delivery === "sync") input = fails ? rejected(cause) : ready(amount)
-                const a = wrap(r.run(stream, [], "concat", [["T"]], ctx, {}))
+                const a = wrap(r.run(source, [], "concat", [["T"]], ctx, {}))
                 const removed = wrap(r.run(a, [], "splice", [2, input, "X"], ctx, { mutationScopeDepth: 0 }))
                 const prefix = r.export(wrap(r.run(a, [], "slice", [0, 2], ctx, {})), [], ctx)
                 const successor = r.export(a, [], ctx), cut = r.export(removed, [], ctx)

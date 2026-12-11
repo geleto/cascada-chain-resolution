@@ -1333,20 +1333,20 @@ export const SAFEGUARDS = [
     {
         id: "flat-releases-array",
         guards: "Flat releases the Array after cycle determination and capture.",
-        faults: [edit("src/array-flat-stream.js", "finally { array = undefined }",
+        faults: [edit("src/array-flat-evaluator.js", "finally { array = undefined }",
             "finally {}")],
         witnesses: ["checks array-reflection-release at stack limit 1000"],
     },
     {
         id: "flat-filters-final-presence",
         guards: "Flattening respects the final consumed placement presence.",
-        faults: [edit("src/array-flat-stream.js", "if (resolved.present === false) return empty", "")],
+        faults: [edit("src/array-flat-evaluator.js", "if (resolved.present === false) return empty", "")],
         witnesses: ["checks flat-completion at stack limit 1000"],
     },
     {
         id: "flat-discards-nested-output",
         guards: "Failed flat preparation releases nested output while required sibling discovery remains pending.",
-        faults: [edit("src/array-flat-stream.js", "for (const p of terminals) p.value = p.sourceVersion = p.transition = p.ownFailure = undefined", "")],
+        faults: [edit("src/array-flat-evaluator.js", "for (const p of terminals) p.value = p.sourceVersion = p.transition = p.ownFailure = undefined", "")],
         witnesses: ["checks flat-completion at stack limit 1000"],
     },
     {
@@ -1359,7 +1359,7 @@ export const SAFEGUARDS = [
     {
         id: "flat-shares-finite-dag-capture",
         guards: "Array aliases share physical capture across finite and unlimited depth requests.",
-        faults: [edit("src/array-flat-stream.js", "let record = sources.get(array)", "let record = undefined")],
+        faults: [edit("src/array-flat-evaluator.js", "let record = sources.get(array)", "let record = undefined")],
         witnesses: ["bounds capture and expansion with normal control"],
     },
     {
@@ -1371,8 +1371,8 @@ export const SAFEGUARDS = [
     },
     {
         id: "flat-shares-open-depths",
-        guards: "Streaming flat shares the current expansion of a nested Array across depths and active paths.",
-        faults: [edit("src/array-flat-stream.js", "const deep = record.expansion", "const deep = undefined")],
+        guards: "The flat evaluator shares the current expansion of a nested Array across depths and active paths.",
+        faults: [edit("src/array-flat-evaluator.js", "const deep = record.expansion", "const deep = undefined")],
         witnesses: ["bounds capture and expansion with normal control"],
     },
     {
@@ -1415,20 +1415,20 @@ export const SAFEGUARDS = [
     {
         id: "flat-expires-before-descent",
         guards: "One newly revealed recursive edge expires every dependent projection before it can publish a width.",
-        faults: [edit("src/array-flat-stream.js", "for (const parent of change.parents ?? []) pending.push(parent)",
+        faults: [edit("src/array-flat-evaluator.js", "for (const parent of change.parents ?? []) pending.push(parent)",
             "for (const parent of change.parents ?? []) setImmediate(() => invalidate(parent))")],
         witnesses: ["keeps published bounds valid when one of two pending roots reveals a cycle in mode 2"],
     },
     {
         id: "flat-keeps-logical-ancestry",
         guards: "An unlimited cached expansion respects the logical lineage of the current occurrence's ancestors.",
-        faults: [edit("src/array-flat-stream.js", "budget !== Infinity || sameAncestry(deep.path, ancestry?.path)", "true")],
+        faults: [edit("src/array-flat-evaluator.js", "budget !== Infinity || sameAncestry(deep.path, ancestry?.path)", "true")],
         witnesses: ["uses the occurrence's logical ancestors only at unlimited depth in mode 2, depth=Infinity, write=false"],
     },
     {
         id: "flat-releases-deferred-captures",
         guards: "A failed complete regional result releases successful data held by an aliased projection.",
-        faults: [edit("src/array-flat-stream.js", "for (const open of held ?? []) open()", "void held")],
+        faults: [edit("src/array-flat-evaluator.js", "for (const open of held ?? []) open()", "void held")],
         witnesses: ["checks flat-completion at stack limit 1000"],
     },
     {
@@ -1454,7 +1454,7 @@ export const SAFEGUARDS = [
     {
         id: "flat-discards-capacity-poison",
         guards: "A retained capacity Error cannot retain the completed successful placement capture.",
-        faults: [edit("src/array-flat-stream.js", "finally { release() }\n            }, work)",
+        faults: [edit("src/array-flat-evaluator.js", "finally { release() }\n            }, work)",
             "finally { if (node.length <= MAX_ARRAY_LENGTH) release() }\n            }, work)")],
         witnesses: ["checks flat-completion at stack limit 1000"],
     },

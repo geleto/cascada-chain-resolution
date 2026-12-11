@@ -143,7 +143,7 @@ assert.equal(completions.every(a => a.includes('X')), true)
 assert.equal(completions.every(a => a.includes('D')), false)
 assert.equal(completions.some(a => a.includes('D')), true)
 // Successful native completions alone do not certify an early negative result.
-// The planned streaming evaluator must also exclude relevant structural failure;
+// The search evaluator in Stream and Scatter must also exclude relevant structural failure;
 // a rejected count produces structural Error slots, so includes('absent') waits.
 assert.equal(completions.every(a => !a.includes('absent')), true)
 

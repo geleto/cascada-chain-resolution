@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
 
-const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
+const streamAndScatter = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 const tick = () => new Promise(setImmediate)
 const mutation = { mutationScopeDepth: 0 }
 const pending = Symbol("pending")
@@ -19,7 +19,7 @@ function setup(mode) {
 
 describe("Array captures before a later structural decision", () => {
     it("composes a front drop followed by a take without waiting for an excluded tail", async () => {
-        for (const mode of streams) {
+        for (const mode of streamAndScatter) {
             const { ctx, wrap, call } = setup(mode), tail = Promise.withResolvers()
             const list = wrap(call(wrap([0]), "concat", [[10, 20], tail.promise]))
             const crop = wrap(call(wrap(call(list, "slice", [2])), "slice", [0, 1]))
@@ -28,7 +28,7 @@ describe("Array captures before a later structural decision", () => {
         }
     })
     it("answers terminal length status while the numeric width is pending", async () => {
-        for (const mode of streams) {
+        for (const mode of streamAndScatter) {
             const { ctx, wrap, call } = setup(mode), tail = Promise.withResolvers()
             const array = wrap(call(wrap([1, 2]), "concat", [tail.promise]))
             const width = r.lookupPath(array, ["length"], ctx)
@@ -45,7 +45,7 @@ describe("Array captures before a later structural decision", () => {
     })
 
     it("removes exactly one known obstruction when a pending marker is overwritten", async () => {
-        for (const mode of streams) for (const indexed of [false, true]) {
+        for (const mode of streamAndScatter) for (const indexed of [false, true]) {
             const { ctx, wrap, call } = setup(mode), cause = Promise.withResolvers(), payload = Promise.withResolvers()
             const array = wrap([])
             r.appendMissingOutput(array, cause.promise, ctx)
@@ -111,7 +111,7 @@ describe("Array captures before a later structural decision", () => {
         }
     })
 
-    for (const mode of streams) {
+    for (const mode of streamAndScatter) {
         it(`updates a captured copyWithin rear slice when start arrives before length in mode ${mode}`, async () => {
             for (const rightward of [false, true]) {
                 const { ctx, wrap, call } = setup(mode), width = Promise.withResolvers(), start = Promise.withResolvers()

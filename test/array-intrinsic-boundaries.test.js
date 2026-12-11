@@ -68,7 +68,7 @@ describe("trusted Array intrinsic boundaries", function () {
             import assert from "node:assert/strict"
             import { registerHooks } from "node:module"
             const target = ${JSON.stringify(sourceRoot + "array-methods.js")}
-            const flatTarget = ${JSON.stringify(sourceRoot + "array-flat-stream.js")}
+            const flatTarget = ${JSON.stringify(sourceRoot + "array-flat-evaluator.js")}
             let armed
             globalThis.arrayIntrinsicFault = method => {
                 if (!armed || armed.method !== method || --armed.remaining > 0) return

@@ -22,7 +22,7 @@ import { intervalMethod, prepareInterval } from "./array-interval.js"
 import * as propertyVersions from "./property-versions.js"
 import { readLanguagePlacement, readObservedPlacement } from "./language-properties.js"
 import { externalCapabilityEscapeError } from "./external-operation.js"
-import { flatStream } from "./array-flat-stream.js"
+import { evaluateFlat } from "./array-flat-evaluator.js"
 import { prepareSpliceArguments, prepareSpliceCapacity, spliceArray } from "./array-splice.js"
 import { LayoutBuilder, capacityError, captureLayout, denseLayout, join as joinLayout, layoutFromRemap, MAX_ARRAY_LENGTH, MAX_COUNT, mapLayout, projectCapacity, restrict, structuralPlacement,
     span, placementCounts } from "./array-layout.js"
@@ -39,7 +39,7 @@ const ARRAY_METHODS = {
     concat: { prepareArguments: prepareConcatArguments, leaseInputsThroughResult: true, apply: concatenate },
     copyWithin: { prepareArguments: prepareInterval, apply: intervalMethod, methodResult: RETURN_RECEIVER },
     fill: { prepareArguments: prepareInterval, apply: intervalMethod, methodResult: RETURN_RECEIVER },
-    flat: { prepareArguments: retainControlArgument, leaseInputsThroughResult: true, apply: flatStream },
+    flat: { prepareArguments: retainControlArgument, leaseInputsThroughResult: true, apply: evaluateFlat },
     includes: { prepareArguments: prepareSearch, leaseInputsThroughResult: true, apply: search },
     indexOf: { prepareArguments: prepareSearch, leaseInputsThroughResult: true, apply: search },
     join: { argumentIndex: 1, convertArgument: stringInput, apply: join },

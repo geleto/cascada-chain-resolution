@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
 
-const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
+const streamAndScatter = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 const mutation = { mutationScopeDepth: 0 }
 const tick = () => new Promise(setImmediate)
 const pending = Symbol("pending")
@@ -35,7 +35,7 @@ describe("Array review regressions", () => {
         }
     })
 
-    for (const mode of streams) {
+    for (const mode of streamAndScatter) {
         it(`finishes an Error query when a masked trailing interval disappears in mode ${mode}`, async () => {
             for (const overwrite of [false, true]) {
                 const { ctx, wrap, call } = setup(mode), tail = Promise.withResolvers(), count = Promise.withResolvers()

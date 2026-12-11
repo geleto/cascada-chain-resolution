@@ -364,7 +364,7 @@ A mutation selects one poison owner covering its required logical effects. A man
 | Mutation succeeds | Publish its state and declared result |
 | Native mutation succeeds but independent result admission fails | Preserve the successful receiver effect and return the result Error, including exact-receiver rejection or structural preparation failure |
 | Managed mutation fails for the whole selected scope | Discard its private candidate and publish its own failure status over the current data |
-| Streaming controlled Array operation has a regional failure | Publish its specified fallback at affected positions, retain independent writes and attribute each cause to its producer |
+| Controlled Array operation in Stream or Scatter has a regional failure | Publish its specified fallback at affected positions, retain independent writes and attribute each cause to its producer |
 | External mutation fails with E | Store E at its selected tree scope; retain native identities and any completed native effects |
 | Own poison on a strict ancestor | Return that original blocker, with no descendant action or new poison |
 | External subtree has poison, without an ancestor blocker | Whole-subtree work consumes its complete Error union and skips native work; healthy sibling scopes remain usable |

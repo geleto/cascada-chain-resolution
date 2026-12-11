@@ -2,7 +2,7 @@
 
 **D01 implementation:** the current runtime uses exact-path status clearing, with failed managed native work still discarded before adoption. See [the implementation and evidence](docs/audit-report.md#d01---exact-path-status-repair-implemented). The kernel implements Stream and Scatter and positional status. Compiled loops must preserve them through ordered handoff and repair.
 
-Implementation contract for the [three Chain modes](poison-policy-plan.md), before open-entry streaming. Genuine own-path status is repairable under ordinary selection and mutation authority; ordinary Error data is not. This includes Complete-mode failed mutation status, Stream positional flags, and failed mutating sort's status in every mode, but excludes failed copying-result Errors, permanent structural poison, and missing-output markers. Production behavior changes with implementation and authoritative contract updates.
+Implementation contract for the [three Chain modes](poison-policy-plan.md), before incremental delivery from open entries. Genuine own-path status is repairable under ordinary selection and mutation authority; ordinary Error data is not. This includes Complete-mode failed mutation status, Stream positional flags, and failed mutating sort's status in every mode, but excludes failed copying-result Errors, permanent structural poison, and missing-output markers. Production behavior changes with implementation and authoritative contract updates.
 
 ## 1. Contract
 
@@ -41,7 +41,7 @@ Keep a placement's current logical data and its own failure status in the same v
 
 Every committed independent write survives. Other accessible regions can accept later mutations; repair clears only the selected status on current state. It must not reveal a saved pre-failure Array and discard those later writes.
 
-After a streaming mutation of [A,B,C,D] by splice(2,failedCount,"X"), the fallback [A,B,X,Error,Error] does not retain C/D for repair: their survival was uncertain. In contrast, failed-position pure insertion retains A/B/X, and Stream mode can repair their individual positional flags. Repair creates a successor; it does not restart an earlier captured iterator. Explicit assignment of a saved COW snapshot remains the way to request restoration.
+After a Stream or Scatter mutation of [A,B,C,D] by splice(2,failedCount,"X"), the fallback [A,B,X,Error,Error] does not retain C/D for repair: their survival was uncertain. In contrast, failed-position pure insertion retains A/B/X, and Stream mode can repair their individual positional flags. Repair creates a successor; it does not restart an earlier captured iterator. Explicit assignment of a saved COW snapshot remains the way to request restoration.
 
 In Complete mode ordinary consumption first passes the [shared Array access gate](poison-policy-plan.md#complete-access-gate), including reads and writes of the unchanged prefix. Queries, exact-path repair and permitted whole-Array replacement/deletion retain their exceptions. The same failed splice commits no candidate changes. It marks retained [A,B,C,D]; repair clears that status and exposes those same data. Required preparation may have run, but repair neither executes the failed splice nor restores discarded working state. Pending payloads keep their original producers. An already-issued repair with a pending target orders later affected reads like other mutations; earlier reads and Errors remain unchanged. No operation anticipates a repair or assignment that has not yet been issued.
 
@@ -99,4 +99,4 @@ Do not implement this as an awaited public repair followed by newly issued publi
 - Verify failed mutating sort in every mode: unchanged pre-sort data and payload producers, status-only repair, no fallback writes, effective flag identity, and unchanged earlier captures. Copying-sort failure leaves its source unchanged and has no repairable result; distinguish later publication failure from preparation/comparison failure.
 - Audit opaque native failure publication before removing any isolation path. Do not replace an invalid working graph with fabricated healthy data.
 
-Validate the [policy and query integration](poison-policy-plan.md) alongside this revision. The initial determined-layout cursor can precede the mode cutover; structural streaming and open-entry failure behavior use the selected modes.
+Validate the [policy and query integration](poison-policy-plan.md) alongside this revision. The initial determined-layout cursor can precede the mode cutover; incremental Array delivery and open-entry failure behavior use the selected modes.

@@ -402,7 +402,7 @@ Their design probes do not establish production implementation or acceptance.
   - Nested completion, capacity, and control-flow failure markers
 - F04 — Status-only repair integration
   - Core exact-own managed/external clearing is implemented by D01, preserving current data and historical captures
-  - Future streaming integration adds positional status and the mode-specific failure policies
+  - Future Stream and Scatter integration adds positional status and the mode-specific failure policies
   - Preserve native receiver isolation, imported protection, retained snapshots, and ordinary COW
 - F05 — Integration and replacement
   - Migrate controlled methods and indexed/length/path consumers through the same query boundary
@@ -490,7 +490,7 @@ mechanism rather than reasons to retain parallel engines.
     - Deletion target: duplicated ownership fields and cleanup paths; do not merge lifetimes merely to reduce the number of release functions, or introduce a cancellation system.
 - S7 — Explicit semantic cutovers and contract decisions (cross-cutting)
   - S7.1 — Execute the selected status-only repair cutover (F04)
-    - D01 removes repair-only predecessors and preservation links. Operation-local baselines, including controlled Array range captures, remain necessary for current mutation atomicity; streaming changes to that contract remain separate. Ordinary retained snapshots and native receiver isolation remain.
+    - D01 removes repair-only predecessors and preservation links. Operation-local baselines, including controlled Array range captures, remain necessary for current mutation atomicity; changes for Stream and Scatter remain separate. Ordinary retained snapshots and native receiver isolation remain.
   - S7.2 — Evaluate registration-before-first-use as a narrower host contract
     - Deletion target: retained noncanonical identity sets, registration revisions, and post-wait revalidation. Keep canonical authority and duplicate-registration rejection.
     - This deliberately removes supported late-registration behavior; do not label its current checks misuse defenses.
@@ -522,7 +522,7 @@ contains the state flows, deletion targets, counterexamples and verification.
 | S5 | Kept: metadata consumption transfers one final state/callback; removed recursive reconsumption and ancestor collection's separate completion/cleanup. Identity/metadata generic forwarding still retains different wake rules. |
 | S6.1 | Kept: one forward placement Map replaces mirrored version/ownership stores; initialization mirroring is removed and activation is shared. Counter projections remain because ordinary occurrence expansion scans unrelated Array owners. |
 | S6.2 | Kept: one staged identity record replaces paired import maps; optional method diagnostics have no carrier; reservations derive memberships from the retained route. Source, publication and output last-use points remain distinct. |
-| S7 | Resolved: D01 implements exact-own status repair; D02 confirms initial resource registration while retaining late-initialization checks; D03 confirms imported-source protection and retains writes to owned storage. Streaming policies remain future work. |
+| S7 | Resolved: D01 implements exact-own status repair; D02 confirms initial resource registration while retaining late-initialization checks; D03 confirms imported-source protection and retains writes to owned storage. At this checkpoint, Stream and Scatter policies were future work. |
 | S8 / C15 | Kept: one exact-source instrumentation and load-receipt protocol replaces twelve fixture loaders; independent counters and disabled controls remain. |
 
 The [implementation-wide review](../simplifications.md#implementation-wide-review--2026-11-06) records concrete coverage across all runtime responsibilities, retained replacements, disproving cases and the combined verification record. The first structural pass's assertion that larger changes needed a contract decision was withdrawn.

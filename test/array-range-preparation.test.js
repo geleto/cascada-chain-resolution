@@ -148,7 +148,7 @@ describe("Array range argument relevance", () => {
         }
     })
 
-    it("collects both failed splice bounds after a streaming placement has proved failure", async () => {
+    it("collects both failed splice bounds after a placement in Stream or Scatter has proved failure", async () => {
         for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), a = Promise.withResolvers(), b = Promise.withResolvers()
             const errors = ["start", "late start", "count", "late count"].map(name => poison(name, ctx))

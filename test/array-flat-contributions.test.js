@@ -5,11 +5,11 @@ import { watch } from "../src/array-sequence.js"
 import { captureOrder } from "../src/array-sequence.js"
 import { ready } from "./ordered-thenable.js"
 
-const context = () => ({ execution: new r.Execution(), errorContext: "stream flat" })
+const context = () => ({ execution: new r.Execution(), errorContext: "flat contributions" })
 const flatten = (value, depth, ctx, mode) => new r.Chain(r.run(new r.Chain(value, ctx, mode), [],
     "flat", [depth], ctx, {}), ctx, mode)
 
-describe("streaming flat contributions", () => {
+describe("incremental flat contributions", () => {
     for (const captureEarly of [false, true])
         it(`protects one unread flat child after Complete discards output, independent capture=${captureEarly}`, async () => {
             const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)

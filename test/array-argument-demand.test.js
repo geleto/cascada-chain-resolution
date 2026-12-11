@@ -218,8 +218,8 @@ describe("controlled Array input demand", () => {
             const ctx = context(), tail = Promise.withResolvers()
             const cause = r.validationError("data", ctx, r.ERROR_KIND.OperationInputFailed)
             const data = ["before", "replaced", "after"].map(value => value === where ? cause : value)
-            const stream = new r.Chain(data, ctx, r.CHAIN_MODE.Scatter)
-            const source = new r.Chain(r.run(stream, [], "concat", [tail.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
+            const scatter = new r.Chain(data, ctx, r.CHAIN_MODE.Scatter)
+            const source = new r.Chain(r.run(scatter, [], "concat", [tail.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
             const result = new r.Chain(r.run(source, [], "splice", [1, 1, where === "inserted" ? cause : "X"], ctx,
                 mutate ? { mutationScopeDepth: 0 } : {}), ctx)
             const successor = mutate ? source : result, observed = []

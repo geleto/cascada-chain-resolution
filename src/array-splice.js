@@ -317,7 +317,7 @@ function captureRemoved(candidate, first, work, cause, ctx) {
     return () => continueGraphTransition(ready, ctx, publish)
 }
 
-function streamingSpliceResult(failure, capacity, removed, work) {
+function regionalSpliceResult(failure, capacity, removed, work) {
     const ctx = work.operationContext
     return () => {
         const cause = continueGraphTransition(failure, ctx, error => {
@@ -452,7 +452,7 @@ function spliceSequence(start, count, values, controls, work, finish) {
     if (!work.mutation) return finish(view)
     const capacity = width && output.maximum > MAX_ARRAY_LENGTH ?
         spliceCapacity(source, selected, cut, count, width, cause, ctx) : undefined
-    return finish(view, streamingSpliceResult(failure, capacity, removed, work))
+    return finish(view, regionalSpliceResult(failure, capacity, removed, work))
 }
 
 function captureCutHistory(previous, cut, ctx) {

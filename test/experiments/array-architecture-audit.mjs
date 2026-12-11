@@ -200,7 +200,7 @@ function roleOperand(x, role, member) {
         hole: Array(1), undefined: [undefined], flaggedHole: Array(1), flaggedValue: [7],
         payload: [member], record: [{ bad: member }], symbol: [Symbol("text conversion")], marker: [],
     }
-    // Construct a streaming marker before using this same captured input in the three consumer modes.
+    // Construct a marker in Scatter before using this same captured input in the three consumer modes.
     const block = x.wrap(inputs[role], scatterMode)
     if (role === "flaggedHole" || role === "flaggedValue") r.poisonPath(block, [0], member, x.ctx)
     if (role === "marker") r.appendMissingOutput(block, member, x.ctx)

@@ -38,7 +38,7 @@ const verify = instrumentRuntime(new Map([
             "$& return globalThis.__flatAncestryNode(makeAncestor(path, key, identity)) }\nfunction makeAncestor(path, key, identity) {"],
         ["const same = compareIdentities(current.identity, identity, work)", "globalThis.__flatCompare(); $&"],
     ]],
-    ["array-flat-stream.js", [
+    ["array-flat-evaluator.js", [
         ["function select(p, budget, spent, ancestry) {", "$& globalThis.__flatSelection();"],
         ["function captureFlatInput(array, ctx, inspect) {", "$& globalThis.__flatCapture();"],
     ]],
@@ -152,7 +152,7 @@ for (const mode of Object.values(r.CHAIN_MODE)) {
 }
 for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const depth of [4096, Infinity]) {
     for (const size of [16, 64]) for (const kind of ["ready", "pending", "independent", "mixed"]) {
-        const ctx = { execution: new r.Execution(), errorContext: "stream flat shared discovery" }
+        const ctx = { execution: new r.Execution(), errorContext: "flat shared discovery" }
         const first = Promise.withResolvers(), second = Promise.withResolvers()
         const nodes = [kind === "ready" ? [] : [first.promise], kind === "independent" ? [second.promise] : kind === "mixed" ? [42] : []]
         const lengths = [0, Number(kind === "mixed")]
@@ -184,8 +184,8 @@ for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const depth
         }
         assert.equal(captures, size + 1)
         const issued = selections
-        assert(issued > 0 && issued <= 6 * size, `stream selected ${issued} placements before delivery for ${size} nodes`)
-        assert(joins > 0 && joins <= 6 * size, `stream joined ${joins} contributions before delivery for ${size} nodes`)
+        assert(issued > 0 && issued <= 6 * size, `flat selected ${issued} placements before delivery for ${size} nodes`)
+        assert(joins > 0 && joins <= 6 * size, `flat joined ${joins} contributions before delivery for ${size} nodes`)
         first.resolve([])
         if (kind === "independent") await new Promise(setImmediate)
         second.resolve([])
@@ -205,7 +205,7 @@ for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const depth
         assert.equal(comparisons, 0, "Distinct identity domains cannot contain a recursive edge")
         assert.equal(captures, size + 1 + Number(kind !== "ready") + Number(kind === "independent"))
         assert(selections <= 16 * size && joins <= 16 * size,
-            `stream selected ${selections} placements and joined ${joins} contributions for ${size} nodes`)
+            `flat selected ${selections} placements and joined ${joins} contributions for ${size} nodes`)
         rows.push({ mode, depth: String(depth), size, kind, issued, selections, joins, comparisons })
     }
 }
