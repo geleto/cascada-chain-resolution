@@ -27,15 +27,15 @@ describe("generated Array failure histories", () => {
             if (delivery === "payload first") { b.resolve("X"); a.resolve(failure) }
             else if (delivery === "control first") { a.reject(failure); b.resolve("X") }
 
-            const complete = mode === r.CHAIN_MODE.Complete, ordered = mode === r.CHAIN_MODE.Sequential
+            const complete = mode === r.CHAIN_MODE.Complete, streamMode = mode === r.CHAIN_MODE.Stream
             const inserted = ["A", "B", "X"]
-            const stream = operation === "insert" ? inserted : operation === "delete count" ? ["A", "X", failure] : ["A", failure]
-            const visible = complete ? [failure, failure, failure] : ordered && operation === "insert" ? inserted.map(() => failure) : stream
+            const recovered = operation === "insert" ? inserted : operation === "delete count" ? ["A", "X", failure] : ["A", failure]
+            const visible = complete ? [failure, failure, failure] : streamMode && operation === "insert" ? inserted.map(() => failure) : recovered
             assert.equal(await direct, failure)
             assert.equal(await root, complete)
-            assert.equal(await deep, complete || ordered || operation !== "insert")
+            assert.equal(await deep, complete || streamMode || operation !== "insert")
             assert.deepEqual(await Promise.all(values), Array.from({ length: 3 }, (_, i) => visible[i]))
-            const repaired = complete ? ["A", "B"] : stream
+            const repaired = complete ? ["A", "B"] : recovered
             assert.equal(await r.lookupPath(chain, ["length"], ctx), repaired.length)
             for (const [i, slot] of repaired.entries()) assert.equal(await r.lookupPath(chain, [i], ctx), slot)
             assert.deepEqual(await r.export(before, [], ctx), ["A", "B"])

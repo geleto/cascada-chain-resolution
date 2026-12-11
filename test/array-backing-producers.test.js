@@ -38,7 +38,7 @@ describe('shared Array backing producers', () => {
             const slot = readLanguagePlacement(r.lookupPath(source, [], ctx), 0, ctx)
             const repeated = publishLayout(span(5, slot), ctx)
             const cause = r.validationError('missing', ctx, r.ERROR_KIND.OperationInputFailed)
-            const empty = new r.Chain([], ctx, r.CHAIN_MODE.Sequential)
+            const empty = new r.Chain([], ctx, r.CHAIN_MODE.Stream)
             const output = new r.Chain(r.run(empty, [], 'concat', [cause, repeated], ctx, {}), ctx)
             const first = r.lookupPath(output, [1], ctx)
             hold.resolve()

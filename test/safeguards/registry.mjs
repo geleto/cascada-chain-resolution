@@ -164,8 +164,8 @@ export const SAFEGUARDS = [
     },
     {
         id: "array-cut-preserves-failed-start",
-        guards: "A failed sequential insertion preserves its obstruction on the old positions.",
-        faults: [edit("src/array-splice.js", "insertFailure: failed && sequential &&", "insertFailure: false &&")],
+        guards: "A failed Stream insertion preserves its obstruction on the old positions.",
+        faults: [edit("src/array-splice.js", "insertFailure: failed && streamMode &&", "insertFailure: false &&")],
         witnesses: ["replays the failed-start trace through the producer and every receiving mode"],
     },
     {
@@ -471,7 +471,7 @@ export const SAFEGUARDS = [
         faults: [edit("src/array-methods.js",
             "prefix = ArrayView.borrowPrefix(work.receiver, length, ctx)",
             "prefix = undefined")],
-        witnesses: ["keeps concat prefix work bounded in Unordered with a deferred suffix",
+        witnesses: ["keeps concat prefix work bounded in Scatter with a deferred suffix",
             "shares a ready prefix when the physical tail belongs to a different view"],
     },
     {
@@ -480,7 +480,7 @@ export const SAFEGUARDS = [
         faults: [edit("src/array-interval.js",
             "regional || broadRange(count, work.receiver, length, ctx)",
             "regional || length > 64")],
-        witnesses: ["bounds endpoint splices and selected writes in Unordered"],
+        witnesses: ["bounds endpoint splices and selected writes in Scatter"],
     },
     {
         id: "path-delivery-releases-captured-value",

@@ -186,7 +186,7 @@ describe("ordered open append contributions", () => {
     })
 
     it("shares the remaining append budget across nested issuers on a variable-width prefix", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), start = Promise.withResolvers(), close = Promise.withResolvers()
             const base = new r.Chain([1, 2], ctx, mode)
             const a = new r.Chain(r.run(base, [], "slice", [start.promise], ctx, {}), ctx, mode)
@@ -217,7 +217,7 @@ describe("ordered open append contributions", () => {
 
     for (const method of ["assign", "delete", "slice", "with", "toSpliced", "fill", "reverse"]) {
         it(`discovers a surviving middle occurrence after ${method} with both ends open`, async () => {
-            const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+            const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Scatter)
             const call = (a, name, args) => r.run(a, [], name, args, ctx, {})
             const before = wrap([]), after = wrap([]), left = Promise.withResolvers(), right = Promise.withResolvers()
             const bound = { ...access, maximumCount: 1 }
@@ -264,7 +264,7 @@ describe("ordered open append contributions", () => {
     }
 
     for (const add of [false, true]) it(`waits only for occurrences a growing point write can replace, add=${add}`, async () => {
-        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered), hold = Promise.withResolvers()
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Scatter), hold = Promise.withResolvers()
         let inner
         const prefix = wrap([]), entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 },
             ref => { inner = ref; return hold.promise })
@@ -285,7 +285,7 @@ describe("ordered open append contributions", () => {
     })
 
     it("finds a surviving item and its Error before an unbounded tail reveals its width", async () => {
-        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Scatter)
         const call = (a, method, args) => r.run(a, [], method, args, ctx, {})
         const left = Promise.withResolvers(), tail = Promise.withResolvers(), prefix = wrap([])
         const entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, () => left.promise)
@@ -304,7 +304,7 @@ describe("ordered open append contributions", () => {
     })
 
     it("finds holes beyond the old maximum at their fixed coordinates", async () => {
-        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Scatter)
         const prefix = wrap([]), hold = Promise.withResolvers()
         const entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, () => hold.promise)
         const output = wrap(r.run(prefix, [], "concat", [["B", "C"]], ctx, {}))
@@ -318,7 +318,7 @@ describe("ordered open append contributions", () => {
     })
 
     for (const present of [false, true]) it(`waits for an Error that can move behind an override, present=${present}`, async () => {
-        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered), prefix = wrap([])
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Scatter), prefix = wrap([])
         const hold = Promise.withResolvers(), cause = r.validationError("B", ctx, r.ERROR_KIND.OperationInputFailed)
         let inner
         const entry = r.enter(prefix, [], ctx, { ...access, maximumCount: 1 }, ref => { inner = ref; return hold.promise })
@@ -333,7 +333,7 @@ describe("ordered open append contributions", () => {
     })
 
     for (const closeFirst of [false, true]) it(`keeps future appends in an open cursor and search, closeFirst=${closeFirst}`, async () => {
-        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+        const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Scatter)
         const first = wrap([]), a = Promise.withResolvers(), b = Promise.withResolvers()
         const limit = { ...access, maximumCount: 1 }
         const earlier = r.enter(first, [], ctx, limit, () => a.promise)
@@ -485,7 +485,7 @@ describe("ordered open append contributions", () => {
     })
     for (const missing of [false, true])
         it(`admits a bounded later contribution before an optional earlier one ends (${missing})`, async () => {
-            const ctx = context(), source = new r.Chain([], ctx, r.CHAIN_MODE.Unordered), hold = Promise.withResolvers()
+            const ctx = context(), source = new r.Chain([], ctx, r.CHAIN_MODE.Scatter), hold = Promise.withResolvers()
             let inner
             const opened = r.enter(source, [], ctx, { ...access, maximumCount: 1 }, ref => { inner = ref; return hold.promise })
             const result = push(source, "B", ctx)
@@ -512,7 +512,7 @@ describe("ordered open append contributions", () => {
             if (missing) await assert.rejects(cursor.next(), e => e === cause)
             else assert((await cursor.next()).done)
         })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         it(`splices a known prefix without closing the append issuer in mode ${mode}`, async () => {
             const ctx = context(), chain = new r.Chain(["A"], ctx, mode), gate = Promise.withResolvers()
             let inside

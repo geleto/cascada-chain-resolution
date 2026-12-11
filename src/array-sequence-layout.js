@@ -219,7 +219,7 @@ export function retainOperands(root, ctx, parent) {
 
 // Disjoint subtrees in reverse numeric order. A forward scan opens each
 // branch once. Independent deliveries can remove an interior range without
-// rebuilding the path to the next sequential item. A cursor protecting edits
+// rebuilding the path to the next item in index order. A cursor protecting edits
 // leases each unread part. An occurrence enumerator borrows that protection.
 export class UnreadLayout {
     constructor(node, first, ctx) {

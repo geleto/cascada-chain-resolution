@@ -1,11 +1,11 @@
 import assert from "node:assert/strict"
 import * as r from "../../src/index.js"
 
-const streaming = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]
+const streaming = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 
 function terminalSkip() {
     const ctx = { execution: new r.Execution(), errorContext: "terminal skip" }
-    const diagnostic = Promise.withResolvers(), source = new r.Chain([], ctx, r.CHAIN_MODE.Unordered)
+    const diagnostic = Promise.withResolvers(), source = new r.Chain([], ctx, r.CHAIN_MODE.Scatter)
     const cause = r.validationError("marker", ctx, r.ERROR_KIND.OperationInputFailed)
     r.appendMissingOutput(source, diagnostic.promise, ctx)
     const token = { credits: 0 }
@@ -18,7 +18,7 @@ const exhausted = terminalSkip()
 
 async function closedWindowPulls() {
     const ctx = { execution: new r.Execution(), errorContext: "closed window" }
-    const source = new r.Chain(["A", "B", "optional"], ctx, r.CHAIN_MODE.Unordered)
+    const source = new r.Chain(["A", "B", "optional"], ctx, r.CHAIN_MODE.Scatter)
     const width = Promise.withResolvers(), starts = []
     const mutate = { mutationScopeDepth: 0 }
     r.run(source, [], "splice", [2, width.promise], ctx, mutate)
@@ -105,7 +105,7 @@ async function consumedCursorEdit(mode, deferred, lagging, outOfOrder = false, b
     const other = lagging && r.iterate(source, [], ctx, { windowEnd: 1 })
     for (const reader of other ? [cursor, other] : [cursor]) {
         assert.equal(r.lookupPath((await reader.next()).value, [], ctx), "prefix")
-        if (mode === r.CHAIN_MODE.Unordered) reader.setWindow(1, index + 1)
+        if (mode === r.CHAIN_MODE.Scatter) reader.setWindow(1, index + 1)
     }
     r.assignPath(source, [], null, ctx)
     if (deferred) input.resolve(child)
@@ -143,9 +143,9 @@ function pendingFill(mode) {
 function closedSplicePoint(mode, keepSnapshot, startValue, segmented) {
     const ctx = { execution: new r.Execution(), errorContext: "closed splice point" }
     const values = [{ n: 0 }, { n: 1 }, { n: 2 }], refs = values.map(value => new WeakRef(value))
-    const source = new r.Chain(values, ctx, r.CHAIN_MODE.Sequential), start = Promise.withResolvers()
+    const source = new r.Chain(values, ctx, r.CHAIN_MODE.Stream), start = Promise.withResolvers()
     const tail = new Promise(() => {})
-    const captured = segmented ? new r.Chain(r.run(source, [], "concat", [tail], ctx, {}), ctx, r.CHAIN_MODE.Sequential) : source
+    const captured = segmented ? new r.Chain(r.run(source, [], "concat", [tail], ctx, {}), ctx, r.CHAIN_MODE.Stream) : source
     const output = new r.Chain(r.run(captured, [], "toSpliced", [start.promise, 1, "X"], ctx, {}), ctx, mode)
     const snapshot = keepSnapshot && r.capturePath(output, [], ctx)
     const cursor = r.iterate(output, [], ctx, { metadata: ["last"] })
@@ -160,8 +160,8 @@ function closedSplicePoint(mode, keepSnapshot, startValue, segmented) {
 function readSplicePoint(name, startValue) {
     const ctx = { execution: new r.Execution(), errorContext: name }
     const values = [{ n: 0 }, { n: 1 }, { n: 2 }], refs = values.map(value => new WeakRef(value))
-    const source = new r.Chain(values, ctx, r.CHAIN_MODE.Sequential), start = Promise.withResolvers()
-    const output = new r.Chain(r.run(source, [], "toSpliced", [start.promise, 1, "X"], ctx, {}), ctx, r.CHAIN_MODE.Sequential)
+    const source = new r.Chain(values, ctx, r.CHAIN_MODE.Stream), start = Promise.withResolvers()
+    const output = new r.Chain(r.run(source, [], "toSpliced", [start.promise, 1, "X"], ctx, {}), ctx, r.CHAIN_MODE.Stream)
     let selected
     if (name === "lookup") selected = r.lookupPath(output, [0], ctx)
     else if (name === "export") selected = r.export(output, [0], ctx)
@@ -175,7 +175,7 @@ function readSplicePoint(name, startValue) {
 
 function interiorSplicePoint(back, count, keep, startValue) {
     const ctx = { execution: new r.Execution(), errorContext: "segmented interior splice point" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     const values = Array.from({ length: 6 }, (_, n) => ({ n })), refs = values.map(value => new WeakRef(value))
     const known = wrap(values), open = Promise.withResolvers(), start = Promise.withResolvers()
     const variable = wrap(r.run(wrap(["?"]), [], "slice", [0, open.promise], ctx, {}))
@@ -205,7 +205,7 @@ const selections = await Promise.all([false, true].map(closeBeforeSelection))
 const pulls = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(keep =>
     ["paused", "waiting", "close"].map(demand => pendingPull(mode, keep, demand)))))
 const edits = await Promise.all(streaming.flatMap(mode => [false, true].flatMap(deferred =>
-    [false, true].flatMap(lagging => (mode === r.CHAIN_MODE.Unordered ? [false, true] : [false])
+    [false, true].flatMap(lagging => (mode === r.CHAIN_MODE.Scatter ? [false, true] : [false])
         .flatMap(outOfOrder => (outOfOrder ? [true] : [false, true]).map(borrowed =>
             consumedCursorEdit(mode, deferred, lagging, outOfOrder, borrowed)))))))
 const failed = await Promise.all(Object.values(r.CHAIN_MODE).flatMap(mode =>
@@ -213,7 +213,7 @@ const failed = await Promise.all(Object.values(r.CHAIN_MODE).flatMap(mode =>
 const pending = streaming.flatMap(mode => ["splice", "toSpliced"].flatMap(method =>
     [pendingSplice(mode, method, true), pendingSplice(mode, method, false)]))
 const fills = Object.values(r.CHAIN_MODE).map(pendingFill)
-const closedPoints = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Complete].flatMap(mode =>
+const closedPoints = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Complete].flatMap(mode =>
     [false, true].flatMap(held => [0, 1].flatMap(start => [false, true].map(segmented => closedSplicePoint(mode, held, start, segmented)))))
 const observedPoints = ["lookup", "export", "errors", "capture", "first", "last"].flatMap(name =>
     [0, 3, undefined].map(start => readSplicePoint(name, start)))
@@ -227,7 +227,7 @@ for (const { ref, cursor, other, ctx, mode, tail, earlier, index, deferred } of 
         assert.equal(await r.lookupPath((await other.next()).value, ["token"], ctx), ref.deref())
         await other.return()
     }
-    if (mode === r.CHAIN_MODE.Unordered) cursor.setWindow(index + 1, index + 2)
+    if (mode === r.CHAIN_MODE.Scatter) cursor.setWindow(index + 1, index + 2)
     assert.equal(await r.lookupPath((await cursor.next()).value, ["next"], ctx), true)
     await cursor.return()
     earlier.resolve(0)

@@ -383,7 +383,7 @@ function spliceSequence(start, count, values, controls, work, finish) {
         omitEnd = earliest + Math.min(count, minimum - earliest)
     }
     const dense = work.method === "toSpliced"
-    const complete = work.mode === CHAIN_MODE.Complete, sequential = work.mode === CHAIN_MODE.Sequential
+    const complete = work.mode === CHAIN_MODE.Complete, streamMode = work.mode === CHAIN_MODE.Stream
     // A failed start with a required cut or insertion succeeds only on empty
     // input. A failed count succeeds only when the start reaches the end.
     let limit
@@ -405,10 +405,10 @@ function spliceSequence(start, count, values, controls, work, finish) {
         start = decideInputs([start, inRange(source, 0)], ctx, ([at, nonempty]) =>
             nonempty === false ? 0 : isPending(at, ctx) ? undefined : at)
     const raw = valueSignal(count, ctx)
-    const selected = spliceCut(coordinates, start, count, width, sequential, ctx, raw)
+    const selected = spliceCut(coordinates, start, count, width, streamMode, ctx, raw)
     // Complete publishes this order only after it fits. A successful insertion
     // keeps all new occurrences even before their positions are determined.
-    const positional = !sequential && (complete || width <= MAX_COUNT - source.maximum)
+    const positional = !streamMode && (complete || width <= MAX_COUNT - source.maximum)
     const bounds = spliceBounds(coordinates, selected, raw, width > 0, positional, ctx)
     const cut = continueGraphTransition(selected, ctx, cutOf)
     const history = (source.node || source.decisions) && captureCutHistory(source.decisions, cut, ctx)
@@ -467,7 +467,7 @@ function captureCutHistory(previous, cut, ctx) {
 
 // The cut contains widths and control outcomes only. Old data, insertions,
 // and the removed result can each release their own range independently.
-function spliceCut(size, start, count, width, sequential, ctx, raw) {
+function spliceCut(size, start, count, width, streamMode, ctx, raw) {
     return continueGraphTransition(start, ctx, at => {
         at ??= 0
         const failed = isKnownFailure(at)
@@ -499,12 +499,12 @@ function spliceCut(size, start, count, width, sequential, ctx, raw) {
         }
         const kept = !failed && at < 0 ? selectedExtent(cutResult, cut => projectedCount(size, -Math.min(-at, cut.limit), ctx),
             size, ctx, () => -at) : undefined
-        return { start: at, prefix, rest, after, kept, removal, deletion, cutResult, blocksOld: failed && sequential && width > 0,
-            insertFailure: failed && sequential && continueGraphTransition(cutResult, ctx, failureOf) }
+        return { start: at, prefix, rest, after, kept, removal, deletion, cutResult, blocksOld: failed && streamMode && width > 0,
+            insertFailure: failed && streamMode && continueGraphTransition(cutResult, ctx, failureOf) }
     })
 }
 
-// Both readers share the cut. An Unordered reader of only old occurrences
+// Both readers share the cut. A Scatter reader of only old occurrences
 // retains these operands. The positional result transfers its own inputs.
 class SpliceRanges extends SelectedOperands {
     constructor(source, ctx, history) {

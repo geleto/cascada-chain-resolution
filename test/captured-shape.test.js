@@ -108,7 +108,7 @@ describe("captured Array shape", () => {
         const ctx = context()
         let array = [1, , 3]
         if (regional) {
-            const tail = Promise.withResolvers(), input = new r.Chain(array, ctx, r.CHAIN_MODE.Unordered)
+            const tail = Promise.withResolvers(), input = new r.Chain(array, ctx, r.CHAIN_MODE.Scatter)
             const holder = new r.Chain(r.run(input, [], "concat", [tail.promise], ctx, {}), ctx)
             tail.resolve([])
             await tick()

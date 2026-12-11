@@ -87,7 +87,7 @@ describe("captured Array interval selection", () => {
         for (const method of ["fill", "copyWithin"]) for (const mutate of [false, true])
         for (const initial of [2, 4]) {
             const ctx = { execution: new r.Execution(), errorContext: "open interval" }, p = Promise.withResolvers()
-            const q = Promise.withResolvers(), stream = new r.Chain([1, 2, 3, 4], ctx, r.CHAIN_MODE.Unordered)
+            const q = Promise.withResolvers(), stream = new r.Chain([1, 2, 3, 4], ctx, r.CHAIN_MODE.Scatter)
             const value = r.run(stream, [], "concat", [p.promise, q.promise], ctx, {})
             const a = new r.Chain(value, ctx, r.CHAIN_MODE.Complete)
             const cause = r.validationError("end", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -109,7 +109,7 @@ describe("captured Array interval selection", () => {
         const limit = 0xffffffff
         for (const method of ["fill", "copyWithin"]) for (const extra of [[], ["overflow"]]) {
             const ctx = { execution: new r.Execution(), errorContext: "capacity" }, tail = Promise.withResolvers()
-            const source = new r.Chain(new Array(limit), ctx, r.CHAIN_MODE.Unordered)
+            const source = new r.Chain(new Array(limit), ctx, r.CHAIN_MODE.Scatter)
             const a = new r.Chain(r.run(source, [], "concat", [tail.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
             const cause = r.validationError("end", ctx, r.ERROR_KIND.OperationInputFailed)
             const args = method === "fill" ? ["X", limit + 5, cause] : [limit + 5, 0, cause]
@@ -164,7 +164,7 @@ describe("captured Array interval selection", () => {
             assert.deepEqual(await r.export(result, [], ctx), expected)
         }
     })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`keeps distinct equal-valued slots separate after a failed copyWithin in mode ${mode}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "copyWithin selector" }
             const cause = r.validationError("end", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -176,7 +176,7 @@ describe("captured Array interval selection", () => {
             }
         })
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`uses predecessor positions through fills and copies in mode ${mode}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "copyWithin positions" }
             const wrap = value => new r.Chain(value, ctx, mode), mutate = { mutationScopeDepth: 0 }
@@ -236,7 +236,7 @@ describe("captured Array interval selection", () => {
         assert.deepEqual(await r.export(chain, [], ctx), [9, 1])
     })
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`selects a known suffix independently of optional earlier appends in mode ${mode}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "relative endpoints" }
             const chain = new r.Chain(["A", "B"], ctx, mode), hold = Promise.withResolvers()
@@ -261,7 +261,7 @@ describe("captured Array interval selection", () => {
             assert.deepEqual(await r.export(chain, [], ctx), ["A", "B", "M", "Y"])
             assert.deepEqual(await r.export(copied, [], ctx), ["A", "B", "Z", "Z"])
         })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     for (const timing of ["ready", "sync", "deferred"])
     for (const method of ["fill", "copyWithin", "slice"]) {
         it(`${method} limits a failed endpoint to its selected region in mode ${mode}, ${timing}`, async () => {
@@ -290,9 +290,9 @@ describe("captured Array interval selection", () => {
     }
     for (const method of ["fill", "copyWithin"]) it(`${method} publishes an unaffected suffix before a pending start`, async () => {
         const ctx = { execution: new r.Execution(), errorContext: method }
-        const source = new r.Chain(["a", "b", "c", "d"], ctx, r.CHAIN_MODE.Unordered), start = Promise.withResolvers()
+        const source = new r.Chain(["a", "b", "c", "d"], ctx, r.CHAIN_MODE.Scatter), start = Promise.withResolvers()
         const copy = new r.Chain(r.run(source, [], method, method === "fill" ? ["x", start.promise, 2] : [0, start.promise, 2],
-            ctx, {}), ctx, r.CHAIN_MODE.Unordered)
+            ctx, {}), ctx, r.CHAIN_MODE.Scatter)
         assert.equal(r.lookupPath(copy, [3], ctx), "d")
         start.resolve(1)
         assert.deepEqual(await r.export(copy, [], ctx), method === "fill" ? ["a", "x", "c", "d"] : ["b", "b", "c", "d"])

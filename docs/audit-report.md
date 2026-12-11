@@ -68,7 +68,7 @@ The [status tests](../test/status-repair.test.js),
 versus child status, repeated flags, pending data, no-op identity, record order,
 discarded native work and released data with unformatted diagnostics retained.
 Verification is recorded in [the D01 manifest](audit-d01-verification.json).
-Streaming modes and positional policies remain in the separate future plans.
+Stream, Scatter and their positional policies remain in the separate future plans.
 
 ### D02 - Context import already registers the compiler's external resource tree
 

@@ -1,6 +1,6 @@
 # Cascada Chain Array memory implementation and review
 
-The working tree implements the continuation, lease-ledger, settled-scalar, shared-prefix and region-retirement changes proposed against `fe6bfee96f69a99dab1ea26068f42938f7450ce8`. The historical measurements below used Node **24.14.1** on Windows x64. Appendix A preserves the original three-part patch against that commit.
+The working tree implements the continuation, lease-ledger, settled-scalar, shared-prefix and region-retirement changes proposed against `fe6bfee96f69a99dab1ea26068f42938f7450ce8`. The historical measurements below used Node **24.14.1** on Windows x64. Appendix A preserves the original three-part patch against that commit. The replay scripts use the mode spelling exported by the measured revision. [Current mode names](integration.md#array-modes)
 
 Point reads through pending splice histories use the iterative selector at both ends. Known fixed scalars and ordinary rejected payloads use the shared captured slot. Delivered children and repairable flags use ordinary backing placements. Completing a requested gate releases it before outstanding width work finishes. A splice within a fixed prefix carries its source's proof that each retained occurrence appears once. The memory fixture checks head, moving middle and tail insertions, held snapshots, early payload delivery and retirement. [Array region memory tests](../test/fixtures/array-region-memory.mjs)
 
@@ -11,11 +11,11 @@ Splice width and start notifications can outlive their data. Streaming publicati
 | 450 held prepend snapshots, managed payloads before width | 101,475 completed gates, 248 MB | 0 completed gates, 45 MB |
 | 4,000 known head reads with width pending | 9.2 MB retained | 0.4 MB retained |
 | 900 moving middle insertions | 405,444 prefix slot transfers | 0 prefix slot transfers |
-| 800 Sequential splices with pending starts and payloads | 39 MB at issuance | 16 MB at issuance |
+| 800 Stream splices with pending starts and payloads | 39 MB at issuance | 16 MB at issuance |
 
 The last workload starts with `["A","B","C"]` and issues 800 mutating splices. Splice number `i` inserts `i` at `i % 3` with a delete count of zero. Each start and payload has its own pending Promise. The probe measures retained heap after issuance and GC, then settles the inputs in issuance order and exports the result. Across three fresh processes per revision, median retained heap was 18.7 MB at the pinned commit, 30.7 MB with separate selectors for the prefix and suffix, and 16.3 MB with the shared selection. Median times for GC, settlement and export were 3.30 s, 0.40 s and 0.30 s, respectively.
 
-One pending start now selects both ranges. In the 192-operation regression case, issuing the splices previously built 384 layout joins before any start settled. It now builds zero. Length and Unordered rank queries can still progress while the cut is unknown. [History tests](../test/fixtures/array-history-depth.mjs)
+One pending start now selects both ranges. In the 192-operation regression case, issuing the splices previously built 384 layout joins before any start settled. It now builds zero. Length and Scatter rank queries can still progress while the cut is unknown. [History tests](../test/fixtures/array-history-depth.mjs)
 
 ## Original proposal and measurements
 
@@ -52,7 +52,7 @@ Even with every element ready, leaving just the earlier splice count pending rai
 
 Figures are medians of three fresh processes per cell. MB means 1,000,000 bytes of additional JavaScript heap after forced GC relative to a baseline taken in the same process after setup, one event-loop turn and GC. Inputs, V8 code and test-owned results contribute. RAM usage, allocation rate and peaks between samples require separate measurements.
 
-| 450 iterations in Unordered mode | Baseline | Shared continuations and lease ledgers |
+| 450 iterations in Scatter mode | Baseline | Shared continuations and lease ledgers |
 | --- | ---: | ---: |
 | Tail `push` behind pending splice | 10.31 MB | 7.97 MB |
 | `unshift` behind pending splice | 37.20 MB | 34.72 MB |
@@ -159,7 +159,7 @@ Apply the all-ready sequential execution model at every intermediate capture, in
 | --- | --- |
 | Default strict-rejection suite | All 6,909 passed in a separate full run using the suite's default time limits. |
 | Full suite with the runtime trace loader | All 6,909 passed in a separate full run using the suite's default time limits. |
-| Broad workload screen | All 53 passed at N=96 with reverse native delivery in Unordered mode. They include array mutation and copying, scalar searches, path lookup and key handling, capture, export, Error/status queries, closed iterators, assignment, deletion, repair, import and method results, entry, native and managed calls, sparse arrays and cycles. |
+| Broad workload screen | All 53 passed at N=96 with reverse native delivery in Scatter mode. They include array mutation and copying, scalar searches, path lookup and key handling, capture, export, Error/status queries, closed iterators, assignment, deletion, repair, import and method results, entry, native and managed calls, sparse arrays and cycles. |
 | Independent type, ordering and ownership controls | Baseline and candidate each passed 72 combinations of 12 payloads, three Chain modes and two delivery orders. They included a hole distinct from own `undefined`, a retained historical view and a later overwrite. The 20 two-sibling parent/COW cases matched in each revision. A fresh run of 72 managed-child or rejection cases and 12 last-use traces compared the two revisions at issuance, partial delivery, settlement and release. All matched. |
 | Flattening and shared-subtree work | All 62 cases of the repository's flattening work fixture passed. A separate hook counted 3,563 visits to the new primitive conversion on this commit. An earlier version without the local traversal cache exceeded one million visits. |
 | Expanded histories and delivery differentials | 1,600 seeds each. The Array, nested and external fixtures each ran 9,600 programs across 28,800 runs. The placement fixture passed 6,400 cases. Preparation passed 12,928 reception and 1,600 lifecycle programs. Boundary coverage included 51,200 active and 128 retired-root programs, plus 12,800 separately tested pending repeated-root histories. The Promise-key differential passed 9,602 programs across 28,806 runs. The receiving/invocation differential passed 152,000 histories and 153,600 joint key/data histories. |

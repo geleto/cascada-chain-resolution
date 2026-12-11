@@ -47,7 +47,7 @@ async function history(n, mode, query, every, reverse, mirror, count) {
 }
 
 let cases = 0
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
 for (const query of ["hasError", "getErrors"]) for (const every of [false, true])
 for (const reverse of [false, true]) for (const mirror of [false, true]) {
     const small = await history(48, mode, query, every, reverse, mirror, 1)
@@ -58,8 +58,8 @@ for (const reverse of [false, true]) for (const mirror of [false, true]) {
     cases++
 }
 for (const query of ["hasError", "getErrors"]) {
-    const small = await history(48, r.CHAIN_MODE.Unordered, query, true, false, false, 0)
-    const large = await history(96, r.CHAIN_MODE.Unordered, query, true, false, false, 0)
+    const small = await history(48, r.CHAIN_MODE.Scatter, query, true, false, false, 0)
+    const large = await history(96, r.CHAIN_MODE.Scatter, query, true, false, false, 0)
     for (const phase of Object.keys(small)) for (const key of Object.keys(small[phase]))
         assert(large[phase][key] <= 2.8 * small[phase][key] + 24, `insertion ${query}: ${phase}/${key}`)
     cases++

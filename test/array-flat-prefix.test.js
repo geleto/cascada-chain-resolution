@@ -72,7 +72,7 @@ describe("finite flat prefix publication", function () {
             assert.equal(ctx.execution.fatalError, null)
         })
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`opens a newly selected contribution while another stays open: ${mode}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "finite open contribution" }
             const wrap = value => new r.Chain(value, ctx, mode)
@@ -97,7 +97,7 @@ describe("finite flat prefix publication", function () {
             assert.equal(await r.lookupPath(result, ["length"], ctx), 7)
         })
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`retains depth-zero presence without consuming the payload: ${mode}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "finite presence" }, gate = Promise.withResolvers()
             const array = []; array.push(array, [gate.promise])

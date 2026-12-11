@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url"
 
 const root = resolve(process.argv[2] ?? ".")
 const r = await import(pathToFileURL(join(root, "src/index.js")))
+const scatterMode = r.CHAIN_MODE.Scatter ?? r.CHAIN_MODE.Unordered
 const pending = Symbol("pending")
 const modelError = Symbol("member Error")
 
@@ -200,7 +201,7 @@ function roleOperand(x, role, member) {
         payload: [member], record: [{ bad: member }], symbol: [Symbol("text conversion")], marker: [],
     }
     // Construct a streaming marker before using this same captured input in the three consumer modes.
-    const block = x.wrap(inputs[role], r.CHAIN_MODE.Unordered)
+    const block = x.wrap(inputs[role], scatterMode)
     if (role === "flaggedHole" || role === "flaggedValue") r.poisonPath(block, [0], member, x.ctx)
     if (role === "marker") r.appendMissingOutput(block, member, x.ctx)
     return r.lookupPath(block, [], x.ctx)
@@ -327,8 +328,8 @@ async function checkSpliceFallback() {
                 const status = [earlier, source, direct, successor].map(value => track(x.has(value)))
                 const lengths = [source, successor].map(value => track(r.lookupPath(value, ["length"], x.ctx)))
                 await nextTurn()
-                const unordered = producer === r.CHAIN_MODE.Unordered
-                const expectedStatus = unordered ? false : pending
+                const isScatter = producer === scatterMode
+                const expectedStatus = isScatter ? false : pending
                 assert.deepEqual(status.map(s => s.value), [false, expectedStatus, pending, expectedStatus])
                 const length = producer === r.CHAIN_MODE.Complete ? pending : 3
                 assert.deepEqual(lengths.map(s => s.value), [length, length])
@@ -336,9 +337,9 @@ async function checkSpliceFallback() {
                 else start.resolve(delivery === "front" ? 0 : 2)
                 const failed = delivery === "reject"
                 const after = await settled(Promise.all(status.map(s => s.done)), "splice status")
-                assert.deepEqual(after, [false, failed && !unordered, failed, failed && !unordered])
+                assert.deepEqual(after, [false, failed && !isScatter, failed, failed && !isScatter])
                 assert.deepEqual(await settled(r.export(earlier, [], x.ctx), "old snapshot"), [7, 8])
-                if (!failed || unordered) {
+                if (!failed || isScatter) {
                     const expected = delivery === "front" ? [9, 7, 8] : [7, 8, 9]
                     assert.deepEqual(await settled(r.export(successor, [], x.ctx), "splice successor"), expected)
                 }

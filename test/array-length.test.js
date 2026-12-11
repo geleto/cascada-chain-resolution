@@ -97,7 +97,7 @@ describe("captured Array length knowledge", () => {
         }
     })
     it("wakes historical membership when a newer finite deletion budget shrinks", async () => {
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) for (const order of [[4, 0], [0, 4]]) {
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter]) for (const order of [[4, 0], [0, 4]]) {
             const ctx = { execution: new Execution(), errorContext: "membership" }
             const input = Array.from({ length: 20 }, (_, i) => i), a = new runtime.Chain(input, ctx, mode)
             const counts = [9, 1, 1, 1, 6, 1], starts = counts.map(() => Promise.withResolvers())
@@ -115,7 +115,7 @@ describe("captured Array length knowledge", () => {
     })
 
     it("resizes a pending sequence at the native limit without expanding its holes", async () => {
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) for (const width of [0, 1, 3, 0xffffffff]) {
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter]) for (const width of [0, 1, 3, 0xffffffff]) {
             const ctx = { execution: new Execution(), errorContext: "sparse resize" }, p = Promise.withResolvers()
             const a = new runtime.Chain(["A", , "C"], ctx, mode)
             runtime.run(a, [], "splice", [1, p.promise], ctx, { mutationScopeDepth: 0 })
@@ -135,12 +135,12 @@ describe("captured Array length knowledge", () => {
     it("delivers proved padding to existing and new readers while the old layout is still open", async () => {
         const tick = () => new Promise(setImmediate), held = Symbol("pending")
         const peek = value => Promise.race([value, Promise.resolve(held)])
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter])
         for (const route of ["length", "index"])
         for (const read of ["lookup", "at", "rear", "slice", "includes", "cursor"])
         for (const timing of ["early", "fresh", "both"])
         for (const ordered of [false, true]) {
-            if (read === "cursor" && mode !== runtime.CHAIN_MODE.Unordered) continue
+            if (read === "cursor" && mode !== runtime.CHAIN_MODE.Scatter) continue
             const ctx = { execution: new Execution(), errorContext: [mode, route, read, timing, ordered].join("/") }
             const p = ordered ? new OrderedThenable() : Promise.withResolvers()
             const { a, q, t } = pendingPaddedArray(ctx, mode, route, ordered ? p : p.promise), cursors = []
@@ -173,7 +173,7 @@ describe("captured Array length knowledge", () => {
     it("keeps a padded point pending when the old slot can still win", async () => {
         for (const fillStart of [0, 4]) {
             const ctx = { execution: new Execution(), errorContext: "undecided padding" }
-            const p = Promise.withResolvers(), { a, q, t } = pendingPaddedArray(ctx, runtime.CHAIN_MODE.Unordered, "length", p.promise)
+            const p = Promise.withResolvers(), { a, q, t } = pendingPaddedArray(ctx, runtime.CHAIN_MODE.Scatter, "length", p.promise)
             const point = runtime.lookupPath(a, [3], ctx)
             p.resolve(5)
             await new Promise(setImmediate)
@@ -185,7 +185,7 @@ describe("captured Array length knowledge", () => {
 
     it("projects padded positions, sparse presence and reverse indexes through mapped views", async () => {
         for (const reversed of [false, true]) for (const dense of [false, true]) {
-            const ctx = { execution: new Execution(), errorContext: "mapped padding" }, mode = runtime.CHAIN_MODE.Unordered
+            const ctx = { execution: new Execution(), errorContext: "mapped padding" }, mode = runtime.CHAIN_MODE.Scatter
             const p = Promise.withResolvers(), { a, q, t } = pendingPaddedArray(ctx, mode, "length", p.promise)
             const wrap = (source, method, args = []) => new runtime.Chain(runtime.run(source, [], method, args, ctx, {}), ctx, mode)
             let view = dense ? wrap(a, "toReversed") : a
@@ -207,7 +207,7 @@ describe("captured Array length knowledge", () => {
 
     it("reads the rear of a padded capture while both old and new widths are inexact", async () => {
         for (const create of [false, true]) {
-            const mode = runtime.CHAIN_MODE.Unordered, ctx = { execution: new Execution(), errorContext: "open padding" }
+            const mode = runtime.CHAIN_MODE.Scatter, ctx = { execution: new Execution(), errorContext: "open padding" }
             const p = Promise.withResolvers(), { a, q, t } = pendingPaddedArray(ctx, mode, "length", p.promise)
             const high = Promise.withResolvers()
             const entry = runtime.enter(a, [8], ctx, true, ref => high.promise.then(() => {
@@ -233,7 +233,7 @@ describe("captured Array length knowledge", () => {
     })
 
     it("preserves the native capacity boundary across newly proved padding", async () => {
-        const max = 0xffffffff, mode = runtime.CHAIN_MODE.Unordered
+        const max = 0xffffffff, mode = runtime.CHAIN_MODE.Scatter
         const ctx = { execution: new Execution(), errorContext: "padding at capacity" }, p = Promise.withResolvers()
         const { a, q, t } = pendingPaddedArray(ctx, mode, "length", p.promise)
         const prefix = new runtime.Chain(new Array(max - 3), ctx, mode)
@@ -252,7 +252,7 @@ describe("captured Array length knowledge", () => {
 
     it("assigns an open concat length with bounded point work", async () => {
         const ctx = { execution: new Execution(), errorContext: "open resize" }, tail = Promise.withResolvers()
-        const source = new runtime.Chain(["A"], ctx, runtime.CHAIN_MODE.Unordered)
+        const source = new runtime.Chain(["A"], ctx, runtime.CHAIN_MODE.Scatter)
         const a = new runtime.Chain(runtime.run(source, [], "concat", [tail.promise], ctx, {}), ctx)
         const region = ArrayView.region(runtime.lookupPath(a, [], ctx), ctx), versionAt = region.versionAt
         let points = 0
@@ -327,7 +327,7 @@ describe("captured Array length knowledge", () => {
 
     it("exposes each determined indexed placement while an adjacent entry keeps the captured length open", async () => {
         const held = Symbol("held"), peek = value => Promise.race([value, Promise.resolve(held)])
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter])
         for (const timing of ["ready", "sync", "deferred"])
         for (const key of [5, 6]) for (const lower of [[], [undefined], ["four"]]) for (const create of [false, true]) {
             const { ctx, tail, source, open, call, wrap } = indexedCapture(mode, timing)
@@ -351,7 +351,7 @@ describe("captured Array length knowledge", () => {
     })
 
     it("captures possible indexed entries without inspecting an empty physical window", async () => {
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) {
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter]) {
             const ctx = { execution: new Execution(), errorContext: "empty physical window" }
             let capturing = false
             const input = new Proxy([], { ownKeys(target) {
@@ -374,7 +374,7 @@ describe("captured Array length knowledge", () => {
 
     it("keeps an indexed window at its original position through copies and crops", async () => {
         const held = Symbol("held"), peek = value => Promise.race([value, Promise.resolve(held)])
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter])
         for (const suffix of [[], ["B", "C", "D", "E"]]) for (const create of [false, true]) {
             const { ctx, tail, source, open, call, wrap } = indexedCapture(mode)
             const moving = wrap(call(source, "concat", [["R"]]))
@@ -398,13 +398,13 @@ describe("captured Array length knowledge", () => {
 
     it("publishes proved growth through copies and numeric captures while a higher index stays open", async () => {
         const ctx = { execution: new Execution(), errorContext: "captured growth" }
-        const source = new runtime.Chain(["X"], ctx, runtime.CHAIN_MODE.Sequential)
+        const source = new runtime.Chain(["X"], ctx, runtime.CHAIN_MODE.Stream)
         const first = Promise.withResolvers(), last = Promise.withResolvers()
         let inside
         const low = runtime.enter(source, [4], ctx, true, child => { inside = child; return first.promise })
         const high = runtime.enter(source, [8], ctx, true, () => last.promise)
         const widthOnly = captureSequence(runtime.lookupPath(source, [], ctx), ctx, { limit: 0, keepExtent: true })
-        const wrap = v => new runtime.Chain(v, ctx, runtime.CHAIN_MODE.Sequential)
+        const wrap = v => new runtime.Chain(v, ctx, runtime.CHAIN_MODE.Stream)
         const copy = wrap(runtime.run(source, [], "concat", [], ctx, {}))
         const cropped = wrap(runtime.run(copy, [], "slice", [0, 3], ctx, {}))
         let full, short, includesIndex

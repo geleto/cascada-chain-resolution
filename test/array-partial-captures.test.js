@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
 
-const streams = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]
+const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 const tick = () => new Promise(setImmediate)
 const mutation = { mutationScopeDepth: 0 }
 const pending = Symbol("pending")
@@ -63,7 +63,7 @@ describe("Array captures before a later structural decision", () => {
         }
     })
     it("keeps each append's original overflow cause in a balanced cursor", async () => {
-        const { ctx, wrap, call } = setup(r.CHAIN_MODE.Unordered)
+        const { ctx, wrap, call } = setup(r.CHAIN_MODE.Scatter)
         const limit = 0xffffffff, p = Promise.withResolvers()
         let a = wrap(call(wrap(new Array(limit)), "concat", [p.promise, ["X"]]))
         const causes = [r.lookupPath(a, [limit], ctx)]
@@ -88,7 +88,7 @@ describe("Array captures before a later structural decision", () => {
 
     it("assembles an earlier crop after entries fix its coordinates on either side", async () => {
         for (const reverse of [false, true]) {
-            const { ctx, wrap, call, exported } = setup(reverse ? r.CHAIN_MODE.Unordered : r.CHAIN_MODE.Sequential)
+            const { ctx, wrap, call, exported } = setup(reverse ? r.CHAIN_MODE.Scatter : r.CHAIN_MODE.Stream)
             const k = Promise.withResolvers(), right = Promise.withResolvers(), middle = Promise.withResolvers(), left = Promise.withResolvers()
             const a = reverse ? wrap(["A", "B", "C", "D", "E"]) :
                 wrap(call(wrap(["A"]), "concat", [["B", "C", "D", "E", "F", "G", "H"], ["R"]]))
@@ -275,7 +275,7 @@ describe("Array captures before a later structural decision", () => {
             const copy = wrap(call(source, "copyWithin", [0, start.promise, 2]))
             const query = observe(r.hasError(copy, [], ctx))
             let cursor, step
-            if (mode === r.CHAIN_MODE.Unordered) {
+            if (mode === r.CHAIN_MODE.Scatter) {
                 cursor = r.iterate(copy, [], ctx, { windowEnd: 1, onSkip: () => cursor.setWindow(0, 3) })
                 step = observe(cursor.next())
             }
@@ -432,7 +432,7 @@ describe("Array captures before a later structural decision", () => {
 
     for (const receiving of Object.values(r.CHAIN_MODE)) {
         it(`notifies an existing Error query when a fill preserves flat's failed slot, receiving mode ${receiving}`, async () => {
-            const { ctx, wrap, call } = setup(r.CHAIN_MODE.Unordered)
+            const { ctx, wrap, call } = setup(r.CHAIN_MODE.Scatter)
             for (const start of [0, 1]) {
                 const s = Promise.withResolvers(), f = Promise.withResolvers(), payload = Promise.withResolvers()
                 const a = wrap(["A"])

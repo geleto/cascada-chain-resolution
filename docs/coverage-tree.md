@@ -391,13 +391,13 @@ Their design probes do not establish production implementation or acceptance.
   - Restricted source captures and progressive release of consumed regions
   - Query-specific notification and bounded composition of mixed histories
 - F02 — Chain modes and regional failure
-  - Complete, sequential-stream, and unordered-stream behavior
+  - Complete, Stream, and Scatter behavior
   - Payload poison, structural poison, positional status, and missing-output markers
   - Deterministic fallback preserving already published facts and required effects
   - Root validity before copy-result handoff; independent receiver and direct-result outcomes
 - F03 — Captured Array cursors and open append entries
   - Element Chain handoff, unread-input preservation, self-modifying loops, and cursor closure
-  - Unordered occurrence discovery with separate position availability
+  - Scatter occurrence discovery with separate position availability
   - Push-only entry authority, overlap, reserved contribution order, and private-prefix reads
   - Nested completion, capacity, and control-flow failure markers
 - F04 — Status-only repair integration

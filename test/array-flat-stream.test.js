@@ -12,7 +12,7 @@ const flatten = (value, depth, ctx, mode) => new r.Chain(r.run(new r.Chain(value
 describe("streaming flat contributions", () => {
     for (const captureEarly of [false, true])
         it(`protects one unread flat child after Complete discards output, independent capture=${captureEarly}`, async () => {
-            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
             const error = message => r.validationError(message, ctx, r.ERROR_KIND.OperationInputFailed)
             const old = error("old"), outer = error("outer"), later = error("later")
             const owner = wrap([old, 7]), seed = wrap(r.lookupPath(owner, [], ctx))
@@ -59,7 +59,7 @@ describe("streaming flat contributions", () => {
             const failure = mode === r.CHAIN_MODE.Complete ? result : await r.getErrors(new r.Chain(result, ctx, mode), [], ctx)
             assert.deepEqual(new Set(failure.errors.map(error => error.cause)), new Set(causes))
         })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         it(`preserves an unread nested child while flat depth is pending in mode ${mode}`, async () => {
             for (const limit of [0, 1]) {
                 const ctx = context(), depth = Promise.withResolvers()
@@ -167,7 +167,7 @@ describe("streaming flat contributions", () => {
                 gate.resolve()
                 await entry
                 const value = await item
-                if (depth === Infinity && !write && warm && mode === r.CHAIN_MODE.Sequential) {
+                if (depth === Infinity && !write && warm && mode === r.CHAIN_MODE.Stream) {
                     assert.equal(value.cause, failedRead)
                     await r.repairPath(output, [4], ctx)
                     assert.equal((await r.lookupPath(output, [4], ctx)).kind, r.ERROR_KIND.InvalidArrayOperation)
@@ -201,7 +201,7 @@ describe("streaming flat contributions", () => {
                 assert.equal(await r.lookupPath(result, [1], ctx), "k")
                 for (const at of [2, 5]) assert.equal((await r.lookupPath(result, [at], ctx)).kind, r.ERROR_KIND.InvalidArrayOperation)
                 for (const [at, value] of [[3, "k"], [4, "x"]]) {
-                    if (mode === r.CHAIN_MODE.Sequential) {
+                    if (mode === r.CHAIN_MODE.Stream) {
                         assert.equal((await r.lookupPath(result, [at], ctx)).kind, r.ERROR_KIND.InvalidArrayOperation)
                         r.repairPath(result, [at], ctx)
                     }
@@ -239,7 +239,7 @@ describe("streaming flat contributions", () => {
             assert.equal(r.lookupPath(copy, ["length"], ctx), 4)
             assert.equal(r.lookupPath(copy, [1], ctx), "X")
             assert.equal(r.lookupPath(copy, [2], ctx).kind, r.ERROR_KIND.InvalidArrayOperation)
-            if (mode === r.CHAIN_MODE.Sequential) r.repairPath(copy, [3], ctx)
+            if (mode === r.CHAIN_MODE.Stream) r.repairPath(copy, [3], ctx)
             assert.equal(r.lookupPath(copy, [3], ctx), "B")
             const alias = [1, 2]
             assert.deepEqual(r.export(flatten([alias, alias], Infinity, ctx, mode), [], ctx), [1, 2, 1, 2])
@@ -253,8 +253,8 @@ describe("streaming flat contributions", () => {
                 assert.equal(r.lookupPath(output, [0], ctx), "a")
                 if (timing === "deferred") gate.resolve(cause)
                 assert.equal(await r.lookupPath(output, [1], ctx), cause)
-                assert.equal(await r.lookupPath(output, [2], ctx), mode === r.CHAIN_MODE.Sequential ? cause : "z")
-                if (mode === r.CHAIN_MODE.Sequential) r.repairPath(output, [2], ctx)
+                assert.equal(await r.lookupPath(output, [2], ctx), mode === r.CHAIN_MODE.Stream ? cause : "z")
+                if (mode === r.CHAIN_MODE.Stream) r.repairPath(output, [2], ctx)
                 assert.equal(r.lookupPath(output, [2], ctx), "z")
             })
         it(`retains an Error payload at zero depth and skips failed discovery at positive depth in mode ${mode}`, async () => {
@@ -267,7 +267,7 @@ describe("streaming flat contributions", () => {
         })
     }
     it("computes finite cyclic counts and depth parity above the safe subtraction range", () => {
-        const ctx = context(), mode = r.CHAIN_MODE.Unordered, K = Number.MAX_SAFE_INTEGER, MAX = 0xffffffff
+        const ctx = context(), mode = r.CHAIN_MODE.Scatter, K = Number.MAX_SAFE_INTEGER, MAX = 0xffffffff
         const a = [], b = []
         a.push(b); b.push(a)
         const result = flatten(a, 2 ** 54, ctx, mode)
@@ -285,7 +285,7 @@ describe("streaming flat contributions", () => {
             const ctx = context(), cycle = []
             cycle.push(cycle, cycle)
             const depth = Promise.withResolvers(), max = 0xffffffff
-            const result = flatten(cycle, pending ? depth.promise : 31, ctx, r.CHAIN_MODE.Unordered)
+            const result = flatten(cycle, pending ? depth.promise : 31, ctx, r.CHAIN_MODE.Scatter)
             const length = r.lookupPath(result, ["length"], ctx), first = r.lookupPath(result, [0], ctx)
             const whole = { ...ctx, errorContext: "consume branching result" }
             const collected = r.getErrors(result, [], whole), exported = r.export(result, [], whole)

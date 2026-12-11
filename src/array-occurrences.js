@@ -14,7 +14,7 @@ const add = (a, b) => a + Math.min(MAX_COUNT - a, b)
 const empty = span(0)
 const COUNTED_GROUPS = 2
 
-function unorderedOccurrences(source, ctx, wake, unrestrictedSearch = false, sequence = captureOrder(source, ctx)) {
+function discoverOccurrences(source, ctx, wake, unrestrictedSearch = false, sequence = captureOrder(source, ctx)) {
     const part = currentPart(sequence)
     if (part?.parts || part?.split || part?.origins || part?.obstructions || part?.awaitSelection || part && !part.node && part.tail.length)
         return new JoinedOccurrences(sequence, ctx, wake, source, unrestrictedSearch)
@@ -757,4 +757,4 @@ function outsidePresent(node, suffix, ctx) {
     return sides.reduce((answer, side) => either(answer, present(side, ctx), ctx), false)
 }
 
-export { JoinedOccurrences, unorderedOccurrences }
+export { JoinedOccurrences, discoverOccurrences }

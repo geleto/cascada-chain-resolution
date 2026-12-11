@@ -46,8 +46,8 @@ function invalidate(first) {
 
 function flatStream(args, work) {
     const ctx = work.operationContext, producer = new OperationOwner(ctx)
-    const sequential = work.mode === CHAIN_MODE.Sequential
-    const append = (left, right) => appendContribution(left, right, sequential, ctx)
+    const streamMode = work.mode === CHAIN_MODE.Stream
+    const append = (left, right) => appendContribution(left, right, streamMode, ctx)
     const sources = new WeakMap(), receipts = new WeakMap(), domains = new WeakMap()
     const sharedPrefixes = new Map()
     let nextSource = 0
@@ -217,8 +217,8 @@ function flatStream(args, work) {
         if (resolved.present === false) return empty
         const leaf = () => fixed(span(1, outputPlacement(resolved)))
         // Every depth selects this same permanent missing occurrence. Only
-        // ordered streams can flag later positions because of failed discovery.
-        if (work.mode === CHAIN_MODE.Unordered && resolved.role === STRUCTURAL_ERROR && !resolved.ownFailure) return leaf()
+        // Stream can flag later positions because of failed discovery.
+        if (work.mode === CHAIN_MODE.Scatter && resolved.role === STRUCTURAL_ERROR && !resolved.ownFailure) return leaf()
         if (typeof budget === "number" && budget <= spent) {
             requireDepth(ancestry, Infinity)
             return leaf()

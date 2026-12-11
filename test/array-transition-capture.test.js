@@ -52,7 +52,7 @@ describe("Array methods capture unfinished placements", () => {
     })
 
     it("accepts a determined concat input taken from its own unfinished result", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const asElement of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const asElement of [false, true]) {
             const ctx = context(), part = Promise.withResolvers()
             const wrap = value => new r.Chain(value, ctx, mode)
             const result = wrap(r.run(wrap(["A"]), [], "concat", [part.promise], ctx, {}))
@@ -98,7 +98,7 @@ describe("Array methods capture unfinished placements", () => {
     })
 
     it("clips a sparse concat window after its previously unknown boundary is located", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
             const call = (holder, name, args) => r.run(holder, [], name, args, ctx, {})
             const prefix = Promise.withResolvers(), end = Promise.withResolvers()

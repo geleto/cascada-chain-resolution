@@ -80,7 +80,7 @@ function prepareArrayReceiver(args, work) {
 function prepareArrayMethodArguments(methodDefinition, invocationWork) {
     const markers = invocationWork.missingOutput
     if (markers) {
-        // The first owed cause blocks a Complete Array. Streaming Arrays
+        // The first owed cause blocks a Complete Array. Stream and Scatter Arrays
         // append every owed position, including repeated causes.
         if (invocationWork.mode === CHAIN_MODE.Complete) {
             const ctx = invocationWork.operationContext

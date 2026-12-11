@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../../src/index.js"
 
-const streams = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]
+const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 function intervalCopy(mode, method, saved, mask) {
     const ctx = { execution: new r.Execution(), errorContext: "interval copy" }
     const wrap = value => new r.Chain(value, ctx, mode)
@@ -199,7 +199,7 @@ console.log(crops.length + " cropped-export, cursor and historical-holder cases"
 // later deletion still blocks the crop. Pair each exclusion with a recovery.
 function partialCrop(rear, excluded) {
     const ctx = { execution: new r.Execution(), errorContext: "partial crop" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     const first = Promise.withResolvers(), second = Promise.withResolvers(), child = { id: 3 }
     const source = wrap([,, child])
     const one = wrap(r.run(source, [], "toSpliced", [0, first.promise], ctx, {}))

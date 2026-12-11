@@ -107,7 +107,7 @@ if (mixedHistories) {
     for (const mode of Object.values(r.CHAIN_MODE)) {
         const cases = [["two cuts", "none", false], ["two cuts", "none", true], ["reverse", "none", false],
             ["reverse", "lookup", true], ["reverse", "at", true], ["reverse", "indexOf", true]]
-        if (mode === r.CHAIN_MODE.Sequential) cases.push(["reverse", "cursor", true], ["dense reverse", "lookup", true],
+        if (mode === r.CHAIN_MODE.Stream) cases.push(["reverse", "cursor", true], ["dense reverse", "lookup", true],
             ["open child", "none", false], ["settled child", "none", false])
         for (const [shape, reader, spaced] of cases) {
             const small = await mixedHistory(48, mode, shape, reader, spaced)
@@ -127,7 +127,7 @@ if (mixedHistories) {
 // Settle on separate turns and count maintained facts before final export.
 async function refinementWork(n, read, oldest) {
     const indexed = read === "none"
-    const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Unordered)
+    const ctx = context(), wrap = v => new r.Chain(v, ctx, r.CHAIN_MODE.Scatter)
     let a = wrap(["A", "B", "C"]), controls = []
     for (let i = 0; i < n; i++) {
         const p = Promise.withResolvers()
@@ -303,7 +303,7 @@ if (startHistories) {
         for (const key of ["cursorBranches", "matchedRuns"]) assert(small[key] > 0 && large[key] <= 2.7 * small[key],
             `revisiting delivered padding (${removed}) ${key}: ${small[key]} -> ${large[key]}`)
     }
-    const ctx = context(), count = Promise.withResolvers(), control = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Sequential)
+    const ctx = context(), count = Promise.withResolvers(), control = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Stream)
     startHistoryPhase().pendingSuffixes = 0
     const removal = r.run(control, [], "splice", [1, count.promise], ctx, mutation)
     assert(historyWork.pendingSuffixes > 0, "an open suffix must exercise the pending-width counter")
@@ -318,7 +318,7 @@ if (startHistories) {
                 `nested crop work (rear=${rear}, included=${included}) ${phase}: ${small[phase]} -> ${large[phase]}`)
         }
     }
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         for (const shape of ["alternating count", "spaced start", "rear push", "rear unshift", "reverse", "interval points"]) {
             const small = await editSettlement(sizes[0], mode, shape)
             const large = await editSettlement(sizes[1], mode, shape)
@@ -360,7 +360,7 @@ if (startHistories) {
 // Capture pays for the explicit entries. Reading one middle slot and its
 // one-slot crop follows the balanced run even after a large sparse prefix.
 async function indexedRun(first, n, openTail) {
-    const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     const tail = Promise.withResolvers(), source = wrap(r.run(wrap(["A"]), [], "concat", [openTail ? tail.promise : []], ctx, {}))
     const middle = n / 2, index = first + middle
     const gates = Array.from({ length: n }, () => Promise.withResolvers())
@@ -387,7 +387,7 @@ async function indexedRun(first, n, openTail) {
 // between delivered positions until the cursor drains them at the end.
 async function growingPadding(n, removed) {
     const width = n * removed + 1, ctx = context()
-    const a = new r.Chain(Array.from({ length: width }, (_, i) => i), ctx, r.CHAIN_MODE.Unordered)
+    const a = new r.Chain(Array.from({ length: width }, (_, i) => i), ctx, r.CHAIN_MODE.Scatter)
     const starts = Array.from({ length: n }, () => Promise.withResolvers()), fill = Promise.withResolvers()
     for (const start of starts) r.run(a, [], "splice", [start.promise, removed], ctx, mutation)
     r.run(a, [], "fill", ["kept", fill.promise, width], ctx, mutation)
@@ -473,7 +473,7 @@ async function historicalCrops(n, rear, included) {
     const raw = included ? new Array(4) : ["A", child, "B", "C"]
     if (included) raw[rear ? 3 : 2] = child
     const bounds = rear ? [-1] : [2, 3], expected = included ? [child] : raw.slice(...bounds)
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     const phases = () => Object.assign(startHistoryPhase(), { cropSteps: 0, pieces: 0 })
     const total = work => work.cropSteps + work.pieces + work.uses
     let owner = wrap(raw)
@@ -726,7 +726,7 @@ function boundedSearches() {
 boundedSearches()
 async function mixedReaders() {
     const hold = Promise.withResolvers(), deliveries = []
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         const chain = new r.Chain(["A", "B", "optional"], live.ctx, mode)
         r.run(chain, [], "splice", [2, hold.promise], live.ctx, mutation)
         for (let i = 0; i < 24; i++) {
@@ -738,7 +738,7 @@ async function mixedReaders() {
         for (let i = 0; i < 16; i++) {
             const op = { execution: live.ctx.execution, errorContext: { mixed: i } }
             assert.equal(r.run(chain, [], "includes", ["Z", 1], op, {}), true)
-            if (mode === r.CHAIN_MODE.Unordered) assert.equal(r.run(chain, [], "includes", ["needle"], op, {}), true)
+            if (mode === r.CHAIN_MODE.Scatter) assert.equal(r.run(chain, [], "includes", ["needle"], op, {}), true)
             const cursor = r.iterate(chain, [], op, { windowEnd: 2 })
             await cursor.return()
             refs.push(new WeakRef(op), new WeakRef(cursor))
@@ -796,7 +796,7 @@ async function noEffectRetirement(n, mode, payload, back, hold) {
         r.assignPath(view, [], undefined, ctx)
     }
 }
-for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential])
+for (const mode of [r.CHAIN_MODE.Scatter, r.CHAIN_MODE.Stream])
     for (const payload of ["scalar", "managed", "rejected"]) for (const back of [false, true])
         for (const hold of [false, true]) for (const n of [32, 64, 128])
             await noEffectRetirement(n, mode, payload, back, hold)
@@ -805,7 +805,7 @@ for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential])
 // retained slots. Forward settlement makes the surviving ancestry longest.
 for (const n of [64, 128, 256]) for (const search of [false, true]) {
     const ctx = context(), expected = ["A", "B", "C"], deliveries = []
-    const chain = new r.Chain(expected.slice(), ctx, r.CHAIN_MODE.Sequential)
+    const chain = new r.Chain(expected.slice(), ctx, r.CHAIN_MODE.Stream)
     for (let i = 0; i < n; i++) {
         const start = Promise.withResolvers(), payload = Promise.withResolvers()
         deliveries.push([start, i % 3], [payload, i])
@@ -826,7 +826,7 @@ for (const n of [64, 128, 256]) for (const search of [false, true]) {
 // A later deletion can prove a range error while an earlier capture still
 // needs its own delete count. Both consumers are issued before either input.
 {
-    const ctx = context(), mode = r.CHAIN_MODE.Sequential
+    const ctx = context(), mode = r.CHAIN_MODE.Stream
     const source = new r.Chain(["A", "B", "C"], ctx, mode)
     const first = Promise.withResolvers(), last = Promise.withResolvers()
     r.run(source, [], "push", ["X", "Y"], ctx, mutation)
@@ -859,7 +859,7 @@ function startHistoryPhase() {
     return historyWork
 }
 
-// A crossing can wait on one operand. Neither a search nor an Unordered
+// A crossing can wait on one operand. Neither a search nor a Scatter
 // pull may enter it again synchronously before a structural fact changes.
 function issueOverCrop(read) {
     operations = 0
@@ -867,7 +867,7 @@ function issueOverCrop(read) {
     measuring = true
     try { return read() } finally { measuring = false; issuanceLimit = Infinity }
 }
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
     for (const method of ["fill", "copyWithin"]) for (const query of ["hasError", "getErrors", "includes", "next"]) {
         const ctx = context(), count = Promise.withResolvers()
         const wrap = value => new r.Chain(value, ctx, mode)
@@ -887,7 +887,7 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
         } else assert.equal(await answer, query === "getErrors" ? null : false)
     }
 }
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
     const ctx = context(), q = Promise.withResolvers(), s = Promise.withResolvers()
     const wrap = value => new r.Chain(value, ctx, mode)
     const a = wrap(r.run(wrap([0]), [], "concat", [q.promise], ctx, {}))
@@ -902,7 +902,7 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
 }
 {
     const ctx = context(), q = Promise.withResolvers(), s = Promise.withResolvers()
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
     const a = wrap(r.run(wrap([0, 1, 2, 3, 4, 5]), [], "concat", [q.promise], ctx, {}))
     r.run(a, [], "fill", ["X", s.promise, -5], ctx, mutation)
     const cropped = wrap(r.run(a, [], "slice", [0, -3], ctx, {}))
@@ -939,7 +939,7 @@ async function zeroDeletionWork(n, method, mode, readers) {
     assert.deepEqual(await r.export(a, [], ctx), ["A", "B"])
     return work.width + work.points
 }
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const method of ["splice!", "splice", "toSpliced"]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const method of ["splice!", "splice", "toSpliced"]) {
     const small = await zeroDeletionWork(24, method, mode, "all")
     const large = await zeroDeletionWork(48, method, mode, "all")
     const last = await zeroDeletionWork(48, method, mode, "last")
@@ -952,7 +952,7 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
 // while every start stays open, without walking the newer cuts again.
 for (const n of [12, 24, 48]) {
     const ctx = context(), starts = [], counts = []
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     let current = wrap(["A", "B", "C"])
     for (let i = 0; i < n; i++) {
         const start = Promise.withResolvers(), count = Promise.withResolvers()
@@ -973,11 +973,11 @@ for (const n of [12, 24, 48]) {
 
 async function sameEndCropVisits(n, rear) {
     const ctx = context(), gap = Promise.withResolvers()
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     let current = wrap(r.run(wrap([]), [], "concat", [gap.promise], ctx, {})), wider
     for (let count = n; count > 0; count--) {
         const next = wrap(r.run(current, [], "slice", rear ? [-count] : [0, count], ctx, {}))
-        if (count === 2) wider = r.capturePath(next, [], ctx, r.CHAIN_MODE.Sequential)
+        if (count === 2) wider = r.capturePath(next, [], ctx, r.CHAIN_MODE.Stream)
         await r.assignPath(current, [], undefined, ctx)
         current = next
     }
@@ -998,7 +998,7 @@ for (const rear of [false, true]) {
 
 async function measureSpliceHistory(n, count, retainPoints, { prependAndTrim, readLengths, delivery = schedule }) {
     const ctx = context(), model = ["A", "B", "C"], counts = [], reads = [], expected = []
-    const chain = new r.Chain(model.slice(), ctx, r.CHAIN_MODE.Sequential)
+    const chain = new r.Chain(model.slice(), ctx, r.CHAIN_MODE.Stream)
     activeReaders = peakReaders = 0
     let duringLookup = 0
     const issued = startHistoryPhase()
@@ -1100,7 +1100,7 @@ console.log("retained lookup work " + JSON.stringify(lookupGrowth))
 
 // A later clipping count makes a distinct appended value certain. An older
 // historical point still depends on the first count.
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
     const ctx = context(), source = new r.Chain(["A", "B", "C"], ctx, mode)
     const first = Promise.withResolvers(), last = Promise.withResolvers()
     const call = (method, args) => r.run(source, [], method, args, ctx, mutation)
@@ -1124,7 +1124,7 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
 // The last snapshot is exact after enough deletions, even with the first
 // count still held. Its immediate predecessor can still be one or two.
 {
-    const ctx = context(), source = new r.Chain(["A", "B", "C"], ctx, r.CHAIN_MODE.Sequential)
+    const ctx = context(), source = new r.Chain(["A", "B", "C"], ctx, r.CHAIN_MODE.Stream)
     const first = Promise.withResolvers(), counts = [], answers = []
     for (let i = 0; i < 5; i++) {
         const control = i ? Promise.withResolvers() : first

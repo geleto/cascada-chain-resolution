@@ -13,7 +13,7 @@ import { PathOperation } from "./path-operation.js"
 import { blockedPlacement, capturePlacementFromVersion, consumePlacementTransition, getPlacementVersion, resolvePlacementTransition, retainPlacement, structuralFailure } from "./property-versions.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { captureEdits, captureOrder, fixed } from "./array-sequence.js"
-import { unorderedOccurrences } from "./array-occurrences.js"
+import { discoverOccurrences } from "./array-occurrences.js"
 import { retainOperands, UnreadLayout } from "./array-sequence-layout.js"
 
 const done = Object.freeze({ done: true })
@@ -45,14 +45,14 @@ class ArrayCursor extends OperationOwner {
     stopped = false
     reading = false
 
-    constructor(chain, path, operationContext, { bindingContext = operationContext, bindingMode = CHAIN_MODE.Unordered,
+    constructor(chain, path, operationContext, { bindingContext = operationContext, bindingMode = CHAIN_MODE.Scatter,
         firstDynamicSegment = path.length, metadata, onSkip, windowEnd = Number.MAX_SAFE_INTEGER }) {
         super(operationContext)
         if (bindingContext.execution !== operationContext.execution)
             throw new Error("Iteration binding belongs to another execution")
         this.bindingContext = bindingContext
         this.bindingMode = bindingMode
-        this.unordered = chain._mode === CHAIN_MODE.Unordered
+        this.scatterMode = chain._mode === CHAIN_MODE.Scatter
         this.onSkip = onSkip
         this.fields = metadata?.slice()
         this.windowStart = 0
@@ -82,16 +82,16 @@ class ArrayCursor extends OperationOwner {
         this.array = value
         const ctx = this.operationContext, first = ArrayView.prefixLength(value, ctx)
         // Even a reader that has yet to request the prefix participates in
-        // the same cut. Actual edit capture stays lazy for ordered readers.
+        // the same cut. Actual edit capture stays lazy for cursors reading in index order.
         // An entirely regional Array can also have edits owned by this view.
         if (first || ArrayView.region(value, ctx) && requireMeta(value, ctx).outgoingPlacements?.size)
             this.suffix = cursorSuffix(value, first, ctx)
-        if (this.unordered) {
+        if (this.scatterMode) {
             let order
             const suffix = this.suffix
             if (suffix && ArrayView.region(value, ctx)?.sequence)
                 order = suffix.order ??= captureOrder(value, ctx, suffixEdits(value, suffix, ctx))
-            this.occurrences = unorderedOccurrences(value, ctx, () => this.wake(), false, order)
+            this.occurrences = discoverOccurrences(value, ctx, () => this.wake(), false, order)
         }
     }
 
@@ -109,7 +109,7 @@ class ArrayCursor extends OperationOwner {
                 const read = continueGraphTransition(this.ready, ctx, failure => failure ?? this.readNext())
                 return returnIteratorResult(ctx, continueGraphTransition(read, ctx, result => {
                     this.reading = false
-                    if (this.stopped || isPoisonError(result) || result.done || !this.unordered && this.index === this.length) this.stop()
+                    if (this.stopped || isPoisonError(result) || result.done || !this.scatterMode && this.index === this.length) this.stop()
                     return result
                 }))
             })
@@ -120,7 +120,7 @@ class ArrayCursor extends OperationOwner {
 
     readNext() {
         return catchExternalThrow(() => {
-            if (this.unordered) return this.discover()
+            if (this.scatterMode) return this.discover()
             const ctx = this.operationContext, index = this.index
             const member = this.length === undefined ? ArrayView.captureInRange(this.array, index, ctx) : index < this.length
             if (member === false) return done

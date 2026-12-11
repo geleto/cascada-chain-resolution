@@ -50,7 +50,7 @@ loaded("Array review history counters")
 const mutation = { mutationScopeDepth: 0 }, tick = () => new Promise(setImmediate)
 const sizes = [32, 64, 128], samples = []
 
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
     for (const pattern of ["reverseSplice", "fillSearch", "copyCursor", "slice", "entries", "pointHistory", "managedFront", "appendRear"]) {
         for (const n of sizes) {
             const ctx = { execution: new r.Execution(), errorContext: "Array review work" }
@@ -156,7 +156,7 @@ for (const rows of Map.groupBy(samples, row => `${row.mode}:${row.pattern}`).val
 let previous
 for (const n of sizes) {
     const ctx = { execution: new r.Execution(), errorContext: "interval window observers" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     const call = (holder, name, args) => r.run(holder, [], name, args, ctx, {})
     const data = Promise.withResolvers(), start = Promise.withResolvers(), end = Promise.withResolvers()
     const source = wrap(call(wrap([]), "concat", [data.promise]))
@@ -213,7 +213,7 @@ for (const method of ["indexOf", "lastIndexOf"]) for (const n of [16, 256]) {
     assert.equal(uses.queries, 0)
     globalThis.__searchUses = undefined
 }
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const readers of [1, 8]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const readers of [1, 8]) {
     const ctx = { execution: new r.Execution(), errorContext: "shared cursor suffix" }
     const wrap = value => new r.Chain(value, ctx, mode)
     const tail = Promise.withResolvers(), payload = Promise.withResolvers(), size = 32
@@ -245,7 +245,7 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
 }
 // Forward delivery over edited children releases each captured subtree at
 // most once. Rebuilding the remaining tree after every pull adds log N work.
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const size of [32, 128]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const size of [32, 128]) {
     const ctx = { execution: new r.Execution(), errorContext: "cursor edit release work" }
     const wrap = value => new r.Chain(value, ctx, mode), tail = Promise.withResolvers()
     const source = wrap(r.run(wrap(["prefix"]), [], "concat", [Array(size).fill(0), tail.promise], ctx, {}))
@@ -281,7 +281,7 @@ for (const separate of [false, true]) {
     const size = 32, costs = []
     for (const readers of [0, 1, 8]) {
         const ctx = { execution: new r.Execution(), errorContext: "demand for sort certainty" }
-        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
         const tail = Promise.withResolvers(), key = ["key"]
         const source = wrap(Array.from({ length: size }, () => separate ? ["key"] : key))
         const open = wrap(r.run(source, [], "concat", [tail.promise], ctx, {}))
@@ -321,7 +321,7 @@ for (const size of [32, 128, 512]) for (const index of [0, -1]) {
 // Knowing the signed index already selects the only necessary width threshold.
 {
     const ctx = { execution: new r.Execution(), errorContext: "with width demand" }
-    const a = new r.Chain([], ctx, r.CHAIN_MODE.Sequential), gate = Promise.withResolvers()
+    const a = new r.Chain([], ctx, r.CHAIN_MODE.Stream), gate = Promise.withResolvers()
     const entry = r.enter(a, [], ctx, { maximumCount: 3, mayPoisonScope: false }, () => gate.promise)
     globalThis.__withWidthQuestions = 0
     const copies = Array.from({ length: 16 }, (_, i) => r.run(a, [], "with", [i % 2 ? -2.8 : 1.8, "x"], ctx, {}))

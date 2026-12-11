@@ -7,7 +7,7 @@ describe("prepared join failure boundaries", function () {
     this.timeout(15000)
     it("protects an unread nested Array while its identity may cut the conversion", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "unread join occurrence" }
-        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
         const read = chain => r.lookupPath(chain, [], ctx)
         const clear = chain => r.assignPath(chain, [], null, ctx)
         const owner = wrap(["before", 7]), seed = wrap(read(owner))

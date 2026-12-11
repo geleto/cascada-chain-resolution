@@ -4,7 +4,7 @@ Technical analysis for the two deferred tasks in [iterate-plan.md](../iterate-pl
 
 ## 1. Conclusions
 
-- All modes preserve the order of operations that can fail the entire captured Array. Whole-Array failure blocks the first item and ordinary writes through the failed version. The [complete-mode gate](../poison-policy-plan.md#complete-access-gate) covers additional failures that streaming operations can confine to particular slots. Stored payload rejection stays local.
+- All modes preserve the order of operations that can fail the entire captured Array. Whole-Array failure blocks the first item and ordinary writes through the failed version. The [Complete-mode gate](../poison-policy-plan.md#complete-access-gate) covers additional failures that streaming operations can confine to particular slots. Stored payload rejection stays local.
 - Use one demand-driven selector evaluator over captured mappings. Method rules define shape, selection, effects, and failure; the tree indexes those facts. No general solver or second failure-only evaluator is needed.
 - A deterministic fallback must respect captured bounds and every established publication. Always appending an insertion with a failed position is wrong when tighter position bounds exist.
 - Receive each delivered item into its ordinary elem Chain inside `next()`. Return that Chain directly to Cascada's trusted consumer. This uses the existing ownership mechanism and avoids protecting a raw managed value through a protocol-record Promise.
@@ -24,11 +24,11 @@ Evaluate the question the consumer actually asks:
 | Length or membership | Exact count, sound bounds, or the remaining structural dependency. |
 | Presence | Present, absent, or the selection that can still change it. A hole is not an unknown placement. |
 | Payload source | Captured source version, inserted payload, prescribed literal, or hole. A pending payload differs from pending source selection. |
-| Occurrence | Guaranteed retained membership, clear slot status and final payload source. Ordered delivery also needs the current captured index, including an accepted fallback index. |
+| Occurrence | Guaranteed retained membership, clear slot status and final payload source. Delivery in index order also needs the current captured index, including an accepted fallback index. |
 | Failure membership | Actual retained Errors/statuses and unresolved output-relevant selections, not every retained input. |
 | Effect/completion | Prescribed writes, identity, validation, and direct-result work independent of payload readiness. |
 
-Do not deliver an elem Chain merely because membership is true. For `[R(width 0..1), Z]`, index zero exists but its source is unknown. Sequential iteration waits; a numeric lookup may retain that unresolved selection, and unordered discovery may identify Z separately.
+Do not deliver an elem Chain merely because membership is true. For `[R(width 0..1), Z]`, index zero exists but its source is unknown. Stream iteration waits; a numeric lookup may retain that unresolved selection, and Scatter discovery may identify Z separately.
 
 ## 3. Small common reduction rules
 
@@ -57,9 +57,9 @@ For each method family, define successful mapping, irrelevance reductions, failu
 
 Apply fallback only after actual relevant failure, at that operation's logical position, then compose later commands. Pending controls retain their dependencies and cannot produce fallback, false exhaustion, or poison merely for being undecided. Do not recompute failure from the later live Array, resurrect discarded payloads, or let settlement order choose the layout. Genuine path blockers remain prerequisites; a later content simplification cannot silently repair them. Ordinary overwrites/removals can discard regional errors as specified.
 
-The three modes share successful mappings under [sequential equivalence](../iterate-plan.md#sequential-equivalence-is-the-publication-criterion). Complete-mode failed mutations retain unchanged data under repairable status; failed copies return root Error. Streaming modes retain sequential positional status or unordered survivor fallback. The [sort boundary](array-method-specification.md#7-sort-and-tosorted) follows complete-mode mutation failure and overrides streaming regional failure. Payload rejection remains value poison in every mode.
+The three modes share successful mappings under [sequential equivalence](../iterate-plan.md#sequential-equivalence-is-the-publication-criterion). Complete-mode failed mutations retain unchanged data under repairable status; failed copies return root Error. Stream and Scatter retain Stream positional status or Scatter survivor fallback. The [sort boundary](array-method-specification.md#7-sort-and-tosorted) follows Complete-mode mutation failure and overrides streaming regional failure. Payload rejection remains value poison in every mode.
 
-Per-command effects and direct results remain separate. For example, a failed required splice deletion count can poison the removed-elements result while its streaming receiver has an unaffected prefix and a regional failure. Folding a mapping does not cancel prescribed writes or erase a call-result failure.
+Per-command effects and direct results remain separate. For example, a failed required splice deletion count can poison the removed-elements result while a Stream or Scatter receiver has an unaffected prefix and a regional failure. Folding a mapping does not cancel prescribed writes or erase a call-result failure.
 
 ## 5. A bounded splice fallback
 
@@ -70,9 +70,9 @@ For captured source `[A,B,C,D]`, insertion count one, deletion count zero, and a
 ```text
 Possible insertion boundaries: 0, 1, 2, 3, 4
 Guaranteed survivors:          A, B, C, D, X
-Streaming fallback:            [A,B,C,D,X]
-Sequential status:             all five positions flagged
-Unordered status:              all five occurrences usable
+Stream and Scatter fallback:   [A,B,C,D,X]
+Stream status:             all five positions flagged
+Scatter status:              all five occurrences usable
 ```
 
 No narrower range follows from a failed application's intended calculation. Internal range restrictions must have a retained method/layout derivation; the raw run API supplies none. Always choose the latest boundary allowed by those actual facts, preserving established publications. Here that boundary is the captured end, independently of later appends or settlement order.
@@ -86,7 +86,7 @@ Form the mapping before the ordinary capacity projection and logical count clip:
 1. Use `sHi` and `d = min(cLo,L-sHi)` to construct a fallback arrangement of slots. This is an internal layout rule, not execution with fabricated application arguments.
 2. Include each source occurrence guaranteed to survive deletion and each inserted argument in that mapping.
 3. Replace a selected source occurrence that might have been deleted with permanent structural poison. Do not retain its payload for repair.
-4. In sequential mode, flag a surviving occurrence if its intended position varies. In unordered mode, retain it without positional poison.
+4. In Stream mode, flag a surviving occurrence if its intended position varies. In Scatter mode, retain it without positional poison.
 5. If the reductions prove all relevant effects/results independent of a failed argument, that argument creates no failure. The fallback machinery is not a reason to consume it.
 
 For `cHi > 0`, possibly deleted source indexes form `[sLo, min(L,sHi+cHi))`. With `cHi = 0`, no source occurrence can be deleted. The count bounds are:
@@ -96,18 +96,18 @@ minimum output length = L - min(cHi, L-sLo) + k
 maximum output length = L - min(cLo, L-sHi) + k
 ```
 
-These bounds and survivor proofs describe the mapping before capacity projection. In a stream, take its first K positions, where K is the maximum logical count, and apply the structural tail rule to the retained positions at or beyond MAX. Only a retained occurrence with preserved payload can reach a body. At length K, `splice(failedStart,0,X)` selects the end as the fallback insertion point. X is outside the retained sequence, including for unordered discovery and back-relative access. The mutating call still owes the failed start and requested growth. Calculate bounds with the same difference-first arithmetic as a determined splice. [Capacity projection and exact count](../iterate-plan.md#maximum-logical-count)
+These bounds and survivor proofs describe the mapping before capacity projection. In Stream and Scatter, take its first K positions, where K is the maximum logical count, and apply the structural tail rule to the retained positions at or beyond MAX. Only a retained occurrence with preserved payload can reach a body. At length K, `splice(failedStart,0,X)` selects the end as the fallback insertion point. X is outside the retained sequence, including for Scatter discovery and back-relative access. The mutating call still owes the failed start and requested growth. Calculate bounds with the same difference-first arithmetic as a determined splice. [Capacity projection and exact count](../iterate-plan.md#maximum-logical-count)
 
 Within the mapped extent the selected fallback has the maximum permitted length. Uncertain candidates occupy structural Error slots only where the chosen arrangement has an output slot. Shared ranges can represent them without allocating each candidate.
 
 Examples:
 
-| Inputs after relevance is established | Streaming fallback |
+| Inputs after relevance is established | Fallback in Stream and Scatter |
 | --- | --- |
 | `[A,B,C,D].splice(2, failedCount, X)`, count domain `[0,2]` | `[A,B,X,Error,Error]` |
 | Same source, start 1, raw failed count clamped to `[0,3]`, insert X | `[A,X,Error,Error,Error]`; A/X have fixed positions, while B/C/D may have been deleted. |
-| Same source, raw failed start normalized to `[0,4]`, count 0, insert X | `[A,B,C,D,X]`; sequential mode flags all five occurrences. |
-| `[A,B,C]`, raw failed start normalized to `[0,3]`, count 1, insert X | `[Error,Error,Error,X]`; sequential mode also flags X. Start 3 deletes nothing, so fallback length is four. |
+| Same source, raw failed start normalized to `[0,4]`, count 0, insert X | `[A,B,C,D,X]`; Stream mode flags all five occurrences. |
+| `[A,B,C]`, raw failed start normalized to `[0,3]`, count 1, insert X | `[Error,Error,Error,X]`; Stream mode also flags X. Start 3 deletes nothing, so fallback length is four. |
 
 An issued splice has a known inserted argument count. These cases need no missing-output marker: their output uncertainty is already represented by inserted values, positional flags, or structural Error slots.
 
@@ -128,7 +128,7 @@ For known L, normalized start in `[a,b]` and end in `[c,d]`, ordinary interval s
 | Slice count bounds | `[max(c-b,0), max(d-a,0)]`. |
 | Slice fallback extent | Capture `[a,d)`; it has the maximum allowed count. |
 | Guaranteed surviving slice sources | Source indexes in `[b,c)`; empty when b is at least c. Other fallback slots become structural poison. |
-| Slice survivor position | `sourceIndex-start`; sequential mode flags it when start still varies. Unordered mode keeps it usable. |
+| Slice survivor position | `sourceIndex-start`; Stream mode flags it when start still varies. Scatter mode keeps it usable. |
 | Definitely filled destinations | `[b,c)`; select the fill payload without the failed bounds. |
 | Definitely unaffected fill destinations | Before a or at/after d; retain the old placement. |
 | Remaining fill destinations | Old-versus-new selection is uncertain; a relevant failed bound produces structural poison there. |
@@ -144,7 +144,7 @@ These rules use one interval selector for copying and overwriting. `copyWithin` 
 | `push`, `unshift`, `pop`, `shift`, `reverse`, `toReversed` | Join/trim/orientation over captured spans; preserve endpoint selectors, prescribed writes, holes, and direct results. Unknown length uses semantic count facts, not eager materialization. |
 | `fill`, `copyWithin` | Conditional destination selection, using the fill projections above. Overwritten values are unused; copy sources are pre-write captures. Self-copy is a structural no-op. Use the [coupled-coordinate specification](array-method-specification.md#6-fill-and-copywithin) and its sparse-placement witnesses. |
 | `splice`, `toSpliced`, `slice`, `with` | Normalized restriction and insertion; apply the bounded rules above where applicable. `with` validates replacement index before root handoff. Removed splice results and receiver successors have distinct failure boundaries. |
-| `concat`, `flat` | Ordered contributions and mode-specific capacity. Streaming required part/discovery/cycle failures use local structural markers, not whole-result preflight; complete mode keeps required root validity. Use the [flattening/discovery rules](array-method-specification.md#8-flat). Include marker fallback counts in bounds; one marker cannot satisfy a success-only minimum. |
+| `concat`, `flat` | Ordered contributions and mode-specific capacity. Streaming required part/discovery/cycle failures use local structural markers, not whole-result preflight; Complete mode keeps required root validity. Use the [flattening/discovery rules](array-method-specification.md#8-flat). Include marker fallback counts in bounds; one marker cannot satisfy a success-only minimum. |
 | Searches, `join`, `toString` | Demand ordinary comparisons/conversions and captured eligible positions. Result order, no-match proofs, separator irrelevance, and Error collection remain method-specific. |
 | `sort`, `toSorted` | Comparison-free reductions first; otherwise retain an algorithm region. Use the [sorting specification](array-method-specification.md#7-sort-and-tosorted) for permutation failure, fixed partitions, comparator work, and retained payloads. |
 | Indexed/length writes, deletion, entry | Use the same captured shape/override boundary, preserving authority and whole-path invalidity. Open entry additionally needs reserved contribution order and closure. |
@@ -159,11 +159,11 @@ The standard async-iterator interface requires a Promise from every valid `next(
 return Promise.resolve({ done: false, value: elemChain });
 ```
 
-The source occurrence must first pass structural publication checks. Receive the captured placement in an ordinary holder before raw extraction. A healthy hole binds a present `undefined` root and leaves the source hole intact. A sparse structural copy preserves the source absence. Failure to select or inspect the source for a step rejects that step. A captured blocked slot ends ordered enumeration there. Unordered enumeration skips that position, delivers independent guaranteed occurrences and reports the skipped causes at natural termination. Rejection of an established ordinary payload publishes poison inside the elem Chain. Raw lookup's registration/authority checks are not the item-transfer boundary; apply the [inert item contract](../iterate-plan.md#item-boundaries).
+The source occurrence must first pass structural publication checks. Receive the captured placement in an ordinary holder before raw extraction. A healthy hole binds a present `undefined` root and leaves the source hole intact. A sparse structural copy preserves the source absence. Failure to select or inspect the source for a step rejects that step. A captured blocked slot ends ordered enumeration there. Scatter enumeration skips that position, delivers independent guaranteed occurrences and reports the skipped causes at natural termination. Rejection of an established ordinary payload publishes poison inside the elem Chain. Raw lookup's registration/authority checks are not the item-transfer boundary; apply the [inert item contract](../iterate-plan.md#item-boundaries).
 
 The trusted Cascada consumer binds that exact Chain. It does not import it as language data or wrap it in another Chain. `for await` awaits the step, not the holder's root. Cascada must recognize this managed-item transport; a generic value-stream adapter cannot assume the item is the underlying JavaScript value.
 
-For unordered delivery, this is a [trusted scheduling interface](../iterate-plan.md#unordered-pulls-are-a-scheduling-interface). The first available step need not be the logical first item. Application-visible selection, effects and early exit retain indexed branch order. Tuple validation and fixed-arity binding execute only inside an enabled body, under the [destructuring rule](../iterate-plan.md#destructuring-in-an-enabled-body).
+For Scatter delivery, this is a [trusted scheduling interface](../iterate-plan.md#scatter-pulls-are-a-scheduling-interface). The first available step need not be the logical first item. Application-visible selection, effects and early exit retain indexed branch order. Tuple validation and fixed-arity binding execute only inside an enabled body, under the [destructuring rule](../iterate-plan.md#destructuring-in-an-enabled-body).
 
 Use the ordinary loop binding's operation context and construction mode, supplied as compiler facts. Source mode selects enumeration behavior; it does not silently override the destination binding's mode or clear contained poison. Keep runtime/diagnostic context construction at its existing boundary.
 
@@ -177,14 +177,14 @@ There is at most one outstanding `next()` under the trusted consumer contract. G
 | --- | --- |
 | `next()` establishes an item | Receive its elem Chain, release step-only captures, deliver the step. |
 | `next()` reaches a healthy end | Close enumeration synchronously and fulfill the step Promise with `{ done: true }`. |
-| Unordered enumeration reaches the end after structural skips | Reject with the collected visible causes. Preserve all previously delivered bindings and metadata. |
+| Scatter enumeration reaches the end after structural skips | Reject with the collected visible causes. Preserve all previously delivered bindings and metadata. |
 | Ordered structural failure | Reject that step with the existing poison and close future enumeration. Payload poison remains item data. |
 | `return()` with no pending step | Close future enumeration, release unread cursor state immediately and fulfill the close Promise with `{ done: true }`. |
 | `return()` with a pending step | Close future enumeration and release cursor-only state immediately. The issued step retains exactly what it still needs and finishes with its original result/failure. |
 | Repeated close or `next()` after local termination | Return a fulfilled done Promise. Earlier stop/failure retains its loop-control meaning. |
 | Execution fatality | Reject outstanding public results through the common fatal boundary; subsequent entry observes the fatal. |
 
-`return()` does not mean that the previously issued request, body work, or shared production has finished. A required never-settling input can keep that one request pending. The caller remains responsible for receiving or discarding its result, including normal binding cleanup. This is consistent with the runtime's existing no-timeout/no-cancellation contract. Under [mode-specific validity and completion](../iterate-plan.md#mode-specific-validity-and-completion), complete establishes source validity before its first successful step. The compiler rewrite will lower `break` through an ordered control Chain and preserve `return` ordering at every affected scope. Each lowered guard keeps its scope and loop dependencies independently of cursor closure. Cursor closure itself adds no whole-producer wait to either stream.
+`return()` does not mean that the previously issued request, body work, or shared production has finished. A required never-settling input can keep that one request pending. The caller remains responsible for receiving or discarding its result, including normal binding cleanup. This is consistent with the runtime's existing no-timeout/no-cancellation contract. Under [mode-specific validity and completion](../iterate-plan.md#mode-specific-validity-and-completion), complete establishes source validity before its first successful step. The compiler rewrite will lower `break` through an ordered control Chain and preserve `return` ordering at every affected scope. Each lowered guard keeps its scope and loop dependencies independently of cursor closure. Cursor closure itself adds no whole-producer wait to Stream or Scatter.
 
 For a bounded request this lifetime includes the demand updates it still needs from previously admitted bodies and proved skips. A closed cursor can release the rest of its traversal immediately. Source selection that already started live native work keeps its existing native completion reservation. [Issued-step and close witnesses](../iterate-plan.md#completion-and-early-stop)
 

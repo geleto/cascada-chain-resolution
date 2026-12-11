@@ -3,7 +3,7 @@ import * as errorUtils from "./error.js"
 import * as propertyVersions from "./property-versions.js"
 import { initializeHolder } from "./parent-placements.js"
 
-const CHAIN_MODE = Object.freeze({ Complete: 0, Sequential: 1, Unordered: 2 })
+const CHAIN_MODE = Object.freeze({ Complete: 0, Stream: 1, Scatter: 2 })
 
 function initializeChain(holder, placement, operationContext, mode, kind) {
     const root = initializeHolder({}, operationContext)
@@ -32,7 +32,7 @@ function constructChain(holder, initialValue, operationContext, mode, setup) {
 }
 
 class Chain {
-    constructor(initialValue, operationContext, mode = CHAIN_MODE.Unordered) {
+    constructor(initialValue, operationContext, mode = CHAIN_MODE.Scatter) {
         try { return constructChain(Object.create(new.target.prototype), initialValue, operationContext, mode) }
         finally { initialValue = undefined }
     }
@@ -52,7 +52,7 @@ class ContextChain extends Chain {
         initialValue,
         operationContext,
         mutationAccessTree = undefined,
-        mode = CHAIN_MODE.Unordered,
+        mode = CHAIN_MODE.Scatter,
     ) {
         try { return constructChain(Object.create(new.target.prototype), initialValue, operationContext, mode, { mutationAccessTree }) }
         finally { initialValue = mutationAccessTree = undefined }

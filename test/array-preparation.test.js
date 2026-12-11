@@ -37,7 +37,7 @@ describe("Array copy placement capture", () => {
                 const wrap = (value, receiving = mode) => new runtime.Chain(value, ctx, receiving)
                 const error = runtime.validationError("member", ctx, runtime.ERROR_KIND.OperationInputFailed)
                 const member = { first: error, second: error }
-                const source = wrap([member, proof === "pair" ? member : "safe"], runtime.CHAIN_MODE.Sequential)
+                const source = wrap([member, proof === "pair" ? member : "safe"], runtime.CHAIN_MODE.Stream)
                 const input = open ? wrap(runtime.run(source, [], "concat", [tail.promise], ctx, {})) : source
                 const replacement = proof === "replacement" ? member : "clean"
                 const result = wrap(runtime.run(input, [], "with", [index.promise, replacement], ctx, {}))
@@ -107,7 +107,7 @@ describe("Array copy placement capture", () => {
 
     it("updates a waiting with reader when a narrower width excludes its Error", async () => {
         for (const flag of [0, 1]) {
-            const ctx = context(), wrap = value => new runtime.Chain(value, ctx, runtime.CHAIN_MODE.Sequential)
+            const ctx = context(), wrap = value => new runtime.Chain(value, ctx, runtime.CHAIN_MODE.Stream)
             const prefix = wrap([{ n: 0 }, { n: 1 }])
             const error = runtime.validationError("old position", ctx, runtime.ERROR_KIND.OperationInputFailed)
             runtime.poisonPath(prefix, [flag, "n"], error, ctx)
@@ -297,7 +297,7 @@ describe("Array copy placement capture", () => {
 
 describe("Array preparation boundaries", () => {
     it("lets a failed join prefix release its concat suffix while preserving capacity precedence", async () => {
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter])
         for (const method of ["join", "toString"]) for (const nested of [false, true]) for (const overflow of [false, true]) {
             const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode)
             const tail = Promise.withResolvers(), first = runtime.createPoisonError("first", ctx)
@@ -318,7 +318,7 @@ describe("Array preparation boundaries", () => {
     })
 
     it("cuts nested text cycles while observing an unfinished join and follows their siblings", async () => {
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter])
         for (const bad of [false, true]) for (const separatorHeld of [false, true]) {
             const ctx = context(), tail = Promise.withResolvers(), separator = Promise.withResolvers()
             const wrap = value => new runtime.Chain(value, ctx, mode)
@@ -341,7 +341,7 @@ describe("Array preparation boundaries", () => {
     })
 
     it("keeps an Error inside a record out of the record's text conversion", async () => {
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) {
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter]) {
             const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode), tail = Promise.withResolvers()
             const record = { hidden: runtime.createPoisonError("record field", ctx) }
             const source = wrap(runtime.run(wrap([record]), [], "concat", [tail.promise], ctx, {}))
@@ -356,7 +356,7 @@ describe("Array preparation boundaries", () => {
     })
 
     it("recognizes a compact Symbol run while a required separator is pending", async () => {
-        for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered]) {
+        for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter]) {
             const ctx = context(), wrap = value => new runtime.Chain(value, ctx, mode)
             const end = Promise.withResolvers(), separator = Promise.withResolvers(), symbol = Symbol("item")
             const source = wrap(runtime.run(wrap(Array(8)), [], "fill", [symbol, 0, end.promise], ctx, {}))

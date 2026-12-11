@@ -48,6 +48,7 @@ overlapping operations hierarchically.
 ```js
 import {
     Chain,
+    CHAIN_MODE,
     CompoundPoisonError,
     ContextChain,
     ERROR_KIND,
@@ -122,13 +123,15 @@ A graph **Error**, or **poison**, is an ordinary non-thenable native Error. Read
 
 The graph result contract is `T | PoisonError | Promise<T | PoisonError>`. Error queries succeed with ordinary data and report a query failure separately. [Phase 9D-B](docs/first-principles-conformance-plan.md#phase-9d-b-separate-graph-errors-from-expression-failure-values) implements `lookupPathForExpression` and a separate `PoisonedValue` expression container: ready expression failure returns the container, and pending expression failure rejects directly with the ordinary Error.
 
-Compiler mutation access trees drive atomic external identity registration and hierarchical ordering of overlapping native scopes. Observations copy mutable property results. A managed mutation that fails its whole scope discards its private writes and flags that scope. A streaming Array operation can publish independent writes in other regions. An external mutation may perform native effects before it fails and flags its scope. Those effects are visible after repair. See [mutation and observation](docs/mutation-and-observation.md) and [external ordering](docs/external-context-ordering.md).
+Compiler mutation access trees drive atomic external identity registration and hierarchical ordering of overlapping native scopes. Observations copy mutable property results. A managed mutation that fails its whole scope discards its private writes and flags that scope. An Array operation in Stream or Scatter can publish independent writes in other regions. An external mutation may perform native effects before it fails and flags its scope. Those effects are visible after repair. See [mutation and observation](docs/mutation-and-observation.md) and [external ordering](docs/external-context-ordering.md).
 
 ### Higher-runtime integration
 
 The source implements Phase 9D-B and the [public higher-runtime API](docs/integration.md). Cascada uses the documented root API for Chain operations, guarded composition, Error factories, and expression extraction. Graph values stay in operation Chains. Only synchronous expression failure uses the separate container; pending failure uses ordinary Promise rejection.
 
-### `new Chain(initialValue, operationContext)`
+### `new Chain(initialValue, operationContext, mode = CHAIN_MODE.Scatter)`
+
+The optional mode controls Array access through this Chain. Scatter (the default) can deliver a guaranteed occurrence before its index settles. Stream pulls in index order. Complete checks the captured Array for whole-Array failure before handing out an item. [Public mode constants](docs/integration.md#array-modes)
 
 Creates a mutation-capable Chain rooted at an existing Cascada value. It prepares
 fresh available structure and records parent placements without importing it;
@@ -136,7 +139,7 @@ pending branches continue preparation on delivery. Pass host-provided roots thro
 `import` first. Read-only and automatically closed Chains exist only inside
 `enter`.
 
-### `new ContextChain(initialValue, operationContext, mutationAccessTree = undefined)`
+### `new ContextChain(initialValue, operationContext, mutationAccessTree = undefined, mode = CHAIN_MODE.Scatter)`
 
 Imports a raw host context and filters a
 compiler-provided tree of static mutation access prefixes into its external

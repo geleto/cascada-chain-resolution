@@ -51,7 +51,7 @@ for(const policy of kind==='flat-cycle' ? [r.CHAIN_MODE.Complete] : Object.value
 for(const mode of ['ready','sync','native','ordered'])for(const shape of ['array','view'])await execute(kind,mode,shape,policy)
 async function openJoin(keep) {
     const ctx = { execution: new r.Execution(), errorContext: "join layout" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
     const read = holder => r.lookupPath(holder, [], ctx)
     const clear = holder => r.assignPath(holder, [], null, ctx)
     const child = wrap(["old"]), token = {}, gate = Promise.withResolvers()

@@ -166,7 +166,7 @@ async function invocationCase(method, pending, comparator, imported, klass, regi
     let chain
     if (regional) {
         const tail = Promise.withResolvers()
-        const source = new r.Chain(receiver, ctx, r.CHAIN_MODE.Unordered)
+        const source = new r.Chain(receiver, ctx, r.CHAIN_MODE.Scatter)
         chain = new r.Chain(r.run(source, [], "concat", [tail.promise], ctx, {}), ctx)
         r.assignPath(source, [], null, ctx)
         tail.resolve([])

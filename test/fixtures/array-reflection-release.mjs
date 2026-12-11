@@ -7,7 +7,7 @@ const cause=new Error('prebuilt Array reflection failure')
 const cases={at:[0],concat:[],copyWithin:[0,1],fill:[8,1,2],flat:[1],includes:[3],indexOf:[3],join:[],lastIndexOf:[3],pop:[],push:[8],reverse:[],shift:[],slice:[0,2],sort:[],splice:[0,1],toReversed:[],toSorted:[],toSpliced:[1,1],toString:[],unshift:[8],with:[1,8]}
 const mutators=new Set(['copyWithin','fill','pop','push','reverse','shift','sort','splice','unshift'])
 const rows=[]
-async function execute(method,view,mutation,mode=r.CHAIN_MODE.Unordered){
+async function execute(method,view,mutation,mode=r.CHAIN_MODE.Scatter){
  const label=`${method}/${view}/${mutation}/${mode}`,ctx={execution:new r.Execution(),errorContext:label}
  let armed=false, hits=0, target=[3,,1,2]
  // Exercise a consumed source descriptor even when the destination is fully overwritten.

@@ -6,7 +6,7 @@ const tick = () => new Promise(setImmediate)
 
 describe("Array membership history", () => {
     it("preserves whole-array failure through reversal while a point and the exact cause depend on capacity", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const overflow of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const overflow of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "reversed membership" }
             const wrap = value => new r.Chain(value, ctx, mode)
             const cause = r.createPoisonError("prefix", ctx), tail = Promise.withResolvers()
@@ -26,10 +26,10 @@ describe("Array membership history", () => {
         }
     })
 
-    it("publishes Sequential splice failure when a zero deletion preserves an Error before its start arrives", async () => {
+    it("publishes Stream splice failure when a zero deletion preserves an Error before its start arrives", async () => {
         for (const removed of [false, true]) for (const failedStart of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "splice membership" }
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             const cause = r.createPoisonError("old", ctx), failure = r.createPoisonError("start", ctx)
             const start = Promise.withResolvers(), count = Promise.withResolvers()
             const result = wrap(r.run(wrap([cause, 7]), [], "splice", [start.promise, count.promise, 0], ctx, {}))
@@ -46,7 +46,7 @@ describe("Array membership history", () => {
     })
 
     it("forwards a whole insertion's failure into a numeric consumer while its source width and start are both open", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const method of ["splice", "toSpliced"]) for (const overflow of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "open insertion membership" }
             const wrap = value => new r.Chain(value, ctx, mode), call = (a, name, args) => wrap(r.run(a, [], name, args, ctx, {}))
@@ -68,13 +68,13 @@ describe("Array membership history", () => {
     for (const flagged of [false, true]) {
         it(`collects the whole inherited membership before completing: flag=${flagged}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "inherited membership" }
-            const a = new r.Chain(["A"], ctx, r.CHAIN_MODE.Unordered)
+            const a = new r.Chain(["A"], ctx, r.CHAIN_MODE.Scatter)
             if (flagged) r.assignPath(a, [0, "v"], "write", ctx)
             const marker = r.validationError("marker", ctx, r.ERROR_KIND.OperationInputFailed)
             r.appendMissingOutput(a, marker, ctx)
             const expected = await r.getErrors(a, [], ctx)
             const start = Promise.withResolvers(), payload = Promise.withResolvers()
-            const b = new r.Chain(r.run(a, [], "toSpliced", [start.promise, 0, payload.promise], ctx, {}), ctx, r.CHAIN_MODE.Unordered)
+            const b = new r.Chain(r.run(a, [], "toSpliced", [start.promise, 0, payload.promise], ctx, {}), ctx, r.CHAIN_MODE.Scatter)
             assert.equal(r.hasError(b, [], ctx), true)
             const early = r.getErrors(b, [], ctx)
             payload.resolve("X")
@@ -86,9 +86,9 @@ describe("Array membership history", () => {
         })
     }
 
-    it("answers healthy Unordered insertion histories before their positions", async () => {
+    it("answers healthy Scatter insertion histories before their positions", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "healthy membership" }
-        const a = new r.Chain(["A"], ctx, r.CHAIN_MODE.Unordered), starts = [], results = []
+        const a = new r.Chain(["A"], ctx, r.CHAIN_MODE.Scatter), starts = [], results = []
         const error = r.validationError("start", ctx, r.ERROR_KIND.OperationInputFailed)
         for (let i = 0; i < 80; i++) {
             const start = Promise.withResolvers()
@@ -107,7 +107,7 @@ describe("Array membership history", () => {
         it(`waits only for an unknown member: old=${existing}/poison=${poisoned}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "pending membership" }
             const payload = Promise.withResolvers(), start = Promise.withResolvers()
-            const a = new r.Chain([existing ? payload.promise : "A"], ctx, r.CHAIN_MODE.Unordered)
+            const a = new r.Chain([existing ? payload.promise : "A"], ctx, r.CHAIN_MODE.Scatter)
             r.run(a, [], "splice", [start.promise, 0, existing ? "X" : payload.promise], ctx, { mutationScopeDepth: 0 })
             let answer
             const read = Promise.resolve(r.hasError(a, [], ctx)).then(value => answer = value)
@@ -121,7 +121,7 @@ describe("Array membership history", () => {
         })
     }
 
-    for (const mode of [r.CHAIN_MODE.Complete, r.CHAIN_MODE.Sequential]) {
+    for (const mode of [r.CHAIN_MODE.Complete, r.CHAIN_MODE.Stream]) {
         it(`keeps a start that can introduce failure pending: ${mode}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "start can fail" }
             const start = Promise.withResolvers(), a = new r.Chain(["A"], ctx, mode)
@@ -138,7 +138,7 @@ describe("Array membership history", () => {
 
     it("keeps a count that can introduce failure pending", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "count can fail" }
-        const count = Promise.withResolvers(), a = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Unordered)
+        const count = Promise.withResolvers(), a = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Scatter)
         r.run(a, [], "splice", [1, count.promise, "X"], ctx, { mutationScopeDepth: 0 })
         let answer
         const read = Promise.resolve(r.hasError(a, [], ctx)).then(value => answer = value)
@@ -153,8 +153,8 @@ describe("Array membership history", () => {
         it(`waits for a possible capacity failure, then releases the unused position: ${length}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "capacity membership" }
             const width = Promise.withResolvers(), start = Promise.withResolvers()
-            const input = new r.Chain(new Array(0xffffffff), ctx, r.CHAIN_MODE.Unordered)
-            const a = new r.Chain(r.run(input, [], "slice", [0, width.promise], ctx, {}), ctx, r.CHAIN_MODE.Unordered)
+            const input = new r.Chain(new Array(0xffffffff), ctx, r.CHAIN_MODE.Scatter)
+            const a = new r.Chain(r.run(input, [], "slice", [0, width.promise], ctx, {}), ctx, r.CHAIN_MODE.Scatter)
             r.run(a, [], "splice", [start.promise, 0, "X"], ctx, { mutationScopeDepth: 0 })
             let answer
             const read = Promise.resolve(r.hasError(a, [], ctx)).then(value => answer = value)
@@ -168,7 +168,7 @@ describe("Array membership history", () => {
         })
     }
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         it(`keeps early Error readers current as restricted rear edges move: ${mode}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "rear membership" }
             const wrap = value => new r.Chain(value, ctx, mode)

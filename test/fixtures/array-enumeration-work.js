@@ -127,7 +127,7 @@ for (const size of [2048, 8192]) {
 // without reading a single element. The fitting control needs its Symbol.
 for (const overflow of [false, true]) {
     const ctx = { execution: new r.Execution(), errorContext: "join capacity" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
     const suffix = Promise.withResolvers(), separator = Promise.withResolvers()
     const source = wrap(r.run(wrap([1, Symbol("text")]), [], "concat", [suffix.promise], ctx, {}))
     suffix.resolve(overflow ? Array(0xffffffff) : [])

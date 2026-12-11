@@ -6,7 +6,7 @@ Use **one queryable block layout integrated with the existing Array machinery**.
 
 Use **[Variant B: persistent sequence](docs/remap-structure-variant-B.md)** for retained block layouts: small flat leaves, a balanced tree of relative count measures when needed, exclusive-node reuse, and path copying for shared nodes. Variant A remains a comparison baseline, not a second implementation to deliver.
 
-Balancing, leaf capacity and materialization thresholds are implementation choices. The kernel's [structural work tests](test/array-structural-work.test.js) cover ordinary, shared and partial layouts. [iterate-plan.md](iterate-plan.md) owns the method contracts, iterator API, effect/failure rules, and rollout. [Data limitations](docs/data-limitations.md) remains authoritative for current production behavior. The [Chain modes and failure contract](poison-policy-plan.md) define complete, sequential-stream, and unordered-stream behavior, including fallback positions, missing-output markers, and [status-only repair](repair-simplification-plan.md). All modes order publication behind any earlier work that could poison the whole Array or its owning path. Complete consumption uses its strict captured-Array validity gate, and unordered mode avoids creating flags solely for positional uncertainty.
+Balancing, leaf capacity and materialization thresholds are implementation choices. The kernel's [structural work tests](test/array-structural-work.test.js) cover ordinary, shared and partial layouts. [iterate-plan.md](iterate-plan.md) owns the method contracts, iterator API, effect/failure rules, and rollout. [Data limitations](docs/data-limitations.md) remains authoritative for current production behavior. The [Chain modes and failure contract](poison-policy-plan.md) define Complete, Stream, and Scatter behavior, including fallback positions, missing-output markers, and [status-only repair](repair-simplification-plan.md). All modes order publication behind any earlier work that could poison the whole Array or its owning path. Complete consumption uses its strict captured-Array validity gate, and Scatter mode avoids creating flags solely for positional uncertainty.
 
 The design must preserve sequential equivalence, captured versions, ownership, and deterministic poisoning. The plan's supported dependency rules define which facts must be available and survive failure. Conservative internal bounds cannot override those rules. Representation choices change computation cost, not required dependencies, command effects, or poison presence.
 
@@ -66,7 +66,7 @@ Reduce mapping memory by describing consecutive source positions with one entry.
 - Reversing a nonempty block moves `index` to its other end and flips `count`. Whole-layout reversal also reverses block order.
 - Signed counts allow composed layouts to contain both forward and backward blocks.
 
-These descriptors are internal. Ordered iteration consumes ordinary numeric destination indexes; unordered iteration consumes distinct occurrences with independent index futures under the [iterator contract](iterate-plan.md#7-ordered-iterator-api).
+These descriptors are internal. Iteration in index order consumes ordinary numeric destination indexes; Scatter iteration consumes distinct occurrences with independent index futures under the [iterator contract](iterate-plan.md#7-array-iterator-api).
 
 Block sequences describe logical order, not a flat list of absolute destination indexes. Variant B stores them in small leaves joined by relative-count tree nodes. A deferred region may retain a nested transformation such as reversal until it can be reduced; the same queries and work bounds apply.
 
@@ -164,7 +164,7 @@ The first three positions are available independently of `d`. The remainder reta
 | 1 | `[A, B, X, D]` |
 | 2 | `[A, B, X]` |
 
-While the count is pending, includes(D) waits because D survives for counts 0/1 and disappears for count 2; neither false nor Error is justified by that uncertainty. If the count actually fails, the streaming fallback is `[A, B, X, Error, Error]`: C/D might have been deleted and cannot be recovered. The removed-elements call result is poison. Complete mode instead flags unchanged [A,B,C,D]; repair clears that status. A/B/X can be published early only in a streaming mode and after ordinary publication prerequisites.
+While the count is pending, includes(D) waits because D survives for counts 0/1 and disappears for count 2; neither false nor Error is justified by that uncertainty. If the count actually fails, the fallback in Stream and Scatter is `[A, B, X, Error, Error]`: C/D might have been deleted and cannot be recovered. The removed-elements call result is poison. Complete mode instead flags unchanged [A,B,C,D]; repair clears that status. A/B/X can be published early only in Stream or Scatter and after ordinary publication prerequisites.
 
 If a later command assigns `a[1] = "Y"`, its successor uses the new point version. Count settlement or fallback must not restore `B` there. An earlier capture still sees `B`.
 
@@ -172,7 +172,7 @@ If a later command assigns `a[1] = "Y"`, its successor uses the new point versio
 
 ### 4.1 One query boundary
 
-Behind the existing logical-property boundary, request the fact the consumer needs: shape, presence, selected value, or a range. These are related questions, not a mandatory length-then-presence-then-value pipeline. Ordered iteration must establish existence before issuing a position; an ordinary read may already have a determined value without that proof.
+Behind the existing logical-property boundary, request the fact the consumer needs: shape, presence, selected value, or a range. These are related questions, not a mandatory length-then-presence-then-value pipeline. Iteration in index order must establish existence before issuing a position; an ordinary read may already have a determined value without that proof.
 
 - Use exact mappings, captured source/shape facts, and optional bounds. Reuse the existing captured length/`inRange` facilities; do not create a separately authoritative prefix model.
 - Reads, copies, searches, writes, Error queries, export, and iteration consume the same logical state. No consumer bypasses unfinished work through raw backing storage.
@@ -196,13 +196,13 @@ For the partial splice's length bounds [3,5], indexes 0–2 are in range and sel
 
 #### Unknown upper bounds
 
-Retain [minimum, unknown] when no useful upper bound is available. For streaming `[A,B] + R + [F,G,H,I,J]` with unrestricted R, A and B can be published. The length lower bound of seven does not establish more selections. A short R preserves J as the last payload. A long R can put J beyond MAX or beyond the logical count cap, so even `at(-1)` can still depend on R. Once bounds prove J survives below MAX, an end-relative read or unordered discovery can select it without an exact numeric index. [Endpoint relationships](iterate-plan.md#required-endpoint-relationships)
+Retain [minimum, unknown] when no useful upper bound is available. For streaming `[A,B] + R + [F,G,H,I,J]` with unrestricted R, A and B can be published. The length lower bound of seven does not establish more selections. A short R preserves J as the last payload. A long R can put J beyond MAX or beyond the logical count cap, so even `at(-1)` can still depend on R. Once bounds prove J survives below MAX, an end-relative read or Scatter discovery can select it without an exact numeric index. [Endpoint relationships](iterate-plan.md#required-endpoint-relationships)
 
 ### 4.3 Ordered progress
 
 All publication examples require the target, authority, ordering and necessary validation. In all modes a possible whole-Array failure blocks items and overlapping effects on its successor. Earlier captures retain their original view. Once whole-scope failure is excluded, streaming operations can use independently established regions. Complete mode additionally keeps an entire candidate mutation private when its failure would poison that scope. [Whole-Array failure and ordered repair](poison-policy-plan.md#whole-array-failure-and-ordered-repair)
 
-The [complete-mode validity rule](poison-policy-plan.md#tracking-complete-mode-validity) derives safety from captured failure scopes, required fallible work and relevant issuer closure. Exact counts or a currently healthy prefix are insufficient; conversely, safe pending payloads or layout facts need not block validity. Keep those facts separate in the shared evaluator and apply each mode's publication rules.
+The [Complete-mode validity rule](poison-policy-plan.md#tracking-complete-mode-validity) derives safety from captured failure scopes, required fallible work and relevant issuer closure. Exact counts or a currently healthy prefix are insufficient; conversely, safe pending payloads or layout facts need not block validity. Keep those facts separate in the shared evaluator and apply each mode's publication rules.
 
 1. Capture the Array version through the common property boundary.
 2. Ask whether the next position exists and which final occurrence supplies it.
@@ -210,9 +210,9 @@ The [complete-mode validity rule](poison-policy-plan.md#tracking-complete-mode-v
 4. If out of range, finish. If a required structural fact is pending, retain the question. If it fails, report structural failure without issuing a guessed occurrence, positional flag, or missing-output marker as a healthy item.
 5. Resume at that position when relevant facts change.
 
-Pending payloads in delivered elem Chains settle independently. Their settlement need not restart the cursor. Required errors and completion retain the [iterator contract](iterate-plan.md#7-ordered-iterator-api).
+Pending payloads in delivered elem Chains settle independently. Their settlement need not restart the cursor. Required errors and completion retain the [iterator contract](iterate-plan.md#7-array-iterator-api).
 
-The [unordered iterator](iterate-plan.md#out-of-order-stream-mode-guaranteed-survivors) discovers guaranteed surviving occurrences through the same captured layout. It may deliver them before their indexes are known and accepts the selected positional fallback on failure. It still excludes potentially deleted or overwritten occurrences. The embedding connects this occurrence discovery to its indexed branches.
+The [Scatter iterator](iterate-plan.md#scatter-mode-guaranteed-survivors) discovers guaranteed surviving occurrences through the same captured layout. It may deliver them before their indexes are known and accepts the selected positional fallback on failure. It still excludes potentially deleted or overwritten occurrences. The embedding connects this occurrence discovery to its indexed branches.
 
 The following [bounded-window phase](iterate-plan.md#bounded-window-iteration) restricts demand to [f,r), where Cascada owns both boundaries and positive integer B bounds unfinished positions. Initially r=B, capped by capacity. Each newly finalized position extends r once: either its body completed or a proved structural skip retained its failure obligation. Pending indexes do not delay a credit backed by containment. Advancing f across the finalized prefix earns no second credit. Before source/capacity clipping, (r-f) minus finalized positions inside the window equals B. Kernel skip proofs must advance demand during a pending pull; they are not delivered iterations. Batch failed spans without per-slot bookkeeping, and never clip to a merely available prefix.
 
@@ -240,12 +240,12 @@ When an earlier index/count settles, update affected offsets, bounds, and blocks
 a = ["A", "B"]
 a!.splice(0, pendingCount)
 a!.push("Z")
-a.at(-1)                 // streaming modes: "Z" despite count failure
+a.at(-1)                 // Stream and Scatter: "Z" despite count failure
 a!.reverse()
 iterate a
 ```
 
-Length bounds progress through `[0, 2]`, `[1, 3]`, and `[1, 3]`. The appended value is last regardless of the deletion count. The negative-index read must return `"Z"` without waiting for that count; after reverse, position zero must likewise yield `"Z"`. While the count is pending, dependent length and positions remain unresolved. On failure, streaming modes apply their specified fallback to the earlier region; complete mode flags retained current data and blocks the dependent push/read/reverse. Streaming fallback must preserve Z and every other fact already published.
+Length bounds progress through `[0, 2]`, `[1, 3]`, and `[1, 3]`. The appended value is last regardless of the deletion count. The negative-index read must return `"Z"` without waiting for that count; after reverse, position zero must likewise yield `"Z"`. While the count is pending, dependent length and positions remain unresolved. On failure, Stream and Scatter apply their specified fallback to the earlier region; Complete mode flags retained current data and blocks the dependent push/read/reverse. Stream and Scatter must preserve Z and every other fact already published.
 
 The selector reduction is:
 
@@ -255,13 +255,13 @@ first of reversed result → last of appended result → "Z"
 
 The known final block becomes first without determining the earlier region's length. This never assigns Z a guessed index in the intermediate Array.
 
-Within streaming modes, this availability and failure rule is fixed, not selected by a performance prototype. Target/authority/capacity validation still precedes publication, and no owning-path blocker may be bypassed. Prototypes must validate topology, snapshots, and bounded work while preserving this result; those implementation obligations do not authorize poisoning Z.
+Within Stream and Scatter, this availability and failure rule is fixed, not selected by a performance prototype. Target/authority/capacity validation still precedes publication, and no owning-path blocker may be bypassed. Prototypes must validate topology, snapshots, and bounded work while preserving this result; those implementation obligations do not authorize poisoning Z.
 
 ### 4.5 Earlier commands still to be issued
 
 An earlier open producer may still issue `clear`, replacement, or arbitrary mutations. Its current prefix is not final merely because existing mappings have settled.
 
-Release each region once earlier issued work and the remaining capabilities establish its membership, payload source and applicable scope validity. Push-only access can establish structural survival. A still-permitted ancestor failure, including compiler-directed failure of a complete output, still gates that capture. Include overlapping and nested issuers in the proof and release unrelated coverage as soon as selection allows it. [Whole-Array failure and ordered repair](poison-policy-plan.md#whole-array-failure-and-ordered-repair)
+Release each region once earlier issued work and the remaining capabilities establish its membership, payload source and applicable scope validity. Push-only access can establish structural survival. A still-permitted ancestor failure, including compiler-directed failure of a Complete output, still gates that capture. Include overlapping and nested issuers in the proof and release unrelated coverage as soon as selection allows it. [Whole-Array failure and ordered repair](poison-policy-plan.md#whole-array-failure-and-ordered-repair)
 
 ### 4.6 Follow-up: open append regions in enter
 
@@ -313,9 +313,9 @@ if (slowCondition) out.push("A");
 out.push("B");
 ```
 
-Representing both contributions as `[optional A] + [B]` guarantees at least one occurrence, subject to root/capacity prerequisites. It does not establish which occurrence occupies index 0, so sequential iteration waits there. Retaining B immediately still supports end-relative queries and future unordered delivery; B need not wait for the earlier contribution merely to exist in the layout.
+Representing both contributions as `[optional A] + [B]` guarantees at least one occurrence, subject to root/capacity prerequisites. It does not establish which occurrence occupies index 0, so Stream iteration waits there. Retaining B immediately still supports end-relative queries and future Scatter delivery; B need not wait for the earlier contribution merely to exist in the layout.
 
-Arrival order cannot assign destination indexes. Reuse the region/query model without hierarchical indexes or a second iterator. An open earlier contribution leaves later offsets unresolved, so the one-open-tail representation is not universal. If the condition fails before its push is issued, a streaming fallback inserts one missing-output Error marker in that reserved contribution, before B. Do not invent A. Actual issued contributions keep their own facts. Unordered delivery can emit B before its index is known only when its survival and payload source are guaranteed, including under fallback.
+Arrival order cannot assign destination indexes. Reuse the region/query model without hierarchical indexes or a second iterator. An open earlier contribution leaves later offsets unresolved, so the one-open-tail representation is not universal. If the condition fails before its push is issued, Stream and Scatter insert one missing-output Error marker in that reserved contribution, before B. Do not invent A. Actual issued contributions keep their own facts. Scatter delivery can emit B before its index is known only when its survival and payload source are guaranteed, including under fallback.
 
 #### Entry views and closure
 
@@ -331,11 +331,11 @@ Use the [common missing-output contract](poison-policy-plan.md#6-missing-output-
 | --- | --- |
 | A pushed payload rejects | Poison only its established value; preserve contribution count and iterator eligibility. |
 | An independent observation or callback result fails | Fail that result; do not automatically poison entered data. |
-| A condition or enumeration fails and required output may be missing | In streaming modes, retain issued work and add one structural Error element for the failed contribution. Complete mode publishes own status over retained current data; it does not discard earlier successful appends. |
+| A condition or enumeration fails and required output may be missing | In Stream and Scatter, retain issued work and add one structural Error element for the failed contribution. Complete mode publishes own status over retained current data; it does not discard earlier successful appends. |
 | An actual scope/path or required publication prerequisite fails | Keep its specified failure scope and ordering. Genuine path poison blocks access in every mode. |
 | Fatal runtime failure | Keep the existing fatal contract. |
 
-Apply the output channel's failure policy at the reserved, enabled contribution. In a stream this places the missing marker between A and B. On a complete target the same failure flags the data contributed through A and blocks B's push until an ordered repair. A disabled contribution adds no failure publication. A failed remainder with no narrower place uses the boundary after its committed prefix. Terminal reporting follows the [target and marker rule](poison-policy-plan.md#marker-position-and-ordinary-array-behavior).
+Apply the output channel's failure policy at the reserved, enabled contribution. In Stream and Scatter this places the missing marker between A and B. On a Complete target the same failure flags the data contributed through A and blocks B's push until an ordered repair. A disabled contribution adds no failure publication. A failed remainder with no narrower place uses the boundary after its committed prefix. Terminal reporting follows the [target and marker rule](poison-policy-plan.md#marker-position-and-ordinary-array-behavior).
 
 Keep source representation distinct from consumer-loop propagation. A capacity-safe missing contribution uses its marker, not an additional source-own flag. Reuse Cascada's declared loop poison targets and ordered command insertion, but adapt publication at the Phase 8/9 boundary: today's generic chain poison replaces the whole target value and does not implement retained Array data, regional markers or ordered repair. Map the declared cause and target through the selected kernel failure policy; do not claim that the current ErrorCommand transport already preserves the new state. The future compiler lowers `break` through its ordered control channel.
 
@@ -349,16 +349,16 @@ Land capability enforcement and ordered compiler failure publication together. T
 
 Every healthy published insertion needs a proved position below the successful Array limit; a streaming insertion beyond it becomes structural Error under the shared capacity rule. Include possible marker positions in the same count and publication proofs. A later push behind an unbounded earlier contribution may have to wait. A total upper bound can prove safety without exact counts; filtering a captured valid Array into an empty Array is bounded when the whole failure contract also fits that bound. Pre-existing output, multiple pushes per input, and independent failure markers require their own accounting.
 
-Complete mode waits for required Array/ancestor validity and the requested structural facts, rather than every payload or layout fact. Streaming modes can publish independent occurrences only if no remaining prerequisite can invalidate those publications under their selected failure rules. An unrestricted issuer that can still fail the whole captured Array prevents early access. Uncertain capacity gates only affected streaming occurrences; a safe append bound alone is not universal permission.
+Complete mode waits for required Array/ancestor validity and the requested structural facts, rather than every payload or layout fact. Stream and Scatter can publish independent occurrences only if no remaining prerequisite can invalidate those publications under their selected failure rules. An unrestricted issuer that can still fail the whole captured Array prevents early access. Uncertain capacity gates only affected streaming occurrences; a safe append bound alone is not universal permission.
 
-Apply capacity at each issued append incrementally. Streaming overflow creates a compressed poisoned tail, not an extra diagnostic marker or blocking root flag. The [capacity boundary](iterate-plan.md#capacity-by-mode) keeps complete output behind its validity gate while production could still poison it, then blocks ordinary access on failure. The two streaming modes retain unaffected occurrences and report their structural tail failure through ordinary iterator handling. Recording/querying poison needs no prefix traversal; explicit streaming iteration retains its ordinary cost. Earlier handed-off values and completed results cannot be retracted. Internal producer writes use their private predecessors and never wait on their own enclosing output.
+Apply capacity at each issued append incrementally. Streaming overflow creates a compressed poisoned tail, not an extra diagnostic marker or blocking root flag. The [capacity boundary](iterate-plan.md#capacity-by-mode) keeps Complete output behind its validity gate while production could still poison it, then blocks ordinary access on failure. Stream and Scatter retain unaffected occurrences and report their structural tail failure through ordinary iterator handling. Recording/querying poison needs no prefix traversal; explicit streaming iteration retains its ordinary cost. Earlier handed-off values and completed results cannot be retracted. Internal producer writes use their private predecessors and never wait on their own enclosing output.
 
 #### Integration order
 
 | Concern | Required integration |
 | --- | --- |
 | Foundation | Captured iteration, partial layouts, and the selected mode/failure primitives precede open-entry streaming. |
-| Publication | Membership and payload source are final. Ordered delivery also needs a clear slot at the current numeric position, including in an accepted fallback. |
+| Publication | Membership and payload source are final. Delivery in index order also needs a clear slot at the current numeric position, including in an accepted fallback. |
 | Failure | Distinguish payload Errors, positional fallback, uncertain survival, missing output, and genuine scope flags. |
 | Capacity | Prove each insertion and possible fallback safe, using broader bounds where available. |
 | Activation | Reserve earlier open contributions and retain later pushes before their indexes are known. |
@@ -471,7 +471,7 @@ Required mutation completion, poison handling, publication, parent/counter maint
 
 ### 6.3 Waiting shape queries
 
-A waiting query cannot always watch only one deferred region. With two adjacent regions each of width `[0, 1]`, either becoming definitely nonempty establishes that position `0` exists. Numeric lookup can return a pending source-selection result at that position. The ordered iterator still waits until its final occurrence and payload source are established; existence alone does not permit an item step.
+A waiting query cannot always watch only one deferred region. With two adjacent regions each of width `[0, 1]`, either becoming definitely nonempty establishes that position `0` exists. Numeric lookup can return a pending source-selection result at that position. The index-order iterator still waits until its final occurrence and payload source are established; existence alone does not permit an item step.
 
 Keep one existence registration per cursor on the captured layout's semantic shape summary, updating the next undecided index as the cursor advances. That summary includes region constraints and indexed growth, not just a length interval. Registration consumes current state; relevant failure changes must notify it even without narrower bounds. Optional cache dirtiness alone does not wake the cursor. Retain the required shape facts, not a payload-owning root solely to keep this registration alive; [consumed-region release](#advancing-consumers-release-consumed-regions) remains required.
 
@@ -526,17 +526,17 @@ Pending inputs remain pending. Analysis not yet performed is not failure. Apply 
 Use one [mode/failure contract](poison-policy-plan.md) throughout layout queries, composition, and ordinary consumers:
 
 - Complete mode withholds candidate mutation changes until success and gates all ordinary consumption while earlier work could still poison that version. Failure marks retained current data and repair clears that status. Failed copies return result-root Error. The [sort boundary](poison-policy-plan.md#sorting-requires-order) follows this rule and overrides streaming regional failure.
-- Sequential mode publishes the structurally fixed prefix. Surviving occurrences with lost positions receive repairable flags at deterministic fallback positions.
-- Unordered mode preserves and can deliver guaranteed survivors despite positional failure; it adds no positional Error merely to report ordering that this mode does not require.
+- Stream mode publishes the structurally fixed prefix. Surviving occurrences with lost positions receive repairable flags at deterministic fallback positions.
+- Scatter mode preserves and can deliver guaranteed survivors despite positional failure; it adds no positional Error merely to report ordering that this mode does not require.
 - Potential deletion or overwrite produces permanent structural poison. Possibly missing output gets one real marker for that failed contribution. Ordinary payload poison affects only the value.
 
-For `[A,B,C,D].splice(2,failedCount,"X")`, streaming fallback is `[A,B,X,Error,Error]`. The removed-elements result fails independently. For `[A,B].splice(failedStart,0,X)`, fallback is `[A,B,X]`: sequential mode flags potentially misplaced occurrences; unordered mode adds neither positional flags nor a fourth marker.
+For `[A,B,C,D].splice(2,failedCount,"X")`, the fallback in Stream and Scatter is `[A,B,X,Error,Error]`. The removed-elements result fails independently. For `[A,B].splice(failedStart,0,X)`, fallback is `[A,B,X]`: Stream mode flags potentially misplaced occurrences; Scatter mode adds neither positional flags nor a fourth marker.
 
 Fallback is ordered, deterministic, and compatible with every published fact. A later push follows the failed operation's fallback; settlement order must not move it ahead. The [bounded splice analysis](docs/array-iteration-technical-analysis.md#5-a-bounded-splice-fallback) specifies a tested case: choose a compatible latest insertion boundary and minimum deletion count, then classify retained survivors and uncertain output slots. Integrate its bounds with the [method specification](docs/array-method-specification.md), including shared-control normalization and the [selected decisions](iterate-plan.md#13-selected-decisions), at their affected cutovers.
 
 The [Error-query contract](poison-policy-plan.md#4-error-queries) includes structural markers, local poison, and own-path status at their captured scopes. Genuine flags block access in every mode. Healthy extraction does not inherit unrelated failures; it also cannot erase failures contained in the captured value.
 
-[Repair](repair-simplification-plan.md) clears only selected own status on current data. It never clears Error values or markers, reconstructs deleted candidates, restores intended order, or rolls back. Repair of a sequential positional flag exposes the retained payload at its fallback index. Complete capacity and invalid explicit length keep their specified whole-Array boundaries; streaming capacity uses permanent tail Error data. Add no failed-size or failed-identity state.
+[Repair](repair-simplification-plan.md) clears only selected own status on current data. It never clears Error values or markers, reconstructs deleted candidates, restores intended order, or rolls back. Repair of a Stream positional flag exposes the retained payload at its fallback index. Complete capacity and invalid explicit length keep their specified whole-Array boundaries; streaming capacity uses permanent tail Error data. Add no failed-size or failed-identity state.
 
 ### 7.4 Release at last use
 
@@ -558,7 +558,7 @@ A full snapshot can retain a whole layout root; a forward-only consumer should p
 
 Use [restricted persistent captures](docs/array-layout-implementation-findings.md#2-use-sliced-ownership-not-a-producer-wide-range-registry) for slices and deferred producers. Shared nodes account for overlapping uses without a producer-wide range registry. Advance cursor uses at suitable span/leaf boundaries instead of rebuilding a persistent root for every item. Other captures, required command work, and the existing whole-backing retention allowance still apply. Verify a separately backed consumed prefix is released while an unrelated tail remains pending and no other owner needs the prefix.
 
-A numeric lookup need not identify a consumed source subtree. For `[R(width 0..1), Z]`, position 0 exists immediately, but its lookup Promise may select R or Z. Sequential iteration waits for that selection. Keep conditional range uses until it is determined; requesting one numeric position does not consume every possible source candidate. Shape-only captures preserve shared constraints without retaining otherwise spent payloads.
+A numeric lookup need not identify a consumed source subtree. For `[R(width 0..1), Z]`, position 0 exists immediately, but its lookup Promise may select R or Z. Stream iteration waits for that selection. Keep conditional range uses until it is determined; requesting one numeric position does not consume every possible source candidate. Shape-only captures preserve shared constraints without retaining otherwise spent payloads.
 
 ## 8. Method families
 
@@ -608,7 +608,7 @@ If unresolved logical facts remain, retain their layout/shape state; physical st
 
 Use Variant B's flat leaves and balanced relative-count tree for retained layouts. Ordinary Arrays and simple ArrayViews remain the compact path; a short block sequence needs only one leaf. Unknown lengths can still prevent selecting the containing block even with a balanced index.
 
-Blocks support deferred selection and sharing across multiple spans, including fully resolved spans. They are not limited to splice or unknown widths. Pending concat part roots, classified parts with uncertain lengths, flat expansions, slices, and conditional endpoint edits can create multiple regions. In streaming modes, concat/flat discovery failure is contribution-local under the [method specification](docs/array-method-specification.md); there is no all-parts classification or cycle-safety gate. Their actual [result-root prerequisites](iterate-plan.md#validate-a-result-before-handing-out-its-root) still apply.
+Blocks support deferred selection and sharing across multiple spans, including fully resolved spans. They are not limited to splice or unknown widths. Pending concat part roots, classified parts with uncertain lengths, flat expansions, slices, and conditional endpoint edits can create multiple regions. In Stream and Scatter, concat/flat discovery failure is contribution-local under the [method specification](docs/array-method-specification.md); there is no all-parts classification or cycle-safety gate. Their actual [result-root prerequisites](iterate-plan.md#validate-a-result-before-handing-out-its-root) still apply.
 
 The storage documents describe the selected design and its comparison baseline:
 
@@ -723,6 +723,6 @@ Compare the new evaluator with the current implementation on ready inputs as wel
 
 After captured-layout and policy integration, test [push-only entries](#46-follow-up-open-append-regions-in-enter) with pending payloads, nested issuers, earlier unresolved branches, and later parent pushes. Cover inherited capability, forbidden descendant mutation, overlapping unrestricted references, private-prefix reads, final end detection, and closure.
 
-Distinguish payload poison, independent result failure, positional fallback, missing-output markers, and genuine scope flags. Verify marker position before later parent appends, one marker per failed contribution, ordinary removal/replacement, and no marker for a represented but misplaced value. Complete mode enforces its access gate on every consuming route, including unchanged-prefix reads, empty iteration, method results and nested export/native preparation; no payload scan or producer self-wait is added. Sequential mode issues only the fixed prefix; unordered delivery later discovers all guaranteed survivors.
+Distinguish payload poison, independent result failure, positional fallback, missing-output markers, and genuine scope flags. Verify marker position before later parent appends, one marker per failed contribution, ordinary removal/replacement, and no marker for a represented but misplaced value. Complete mode enforces its access gate on every consuming route, including unchanged-prefix reads, empty iteration, method results and nested export/native preparation; no payload scan or producer self-wait is added. Stream mode issues only the fixed prefix; Scatter delivery later discovers all guaranteed survivors.
 
 Exercise unknown exact length with safe total bounds, uncertain capacity, and failure fallbacks within those bounds. Query captured status independently of iterator consumption. Early consumer stop releases only its own uses and does not cancel shared production. Measure representation of later contributions behind earlier open regions separately from unavoidable capacity or authority waits.

@@ -358,7 +358,7 @@ describe("Array native equivalence", () => {
             }
         })
 
-    for (const mode of [runtime.CHAIN_MODE.Sequential, runtime.CHAIN_MODE.Unordered])
+    for (const mode of [runtime.CHAIN_MODE.Stream, runtime.CHAIN_MODE.Scatter])
         it(`keeps shifted backing bounds through direct and entered growth in mode ${mode}`, async () => {
             for (const entered of [false, true]) for (const flagged of [false, true]) {
                 const ctx = { execution: new Execution(), errorContext: "clipped backing" }

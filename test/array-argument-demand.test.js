@@ -10,7 +10,7 @@ describe("controlled Array input demand", () => {
         it(`discharges the splice count and releases a later push when its suffix becomes empty in mode ${mode}`, async () => {
             for (const failed of [false, true]) {
                 const ctx = context(), end = Promise.withResolvers(), count = new OrderedThenable()
-                const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Unordered)
+                const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Scatter)
                 const array = new r.Chain(r.run(source, [], "slice", [0, end.promise], ctx, {}), ctx, mode)
                 const at = failed ? r.validationError("start", ctx, r.ERROR_KIND.OperationInputFailed) : 0
                 const removed = new r.Chain(r.run(array, [], "splice", [at, count, "X"], ctx, { mutationScopeDepth: 0 }), ctx)
@@ -24,7 +24,7 @@ describe("controlled Array input demand", () => {
 
         it(`uses a delivered search or at bound before an optional position is known in mode ${mode}`, async () => {
             const ctx = context(), end = Promise.withResolvers()
-            const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Unordered)
+            const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Scatter)
             const array = new r.Chain(r.run(source, [], "slice", [0, end.promise], ctx, {}), ctx, mode)
             for (const [method, at, expected] of [["at", 1, undefined], ["at", -2, undefined],
                 ["includes", 1, false], ["indexOf", 1, -1], ["lastIndexOf", -2, -1]]) {
@@ -56,7 +56,7 @@ describe("controlled Array input demand", () => {
     it("carries a proved result Error through raw and expression lookup into a new Chain", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const length of [0, 1]) {
             const ctx = context(), end = Promise.withResolvers(), index = Promise.withResolvers()
-            const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Unordered)
+            const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Scatter)
             const array = new r.Chain(r.run(source, [], "slice", [0, end.promise], ctx, {}), ctx, mode)
             const kept = new r.Chain(r.run(array, [], "with", [index.promise, "X"], ctx, {}), ctx)
             const raw = r.lookupPath(kept, [], ctx), expression = r.lookupPathForExpression(kept, [], ctx)
@@ -153,7 +153,7 @@ describe("controlled Array input demand", () => {
                 const ctx = context(), start = Promise.withResolvers(), count = Promise.withResolvers()
                 const payload = Promise.withResolvers(), tail = Promise.withResolvers()
                 const data = retained ? [{ child: payload.promise }, "B"] : ["A", { child: payload.promise }]
-                const producer = new r.Chain(data, ctx, r.CHAIN_MODE.Unordered)
+                const producer = new r.Chain(data, ctx, r.CHAIN_MODE.Scatter)
                 const source = new r.Chain(partial ? r.run(producer, [], "concat", [tail.promise], ctx, {}) : data,
                     ctx, r.CHAIN_MODE.Complete)
                 const result = new r.Chain(r.run(source, [], method, [start.promise, count.promise], ctx,
@@ -190,7 +190,7 @@ describe("controlled Array input demand", () => {
             const ctx = context(), start = Promise.withResolvers(), tail = Promise.withResolvers()
             const cause = r.validationError("data", ctx, r.ERROR_KIND.OperationInputFailed)
             const data = [origin === "old" ? cause : "A"], inserted = origin === "inserted" ? cause : "X"
-            const producer = new r.Chain(data, ctx, r.CHAIN_MODE.Unordered)
+            const producer = new r.Chain(data, ctx, r.CHAIN_MODE.Scatter)
             const source = new r.Chain(partial ? r.run(producer, [], "concat", [tail.promise], ctx, {}) : data,
                 ctx, r.CHAIN_MODE.Complete)
             const removed = new r.Chain(r.run(source, [], "splice", [start.promise, 0, inserted], ctx, { mutationScopeDepth: 0 }), ctx)
@@ -218,7 +218,7 @@ describe("controlled Array input demand", () => {
             const ctx = context(), tail = Promise.withResolvers()
             const cause = r.validationError("data", ctx, r.ERROR_KIND.OperationInputFailed)
             const data = ["before", "replaced", "after"].map(value => value === where ? cause : value)
-            const stream = new r.Chain(data, ctx, r.CHAIN_MODE.Unordered)
+            const stream = new r.Chain(data, ctx, r.CHAIN_MODE.Scatter)
             const source = new r.Chain(r.run(stream, [], "concat", [tail.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
             const result = new r.Chain(r.run(source, [], "splice", [1, 1, where === "inserted" ? cause : "X"], ctx,
                 mutate ? { mutationScopeDepth: 0 } : {}), ctx)
@@ -274,7 +274,7 @@ describe("controlled Array input demand", () => {
     for (const mode of Object.values(r.CHAIN_MODE))
         it(`uses both signed with bounds while the receiver may still be empty in mode ${mode}`, async () => {
             const ctx = context(), end = Promise.withResolvers()
-            const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Sequential)
+            const source = new r.Chain(["A"], ctx, r.CHAIN_MODE.Stream)
             const partial = new r.Chain(r.run(source, [], "slice", [0, end.promise], ctx, {}), ctx, mode)
             assert(r.isPending(r.lookupPath(partial, ["length"], ctx), ctx))
             for (const at of [1, -2]) {
@@ -311,7 +311,7 @@ describe("controlled Array input demand", () => {
             assert.equal(excludedReads, 0)
         })
     it("leaves a replacement unconsumed when a complete with result cannot fit", async () => {
-        const ctx = context(), source = new r.Chain(new Array(0xffffffff), ctx, r.CHAIN_MODE.Unordered)
+        const ctx = context(), source = new r.Chain(new Array(0xffffffff), ctx, r.CHAIN_MODE.Scatter)
         r.run(source, [], "push", ["lost"], ctx, { mutationScopeDepth: 0 })
         const complete = r.capturePath(source, [], ctx, r.CHAIN_MODE.Complete), unused = new OrderedThenable()
         const result = r.run(complete, [], "with", [0, unused], ctx, {})
@@ -362,7 +362,7 @@ describe("controlled Array input demand", () => {
     for (const method of ["splice", "toSpliced"])
         it(`skips impossible insertions and preserves conditional controls on open Complete ${method}`, async () => {
             const ctx = context(), cut = Promise.withResolvers(), unused = new OrderedThenable()
-            const source = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Unordered)
+            const source = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Scatter)
             const prior = r.run(source, [], "splice", [1, cut.promise], ctx, { mutationScopeDepth: 0 })
             const complete = r.capturePath(source, [], ctx, r.CHAIN_MODE.Complete)
             const failure = key => r.validationError(key, ctx, r.ERROR_KIND.OperationInputFailed)
@@ -384,7 +384,7 @@ describe("controlled Array input demand", () => {
             await prior
             assert.deepEqual(await r.export(possible, [], ctx), ["A", { n: 1 }])
             // Empty input admits the insertion while both controls remain held.
-            const end = Promise.withResolvers(), base = new r.Chain(["A"], ctx, r.CHAIN_MODE.Sequential)
+            const end = Promise.withResolvers(), base = new r.Chain(["A"], ctx, r.CHAIN_MODE.Stream)
             const bounded = new r.Chain(r.run(base, [], "slice", [0, end.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
             const at = Promise.withResolvers(), n = Promise.withResolvers()
             const inserted = new r.Chain(r.run(bounded, [], method, [at.promise, n.promise, "Y"], ctx, {}), ctx)
@@ -398,7 +398,7 @@ describe("controlled Array input demand", () => {
             const max = 0xffffffff
             for (const width of [0, 1]) {
                 const ctx = context(), end = Promise.withResolvers(), unused = new OrderedThenable()
-                const stream = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+                const stream = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
                 const tail = r.run(stream(["last"]), [], "slice", [0, end.promise], ctx, {})
                 const open = stream(r.run(stream(new Array(max)), [], "concat", [tail], ctx, {}))
                 const complete = r.capturePath(open, [], ctx, r.CHAIN_MODE.Complete)

@@ -10,7 +10,7 @@ const mutation = { mutationScopeDepth: 0 }
 
 describe("captured splice regions", () => {
     it("preserves an Array retained only by a pending edit across a scoped point write", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), start = Promise.withResolvers()
             const source = new r.Chain([10, 20, 30], ctx, mode)
             r.run(source, [], "push", [40], ctx, mutation)
@@ -24,7 +24,7 @@ describe("captured splice regions", () => {
         }
     })
     it("preserves the selected slot's exact flag through an outstanding at() read", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const schedule of ["ready", "sync", "start-first", "count-first"]) {
             const ctx = context(), start = Promise.withResolvers(), count = Promise.withResolvers()
             const cause = r.validationError("failed start", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -43,7 +43,7 @@ describe("captured splice regions", () => {
                 if (schedule === "start-first") count.resolve(0)
                 else start.resolve(cause)
             }
-            const displaced = mode === r.CHAIN_MODE.Sequential
+            const displaced = mode === r.CHAIN_MODE.Stream
             assert.equal(await splice, cause)
             assert.equal(await front, displaced ? cause : child)
             assert.equal(await back, displaced ? cause : "Y")
@@ -55,8 +55,8 @@ describe("captured splice regions", () => {
         }
     })
 
-    it("proves a failed Sequential insertion while its exact fallback still needs the count", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    it("proves a failed Stream insertion while its exact fallback still needs the count", async () => {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const insert of [false, true]) for (const countFails of [false, true]) {
             const ctx = context(), start = Promise.withResolvers(), count = Promise.withResolvers()
             const array = new r.Chain(["A", "B"], ctx, mode)
@@ -68,17 +68,17 @@ describe("captured splice regions", () => {
             Promise.resolve(r.getErrors(array, [], ctx)).then(v => { exact = v })
             start.resolve(first)
             await new Promise(setImmediate)
-            assert.equal(deep, mode === r.CHAIN_MODE.Sequential && insert ? true : undefined)
+            assert.equal(deep, mode === r.CHAIN_MODE.Stream && insert ? true : undefined)
             assert.equal(exact, undefined)
             count.resolve(countFails ? second : 0)
             await call
             await new Promise(setImmediate)
             if (countFails) assert.deepEqual(new Set(exact.errors), new Set([first, second]))
-            else assert.equal(exact, insert && mode === r.CHAIN_MODE.Sequential ? first : null)
+            else assert.equal(exact, insert && mode === r.CHAIN_MODE.Stream ? first : null)
         }
     })
     it("publishes certain explicit status at a selected slot before the earlier fill can choose its cause", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), bound = Promise.withResolvers()
             const array = new r.Chain(["A", "B", "C"], ctx, mode)
             const cause = r.validationError("flag", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -98,7 +98,7 @@ describe("captured splice regions", () => {
             assert.deepEqual(await r.export(array, [], ctx), ["A", "Z", "W"])
         }
     })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         for (const method of ["splice", "toSpliced"])
             it(`delivers a restricted ${method} prefix when the start arrives in mode ${mode}`, async () => {
                 for (const warm of [false, true]) {
@@ -195,7 +195,7 @@ describe("captured splice regions", () => {
     it("discovers a pure insertion on an open source before either control settles", async () => {
         for (const succeeds of [false, true]) for (const countFirst of [false, true]) {
             const ctx = context(), count = Promise.withResolvers(), start = Promise.withResolvers()
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
             const base = wrap(r.run(wrap(["A", "B", "C"]), [], "toSpliced", [2, count.promise], ctx, {}))
             const copy = wrap(r.run(base, [], "toSpliced", [start.promise, 0, "X"], ctx, {}))
             assert.equal(r.run(copy, [], "includes", ["X"], ctx, {}), true)
@@ -274,7 +274,7 @@ describe("captured splice regions", () => {
     })
     for (const cut of [0, 1, 2]) it(`preserves insertion membership and bounded indexes through concat at cut ${cut}`, async () => {
         const ctx = context(), start = Promise.withResolvers()
-        const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
         const inside = chain(r.run(chain(["A", "B"]), [], "toSpliced", [start.promise, 0, "X"], ctx, {}))
         const joined = chain(r.run(chain(["P"]), [], "concat", [r.lookupPath(inside, [], ctx), ["Z"]], ctx, {}))
         assert.equal(r.run(joined, [], "includes", ["X", 1], ctx, {}), true)
@@ -296,7 +296,7 @@ describe("captured splice regions", () => {
     })
     for (const cut of [0, 2]) it(`projects a nested insertion at the native boundary at cut ${cut}`, async () => {
         const ctx = context(), start = Promise.withResolvers(), max = 0xffffffff
-        const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
         const inside = chain(r.run(chain(["A", "B"]), [], "toSpliced", [start.promise, 0, "X"], ctx, {}))
         const joined = chain(r.run(chain(new Array(max - 2)), [], "concat", [r.lookupPath(inside, [], ctx)], ctx, {}))
         assert.equal(r.run(joined, [], "includes", ["A", max - 2], ctx, {}), true)
@@ -309,7 +309,7 @@ describe("captured splice regions", () => {
     for (const cutFirst of [false, true]) for (const grows of [false, true])
         it(`refines an insertion at capacity from either end, cutFirst=${cutFirst}, grows=${grows}`, async () => {
             const ctx = context(), cut = Promise.withResolvers(), hold = Promise.withResolvers(), max = 0xffffffff
-            const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+            const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
             const prefix = chain([])
             let inside
             const issued = r.enter(prefix, [], ctx, { maximumCount: 1, mayPoisonScope: false },
@@ -337,7 +337,7 @@ describe("captured splice regions", () => {
         })
     for (const at of [0, 3]) it(`collects only eligible structural causes across a pending insertion at ${at}`, async () => {
         const ctx = context(), cut = Promise.withResolvers()
-        const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
         const source = chain(["A"])
         const causes = ["first", "second"].map(label => r.validationError(label, ctx, r.ERROR_KIND.OperationInputFailed))
         for (const cause of causes) r.appendMissingOutput(source, cause, ctx)
@@ -388,7 +388,7 @@ describe("captured splice regions", () => {
         assert.equal(await point, 1)
         assert.deepEqual(r.export(retained, [], ctx), { x: 1 })
     })
-    for (const method of ["splice", "toSpliced"]) for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const method of ["splice", "toSpliced"]) for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`refines an already requested ${method} position when only start settles in mode ${mode}`, async () => {
             const ctx = context(), start = Promise.withResolvers(), count = Promise.withResolvers()
             const source = new r.Chain([, "B", "C"], ctx, mode)
@@ -400,7 +400,7 @@ describe("captured splice regions", () => {
             count.resolve(1)
             assert.deepEqual(await r.export(copy, [], ctx), method === "toSpliced" ? [undefined, "X", "C"] : [, "X", "C"])
         })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`publishes an established concat part while a later part remains open in mode ${mode}`, async () => {
             const ctx = context(), first = Promise.withResolvers(), later = Promise.withResolvers()
             const source = new r.Chain(["A"], ctx, mode)
@@ -419,7 +419,7 @@ describe("captured splice regions", () => {
         })
     for (const reject of [false, true]) it(`delivers guaranteed insert survivors with independently settling coordinates (${reject})`, async () => {
         const ctx = context(), start = Promise.withResolvers()
-        const chain = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Unordered)
+        const chain = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Scatter)
         const cause = r.validationError("position", ctx, r.ERROR_KIND.InvalidArrayOperation)
         const result = r.run(chain, [], "splice", [start.promise, 0, "X"], ctx, mutation)
         assert.equal(r.lookupPath(chain, ["length"], ctx), 3)
@@ -445,7 +445,7 @@ describe("captured splice regions", () => {
 
     it("uses full index bounds for admission and preserves an outstanding bounded request through close", async () => {
         const ctx = context(), start = Promise.withResolvers()
-        const chain = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Unordered)
+        const chain = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Scatter)
         r.run(chain, [], "splice", [start.promise, 0, "X"], ctx, mutation)
         const cursor = r.iterate(chain, [], ctx, { windowEnd: 2 })
         const a = await cursor.next()
@@ -459,12 +459,12 @@ describe("captured splice regions", () => {
         assert.equal(r.lookupPath(x.value, [], ctx), "X")
     })
 
-    it("retains a sequential positional flag across an unordered handoff and repairs the original hole", async () => {
+    it("retains a Stream positional flag across a Scatter handoff and repairs the original hole", async () => {
         const ctx = context(), start = Promise.withResolvers()
-        const chain = new r.Chain([, "B"], ctx, r.CHAIN_MODE.Sequential)
+        const chain = new r.Chain([, "B"], ctx, r.CHAIN_MODE.Stream)
         const cause = r.validationError("position", ctx, r.ERROR_KIND.InvalidArrayOperation)
         const result = r.run(chain, [], "splice", [start.promise, 0, "X"], ctx, mutation)
-        const handoff = new r.Chain(r.lookupPath(chain, [], ctx), ctx, r.CHAIN_MODE.Unordered)
+        const handoff = new r.Chain(r.lookupPath(chain, [], ctx), ctx, r.CHAIN_MODE.Scatter)
         const first = r.iterate(handoff, [], ctx).next()
         start.resolve(cause)
         assert.equal(await result, cause)
@@ -475,7 +475,7 @@ describe("captured splice regions", () => {
     })
     it("collects and skips a large sparse failed span without expanding its holes", async () => {
         const ctx = context(), count = Promise.withResolvers(), length = 2 ** 27
-        const source = new r.Chain(new Array(length), ctx, r.CHAIN_MODE.Unordered)
+        const source = new r.Chain(new Array(length), ctx, r.CHAIN_MODE.Scatter)
         const result = r.run(source, [], "splice", [0, count.promise], ctx, mutation)
         const cause = r.validationError("cut", ctx, r.ERROR_KIND.InvalidArrayOperation)
         const exported = r.export(source, [], ctx), errors = r.getErrors(source, [], ctx)
@@ -500,7 +500,7 @@ describe("captured splice regions", () => {
     for (const resize of [false, true]) for (const remove of [false, true])
         it(`supersedes a pending inherited slot without losing its old selection (${resize}, ${remove})`, async () => {
             const ctx = context(), count = Promise.withResolvers()
-            const source = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Sequential)
+            const source = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Stream)
             const removed = r.run(source, [], "splice", [1, count.promise], ctx, mutation)
             const before = r.lookupPath(source, [1], ctx)
             if (resize) {
@@ -519,7 +519,7 @@ describe("captured splice regions", () => {
     for (const failed of [false, true]) it(`captures deep queries, searches and a later overwrite separately (${failed})`, async () => {
         const ctx = context(), count = Promise.withResolvers()
         const cause = r.validationError("bad cut", ctx, r.ERROR_KIND.InvalidArrayOperation)
-        const source = new r.Chain(["A", "B", "C", "D"], ctx, r.CHAIN_MODE.Sequential)
+        const source = new r.Chain(["A", "B", "C", "D"], ctx, r.CHAIN_MODE.Stream)
         const result = r.run(source, [], "splice", [2, count.promise, "X"], ctx, mutation)
         const direct = r.lookupPath(source, [3], ctx)
         const exported = r.export(source, [], ctx)
@@ -539,7 +539,7 @@ describe("captured splice regions", () => {
         assert.equal(await miss, failed ? cause : false)
         assert.equal(await hit, failed ? cause : true)
     })
-    for (const mode of [r.CHAIN_MODE.Complete, r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Complete, r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         for (const delayed of [false, true]) it(`uses a failed concat part at its captured position (${mode}, deferred=${delayed})`, async () => {
             const ctx = context(), gate = Promise.withResolvers()
             const failure = r.validationError("part", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -557,7 +557,7 @@ describe("captured splice regions", () => {
             gate.resolve(failure)
             assert.equal(await r.lookupPath(out, ["length"], ctx), 3)
             assert.equal(await r.lookupPath(out, [1], ctx), failure)
-            assert.equal(await r.lookupPath(out, [2], ctx), mode === r.CHAIN_MODE.Sequential ? failure : "Z")
+            assert.equal(await r.lookupPath(out, [2], ctx), mode === r.CHAIN_MODE.Stream ? failure : "Z")
             r.repairPath(out, [2], ctx)
             assert.equal(r.lookupPath(out, [2], ctx), "Z")
             assert.deepEqual(r.export(chain, [], ctx), ["A"])

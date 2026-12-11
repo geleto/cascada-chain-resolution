@@ -26,7 +26,7 @@ describe("Array range argument relevance", () => {
     ]
 
     it("publishes a required index failure before its Array fits and skips the same index on an empty receiver", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const required of [false, true]) for (const overflow of [false, true]) {
             const ctx = context(), tail = Promise.withResolvers(), cause = poison("index", ctx)
             const wrap = value => new r.Chain(value, ctx, mode)
@@ -45,7 +45,7 @@ describe("Array range argument relevance", () => {
     })
 
     it("uses only surviving members to prove a structural Array's text or numeric conversion failed", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const method of ["join", "at", "with", "indexOf"]) for (const survives of [false, true]) {
             const ctx = context(), end = Promise.withResolvers(), leaf = Promise.withResolvers()
             const wrap = value => new r.Chain(value, ctx, mode)
@@ -69,7 +69,7 @@ describe("Array range argument relevance", () => {
     it("attributes fallible nested inspection to the conversion branch that consumes it", async () => {
         for (const outcome of ["healthy", "oversized", "unreadable"]) {
             const ctx = context(), tail = Promise.withResolvers(), error = new Error("nested descriptor")
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             let armed = false
             const nested = new Proxy([0], { getOwnPropertyDescriptor(target, key) {
                 if (armed && key === "0") { armed = false; throw error }
@@ -149,7 +149,7 @@ describe("Array range argument relevance", () => {
     })
 
     it("collects both failed splice bounds after a streaming placement has proved failure", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), a = Promise.withResolvers(), b = Promise.withResolvers()
             const errors = ["start", "late start", "count", "late count"].map(name => poison(name, ctx))
             const receiver = new r.Chain([1, 2, 3], ctx, mode)
@@ -167,13 +167,13 @@ describe("Array range argument relevance", () => {
     })
 
     it("keeps permanent flat markers distinguishable from flags while depth diagnostics are pending", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), tail = Promise.withResolvers(), first = poison("depth", ctx), last = poison("tail", ctx)
             const source = new r.Chain([[7], 8, [9], 10], ctx, mode)
             const out = new r.Chain(r.run(source, [], "flat", [[first, tail.promise]], ctx, {}), ctx, mode)
             const queries = [0, 1, 2, 3].map(i => r.hasError(out, [i], ctx))
-            const ordered = mode === r.CHAIN_MODE.Sequential
-            assert.deepEqual(await Promise.race([Promise.all(queries), turn()]), [true, ordered, true, ordered])
+            const streamMode = mode === r.CHAIN_MODE.Stream
+            assert.deepEqual(await Promise.race([Promise.all(queries), turn()]), [true, streamMode, true, streamMode])
             tail.resolve(last)
             for (const i of [0, 1, 2, 3]) await r.repairPath(out, [i], ctx)
             for (const i of [0, 2]) assert.deepEqual(new Set((await r.getErrors(out, [i], ctx)).errors), new Set([first, last]))
@@ -207,7 +207,7 @@ describe("Array range argument relevance", () => {
     })
 
     it("truncates slots with a pending read selection while preserving the older read", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const n of [0, 1]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const n of [0, 1]) {
             const ctx = context(), bound = Promise.withResolvers()
             const source = new r.Chain(["A", "B", "C"], ctx, mode)
             const a = new r.Chain(r.run(source, [], "copyWithin", [-1, bound.promise], ctx, {}), ctx, mode)
@@ -221,7 +221,7 @@ describe("Array range argument relevance", () => {
     })
 
     it("keeps the captured fill payload across a selected bound and an open source length", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), tail = Promise.withResolvers(), start = Promise.withResolvers()
             const wrap = value => new r.Chain(value, ctx, mode), owner = wrap({ tag: "imported" })
             r.assignPath(owner, ["tag"], "captured", ctx)
@@ -239,7 +239,7 @@ describe("Array range argument relevance", () => {
     it("preserves a Complete interval result while capacity or the relevance of a failed bound is pending", async () => {
         for (const method of ["fill", "copyWithin"]) for (const outcome of ["healthy", "empty", "failed"]) {
             const ctx = context(), tail = Promise.withResolvers(), cause = poison("bound", ctx)
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             const owner = wrap({ tag: "initial" })
             r.assignPath(owner, ["tag"], "old", ctx)
             const prefix = wrap([r.lookupPath(owner, [], ctx), 1, 2, 3])
@@ -265,7 +265,7 @@ describe("Array range argument relevance", () => {
         for (const suffix of [[], [4]]) for (const delivery of ["ready", "sync", "native", "ordered"]) {
             const ctx = context(), cause = poison("bound", ctx)
             const scenario = `${method} into ${modeName}, ${delivery}, tail length ${suffix.length}`
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             const owner = wrap({ tag: "initial" })
             r.assignPath(owner, ["tag"], "old", ctx)
             const prefix = wrap([r.lookupPath(owner, [], ctx), 1, 2, 3])
@@ -302,7 +302,7 @@ describe("Array range argument relevance", () => {
     it("delivers each whole observation independently when a later range masks its only unknowns", async () => {
         const readers = [(a, ctx) => r.export(a, [], ctx), (a, ctx) => r.hasError(a, [], ctx),
             (a, ctx) => r.getErrors(a, [], ctx), (a, ctx) => r.run(a, [], "join", [], ctx, {})]
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const shape of ["fill", "partial copy", "reverse"])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const shape of ["fill", "partial copy", "reverse"])
         for (const [i, observe] of readers.entries()) {
             const ctx = context(), older = Promise.withResolvers(), newer = Promise.withResolvers()
             const filling = shape !== "reverse", target = Promise.withResolvers()
@@ -335,7 +335,7 @@ describe("Array range argument relevance", () => {
     })
 
     it("follows a masked interval through a symbolic predecessor and an open tail", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const open of [false, true])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const open of [false, true])
         for (const method of ["fill", "copyWithin"]) for (const newestFirst of [false, true]) {
             const ctx = context(), wrap = x => new r.Chain(x, ctx, mode)
             const base = wrap(["C", "A", "B", "D"]), tail = Promise.withResolvers()
@@ -360,7 +360,7 @@ describe("Array range argument relevance", () => {
 
     it("releases a captured subrange when only the owner's padding reaches it", async () => {
         const held = Symbol("held")
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const removed of [0, 1]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const removed of [0, 1]) {
             const ctx = context(), p = Promise.withResolvers(), k = Promise.withResolvers(), wrap = x => new r.Chain(x, ctx, mode)
             const prefix = wrap(r.run(wrap(["A", "B"]), [], "slice", [0, p.promise], ctx, {}))
             const a = wrap(r.run(prefix, [], "toSpliced", [0, k.promise], ctx, {}))
@@ -384,7 +384,7 @@ describe("Array range argument relevance", () => {
             [(a, ctx) => r.getErrors(a, [], ctx), value => r.isPoisonError(value) ? value : null],
         ]
         const check = (actual, expected) => Array.isArray(expected) ? assert.deepEqual(actual, expected) : assert.equal(actual, expected)
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const shape of ["prefix", "suffix", "empty", "tail", "hole", "poison"])
         for (const [read, expected] of readers) {
             const ctx = context(), p = Promise.withResolvers(), q = Promise.withResolvers(), cause = poison("span", ctx)

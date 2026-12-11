@@ -5,7 +5,7 @@ import * as r from "../src/index.js"
 import { ArrayView } from "../src/array-view.js"
 
 describe("external snapshot failure boundaries", () => {
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         const context = () => ({ execution: new r.Execution(), errorContext: "snapshot Array window" })
         const host = (value, ctx) => new r.ContextChain({ api: r.externalState({ value }) }, ctx, { api: {} })
         const read = (chain, ctx, ...keys) => r.lookupPath(chain, ["api", "value", ...keys], ctx)

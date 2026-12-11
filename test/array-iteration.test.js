@@ -7,7 +7,7 @@ const payload = (step, ctx) => r.lookupPath(step.value, [], ctx)
 
 describe("captured Array iteration", () => {
     it("captures the owner's edited slot when its membership is still pending", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const remove of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const remove of [false, true]) {
             const ctx = context(), array = new r.Chain([7], ctx, mode)
             const start = Promise.withResolvers(), edit = Promise.withResolvers()
             const splice = r.run(array, [], "splice", [start.promise, 1], ctx, { mutationScopeDepth: 0 })
@@ -30,7 +30,7 @@ describe("captured Array iteration", () => {
 
     it("delivers an independently eligible occurrence before its payload and final rank", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const bounded of [true, false]) {
-            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             const cut = Promise.withResolvers(), last = Promise.withResolvers(), data = Promise.withResolvers()
             const earlier = bounded ? r.run(wrap([data.promise]), [], "slice", [0, cut.promise], ctx, {}) : cut.promise
             const source = wrap(r.run(wrap(["prefix"]), [], "concat", [earlier, last.promise], ctx, {}))
@@ -41,7 +41,7 @@ describe("captured Array iteration", () => {
             last.resolve([data.promise])
             await new Promise(setImmediate)
             // Unbounded earlier input can still push this occurrence beyond native capacity.
-            assert.equal(Boolean(delivered), mode === r.CHAIN_MODE.Unordered && bounded)
+            assert.equal(Boolean(delivered), mode === r.CHAIN_MODE.Scatter && bounded)
             cut.resolve(bounded ? 0 : [])
             const step = await pull
             data.resolve("value")
@@ -52,7 +52,7 @@ describe("captured Array iteration", () => {
         }
     })
     it("credits a permanent marker through a dense copy before its cause arrives", async () => {
-        const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
         const source = wrap(["survivor"]), diagnostic = Promise.withResolvers()
         r.appendMissingOutput(source, diagnostic.promise, ctx)
         const reversed = wrap(r.run(source, [], "toReversed", [], ctx, {}))
@@ -72,7 +72,7 @@ describe("captured Array iteration", () => {
     })
     it("protects unresolved occurrences after delivering the last ready sibling", async () => {
         for (const close of [false, true]) {
-            const ctx = context(), mode = r.CHAIN_MODE.Unordered, start = Promise.withResolvers()
+            const ctx = context(), mode = r.CHAIN_MODE.Scatter, start = Promise.withResolvers()
             const owner = new r.Chain({ tag: "initial" }, ctx, mode)
             r.assignPath(owner, ["tag"], "old", ctx)
             const child = r.lookupPath(owner, [], ctx), a = new r.Chain([null, "B"], ctx, mode)
@@ -146,7 +146,7 @@ describe("captured Array iteration", () => {
 
     it("repairs displacement of a structural Error back to its original cause", async () => {
         for (const deferred of [false, true]) {
-            const ctx = context(), chain = new r.Chain([], ctx, r.CHAIN_MODE.Sequential)
+            const ctx = context(), chain = new r.Chain([], ctx, r.CHAIN_MODE.Stream)
             const failure = label => r.validationError(label, ctx, r.ERROR_KIND.OperationInputFailed)
             const original = failure("missing"), position = failure("start"), start = Promise.withResolvers()
             r.appendMissingOutput(chain, original, ctx)
@@ -370,7 +370,7 @@ describe("captured Array iteration", () => {
     })
 
     it("publishes a cropped copy's certain Error when the source and first bound are known", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const openTail of [false, true])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const openTail of [false, true])
             for (const sourceFirst of [false, true]) for (const copiedFails of [false, true]) {
                 const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
                 const call = (holder, name, args) => r.run(holder, [], name, args, ctx, {})
@@ -443,7 +443,7 @@ describe("captured Array iteration", () => {
         }
     })
 
-    for (const bounded of [false, true]) it(`reports a host slot failure on an unordered pull, bounded=${bounded}`, async () => {
+    for (const bounded of [false, true]) it(`reports a host slot failure on a Scatter pull, bounded=${bounded}`, async () => {
         const ctx = context(), thrown = new Error("slot"), tail = Promise.withResolvers()
         let armed = false
         const storage = new Proxy(["a", "b"], { getOwnPropertyDescriptor(target, key) {
@@ -507,7 +507,7 @@ describe("captured Array iteration", () => {
             const cause = r.validationError("missing", ctx, r.ERROR_KIND.OperationInputFailed)
             const write = ref => priorFailure ? r.assignPath(ref, ["x"], 7, ctx) : undefined
             const entry = r.enter(source, [0], ctx, true, ref => delayed ? hold.promise.then(() => write(ref)) : write(ref))
-            const base = new r.Chain([], ctx, r.CHAIN_MODE.Sequential)
+            const base = new r.Chain([], ctx, r.CHAIN_MODE.Stream)
             const copy = new r.Chain(r.run(base, [], "concat", [cause, r.lookupPath(source, [], ctx)], ctx, {}), ctx)
             const cursor = r.iterate(copy, [], ctx), pull = cursor.next()
             const skipped = assert.rejects(pull, error => error === cause || error.errors.includes(cause))
@@ -574,7 +574,7 @@ describe("captured Array iteration", () => {
             assert.deepEqual(r.export(source, ["items"], ctx), items)
         })
     it("densifies a captured slot even when its entry later publishes a hole", async () => {
-        const ctx = context(), mode = r.CHAIN_MODE.Unordered, hold = Promise.withResolvers()
+        const ctx = context(), mode = r.CHAIN_MODE.Scatter, hold = Promise.withResolvers()
         const source = new r.Chain(r.run(new r.Chain([, "Z"], ctx, mode), [], "concat", [], ctx, {}), ctx, mode)
         const entry = r.enter(source, [0], ctx, true, () => hold.promise)
         const result = new r.Chain(r.run(source, [], "toReversed", [], ctx, {}), ctx, mode)
@@ -589,7 +589,7 @@ describe("captured Array iteration", () => {
             const ctx = context(), hold = Promise.withResolvers()
             const chain = new r.Chain({ a: [2, 1] }, ctx, r.CHAIN_MODE.Complete)
             const sorted = r.run(chain, ["a"], "sort", [deferred ? hold.promise : 42], ctx, { mutationScopeDepth: 1 })
-            const received = r.capturePath(chain, ["a"], ctx, r.CHAIN_MODE.Unordered)
+            const received = r.capturePath(chain, ["a"], ctx, r.CHAIN_MODE.Scatter)
             const descendant = r.capturePath(chain, ["a", 0], ctx)
             const before = r.lookupPath(received, [], ctx)
             if (deferred) {
@@ -736,7 +736,7 @@ describe("captured Array iteration", () => {
     })
 
     it("keeps a closed cursor's issued pull waiting for its own window credit", async () => {
-        const ctx = context(), chain = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Unordered)
+        const ctx = context(), chain = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Scatter)
         const a = r.iterate(chain, [], ctx, { windowEnd: 1, metadata: ["index0", "last"] })
         const b = r.iterate(chain, [], ctx)
         assert.equal(payload(await a.next(), ctx), "A")

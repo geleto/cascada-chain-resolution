@@ -8,7 +8,7 @@ const mutate = { mutationScopeDepth: 0 }
 
 describe("capacity projection of a captured slot", () => {
     it("drives a selected suffix for an independent search or flattening reader", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const flatten of [false, true]) for (const cutFirst of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "suffix discovery" }
             const wrap = value => new r.Chain(value, ctx, mode)
@@ -26,7 +26,7 @@ describe("capacity projection of a captured slot", () => {
         }
     })
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     for (const [length, grow] of [[MAX - 1, false], [MAX - 1, true], [MAX, false]])
     for (const marked of [false, true]) {
         it(`collects the selected suffix cause across the native limit: ${mode}/${length}/grow=${grow}/marked=${marked}`, async () => {
@@ -65,7 +65,7 @@ describe("capacity projection of a captured slot", () => {
         })
     }
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     it(`publishes each certain suffix position and waits for conditional loss in mode ${mode}`, async () => {
         const pending = Symbol("pending")
         const snapshot = value => Promise.race([value, Promise.resolve(pending)])
@@ -116,7 +116,7 @@ describe("capacity projection of a captured slot", () => {
         }
     })
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     it(`recognizes the first guaranteed capacity loss while the prefix can still grow in mode ${mode}`, async () => {
         const ctx = { execution: new r.Execution(), errorContext: "growing prefix" }
         const wrap = value => new r.Chain(value, ctx, mode)
@@ -256,11 +256,11 @@ describe("capacity projection of a captured slot", () => {
         }
     })
     it("applies the selected Array's capacity policy through nested entries and a cross-mode handoff", async () => {
-        for (const mode of [r.CHAIN_MODE.Complete, r.CHAIN_MODE.Unordered]) for (const key of [0, MAX])
+        for (const mode of [r.CHAIN_MODE.Complete, r.CHAIN_MODE.Scatter]) for (const key of [0, MAX])
         for (const over of [false, true]) for (const delayed of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "concat" }, tail = Promise.withResolvers()
             const edit = { ...ctx, errorContext: "entered edit" }
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
             const suffix = over ? [2] : []
             const open = wrap(r.run(wrap(["P"]), [], "concat", [new Array(MAX - 1), delayed ? tail.promise : suffix], ctx, {}))
             const owner = r.capturePath(open, [], ctx, mode)
@@ -277,7 +277,7 @@ describe("capacity projection of a captured slot", () => {
             assert.equal(await r.lookupPath(open, [0], ctx), "P")
         }
     })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`orders uncertain virtual reads, edits and repair in mode ${mode}`, async () => {
             for (const exists of [false, true]) for (const remove of [false, true]) for (const depth of [0, 1]) {
                 const ctx = { execution: new r.Execution(), errorContext: "concat" }
@@ -309,7 +309,7 @@ describe("capacity projection of a captured slot", () => {
                 assert.equal(await r.lookupPath(chain, [MAX], ctx), exists ? failure : undefined)
             }
         })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     it(`keeps an earlier marker and reports only newly lost slots in mode ${mode}`, async () => {
         for (const action of ["keep", "replace", "other loss"]) for (const delayed of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: action }, hold = Promise.withResolvers()
@@ -342,7 +342,7 @@ describe("capacity projection of a captured slot", () => {
             assert.equal(slot, action === "replace" ? outcome : marker)
             if (extra) assert.deepEqual(new Set((await search).errors), new Set([marker, outcome]))
             else assert.equal(await search, slot)
-            if (extra && mode === r.CHAIN_MODE.Unordered)
+            if (extra && mode === r.CHAIN_MODE.Scatter)
                 assert.deepEqual(new Set((await terminal).errors), new Set([marker, outcome]))
             else assert.equal(await terminal, slot)
             r.repairPath(suffix, [0], ctx)
@@ -351,7 +351,7 @@ describe("capacity projection of a captured slot", () => {
     })
 
     it("reports only new loss from a splice insertion or a displaced original slot", async () => {
-        for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential])
+        for (const mode of [r.CHAIN_MODE.Scatter, r.CHAIN_MODE.Stream])
             for (const marked of [false, true]) for (const start of [0, MAX]) for (const deferred of [false, true]) {
                 const ctx = { execution: new r.Execution(), errorContext: "splice capacity" }, wrap = value => new r.Chain(value, ctx, mode)
                 const tail = wrap([]), original = r.validationError("earlier", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -453,7 +453,7 @@ describe("Complete Array capacity", () => {
     it("publishes a classified receiver's or argument's growth to earlier concat status readers", async () => {
         for (const receiverGrows of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "open concat" }
-            const open = new r.Chain(receiverGrows ? new Array(MAX - 1) : [], ctx, r.CHAIN_MODE.Unordered)
+            const open = new r.Chain(receiverGrows ? new Array(MAX - 1) : [], ctx, r.CHAIN_MODE.Scatter)
             const hold = new OrderedThenable(), part = new OrderedThenable()
             let inner
             const entry = r.enter(open, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => { inner = ref; return hold })
@@ -489,7 +489,7 @@ describe("Complete Array capacity", () => {
                 if (active && key === "length") throw readError
                 return Reflect.get(target, key, self)
             } }), ctx, r.CHAIN_MODE.Complete)
-            const open = new r.Chain([], ctx, r.CHAIN_MODE.Unordered)
+            const open = new r.Chain([], ctx, r.CHAIN_MODE.Scatter)
             const entry = r.enter(open, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => { inner = ref; return hold })
             active = true
             const value = outcome === "bad part" ? badPart : []
@@ -574,7 +574,7 @@ describe("Complete Array capacity", () => {
             [[9, 30, 40], [40, 30, 10], [5, 10, 30, 40]])
     })
 
-    it("reports the failed cut when only its streaming fallback would overflow", () => {
+    it("reports the failed cut in Complete when only the Stream and Scatter fallback would overflow", () => {
         const ctx = { execution: new r.Execution(), errorContext: "cut" }
         const input = new r.Chain(new Array(MAX), ctx, r.CHAIN_MODE.Complete)
         const failed = r.validationError("invalid start", ctx, r.ERROR_KIND.InvalidArrayOperation)
@@ -584,7 +584,7 @@ describe("Complete Array capacity", () => {
     })
     it("copies an earlier missing contribution as data through concat", () => {
         const ctx = { execution: new r.Execution(), errorContext: "capture" }
-        const input = new r.Chain([], ctx, r.CHAIN_MODE.Unordered)
+        const input = new r.Chain([], ctx, r.CHAIN_MODE.Scatter)
         const failed = r.validationError("missing", ctx, r.ERROR_KIND.OperationInputFailed)
         r.appendMissingOutput(input, failed, ctx)
         const complete = new r.Chain(r.lookupPath(input, [], ctx), ctx, r.CHAIN_MODE.Complete)
@@ -595,7 +595,7 @@ describe("Complete Array capacity", () => {
     })
 })
 
-function fixture(mode = r.CHAIN_MODE.Unordered) {
+function fixture(mode = r.CHAIN_MODE.Scatter) {
     const execution = new r.Execution()
     const ctx = { execution, errorContext: "source" }, input = new Array(MAX)
     input[0] = "A"
@@ -607,7 +607,7 @@ function fixture(mode = r.CHAIN_MODE.Unordered) {
 }
 
 describe("Array capacity on captured layouts", () => {
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const nested of [false, true])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const nested of [false, true])
     it(`selects the last slot and collects its exact Error when count bounds decide: mode=${mode}, nested=${nested}`, async () => {
         const ctx = { execution: new r.Execution(), errorContext: "capped endpoint" }
         const wrap = value => new r.Chain(value, ctx, mode)
@@ -670,7 +670,7 @@ describe("Array capacity on captured layouts", () => {
     })
 
     it("settles previously captured lengths as soon as later operands prove count saturation", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = { execution: new r.Execution(), errorContext: "historical saturation" }
             const wrap = value => new r.Chain(value, ctx, mode)
             const root = chain => r.lookupPath(chain, [], ctx)
@@ -833,7 +833,7 @@ describe("Array capacity on captured layouts", () => {
                 assert.equal(r.lookupPath(earlier, [2, "n"], ctx), 3)
             }
         })
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
         it(`preserves each overflow cause through reverse, shift, pop and repair in mode ${mode}`, () => {
             const { ctx, chain, call } = fixture(mode)
             const first = call("push", ["D"], "first"), second = call("push", ["F"], "second")
@@ -906,10 +906,10 @@ describe("Array capacity on captured layouts", () => {
     it("shares alternating structural causes through count saturation and exact end-relative selection", async () => {
         const { ctx, chain, call } = fixture()
         const e = call("push", ["x"], "x"), f = call("push", ["y"], "y")
-        let sequence = new r.Chain(r.run(chain, [], "slice", [MAX], ctx, {}), ctx, r.CHAIN_MODE.Unordered)
+        let sequence = new r.Chain(r.run(chain, [], "slice", [MAX], ctx, {}), ctx, r.CHAIN_MODE.Scatter)
         for (let n = 0; n < 53; n++) {
             const prior = r.lookupPath(sequence, [], ctx)
-            sequence = new r.Chain(r.run(sequence, [], "concat", [prior], ctx, {}), ctx, r.CHAIN_MODE.Unordered)
+            sequence = new r.Chain(r.run(sequence, [], "concat", [prior], ctx, {}), ctx, r.CHAIN_MODE.Scatter)
         }
         assert.equal(r.lookupPath(sequence, ["length"], ctx), K)
         assert.equal(r.run(sequence, [], "at", [-1], ctx, {}), e)
@@ -959,7 +959,7 @@ describe("Array capacity on captured layouts", () => {
             await entry
             assert.equal(await same, takesLastSlot)
         }
-        const copy = new r.Chain(r.lookupPath(sequence, [], ctx), ctx, r.CHAIN_MODE.Unordered)
+        const copy = new r.Chain(r.lookupPath(sequence, [], ctx), ctx, r.CHAIN_MODE.Scatter)
         call("copyWithin", [4, K - 2, K - 1], "copy", copy)
         assert.equal(r.lookupPath(copy, [4], ctx), f)
         const replace = call("splice", [K - 2, 2, "x", "y"], "replace", copy)

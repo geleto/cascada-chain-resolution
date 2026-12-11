@@ -54,15 +54,15 @@ function sameSlots(actual, expected) {
 }
 
 // The language trace before exact repair. A failed insertion position flags
-// the displaced occurrences in Sequential. Unordered preserves their data.
-function insertionTrace(ordered, child, cause) {
-    const visible = ordered ? cause : child
+// the displaced occurrences in Stream. Scatter preserves their data.
+function insertionTrace(streamMode, child, cause) {
+    const visible = streamMode ? cause : child
     return [cause, visible, visible, child]
 }
-const failedStartWitness = (ordered, trace, child, cause) => {
+const failedStartWitness = (streamMode, trace, child, cause) => {
     assert.equal(trace[0], cause, "failed insertion result")
-    assert.equal(trace[1], ordered ? cause : child, "slot zero before repair")
-    assert.equal(trace[2], ordered ? cause : child, "at zero before repair")
+    assert.equal(trace[1], streamMode ? cause : child, "slot zero before repair")
+    assert.equal(trace[2], streamMode ? cause : child, "at zero before repair")
     assert.equal(trace[3], child, "slot zero after exact repair")
 }
 function sortTrace(broad) {
@@ -78,7 +78,7 @@ function sortWitness(broad, repaired) {
 
 describe("independent splice reference", () => {
     it("reverses the complete received concat and preserves its earlier snapshot", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const write of [false, true])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const write of [false, true])
         for (const timing of ["ready", "sync", "deferred"]) {
             const ctx = context(), q = Promise.withResolvers(), tail = [, "D"]
             const head = new r.Chain(["A", "B"], ctx, mode)
@@ -98,7 +98,7 @@ describe("independent splice reference", () => {
 
     it("settles an isolated padded point when its producer shrinks past it", async () => {
         const held = Symbol("held")
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const n of [1, 2]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const n of [1, 2]) {
             const ctx = context(), width = Promise.withResolvers(), start = Promise.withResolvers()
             const wrap = value => new r.Chain(value, ctx, mode)
             const prefix = wrap(r.run(wrap(["A", "B"]), [], "slice", [0, width.promise], ctx, {}))
@@ -157,9 +157,9 @@ describe("independent splice reference", () => {
     })
 
     it("replays the failed-start trace through the producer and every receiving mode", async () => {
-        for (const producer of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const receiver of modes)
+        for (const producer of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const receiver of modes)
         for (const schedule of ["ready", "synchronous", "start first", "count first"]) {
-            const ordered = producer === r.CHAIN_MODE.Sequential, child = { id: "C" }, ctx = context()
+            const streamMode = producer === r.CHAIN_MODE.Stream, child = { id: "C" }, ctx = context()
             const cause = r.validationError("start", ctx, r.ERROR_KIND.OperationInputFailed)
             const start = Promise.withResolvers(), count = Promise.withResolvers()
             const args = schedule === "ready" ? [cause, 0] : schedule === "synchronous" ?
@@ -179,8 +179,8 @@ describe("independent splice reference", () => {
             const trace = await Promise.all([direct, lookup, at])
             await r.repairPath(source, [0], ctx)
             trace.push(r.lookupPath(source, [0], ctx))
-            failedStartWitness(ordered, trace, child, cause)
-            assert.deepEqual(trace, insertionTrace(ordered, child, cause))
+            failedStartWitness(streamMode, trace, child, cause)
+            assert.deepEqual(trace, insertionTrace(streamMode, child, cause))
         }
     })
 
@@ -262,7 +262,7 @@ describe("independent splice reference", () => {
     })
 
     it("wakes an earlier rear read when the selected width excludes it", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const method of ["slice", "toSpliced"]) for (const first of [0, 1]) {
             const ctx = context(), wrap = value => new r.Chain(value, ctx, mode)
             const predecessor = Promise.withResolvers(), bounds = [Promise.withResolvers(), Promise.withResolvers()]
@@ -285,7 +285,7 @@ describe("independent splice reference", () => {
 
     it("delivers a requested ceiling through undecided splices while their predecessor stays open", async () => {
         const pending = Symbol("held"), checkpoint = p => Promise.race([p, tick().then(() => pending)])
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const early of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const early of [false, true]) {
             const ctx = context(), wrap = v => new r.Chain(v, ctx, mode)
             const tail = Promise.withResolvers(), end = Promise.withResolvers()
             const a = wrap(r.run(wrap([]), [], "concat", [tail.promise], ctx, {}))
@@ -307,7 +307,7 @@ describe("independent splice reference", () => {
     })
 
     it("uses the current splice ceiling for a fresh backwards search with no earlier reader", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = context(), a = new r.Chain([0, 1, 2, 3, 4, 5], ctx, mode)
             const first = Promise.withResolvers(), starts = [Promise.withResolvers(), Promise.withResolvers()]
             r.run(a, [], "splice", [3, first.promise], ctx, mutation)
@@ -322,7 +322,7 @@ describe("independent splice reference", () => {
 
     it("delivers the surviving prefix across undecided cuts on independent branches", async () => {
         const held = Symbol("held"), check = p => Promise.race([p, tick().then(() => held)])
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const countFirst of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const countFirst of [false, true]) {
             const ctx = context(), wrap = v => new r.Chain(v, ctx, mode)
             const a = wrap([0, 1, 2, 3, 4, 5, 6, 7]), start = Promise.withResolvers(), count = Promise.withResolvers()
             r.run(a, [], "splice", [start.promise, count.promise], ctx, mutation)
@@ -353,7 +353,7 @@ describe("independent splice reference", () => {
 
     it("combines known deletions to exclude a captured point with alternate starts still held", async () => {
         const held = Symbol("held"), check = p => Promise.race([p, tick().then(() => held)])
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const order of [[1, 3, 5], [5, 1, 3]]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const order of [[1, 3, 5], [5, 1, 3]]) {
             const ctx = context(), native = [0, 1, 2, 3], a = new r.Chain(native.slice(), ctx, mode), starts = []
             for (let i = 0; i < 7; i++) {
                 const start = Promise.withResolvers()
@@ -432,7 +432,7 @@ describe("independent splice reference", () => {
     it("publishes a positional failure only inside the final splice width", async () => {
         for (const length of [2, 3]) for (const countFirst of [true, false]) {
             const ctx = context(), tail = Promise.withResolvers(), start = Promise.withResolvers(), count = Promise.withResolvers()
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             const receiver = wrap(["A", "B", "C"]), cause = r.validationError("start", ctx, r.ERROR_KIND.OperationInputFailed)
             r.run(receiver, [], "splice", [2, tail.promise], ctx, mutation)
             const view = wrap(r.run(receiver, [], "toSpliced", [start.promise, count.promise, "I"], ctx, {}))
@@ -459,7 +459,7 @@ describe("independent splice reference", () => {
     it("keeps a failed concat operand within its selected width after indexed growth", async () => {
         for (const tail of [[], ["B"]]) for (const copy of [false, true]) {
             const ctx = context(), first = Promise.withResolvers(), last = Promise.withResolvers()
-            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             const cause = r.validationError("first operand", ctx, r.ERROR_KIND.OperationInputFailed)
             const output = wrap(r.run(wrap([]), [], "concat", [first.promise, last.promise], ctx, {}))
             r.assignPath(output, [2], "padding", ctx)
@@ -477,7 +477,7 @@ describe("independent splice reference", () => {
     })
 
     it("keeps the common occurrence of opposing slice bounds in either delivery order", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const first of [0, 1]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const first of [0, 1]) {
             const ctx = context(), tail = Promise.withResolvers(), bounds = [Promise.withResolvers(), Promise.withResolvers()]
             const source = new r.Chain(["A", "B", "C", "D", "E"], ctx, mode)
             r.run(source, [], "splice", [4, tail.promise], ctx, mutation)
@@ -496,7 +496,7 @@ describe("independent splice reference", () => {
 
     it("keeps duplicate copy and concat occurrences independent through an insertion", async () => {
         for (const copy of [false, true]) for (const position of [0, 1, 2]) {
-            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+            const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
             const slot = ["X"], start = Promise.withResolvers()
             const input = wrap(copy ? ["X", "other"] : slot)
             if (copy) r.run(input, [], "copyWithin", [1, 0, 1], ctx, mutation)
@@ -522,7 +522,7 @@ describe("independent splice reference", () => {
     })
 
     it("delivers historical append points from their own version when one cut fans out", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const count of [0, 1]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const count of [0, 1]) {
             const ctx = context(), control = Promise.withResolvers(), input = new r.Chain(["A", "B"], ctx, mode)
             r.run(input, [], "splice", [1, control.promise], ctx, mutation)
             const native = ["A", "B"].toSpliced(1, count), values = [], expected = []
@@ -542,7 +542,7 @@ describe("independent splice reference", () => {
         for (const position of [0, 1]) {
             const ctx = context(), start = Promise.withResolvers()
             const cause = r.validationError("old slot", ctx, r.ERROR_KIND.OperationInputFailed)
-            const view = new r.Chain([cause, "B"], ctx, r.CHAIN_MODE.Unordered)
+            const view = new r.Chain([cause, "B"], ctx, r.CHAIN_MODE.Scatter)
             r.run(view, [], "splice", [start.promise, 0, "Y"], ctx, mutation)
             r.assignPath(view, [1], "healthy", ctx)
             r.assignPath(view, [2], "healthy", ctx)

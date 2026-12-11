@@ -147,7 +147,7 @@ function comparatorLifetime(method, outcome, pendingPreparation) {
 
 function openSortLifetime(healthy) {
     const ctx = { execution: new r.Execution(), errorContext: "open sort preparation" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
     const part = Promise.withResolvers(), tail = Promise.withResolvers()
     const a = wrap(r.run(wrap(["A"]), [], "concat", [part.promise, tail.promise], ctx, {}))
     const early = r.createPoisonError("early", ctx), late = r.createPoisonError("late", ctx)
@@ -165,7 +165,7 @@ function openSortLifetime(healthy) {
 
 async function discardedSortInput(layout, saved) {
     const ctx = { execution: new r.Execution(), errorContext: "discarded sort operand" }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
     const part = Promise.withResolvers(), middle = Promise.withResolvers(), tail = Promise.withResolvers(), key = Promise.withResolvers()
     const token = function oldComparisonValue() {}, weak = new WeakRef(token)
     const child = { key: key.promise, token }, alias = wrap(child)

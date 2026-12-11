@@ -11,7 +11,7 @@ const deferred = kind => {
 }
 
 describe("Array copies retain captured writer status", () => {
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     for (const method of ["includes", "indexOf", "lastIndexOf"]) for (const changes of [false, true]) {
         it(`resolves an obstructed point's actual placement: ${mode}/${method}/writes=${changes}`, async () => {
             const ctx = { execution: new r.Execution(), errorContext: "selected obstruction" }

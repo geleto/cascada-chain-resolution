@@ -34,6 +34,7 @@ const loaded = instrumentRuntime([["array-width.js", [
     ["if (low === high) reader.remove?.()", "if (low === high) { globalThis.widthClose(reader); reader.remove?.() }"],
 ]]], true, root)
 const r = await import(new URL("index.js", root))
+const streamMode = r.CHAIN_MODE.Stream ?? r.CHAIN_MODE.Sequential
 loaded("shrinking history width receipts")
 const tick = () => new Promise(setImmediate)
 const counters = () => ({ visits: 0, notifications: 0, dispatches: 0 })
@@ -41,7 +42,7 @@ const counters = () => ({ visits: 0, notifications: 0, dispatches: 0 })
 let previous
 for (const n of [120, 240, 480]) {
     const ctx = { execution: new r.Execution(), errorContext: "reverse shrinking history" }
-    const native = ["A", "B", "C"], source = new r.Chain(native.slice(), ctx, r.CHAIN_MODE.Sequential)
+    const native = ["A", "B", "C"], source = new r.Chain(native.slice(), ctx, streamMode)
     const controls = [], reads = [], expected = []
     peak = { total: 0, exact: 0, member: 0, reader: 0 }
     live = { exact: 0, member: 0, reader: 0 }

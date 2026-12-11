@@ -12,7 +12,7 @@ import { consumePlacementTransition, placementValue, resolvePlacementTransition,
 import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
 import { markPromiseHandled } from "./thenable-subscription.js"
 import { runArrayStep } from "./array-methods.js"
-import { unorderedOccurrences } from "./array-occurrences.js"
+import { discoverOccurrences } from "./array-occurrences.js"
 import { captureOrder, captureSkippedRange } from "./array-sequence.js"
 import { retainOperands } from "./array-sequence-layout.js"
 
@@ -143,7 +143,7 @@ function search(inputs, work) {
     const ctx = work.operationContext, any = work.method === "includes", backwards = work.method === "lastIndexOf"
     const miss = any ? false : -1
     let source = work.receiver, awaiting = false, listingStart, failedListings
-    let occurrences = any && unorderedOccurrences(source, ctx, () => {
+    let occurrences = any && discoverOccurrences(source, ctx, () => {
         if (awaiting) { awaiting = false; scan() }
     }, inputs.unrestricted)
     const region = ArrayView.region(source, ctx), length = ArrayView.readyLength(source, ctx)

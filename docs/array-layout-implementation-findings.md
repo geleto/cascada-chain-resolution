@@ -1,6 +1,6 @@
 # Array layout: implementation decisions and probes
 
-This records the technical baseline for [Variant B](remap-structure-variant-B.md). The [mode/failure foundation](../poison-policy-plan.md) defines complete and streaming outcomes before the [push-only entry stage](../array-layout-approaches.md#integration-order) adds open contributions followed by later pushes. These probes implement neither extension. Shape bounds demonstrated here do not by themselves prove iterator publication: membership, final source selection, and the mode’s position requirements must also hold.
+This records the technical baseline for [Variant B](remap-structure-variant-B.md). The [mode/failure foundation](../poison-policy-plan.md) defines the outcomes for Complete, Stream and Scatter before the [push-only entry stage](../array-layout-approaches.md#integration-order) adds open contributions followed by later pushes. These probes implement neither extension. Shape bounds demonstrated here do not by themselves prove iterator publication: membership, final source selection, and the mode’s position requirements must also hold.
 
 The [executable probes](../test/experiments/array-layout-technical-probes.mjs) support the decisions below. They are deliberately smaller than a production layout implementation; their limits are listed with the results.
 
@@ -75,7 +75,7 @@ For `[R(width 0..1), Z]`, position 0 is guaranteed but selects R or Z. After a n
 - the unread suffix can contain only Z, so the cursor no longer needs R's contents;
 - the cursor still needs R's width to decide whether another position exists.
 
-Do not let the shared width fact retain R's payload. This is a lookup/lifetime example, not permission for sequential iteration to issue a structurally unresolved occurrence. That cursor waits for final source selection; future unordered discovery can capture Z separately.
+Do not let the shared width fact retain R's payload. This is a lookup/lifetime example, not permission for Stream iteration to issue a structurally unresolved occurrence. That cursor waits for final source selection; future Scatter discovery can capture Z separately.
 
 ## 3. Deferred-input ownership remains an integration obligation
 
@@ -95,7 +95,7 @@ For the initial integration, publish established changed placements through exis
 
 When selection establishes a managed value's destination key, acquire its placement relationship and required counter contribution before releasing its provisional preservation use or invoking consumers. Repeated occurrences get distinct destination keys. Later writes and truncation detach obsolete destination authority; earlier captures keep their own uses.
 
-For a streaming `out=src.slice(0,p)`, start with `src=[child]` and a second holder of `child={n:1}`. Replace `src[0]`, then set n to 2 through the second holder. If p is 1, out must still yield `[{n:1}]`. If p is 0, out is empty and releases the candidate. If p fails, the one structural Error supplies the output and releases the displaced child. With p permanently pending, closing the last output use releases its capture when independent work has no further use for it. Measure parent relationships and release separately from deep query membership.
+For `out=src.slice(0,p)` in Stream or Scatter, start with `src=[child]` and a second holder of `child={n:1}`. Replace `src[0]`, then set n to 2 through the second holder. If p is 1, out must still yield `[{n:1}]`. If p is 0, out is empty and releases the candidate. If p fails, the one structural Error supplies the output and releases the displaced child. With p permanently pending, closing the last output use releases its capture when independent work has no further use for it. Measure parent relationships and release separately from deep query membership.
 
 Direct updates can cost O(M) for M affected managed placements, even when the layout edit costs O(log B). Enumerate affected maintained placements, not sparse holes or unrelated data, and measure that graph cost separately. This baseline does not promise logarithmic total mutation cost.
 

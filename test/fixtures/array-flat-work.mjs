@@ -42,7 +42,7 @@ const verify = instrumentRuntime(new Map([
         ["function select(p, budget, spent, ancestry) {", "$& globalThis.__flatSelection();"],
         ["function captureFlatInput(array, ctx, inspect) {", "$& globalThis.__flatCapture();"],
     ]],
-    ["array-sequence.js", [["function appendContribution(output, part, sequential, ctx) {", "$& globalThis.__flatJoin();"]]],
+    ["array-sequence.js", [["function appendContribution(output, part, streamMode, ctx) {", "$& globalThis.__flatJoin();"]]],
     ["array-search.js", [["function candidate(low, high, position, read, within, operands) {", "$& globalThis.__flatCandidate();"]]],
     ["array-layout.js", [
         ["for (let offset = 0; offset < part.length; offset++) visit(index + offset, part.placement)", "globalThis.__flatWrite(part.length); $&"],
@@ -150,7 +150,7 @@ for (const mode of Object.values(r.CHAIN_MODE)) {
     assert.equal(r.lookupPath(new r.Chain(value, ctx), [0], ctx), cyclic)
     rows.push({ mode, reads })
 }
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const depth of [4096, Infinity]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const depth of [4096, Infinity]) {
     for (const size of [16, 64]) for (const kind of ["ready", "pending", "independent", "mixed"]) {
         const ctx = { execution: new r.Execution(), errorContext: "stream flat shared discovery" }
         const first = Promise.withResolvers(), second = Promise.withResolvers()
@@ -215,7 +215,7 @@ for (const shape of ["many families", "one family and a nested branch"]) {
     const reads = []
     for (const size of [16, 32, 64]) {
         const ctx = { execution: new r.Execution(), errorContext: "flat cache ancestry work" }
-        const mode = r.CHAIN_MODE.Unordered, chain = value => new r.Chain(value, ctx, mode)
+        const mode = r.CHAIN_MODE.Scatter, chain = value => new r.Chain(value, ctx, mode)
         const leaf = ["L"], items = [], expected = [], entries = [], held = Promise.withResolvers()
         const families = shape === "many families" ? size : 1
         for (let i = 0; i < families; i++) {
@@ -246,7 +246,7 @@ for (const shape of ["many families", "one family and a nested branch"]) {
 }
 for (const openPrefix of [false, true]) {
     const ctx = { execution: new r.Execution(), errorContext: "shared splice insertion" }, cut = Promise.withResolvers()
-    const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const chain = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
     const cause = r.validationError("shared marker", ctx, r.ERROR_KIND.OperationInputFailed)
     let input = [7, openPrefix ? cause : 8]
     for (let i = 0; i < 20; i++) input = [input, input]
@@ -277,7 +277,7 @@ for (const openPrefix of [false, true]) {
     rows.push({ size: count, openPrefix, ...large })
     large = undefined
 }
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const kind of ["empty", "scalar", "object", "failure"]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const kind of ["empty", "scalar", "object", "failure"]) {
     const ctx = { execution: new r.Execution(), errorContext: "shared flat search" }, gate = Promise.withResolvers()
     const cause = r.validationError("leaf", ctx, r.ERROR_KIND.OperationInputFailed)
     const value = kind === "empty" ? [] : kind === "failure" ? cause : kind === "object" ? { value: 7 } : 7

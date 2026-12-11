@@ -104,7 +104,7 @@ async function pendingSliceBound(mode, hold, open) {
     assert.equal(state.child.deref(), undefined)
     width.resolve(1)
 }
-for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential])
+for (const mode of [r.CHAIN_MODE.Scatter, r.CHAIN_MODE.Stream])
     for (const hold of [false, true]) for (const open of [false, true]) await pendingSliceBound(mode, hold, open)
 
 // A pending Complete result can still be handed to a new Chain after all
@@ -191,7 +191,7 @@ async function sliceExcludesTail(mode, startAt, borrow) {
     width.resolve([])
     assert.deepEqual(await r.export(state.result, [], ctx), cause || (startAt === -1 ? [] : ["first"]))
 }
-for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential])
+for (const mode of [r.CHAIN_MODE.Scatter, r.CHAIN_MODE.Stream])
     for (const at of [-1, -2, undefined]) for (const borrow of [false, true]) await sliceExcludesTail(mode, at, borrow)
 
 // One operand already contains the child while a second has not chosen
@@ -321,7 +321,7 @@ async function removedCandidates(method, empty, mode, open) {
         const first = earlier && wrap(r.run(array, [], "splice", [1, earlier.promise], ctx, mutate))
         const value = r.run(array, [], method, [at.promise, count.promise, "insert"], ctx, method === "splice" ? mutate : {})
         const result = wrap(value), output = method === "splice" ? array : result
-        if (mode === r.CHAIN_MODE.Unordered) assert.equal(r.run(output, [], "includes", ["insert"], ctx, {}), true)
+        if (mode === r.CHAIN_MODE.Scatter) assert.equal(r.run(output, [], "includes", ["insert"], ctx, {}), true)
         const length = r.lookupPath(output, ["length"], ctx)
         for (const h of [...owners, array, output]) r.assignPath(h, [], undefined, ctx)
         return { first, result, length, refs: kids.map(child => new WeakRef(child)) }
@@ -342,17 +342,17 @@ async function removedCandidates(method, empty, mode, open) {
     assert.equal(await length, empty ? 3 : 2)
     if (method === "splice") assert.deepEqual(await r.export(result, [], ctx), empty ? [] : [{ n: 2 }])
 }
-for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential])
+for (const mode of [r.CHAIN_MODE.Scatter, r.CHAIN_MODE.Stream])
     for (const method of ["splice", "toSpliced"])
         for (const empty of [false, true])
             for (const open of [false, true]) await removedCandidates(method, empty, mode, open)
 
-// A live unordered copy can expose old occurrences before their final ranks.
+// A live Scatter copy can expose old occurrences before their final ranks.
 // Once the cut excludes a child, waiting for an unrelated suffix must release it.
 async function liveSpliceCopy(keep, countPending) {
     const ctx = { execution: new r.Execution(), errorContext: "live splice copy" }
     const earlier = Promise.withResolvers(), start = Promise.withResolvers(), count = Promise.withResolvers()
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
     function issue() {
         const owner = wrap({ n: 0 })
         r.assignPath(owner, ["n"], 1, ctx)
@@ -415,7 +415,7 @@ async function spliceControl(method, pending, keep, mode) {
     const state = issue()
     await collect()
     assert.equal(Boolean(state.ref.deref()), keep, [method, pending, keep, mode].join("/"))
-    if (mode === r.CHAIN_MODE.Sequential) { start.resolve(1); await tick(); count.resolve(1) }
+    if (mode === r.CHAIN_MODE.Stream) { start.resolve(1); await tick(); count.resolve(1) }
     else { count.resolve(1); await tick(); start.resolve(1) }
     assert.equal(await state.length, pending === "start" || failed ? 3 : 2)
     if (keep) assert.deepEqual(await r.export(state.point, [], ctx), { value: 7 })
@@ -425,7 +425,7 @@ async function spliceControl(method, pending, keep, mode) {
     }
     assert.equal(ctx.execution.fatalError, null)
 }
-for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential]) for (const method of ["splice", "toSpliced"]) {
+for (const mode of [r.CHAIN_MODE.Scatter, r.CHAIN_MODE.Stream]) for (const method of ["splice", "toSpliced"]) {
     for (const pending of ["count", "start", "both"]) for (const keep of [false, true]) await spliceControl(method, pending, keep, mode)
     await spliceControl(method, "failed start", false, mode)
 }
@@ -469,7 +469,7 @@ for (const fail of [false, true]) for (const held of [false, true]) await comple
 
 // A ready cut already identifies the removed child. Capacity can delay the
 // direct result beyond retirement of both the source and its successor.
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
     const ctx = { execution: new r.Execution(), errorContext: "removed child" }, width = Promise.withResolvers()
     const wrap = value => new r.Chain(value, ctx, mode), owner = wrap({ n: 0 })
     r.assignPath(owner, ["n"], 1, ctx)
@@ -487,7 +487,7 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
     assert.equal(r.lookupPath(owner, ["n"], ctx), 9)
 }
 
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
     for (const indirect of [false, true]) for (const keep of [false, true]) await sliceCycle(mode, indirect, keep)
     for (const kind of ["point", "range"]) await readAfterRetirement(mode, kind)
 }
@@ -580,7 +580,7 @@ function boundedFill(mode, deferred, excluded, historical) {
     return { ctx, tail, result, saved, direct, child: new WeakRef(child), excluded, historical }
 }
 const fills = []
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     for (const deferred of [false, true]) for (const excluded of [false, true]) for (const historical of [false, true])
         fills.push(boundedFill(mode, deferred, excluded, historical))
 await collect()
@@ -619,11 +619,11 @@ function intervalWindow(mode, openTail, method, historical, read, join) {
         old: new WeakRef(old), copied: new WeakRef(copied), excluded: new WeakRef(excluded) }
 }
 const windows = []
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const openTail of [false, true])
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const openTail of [false, true])
     for (const method of ["copyWithin", "fill"]) for (const historical of [false, true])
         for (const read of ["export", "getErrors", "hasError"]) windows.push(intervalWindow(mode, openTail, method, historical, read))
 for (const method of ["fill", "copyWithin"]) for (const openTail of [false, true])
-    for (const join of ["suffix", "prefix"]) windows.push(intervalWindow(r.CHAIN_MODE.Sequential, openTail, method, false, "export", join))
+    for (const join of ["suffix", "prefix"]) windows.push(intervalWindow(r.CHAIN_MODE.Stream, openTail, method, false, "export", join))
 await collect()
 for (const w of windows) {
     assert.equal(Boolean(w.excluded.deref()), Boolean(w.saved) || w.method === "copyWithin",
@@ -659,7 +659,7 @@ function discardedPoint(mode, entry, keep) {
     return { ctx, earlier, closed, count, ref: new WeakRef(leaf) }
 }
 const discarded = []
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     for (const entry of [false, true]) for (const keep of [false, true]) discarded.push(discardedPoint(mode, entry, keep))
 await Promise.all(discarded.map(item => item.closed))
 await collect()
@@ -694,7 +694,7 @@ function flatHistory(mode, nested, keep, discover) {
     return { ctx, history, count, ref: new WeakRef(leaf) }
 }
 const flat = []
-for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
     for (const nested of [false, true]) for (const keep of [false, true]) for (const discover of [false, true])
         flat.push(flatHistory(mode, nested, keep, discover))
 await collect()

@@ -87,7 +87,7 @@ function withCapture(mode, live) {
 const replacements = Object.values(r.CHAIN_MODE).flatMap(mode => [false, true].map(live => withCapture(mode, live)))
 function failedInsertion(method, mutation, keep) {
     const ctx = { execution: new r.Execution(), errorContext: "conditional splice insertion" }
-    const source = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Sequential), earlier = Promise.withResolvers()
+    const source = new r.Chain(["A", "B"], ctx, r.CHAIN_MODE.Stream), earlier = Promise.withResolvers()
     r.run(source, [], "splice", [1, earlier.promise], ctx, { mutationScopeDepth: 0 })
     const receiver = r.capturePath(source, [], ctx, r.CHAIN_MODE.Complete)
     const start = Promise.withResolvers(), count = Promise.withResolvers()
@@ -104,7 +104,7 @@ function diagnosticCapture(method, live, before) {
     const ctx = { execution: new r.Execution(), errorContext: "conditional validation" }
     const child = { n: 1 }, end = Promise.withResolvers(), index = Promise.withResolvers()
     const cause = r.validationError("index", ctx, r.ERROR_KIND.OperationInputFailed)
-    const source = new r.Chain([child], ctx, r.CHAIN_MODE.Unordered)
+    const source = new r.Chain([child], ctx, r.CHAIN_MODE.Scatter)
     const array = new r.Chain(r.run(source, [], "slice", [0, end.promise], ctx, {}), ctx, r.CHAIN_MODE.Complete)
     const failed = before ? cause : index.promise
     const args = method === "with" ? [failed, "X"] : [0, failed, "X"]

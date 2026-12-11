@@ -28,6 +28,12 @@ const packageManifest = JSON.parse(readFileSync(
 ))
 
 describe("public exports", () => {
+    it("exports the three Array modes", async () => {
+        const { CHAIN_MODE } = await import("cascada-chain-resolution")
+        expect(CHAIN_MODE).to.eql({ Complete: 0, Stream: 1, Scatter: 2 })
+        expect(Reflect.ownKeys(CHAIN_MODE)).to.have.length(3)
+    })
+
     it("classifies every package entrypoint and export", async () => {
         expect(packageManifest.exports).to.eql({ ".": "./src/index.js" })
         const runtime = await import("cascada-chain-resolution")

@@ -33,7 +33,7 @@ Keep what is genuinely sound and measured: the runtime kernel boundaries (`run`,
 This resolves the core tension between a small uniform symbolic algebra and hard-won O(log N) / sub-quadratic runtime bounds:
 
 - **`L1` (Stateless Semantic Reference, ≤ 1,500 lines):** Defines the exact meaning of all 22 Array methods, indexed writes/deletes, length writes, modes, and queries using **7 pure, sealed node kinds** and a uniform symbolic `Edit(pred, pieces, controls)` representation. Zero caching, zero incremental state.
-- **`L2` (Incremental Production Engine):** Implements the **exact same 7-node semantics**, attaching proven asymptotic acceleration indexes underneath — unified `Width` block-tree + `WidthQuestions` power-of-two runs, `array-insertion-ranks.js` for Unordered splice ranks, encapsulated AVL `RopeNode` with repeated-span compaction and `FixedDelivery`, `copyWithin` coupled-interval geometry, and ready physical execution.
+- **`L2` (Incremental Production Engine):** Implements the **exact same 7-node semantics**, attaching proven asymptotic acceleration indexes underneath — unified `Width` block-tree + `WidthQuestions` power-of-two runs, `array-insertion-ranks.js` for Scatter splice ranks, encapsulated AVL `RopeNode` with repeated-span compaction and `FixedDelivery`, `copyWithin` coupled-interval geometry, and ready physical execution.
 - **Shadow Parity Invariant (`CASCADA_ARRAY_SHADOW=1`):** At every delivery checkpoint under every test run, `L2`'s answers **and** blocker sets must match `L1`'s fresh recomputation. Any stall, missed wakeup, issuance-time route lock, or cache bug becomes an immediate mechanical diff.
 
 ### 2.2 Three Orthogonal Channels on Every Node: `(Validity, Shape, Content)`
@@ -58,7 +58,7 @@ Every logical slot resolves to **four independent fields**:
 |---|---|---|
 | `presence` | `ABSENT \| PRESENT \| PENDING(guard)` | Underlying structural presence (holes vs. defined elements). `densify` maps `ABSENT → PRESENT(undefined)` *only* when `inRange`; `flat(>=1)` drops `ABSENT` regardless of `ownFlag`. |
 | `role` | `ORDINARY \| STRUCTURAL_ERROR(cause \| pendingCause) \| PENDING(guard)` | Structural obstruction vs. ordinary payload. Permanent (unrepairable), survives `flat` at any depth, and is **never overwritten** when crossing `MAX_ARRAY_LENGTH`. |
-| `ownFlag` | `NONE \| FLAGGED(cause \| pendingCause) \| PENDING(guard)` | Independent repairable positional status (e.g., Sequential displaced slot or failed path write). Can sit on `ABSENT` (flagged hole), `PRESENT(v)`, **or `STRUCTURAL_ERROR(S)`**. Repairing `ownFlag` restores the underlying `(presence, role, payload)` — revealing `S` if `role` is `STRUCTURAL_ERROR(S)`. |
+| `ownFlag` | `NONE \| FLAGGED(cause \| pendingCause) \| PENDING(guard)` | Independent repairable positional status (e.g., Stream displaced slot or failed path write). Can sit on `ABSENT` (flagged hole), `PRESENT(v)`, **or `STRUCTURAL_ERROR(S)`**. Repairing `ownFlag` restores the underlying `(presence, role, payload)` — revealing `S` if `role` is `STRUCTURAL_ERROR(S)`. |
 | `payload` | `NONE \| READY(val) \| PENDING(producer)` | Captured placement value/producer (meaningful when `presence = PRESENT` and `role = ORDINARY`). |
 
 **Generated Observer Projection Table:** Each consumer (`point`/`at`, `shallowStatus`, `deepStatus`/`hasError`, `getErrors`, `flat`, `text`/`join`, `includes`, `directionalSearch` (`indexOf`/`lastIndexOf`), `cursor`, `export`, `repair`, `prescribedWrite`) is defined as ONE pure function over `(presence, role, ownFlag, payload)`. All combinations of the 4 fields × all 12 observers are verified exhaustively against `L0` (automatically covering the `flagged hole → sparse reverse vs. dense toReversed → flat(0) / includes(undefined) / indexOf(undefined)` discriminators and `ownFlag` over `STRUCTURAL_ERROR`).
@@ -118,15 +118,15 @@ Every method lowering in Phase 2 MUST complete Codex's 5-column specification ro
 
 | Input capture | Spatial effect | Occurrence effect | Failure and control | Publication and completion |
 |---|---|---|---|---|
-| Predecessor version, separately captured controls, primitive-first conversions, issuer & authority | Symbolic piece list, orientation, shared cut, width expression, or dynamic contribution | Fresh vs. transferred placement, `(presence, role, ownFlag, payload)` transform, multiplicity & rank | `validity` vs. regional footprint, Complete/Sequential/Unordered fallback, capacity per output, consulted controls | Receiver successor, direct result (twice for `splice!`), prescribed write/identity, required effects, exact cause frontier, last reader/use |
+| Predecessor version, separately captured controls, primitive-first conversions, issuer & authority | Symbolic piece list, orientation, shared cut, width expression, or dynamic contribution | Fresh vs. transferred placement, `(presence, role, ownFlag, payload)` transform, multiplicity & rank | `validity` vs. regional footprint, Complete/Stream/Scatter fallback, capacity per output, consulted controls | Receiver successor, direct result (twice for `splice!`), prescribed write/identity, required effects, exact cause frontier, last reader/use |
 
 **Centralized Mode × Failure Truth Table (ONE `finalizeOutcome` Envelope):**
 
-| Failure Kind | `Complete` Mode | `Sequential` Stream | `Unordered` Stream |
+| Failure Kind | `Complete` Mode | `Stream` Stream | `Scatter` Stream |
 |---|---|---|---|
 | **Relevant control failure** (`slice`, `fill`, `copyWithin`, `splice`) | Whole-Array `validity = FAILED` (copy) / poisoned owner preserving old data for repair (mutator). Release unused payloads immediately. | Publish fallback immediately: `STRUCTURAL_ERROR` at uncertain/deleted slots + `ownFlag` on shifted guaranteed survivors (preserving underlying `role`!). Direct result reports failure. | Publish fallback immediately: `STRUCTURAL_ERROR` at uncertain/deleted slots; **no** positional `ownFlag` on guaranteed survivors (exposes ranks). Direct result reports failure. |
-| **Exceeds `MAX_ARRAY_LENGTH` (`0xffffffff`)** | Whole-Array `InvalidArrayLength` (unless `writes = false` no-op like self-copy/all-holes). | Publish immediately via `Capacity(pred, MAX)`. Virtual tail `>= MAX` maps non-`STRUCTURAL_ERROR` slots to `STRUCTURAL_ERROR(capacityCause)` (preserving existing markers). Direct mutator reports loss iff an unmarked slot crossed `MAX`. | Same as Sequential. |
-| **Exceeds `MAX_COUNT` (`2^53 - 1`)** | Already caught by `MAX_ARRAY_LENGTH`. | `Concat` saturates at `MAX_COUNT` (does not await right layout, preserves `widthFailure`); `push!` at `MAX_COUNT` sets `writes = false` + `capacityError`. | Same as Sequential. |
+| **Exceeds `MAX_ARRAY_LENGTH` (`0xffffffff`)** | Whole-Array `InvalidArrayLength` (unless `writes = false` no-op like self-copy/all-holes). | Publish immediately via `Capacity(pred, MAX)`. Virtual tail `>= MAX` maps non-`STRUCTURAL_ERROR` slots to `STRUCTURAL_ERROR(capacityCause)` (preserving existing markers). Direct mutator reports loss iff an unmarked slot crossed `MAX`. | Same as Stream. |
+| **Exceeds `MAX_COUNT` (`2^53 - 1`)** | Already caught by `MAX_ARRAY_LENGTH`. | `Concat` saturates at `MAX_COUNT` (does not await right layout, preserves `widthFailure`); `push!` at `MAX_COUNT` sets `writes = false` + `capacityError`. | Same as Stream. |
 | **Ordinary payload rejection** | Stored payload poison only (`role = ORDINARY`, never blocks root handoff). | Same. | Same. |
 | **`sort` / `toSorted` failure** | Whole-Array `validity = FAILED` (comparator/key/capacity); mutating `sort!` settles owner status early for repair while exact causes finish. | **Same whole-Array exception** in all modes. | **Same whole-Array exception** in all modes. |
 
@@ -163,7 +163,7 @@ flowchart TD
         ASRT["array-sort.js<br/>(Sort node producer: 1 classifier, stable sort)"]
         AFLT["array-flat.js<br/>(Flat node producer: streaming discovery + ancestry)"]
         ASRC["array-search.js<br/>(2 paths: physical fast-path + Engine Search client)"]
-        IT["iterate.js<br/>(Sequential + Unordered cursors as Engine client)"]
+        IT["iterate.js<br/>(Stream + Scatter cursors as Engine client)"]
     end
 
     AW --> AR
@@ -254,10 +254,10 @@ Every item below enters Phase 0's `test/array-cases/INVARIANTS.md` with a public
 
 ### The 8 Hard Cases Every Phase 2 Design & Spike Must Pass (No Special-Case Hacks)
 1. **Unpublished reversal + validity/content split:** Complete `a = [].concat(held, [E])` → `hasError(a.toReversed().at(0)) === true`, `getErrors` waits, adjacent healthy slot waits, plus healthy negative control.
-2. **Two-output mutator + early `false`:** `splice!(pendingStart, 0, 9)` on `[7, 8]` in Complete / Sequential / Unordered (Unordered receiver `hasError === false`, length `3`, direct result waits on start failure, old snapshot stays `[7, 8]`, all 27 schedules).
+2. **Two-output mutator + early `false`:** `splice!(pendingStart, 0, 9)` on `[7, 8]` in Complete / Stream / Scatter (Scatter receiver `hasError === false`, length `3`, direct result waits on start failure, old snapshot stays `[7, 8]`, all 27 schedules).
 3. **Cross-position overwrite counting:** `[child, child].with(pendingIdx, 0)` (unpublished & ready → `true`), `[child, 0]` with 2 inner causes (waits → `false` at `0`), `[0, 0].with(pendingIdx, E)` (`true`), plus `toSpliced(pendingIdx, 1, 0)`.
 4. **Sparse vs. dense flagged-hole asymmetry:** Complete `concat(held, [flaggedHole])` → `reverse` vs. `toReversed` → `flat(0)`, `includes(undefined)`, `indexOf(undefined)`, `join()`.
-5. **Layered `ownFlag` over `STRUCTURAL_ERROR`:** Sequential displaced slot covering a permanent structural Error; repairing the positional flag reveals the original `STRUCTURAL_ERROR`.
+5. **Layered `ownFlag` over `STRUCTURAL_ERROR`:** Stream displaced slot covering a permanent structural Error; repairing the positional flag reveals the original `STRUCTURAL_ERROR`.
 6. **Non-compressible chained signed slices:** `slice(-3).slice(0, 2).slice(-1)` repeated to depth 5,000 (tests exact single-edit math AND `MAX_EXPR_NODES` work bound).
 7. **Coupled `copyWithin` disjunction:** `[A, E, F, Z].copyWithin(1, 0, p)` (breakpoint defect count `2, 1, 1, 2 → min 1 → true` before `p` settles) + self-copy / clean-over-flagged-hole write-presence controls.
 8. **Exponential-DAG guard:** `s = s.concat(s)` repeated 30+ times (no exponential walk or OOM) + `flat` physical vs. logical cycles.
@@ -269,7 +269,7 @@ Every item below enters Phase 0's `test/array-cases/INVARIANTS.md` with a public
 ### Decisions for You
 1. **Freeze policy:** Freeze `main` (fix only crashes/data loss); record all other findings in `test/array-cases/`. Work on branch `array-engine`.
 2. **Adjudicate `L0` disputes (Phase 1):** Any ambiguity `L0` exposes between spec documents is brought to you as the smallest program and logged in `docs/array-engine-decisions.md`.
-3. **Contract-cost table (Phase 2):** Price any rule the uniform engine cannot meet cleanly — specifically reviewing: (a) cross-operation pre-receiver `hasError` (expected to be nearly free via `WeakMap<Promise, EngineNode>`), (b) per-slot streaming capacity causes, (c) early Unordered membership under pending structural controls, (d) Sequential positional flags, and (e) `flat(1e300)` D0L grammar retention vs. bounded simplification.
+3. **Contract-cost table (Phase 2):** Price any rule the uniform engine cannot meet cleanly — specifically reviewing: (a) cross-operation pre-receiver `hasError` (expected to be nearly free via `WeakMap<Promise, EngineNode>`), (b) per-slot streaming capacity causes, (c) early Scatter membership under pending structural controls, (d) Stream positional flags, and (e) `flat(1e300)` D0L grammar retention vs. bounded simplification.
 4. **Cutover scope:** Validate the kernel port via the Phase 2 throwaway vertical spike, then perform an **all-at-once cutover** in Phase 5 so two engines never share production publication.
 
 ### Stop & Re-Plan Rules
@@ -302,7 +302,7 @@ Every item below enters Phase 0's `test/array-cases/INVARIANTS.md` with a public
 Requirements:
 1. Define a clean program format under test/array-cases/ covering:
    - initial Arrays with labeled payloads, holes, present undefined, ownFlags (including ownFlag over STRUCTURAL_ERROR), structural markers, and aliases;
-   - producer and receiver Chain modes (Complete, Sequential, Unordered);
+   - producer and receiver Chain modes (Complete, Stream, Scatter);
    - ordered commands (all 22 methods, indexed writes/deletes, length writes, repair) with literal or pending control arguments;
    - settlement schedules including "never";
    - checkpoints asserting values with holes, length, hasError, getErrors kinds/causes, post-repair data, write-based identity change, host effects, and settled vs. pending (must-progress / must-wait / may-wait).
@@ -356,7 +356,7 @@ Requirements:
 3. Throwaway Vertical-Slice Kernel Spike (on a separate spike branch/scratch checkout):
    - Wire concat, reverse/toReversed, slice, with, and two-output mutator splice! through the real kernel port (WeakMap<Promise, EngineNode>, ArrayView publication, validity/content retention, OperationOwner) for at, [0], hasError, getErrors, flat(0), and join.
    - Delete observeArrayCallInput and capturedConcatRanges for the ported routes inside the spike.
-   - Verify Gauntlet cases 1, 2, 3, 4, 5, and 7 (including Unordered splice!(pendingStart, 0, 9) early false + direct result failure + preserved old snapshot, and GC release of dropped content while validity stays live).
+   - Verify Gauntlet cases 1, 2, 3, 4, 5, and 7 (including Scatter splice!(pendingStart, 0, 9) early false + direct result failure + preserved old snapshot, and GC release of dropped content while validity stays live).
    - Measure duplicated decision sites removed, private field reads, and work/retention counters.
 
 Done when: design answers every section; prototype has 0 unsound diffs; spike passes all 6 gauntlet cases and proves the kernel adapter boundary without dual authorities; an independent review-only pass finds no blocking issues; user decisions on the contract-cost table are recorded.

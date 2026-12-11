@@ -1647,8 +1647,8 @@ function combineWidthFailures(left, right, ctx) {
     return selected
 }
 
-function appendContribution(output, part, sequential, ctx) {
-    const joined = concatSequence(output, sequential ? afterFailedWidth(part, output.widthFailure, ctx) : part, ctx)
+function appendContribution(output, part, streamMode, ctx) {
+    const joined = concatSequence(output, streamMode ? afterFailedWidth(part, output.widthFailure, ctx) : part, ctx)
     if (joined === output && !part.widthFailure || joined === part && !output.widthFailure) return joined
     const failure = combineWidthFailures(output.widthFailure, part.widthFailure, ctx)
     if (!failure || failure === joined.widthFailure) return joined
@@ -1661,9 +1661,9 @@ function appendContribution(output, part, sequential, ctx) {
 
 // Concat flags later operands only for a failed argument root of this call.
 // Previously published Arrays contribute their actual slots and flags.
-function joinContributions(inputs, asSequence, sequential, ctx, operands) {
+function joinContributions(inputs, asSequence, streamMode, ctx, operands) {
     const parts = inputs.map((input, i) => pendingSequence(input, asSequence, ctx, 0, MAX_COUNT, operands && { operands: operands[i] }))
-    const failures = sequential && inputs.length > 1 && inputs.map(input =>
+    const failures = streamMode && inputs.length > 1 && inputs.map(input =>
         continueGraphTransition(input, ctx, value => isPoisonError(value) ? value : undefined))
     for (let width = 1; width < parts.length; width *= 2) {
         for (let i = 0; i + width < parts.length; i += 2 * width) {

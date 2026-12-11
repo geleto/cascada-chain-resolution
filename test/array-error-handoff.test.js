@@ -70,7 +70,7 @@ describe("Array failure across a pending result handoff", () => {
         for (const overflow of [false, true]) {
             const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
             const cause = r.createPoisonError("prefix", ctx), tail = Promise.withResolvers()
-            const partial = run(wrap([cause, 1, 2], r.CHAIN_MODE.Unordered), "concat", [tail.promise])
+            const partial = run(wrap([cause, 1, 2], r.CHAIN_MODE.Scatter), "concat", [tail.promise])
             const source = wrap(partial), copying = method === "toReversed"
             const args = method === "copyWithin" ? [2, 1, 2] : method === "push" || method === "unshift" ? [4] : []
             const result = wrap(run(source, method, args, !copying))
@@ -202,7 +202,7 @@ describe("Array failure across a pending result handoff", () => {
         for (const grows of [false, true]) for (const append of [false, true]) {
             const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
             const member = r.createPoisonError("fitting last slot", ctx), gate = Promise.withResolvers()
-            const open = wrap([], r.CHAIN_MODE.Unordered)
+            const open = wrap([], r.CHAIN_MODE.Scatter)
             let inside
             const entry = r.enter(open, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => { inside = ref; return gate.promise })
             const sparse = new Array(max - 1), operand = r.lookupPath(open, [], ctx)
@@ -221,11 +221,11 @@ describe("Array failure across a pending result handoff", () => {
         }
     })
 
-    it("uses the captured rear of a streaming receiver or operand and respects an intervening write", async () => {
+    it("uses the captured rear of a Scatter source passed as receiver or operand and respects an intervening write", async () => {
         for (const receiver of [false, true]) for (const overwrite of [false, true]) for (const grows of [false, true]) {
             const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Complete)
             const head = Promise.withResolvers(), member = r.createPoisonError("old rear", ctx)
-            const source = wrap(run(wrap([], r.CHAIN_MODE.Unordered), "concat", [head.promise, [0, member]]), r.CHAIN_MODE.Unordered)
+            const source = wrap(run(wrap([], r.CHAIN_MODE.Scatter), "concat", [head.promise, [0, member]]), r.CHAIN_MODE.Scatter)
             if (overwrite) r.assignPath(source, [1], 7, ctx)
             const value = r.lookupPath(source, [], ctx)
             const joined = wrap(receiver ? run(wrap(value), "concat", []) : run(wrap([]), "concat", [value]))
@@ -292,7 +292,7 @@ describe("Array failure across a pending result handoff", () => {
         for (const mode of modes) for (const grows of [false, true]) {
             const { ctx, wrap, run, has, errors } = runtime(mode)
             const gate = Promise.withResolvers(), tail = Promise.withResolvers()
-            const prefix = wrap([], r.CHAIN_MODE.Unordered), member = r.createPoisonError("operand", ctx)
+            const prefix = wrap([], r.CHAIN_MODE.Scatter), member = r.createPoisonError("operand", ctx)
             let inside
             const entry = r.enter(prefix, [], ctx, { maximumCount: 1, mayPoisonScope: false }, ref => {
                 inside = ref
@@ -343,12 +343,12 @@ describe("Array failure across a pending result handoff", () => {
             const { ctx, wrap, run, has, errors } = runtime(mode)
             const member = r.createPoisonError("moving slot", ctx), tail = Promise.withResolvers()
             const leading = [0, 1].map(() => {
-                const array = wrap([], r.CHAIN_MODE.Unordered), gate = Promise.withResolvers()
+                const array = wrap([], r.CHAIN_MODE.Scatter), gate = Promise.withResolvers()
                 const entry = r.enter(array, [], ctx, { maximumCount: 1, mayPoisonScope: false }, () => gate.promise)
                 return { value: r.lookupPath(array, [], ctx), gate, entry }
             })
             const suffix = [leading[1].value, [member]]
-            const args = [leading[0].value, [1], ...(nested ? [run(wrap([], r.CHAIN_MODE.Unordered), "concat", suffix)] : suffix), tail.promise]
+            const args = [leading[0].value, [1], ...(nested ? [run(wrap([], r.CHAIN_MODE.Scatter), "concat", suffix)] : suffix), tail.promise]
             const joined = wrap(run(wrap([0, 0], r.CHAIN_MODE.Complete), "concat", args))
             const range = wrap(run(joined, "slice", [2, 5])), status = has(range), exact = errors(range)
             assert.equal(await checkpoint(status), pending) // slot 5 is still possible
@@ -527,7 +527,7 @@ describe("Array failure across a pending result handoff", () => {
     })
 
     it("propagates a newly certain failure through a long history before its exact cause settles", async () => {
-        const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Sequential)
+        const { ctx, wrap, run, has, errors } = runtime(r.CHAIN_MODE.Stream)
         const first = Promise.withResolvers(), last = Promise.withResolvers()
         const cause = r.createPoisonError("first join", ctx)
         let result = run(wrap([first.promise, last.promise]), "join", [])

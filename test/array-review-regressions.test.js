@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import * as r from "../src/index.js"
 
-const streams = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]
+const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 const mutation = { mutationScopeDepth: 0 }
 const tick = () => new Promise(setImmediate)
 const pending = Symbol("pending")
@@ -91,7 +91,7 @@ describe("Array review regressions", () => {
             const collection = observed(r.getErrors(a, [], ctx))
             await tick()
             assert.equal(collection(), pending)
-            if (mode === r.CHAIN_MODE.Sequential) {
+            if (mode === r.CHAIN_MODE.Stream) {
                 call(a, "splice", [error("start"), count.promise, "X"], mutation)
                 assert.equal(r.hasError(a, [], ctx), true)
             }
@@ -140,7 +140,7 @@ describe("Array review regressions", () => {
 
     it("waits before skipping copyWithin destinations outside the available prefix", async () => {
         for (const open of [false, true]) for (const indexed of [false, true]) {
-            const { ctx, wrap, call, error } = setup(r.CHAIN_MODE.Unordered)
+            const { ctx, wrap, call, error } = setup(r.CHAIN_MODE.Scatter)
             const start = Promise.withResolvers(), tail = Promise.withResolvers(), cause = error("marker")
             const base = wrap([])
             r.appendMissingOutput(base, cause, ctx); r.appendMissingOutput(base, cause, ctx)
@@ -170,7 +170,7 @@ describe("Array review regressions", () => {
 
     it("retains numeric last metadata for a capacity-limited joined origin", async () => {
         for (const maximumCount of [1, 2]) {
-            const { ctx, wrap, call } = setup(r.CHAIN_MODE.Unordered)
+            const { ctx, wrap, call } = setup(r.CHAIN_MODE.Scatter)
             const hold = Promise.withResolvers(), start = Promise.withResolvers(), open = wrap([])
             const entered = r.enter(open, [], ctx, { mayPoisonScope: false, maximumCount }, () => hold.promise)
             const spliced = wrap(call(open, "splice", [start.promise, 0, "X"]))
@@ -189,7 +189,7 @@ describe("Array review regressions", () => {
 
     it("proves Complete interval Error across a ready conditional bound failure", async () => {
         for (const mutating of [false, true]) for (const poisoned of [false, true]) {
-            const { ctx, wrap, call, error } = setup(r.CHAIN_MODE.Unordered), tail = Promise.withResolvers()
+            const { ctx, wrap, call, error } = setup(r.CHAIN_MODE.Scatter), tail = Promise.withResolvers()
             const source = wrap(call(wrap([poisoned ? error("old") : "A"]), "concat", [tail.promise]))
             const complete = r.capturePath(source, [], ctx, r.CHAIN_MODE.Complete)
             const output = wrap(call(complete, "fill", ["X", 1, error("end")], mutating ? mutation : {}), r.CHAIN_MODE.Complete)

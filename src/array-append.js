@@ -31,7 +31,7 @@ class OpenAppend extends SelectionQuestions {
     get head() { return this.prefix.head }
     get current() { return this.final || this.minimum === this.maximum ? this.prefix : undefined }
 
-    // The private prefix can already contain unordered occurrences. Its last
+    // The private prefix can already contain occurrences with unresolved indexes. Its last
     // item and a search miss still depend on whatever the open issuer adds.
     split() {
         const prefix = this.prefix

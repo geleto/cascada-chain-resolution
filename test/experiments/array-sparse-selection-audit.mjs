@@ -5,6 +5,7 @@ import { setImmediate as nextTurn } from "node:timers/promises"
 import { pathToFileURL } from "node:url"
 
 const kernel = await import(pathToFileURL(resolve(process.argv[2] ?? ".", "src/index.js")))
+const scatterMode = kernel.CHAIN_MODE.Scatter ?? kernel.CHAIN_MODE.Unordered
 const waiting = Symbol("waiting")
 
 function track(result) {
@@ -26,7 +27,7 @@ async function probe(mode, method, consumer, role, delivery) {
     const badOnSuccess = flagged && (present || consumesAbsence)
     const slotError = kernel.createPoisonError("slot flag", ctx)
     const rootError = kernel.createPoisonError("operand failure", ctx)
-    const end = wrap(role === "flagged undefined" ? [undefined] : Array(1), kernel.CHAIN_MODE.Unordered)
+    const end = wrap(role === "flagged undefined" ? [undefined] : Array(1), scatterMode)
     if (flagged) kernel.poisonPath(end, [0], slotError, ctx)
     const block = kernel.lookupPath(end, [], ctx)
 

@@ -23,7 +23,7 @@ describe("Array searches with unfinished growth", () => {
             await tick()
             if (payloadFirst) start.reject(cause)
             else payload.resolve("q")
-            assert.equal(await found, mode === r.CHAIN_MODE.Unordered ? false : cause)
+            assert.equal(await found, mode === r.CHAIN_MODE.Scatter ? false : cause)
             assert.equal(await r.run(copy, [], "includes", ["k"], ctx, {}), cause)
             later.resolve("live")
             assert.equal(await independent, "live")
@@ -133,7 +133,7 @@ describe("Array searches with unfinished growth", () => {
         }
     })
     it("compares the captured child identity after the source and its last ready sibling are exhausted", async () => {
-        const ctx = context(), mode = r.CHAIN_MODE.Unordered, start = Promise.withResolvers()
+        const ctx = context(), mode = r.CHAIN_MODE.Scatter, start = Promise.withResolvers()
         const owner = new r.Chain({ tag: "initial" }, ctx, mode)
         r.assignPath(owner, ["tag"], "old", ctx)
         const child = r.lookupPath(owner, [], ctx), a = new r.Chain([null, "B"], ctx, mode)
@@ -149,7 +149,7 @@ describe("Array searches with unfinished growth", () => {
     })
 
     it("observes the first eligible marker in search order even while its cause is pending", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const delivery of ["ready", "sync", "deferred"]) {
             const ctx = context(), gate = Promise.withResolvers(), a = new r.Chain([], ctx, mode)
             const first = r.validationError("first", ctx, r.ERROR_KIND.OperationInputFailed)
@@ -169,7 +169,7 @@ describe("Array searches with unfinished growth", () => {
     })
 
     it("releases a negative search bound as soon as the captured maximum crosses it", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const deferredBound of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const deferredBound of [false, true]) {
             const ctx = context(), p = Promise.withResolvers(), q = Promise.withResolvers(), args = { mutationScopeDepth: 0 }
             const a = new r.Chain(["x", "y", "z", "w", "v", "u"], ctx, mode)
             r.run(a, [], "splice", [3, p.promise], ctx, args)
@@ -188,7 +188,7 @@ describe("Array searches with unfinished growth", () => {
         }
     })
     it("excludes all correlated data and padding before a known search bound", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const bound of [-1, 3]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const bound of [-1, 3]) {
             const ctx = context(), count = Promise.withResolvers(), a = new r.Chain(["A", "B"], ctx, mode)
             r.run(a, [], "splice", [0, count.promise], ctx, { mutationScopeDepth: 0 })
             r.assignPath(a, [3], "PAD", ctx)
@@ -202,7 +202,7 @@ describe("Array searches with unfinished growth", () => {
 
     it("finishes includes when a delivered lower bound excludes the last undecided occurrence", async () => {
         const held = Symbol("held")
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const from of [0, 1]) for (const timing of ["ready", "sync", "deferred"]) {
             const ctx = context(), p = Promise.withResolvers(), q = Promise.withResolvers()
             const a = new r.Chain(["A"], ctx, mode), mutation = { mutationScopeDepth: 0 }
@@ -219,7 +219,7 @@ describe("Array searches with unfinished growth", () => {
         }
     })
 
-    for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`uses the eligible occurrence of a shared run after a deferred search bound in mode ${mode}`, async () => {
             const ctx = context(), gate = Promise.withResolvers(), start = Promise.withResolvers()
             const leaf = [1, NaN, 2], twice = [leaf, leaf], expected = [twice, [3], twice].flat(Infinity)

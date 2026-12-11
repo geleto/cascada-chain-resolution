@@ -9,7 +9,7 @@ const MAX = 0xffffffff
 const turn = () => new Promise(setImmediate)
 const context = errorContext => ({ execution: new r.Execution(), errorContext })
 const modes = Object.values(r.CHAIN_MODE)
-const streams = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]
+const streams = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 const diagnostic = (ctx, label) => r.validationError(label, ctx, r.ERROR_KIND.OperationInputFailed)
 
 describe("Array failures across capture, conversion and repair", () => {

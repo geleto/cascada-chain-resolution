@@ -103,7 +103,7 @@ async function compare(program, totals) {
 for (const method of ["toSpliced", "slice"]) {
     const totals = { points: 0, ready: 0, gained: baseline ? 0 : undefined }
     const ends = method === "slice" ? [-5, -2, -1, 0, 1, 2, 3, Infinity] : [0, 1, 2, 3, 5]
-    for (const mode of [candidate.CHAIN_MODE.Sequential, candidate.CHAIN_MODE.Unordered])
+    for (const mode of [candidate.CHAIN_MODE.Stream, candidate.CHAIN_MODE.Scatter])
         for (const start of [-4, -2, -1, 0, 1, 2, 3, 5]) for (const end of ends)
             for (const added of method === "slice" ? [[]] : [[], ["I", "J"]])
                 for (const readers of ["early", "fresh"]) for (const first of [0, 1]) {
@@ -126,7 +126,7 @@ for (const method of ["toSpliced", "slice"]) {
         const method = random(29) % 2 ? "slice" : "toSpliced"
         const end = method === "slice" ? random(2 * n + 7) - n - 3 : random(n + 7) - 2
         const insert = method === "toSpliced" ? Array.from({ length: random(4) }, (_, j) => "i" + j) : []
-        const mode = random(17) % 2 ? candidate.CHAIN_MODE.Unordered : candidate.CHAIN_MODE.Sequential
+        const mode = random(17) % 2 ? candidate.CHAIN_MODE.Scatter : candidate.CHAIN_MODE.Stream
         const first = random(13) % 2, early = Boolean(random(11) % 2)
         const predecessor = { values, at, delivered: random(n + 1),
             indexes: Array.from({ length: 2 * (n + 3) }, (_, j) => j - n - 3) }
@@ -135,7 +135,7 @@ for (const method of ["toSpliced", "slice"]) {
     console.log(JSON.stringify({ seed, cases, ...totals }))
 }
 
-// Complete owes a possible whole failure. The streams can use a bound
+// Complete owes a possible whole failure. Stream and Scatter can use a bound
 // before the remaining selector, including through reversal and growth.
 {
     const alias = { child: true }, sparse = [alias, , undefined, alias]
@@ -157,9 +157,9 @@ for (const method of ["toSpliced", "slice"]) {
 
 // A failed count obstructs the old suffix. A failed start with positive
 // deletion obstructs all old slots. A zero count leaves those slots healthy
-// in Unordered and the end insertion remains discoverable there.
+// in Scatter and the end insertion remains discoverable there.
 let failurePoints = 0
-for (const mode of [candidate.CHAIN_MODE.Sequential, candidate.CHAIN_MODE.Unordered])
+for (const mode of [candidate.CHAIN_MODE.Stream, candidate.CHAIN_MODE.Scatter])
     for (const failure of ["start", "count", "tail"]) for (const at of [-2, 1, 4])
         for (const count of [0, 2]) for (const tailResult of [0, 1, "reject"])
             for (const first of [0, 1]) {
@@ -180,8 +180,8 @@ for (const mode of [candidate.CHAIN_MODE.Sequential, candidate.CHAIN_MODE.Unorde
                 const expected = ["C", undefined, earlier].map(last => {
                     const old = last === undefined ? ["A", "B"] : ["A", "B", last]
                     if (failure === "start") {
-                        const sequential = mode === candidate.CHAIN_MODE.Sequential
-                        return [...old.map(v => count || sequential ? cause : v), sequential ? cause : "I"]
+                        const streamMode = mode === candidate.CHAIN_MODE.Stream
+                        return [...old.map(v => count || streamMode ? cause : v), streamMode ? cause : "I"]
                     }
                     if (failure === "count") {
                         const pos = Math.min(old.length, at < 0 ? Math.max(0, old.length + at) : at)

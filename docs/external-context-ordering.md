@@ -16,7 +16,7 @@ Two scopes overlap when one is an ancestor of the other or they are equal. Ordin
 
 ## Static external mutation tree
 
-`ContextChain(initialValue, operationContext, mutationAccessTree = undefined)` follows the compiler's finite tree of named static paths during the initial synchronous import transaction. Nodes are own String-keyed maps with `{}` endpoints. The compiler supplies no runtime metadata and retains ownership of its unchanged input. [integration.md](integration.md#compiler-construction-of-the-mutation-access-tree) defines construction.
+`ContextChain(initialValue, operationContext, mutationAccessTree = undefined, mode = CHAIN_MODE.Scatter)` follows the compiler's finite tree of named static paths during the initial synchronous import transaction. Nodes are own String-keyed maps with `{}` endpoints. The compiler supplies no runtime metadata and retains ownership of its unchanged input. [integration.md](integration.md#compiler-construction-of-the-mutation-access-tree) defines construction.
 
 Follow only requested original own data placements. Missing values, primitives, Errors, Functions, accessors, and Promise/thenable sources contribute no scope. A thenable is not directly accessible even if ordinary import has synchronously delivered its value. Ordinary import continues its usual thenable processing independently. Discovery invokes no getters, enumerates no unrelated native subtree, and consumes one compiler-tree edge at each recursive step; cycles require no extra discovery walk.
 

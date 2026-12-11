@@ -19,10 +19,10 @@ const signature = a => Array.from({ length: a.length }, (_, i) => i in a ? a[i] 
 // One failed splice's fallback uses an admissible normalized mapping skeleton,
 // then removes candidate payloads whose survival is uncertain. It never invokes
 // the user's operation with a fabricated argument or treats failure as success.
-function spliceFallback(source, insertions, sLo, sHi, cLo, cHi, sequential) {
+function spliceFallback(source, insertions, sLo, sHi, cLo, cHi, streamMode) {
     const length = source.length, k = insertions.length
     const sourceRecords = source.map((value, index) => ({ value, source: index, poison: false, flag: false }))
-    const insertedRecords = insertions.map(value => ({ value, inserted: true, poison: false, flag: sequential && sLo !== sHi }))
+    const insertedRecords = insertions.map(value => ({ value, inserted: true, poison: false, flag: streamMode && sLo !== sHi }))
     const output = sourceRecords.slice()
     output.splice(sHi, Math.min(cLo, length - sHi), ...insertedRecords)
     for (const record of output) {
@@ -32,7 +32,7 @@ function spliceFallback(source, insertions, sLo, sHi, cLo, cHi, sequential) {
         if (maybeDeleted) {
             record.poison = true
             record.value = undefined // No candidate payload survives for repair.
-        } else if (sequential) {
+        } else if (streamMode) {
             record.flag = cHi === 0
                 ? k > 0 && i >= sLo && i < sHi
                 : i >= sLo && cLo !== cHi
@@ -52,30 +52,30 @@ for (let length = 0; length <= 6; length++) {
                 for (let s = sLo; s <= sHi; s++) for (let c = cLo; c <= cHi; c++) {
                     const a = source.slice(); a.splice(s, c, ...inserted); worlds.push(a)
                 }
-                const seq = spliceFallback(source, inserted, sLo, sHi, cLo, cHi, true)
-                const unordered = spliceFallback(source, inserted, sLo, sHi, cLo, cHi, false)
+                const stream = spliceFallback(source, inserted, sLo, sHi, cLo, cHi, true)
+                const scatter = spliceFallback(source, inserted, sLo, sHi, cLo, cHi, false)
                 const lo = length - Math.min(cHi, length - sLo) + k
                 const hi = length - Math.min(cLo, length - sHi) + k
                 assert.equal(lo, Math.min(...worlds.map(a => a.length)))
                 assert.equal(hi, Math.max(...worlds.map(a => a.length)))
-                assert.equal(seq.length, hi)
+                assert.equal(stream.length, hi)
                 for (const value of [...source, ...inserted]) {
                     const survives = worlds.every(a => a.includes(value))
-                    const occurrence = unordered.find(r => !r.poison && r.value === value)
+                    const occurrence = scatter.find(r => !r.poison && r.value === value)
                     assert.equal(Boolean(occurrence), survives)
                     if (survives) {
                         const fixed = worlds.every(a => a.indexOf(value) === worlds[0].indexOf(value))
-                        const record = seq.find(r => !r.poison && r.value === value)
+                        const record = stream.find(r => !r.poison && r.value === value)
                         assert.equal(!record.flag, fixed)
-                        if (fixed) assert.equal(seq.indexOf(record), worlds[0].indexOf(value))
+                        if (fixed) assert.equal(stream.indexOf(record), worlds[0].indexOf(value))
                     }
                     queries++
                 }
                 for (let i = 0; i < lo; i++) {
                     if (worlds.every(a => a[i] === worlds[0][i])) {
-                        assert.equal(seq[i].poison, false)
-                        assert.equal(seq[i].flag, false)
-                        assert.equal(seq[i].value, worlds[0][i])
+                        assert.equal(stream[i].poison, false)
+                        assert.equal(stream[i].flag, false)
+                        assert.equal(stream[i].value, worlds[0][i])
                     }
                 }
                 layouts++

@@ -92,7 +92,7 @@ describe("Array sort failure boundaries", function () {
     it("preserves a sort's certain failure across early and late receiver reads", async () => {
         for (const mode of Object.values(r.CHAIN_MODE)) for (const point of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "forwarded sort proof" }
-            const tail = Promise.withResolvers(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+            const tail = Promise.withResolvers(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Stream)
             const open = wrap(r.run(wrap([Symbol("key"), 1]), [], "concat", [tail.promise], ctx, {}))
             const gate = Promise.withResolvers(), sorted = wrap(r.run(wrap(gate.promise), [], "toSorted", [], ctx, {}))
             const first = r.isPoisoned(sorted, [], ctx)
@@ -170,7 +170,7 @@ describe("Array sort failure boundaries", function () {
             const payload = Promise.withResolvers(), comparator = Promise.withResolvers()
             const source = new r.Chain([payload.promise, two ? 1 : undefined, ,], ctx, mode)
             const result = new r.Chain(r.run(source, [], method, [comparator.promise], ctx, {}), ctx, mode)
-            const cursor = r.iterate(result, [], ctx, { bindingMode: r.CHAIN_MODE.Sequential })
+            const cursor = r.iterate(result, [], ctx, { bindingMode: r.CHAIN_MODE.Stream })
             let item, suffix, itemReady = false, suffixReady = false
             const step = cursor.next().then(value => { item = value; itemReady = true })
             Promise.resolve(r.lookupPath(result, [1], ctx)).then(value => { suffix = value; suffixReady = true })

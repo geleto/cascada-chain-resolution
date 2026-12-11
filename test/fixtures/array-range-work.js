@@ -153,7 +153,7 @@ const samples = []
 }
 for (const delayed of [false, true]) for (const depth of [4, 8]) {
     const ctx = { execution: new r.Execution(), errorContext: 'shared concat membership' }
-    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
     const cut = Promise.withResolvers(), operand = Promise.withResolvers()
     let source = wrap(r.run(wrap([1]), [], 'toSpliced', [cut.promise, 0, 2], ctx, {}))
     for (let i = 0; i < depth; i++)

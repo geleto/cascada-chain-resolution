@@ -319,7 +319,7 @@ async function runProgram({ initial, delivery, ownerCount, steps, split, failure
             coverage.add(`failed-splice:${chainMode}:${failure.control}:${failure.timing}`)
             checkFailure = async () => {
                 const complete = chainMode === r.CHAIN_MODE.Complete
-                const displaced = failedStart && chainMode === r.CHAIN_MODE.Sequential
+                const displaced = failedStart && chainMode === r.CHAIN_MODE.Stream
                 const expected = historical.slice()
                 if (!complete) {
                     if (failedStart) expected.push("X")
@@ -419,7 +419,7 @@ async function runProgram({ initial, delivery, ownerCount, steps, split, failure
             const first = cursor.next()
             first.catch(() => {})
             const blocked = slots.filter(slot => slot.poison).map(slot => slot.diagnostic)
-            const diagnostics = new Set(chainMode === r.CHAIN_MODE.Unordered ? blocked : blocked.slice(0, 1))
+            const diagnostics = new Set(chainMode === r.CHAIN_MODE.Scatter ? blocked : blocked.slice(0, 1))
             cursors.push({ cursor, first, expected, diagnostics })
             for (let index = 0; index < want.length + 2; index++) {
                 keep(r.lookupPath(chain, keys(["a", index]), ctx), index in want ? display(want[index]) : "u", `read a[${index}]`)
@@ -448,7 +448,7 @@ async function runProgram({ initial, delivery, ownerCount, steps, split, failure
             const step = pull.result
             const index = (await outcome(step.metadata.index0)).result
             if (!Number.isInteger(index) || index < 0 || index >= expected.length || items.has(index) ||
-                chainMode !== r.CHAIN_MODE.Unordered && index !== items.size) {
+                chainMode !== r.CHAIN_MODE.Scatter && index !== items.size) {
                 errors.push(`iterator delivered unexpected index ${index} on pull ${items.size}`)
                 break
             }
@@ -456,7 +456,7 @@ async function runProgram({ initial, delivery, ownerCount, steps, split, failure
             pull = await outcome(cursor.next())
         }
         const stop = expected.indexOf(null)
-        const visible = chainMode !== r.CHAIN_MODE.Unordered && stop >= 0 ? expected.slice(0, stop) : expected
+        const visible = chainMode !== r.CHAIN_MODE.Scatter && stop >= 0 ? expected.slice(0, stop) : expected
         const actual = Array.from({ length: visible.length }, (_, i) => items.get(i) ?? null)
         const ending = pull.result?.done === true ? "done" : r.isPoisonError(pull.error) ? "skipped" : "blocked"
         if (ending === "skipped" && !matchesCollection(pull.error, diagnostics))

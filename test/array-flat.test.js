@@ -17,7 +17,7 @@ describe("finite cyclic Array flattening", function () {
             const a = new r.Chain([left, cycle, right], ctx, r.CHAIN_MODE.Complete)
             assert.deepEqual(new Set((await r.run(a, [], "flat", [depth], ctx, {})).errors), new Set([left, right]))
         }
-        const stream = new r.Chain([], ctx, r.CHAIN_MODE.Unordered)
+        const stream = new r.Chain([], ctx, r.CHAIN_MODE.Scatter)
         r.appendMissingOutput(stream, left, ctx)
         const copy = new r.Chain(r.run(stream, [], "flat", [right], ctx, {}), ctx)
         assert.equal(await r.lookupPath(copy, [0], ctx), left)

@@ -79,7 +79,7 @@ describe("Array consumption across suspension", () => {
 
     for (const method of ["flat", "join", "toSorted"]) {
         it(`collects later required poison after failure: ${method}`, async () => {
-            const ctx = { execution: new r.Execution(), errorContext: "ordered Array failures" }
+            const ctx = { execution: new r.Execution(), errorContext: "Complete Array failures" }
             const pause = Promise.withResolvers(), later = Promise.withResolvers()
             const causes = [new Error("first"), new Error("reflection"), new Error("last")]
             let armed = false

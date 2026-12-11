@@ -6,7 +6,7 @@ import { flushMicrotasks } from "./support.js"
 const context = () => ({ execution: new r.Execution(), errorContext: "Array placement remaps" })
 const mutation = { mutationScopeDepth: 0 }
 const failure = ctx => r.validationError("flag cause", ctx, r.ERROR_KIND.OperationInputFailed)
-const streaming = [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]
+const streaming = [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]
 
 // This supported source delivers its FIFO continuations in the settlement
 // transition, including continuations on the returned custom thenable.
@@ -182,7 +182,7 @@ describe("flat contribution failure propagation", () => {
             assert.equal(await exported, error)
             assert.equal(await errors, error)
             if (mode !== r.CHAIN_MODE.Complete) {
-                assert.equal(await r.lookupPath(output, [1], ctx), mode === r.CHAIN_MODE.Sequential ? error : "C")
+                assert.equal(await r.lookupPath(output, [1], ctx), mode === r.CHAIN_MODE.Stream ? error : "C")
                 await r.repairPath(output, [1], ctx)
                 assert.equal(await r.lookupPath(output, [1], ctx), "C")
             }

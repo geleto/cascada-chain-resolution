@@ -657,11 +657,11 @@ function prepareConcatArguments(work) {
 }
 
 function concatenate(args, work) {
-    const ctx = work.operationContext, streaming = work.mode !== CHAIN_MODE.Complete
+    const ctx = work.operationContext, partialOutput = work.mode !== CHAIN_MODE.Complete
     let parts, prefix, operands
     try {
         const length = work.arrayLength ?? ArrayView.readyLength(work.receiver, ctx)
-        if (streaming) {
+        if (partialOutput) {
             let minimum = length ?? ArrayView.minimumLength(work.receiver, ctx)
             parts = []
             for (let i = 0; i < args.length && minimum < MAX_COUNT; i++) {
@@ -684,15 +684,15 @@ function concatenate(args, work) {
             const extended = arrayRemaps.appendView(work.receiver, parts, length, MAX_ARRAY_LENGTH - length - remaining, ctx)
             if (extended) return work.retainOutput(extended)
         }
-        const sequential = work.mode === CHAIN_MODE.Sequential
-        const suffix = joinContributions(parts, concatPartReader(ctx), sequential, ctx, operands)
+        const streamMode = work.mode === CHAIN_MODE.Stream
+        const suffix = joinContributions(parts, concatPartReader(ctx), streamMode, ctx, operands)
         prefix = ArrayView.borrowPrefix(work.receiver, length, ctx)
         const receiver = prefix && prefix.length === length ? fixed(span(length)) :
             captureSequence(work.receiver, ctx, { omitEnd: prefix?.length })
-        const sequence = concatSequence(receiver, suffix, ctx, { trackPrefix: streaming })
+        const sequence = concatSequence(receiver, suffix, ctx, { trackPrefix: partialOutput })
         const borrowed = prefix && { source: work.receiver, range: prefix }
         const publish = sequence => work.retainOutput(publishSequence(sequence, ctx, undefined, borrowed))
-        if (streaming) return publish(capacitySequence(sequence, ctx))
+        if (partialOutput) return publish(capacitySequence(sequence, ctx))
         const capacity = inRange(sequence, MAX_ARRAY_LENGTH)
         const stop = languageValues.isPending(capacity, ctx) && supplySuccessorEvidence(work, concatMembershipEvidence(query => {
             if (borrowed) query.inspectArrayRange(borrowed.source, 0, borrowed.range.length)

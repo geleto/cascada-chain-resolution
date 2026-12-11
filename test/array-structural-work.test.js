@@ -54,7 +54,7 @@ describe("Array structural work", () => {
     })
 
     it("keeps a shared membership query active after a sibling query finishes independently", async () => {
-        for (const count of [0, 1]) for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const count of [0, 1]) for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = { execution: new r.Execution(), errorContext: "membership consumers" }
             const wrap = value => new r.Chain(value, ctx, mode)
             const end = Promise.withResolvers(), sibling = Promise.withResolvers(), data = Promise.withResolvers()
@@ -159,7 +159,7 @@ describe("Array structural work", () => {
 
     it("transfers a pending crop's data protection when its whole capture retires", async () => {
         for (const at of [1, 2, 10]) for (const releaseFirst of [true, false]) {
-            const ctx = { execution: new r.Execution(), errorContext: "crop handoff" }, mode = r.CHAIN_MODE.Unordered
+            const ctx = { execution: new r.Execution(), errorContext: "crop handoff" }, mode = r.CHAIN_MODE.Scatter
             const owner = new r.Chain({ tag: "initial" }, ctx, mode), k = Promise.withResolvers(), start = Promise.withResolvers()
             r.assignPath(owner, ["tag"], "old", ctx)
             const child = r.lookupPath(owner, [], ctx), source = new r.Chain([null, "B", "C", "D"], ctx, mode)
@@ -224,7 +224,7 @@ describe("Array structural work", () => {
     })
 
     it("retires a shared operand cycle when its last holder or independent reader leaves", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const read of [false, true])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const read of [false, true])
         for (const nested of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "shared operand cycle" }
             const wrap = x => new r.Chain(x, ctx, mode), item = Promise.withResolvers(), end = Promise.withResolvers()
@@ -262,7 +262,7 @@ describe("Array structural work", () => {
     })
 
     it("releases a restored backing once when a contained alias re-enters it", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = { execution: new r.Execution(), errorContext: "backing re-entry" }
             const wrap = x => new r.Chain(x, ctx, mode), item = Promise.withResolvers(), end = Promise.withResolvers()
             const source = wrap([item.promise, 2]), x = wrap(r.run(source, [], "slice", [0, end.promise], ctx, {}))
@@ -327,7 +327,7 @@ describe("Array structural work", () => {
     })
 
     it("reads shared rejected data through indexed, overridden and unreplaced point captures", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const requested of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const requested of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "shared rejected payload" }
             const width = Promise.withResolvers(), payload = Promise.withResolvers()
             const source = new r.Chain(["A", "B"], ctx, mode)
@@ -358,7 +358,7 @@ describe("Array structural work", () => {
     it("wakes an earlier Error query when data selection settles at the same width", async () => {
         const cases = [["splice", "splice"], ["splice", "toSpliced"], ["concat", "splice"],
             ["concat", "toSpliced"], ["copyWithin", "fill"]]
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const [predecessor, method] of cases) {
             const ctx = { execution: new r.Execution(), errorContext: "open selection" }
             const wrap = value => new r.Chain(value, ctx, mode)
@@ -390,7 +390,7 @@ describe("Array structural work", () => {
     })
 
     it("keeps a guaranteed Error observable across a point reader and honors an actual overwrite", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const overwrite of [false, true]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) for (const overwrite of [false, true]) {
             const ctx = { execution: new r.Execution(), errorContext: "point read before Error query" }
             const end = Promise.withResolvers(), member = Promise.withResolvers()
             const source = new r.Chain(["A", "B"], ctx, mode)
@@ -417,7 +417,7 @@ describe("Array structural work", () => {
     })
 
     it("finishes captured sparse spans while the unmasked snapshot still depends on the count", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         for (const withSearch of [false, true]) for (const outcome of [0, 1, "reject"]) {
             const ctx = { execution: new r.Execution(), errorContext: "masked splice suffix" }
             const start = Promise.withResolvers(), count = Promise.withResolvers()
@@ -447,7 +447,7 @@ describe("Array structural work", () => {
 
     it("keeps a selected splice hole ready for both backing owners during publication", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "shared splice hole" }
-        const source = new r.Chain([, undefined], ctx, r.CHAIN_MODE.Sequential)
+        const source = new r.Chain([, undefined], ctx, r.CHAIN_MODE.Stream)
         const start = Promise.withResolvers(), count = Promise.withResolvers()
         const removed = r.run(source, [], "splice", [start.promise, count.promise, "added"], ctx, mutate)
         const early = r.lookupPath(source, [1], ctx)
@@ -507,7 +507,7 @@ describe("Array structural work", () => {
     })
 
     it("preserves a movable splice child through derived snapshots and later writes", async () => {
-        for (const mode of [r.CHAIN_MODE.Unordered, r.CHAIN_MODE.Sequential])
+        for (const mode of [r.CHAIN_MODE.Scatter, r.CHAIN_MODE.Stream])
             for (const method of ["toReversed", "with", "push"])
                 for (const deferred of [false, true]) {
                     const ctx = { execution: new r.Execution(), errorContext: method }
@@ -536,7 +536,7 @@ describe("Array structural work", () => {
     })
 
     it("retains a fixed concat child while an earlier part is pending", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = { execution: new r.Execution(), errorContext: "fixed concat child" }
             const child = new r.Chain({ n: 0 }, ctx, mode)
             r.assignPath(child, ["n"], 1, ctx)
@@ -553,7 +553,7 @@ describe("Array structural work", () => {
     })
 
     it("publishes a selected splice range while an earlier cut or an unused start stays pending", async () => {
-        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) {
+        for (const mode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter]) {
             const ctx = { execution: new r.Execution(), errorContext: "independent cuts" }
             const wrap = value => new r.Chain(value, ctx, mode)
             const earlier = Promise.withResolvers(), at = Promise.withResolvers()
@@ -583,7 +583,7 @@ describe("Array structural work", () => {
 
     it("keeps a probed index outside the shortened splice copy absent from an earlier export", async () => {
         const ctx = { execution: new r.Execution(), errorContext: "shortened splice copy" }
-        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+        const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
         const source = wrap(["A", "B", "C"])
         const width = Promise.withResolvers(), start = Promise.withResolvers(), count = Promise.withResolvers()
         r.run(source, [], "splice", [1, width.promise], ctx, mutate)
@@ -1081,10 +1081,10 @@ describe("Array structural work", () => {
     })
 
     it("limits concat position failures to the call that lost an argument", async () => {
-        for (const inputMode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+        for (const inputMode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
             for (const timing of ["ready", "synchronous", "deferred"]) {
                 const ctx = { execution: new r.Execution(), errorContext: "concat handoff" }, tail = Promise.withResolvers()
-                const chain = (value, mode = r.CHAIN_MODE.Sequential) => new r.Chain(value, ctx, mode)
+                const chain = (value, mode = r.CHAIN_MODE.Stream) => new r.Chain(value, ctx, mode)
                 const concat = (source, ...args) => r.run(source, [], "concat", args, ctx, {})
                 const failure = message => r.validationError(message, ctx, r.ERROR_KIND.OperationInputFailed)
                 const innerFailure = failure("inner"), outerFailure = failure("outer")
@@ -1100,7 +1100,7 @@ describe("Array structural work", () => {
                 if (timing === "deferred") tail.reject(innerFailure)
                 for (const [marker, previous, appended] of await Promise.all(reads)) {
                     assert.equal(marker, innerFailure)
-                    assert.equal(previous, inputMode === r.CHAIN_MODE.Sequential ? innerFailure : "B")
+                    assert.equal(previous, inputMode === r.CHAIN_MODE.Stream ? innerFailure : "B")
                     assert.equal(appended, "C")
                 }
                 assert.equal(await r.lookupPath(later, [4], ctx), outerFailure)
@@ -1219,7 +1219,7 @@ describe("Array structural work", () => {
                         if (armed && key === String(slot)) { failures++; throw cause }
                         return Reflect.getOwnPropertyDescriptor(target, key)
                     },
-                }), ctx, r.CHAIN_MODE.Unordered)
+                }), ctx, r.CHAIN_MODE.Scatter)
                 const part = timing === "deferred" ? tail.promise : timing === "synchronous" ? ready([40]) : [40]
                 const joined = new r.Chain(r.run(source, [], "concat", [part], ctx, {}), ctx, mode)
                 armed = true
@@ -1288,7 +1288,7 @@ describe("Array structural work", () => {
 
         it(`preserves prefix sharing across chained concat calls handed to ${name}`, async () => {
             for (const settled of [false, true]) {
-                const { source, ctx, count } = measured(8192, r.CHAIN_MODE.Unordered)
+                const { source, ctx, count } = measured(8192, r.CHAIN_MODE.Scatter)
                 const signal = Promise.withResolvers()
                 const first = new r.Chain(r.run(source, [], "concat", [signal.promise], ctx, {}), ctx, mode)
                 if (settled) { signal.resolve([9]); await signal.promise }
@@ -1313,7 +1313,7 @@ describe("Array structural work", () => {
                 ["copyWithin", [1, 2, 3], 1, 2], ["splice", [5, 1, 8], 5, 8], ["push", [4], size, 4],
                 ["shift", [], 0, 1], ["pop", [], size - 2, size - 2],
             ]) {
-                const { source, ctx, count } = measured(size, r.CHAIN_MODE.Unordered), suffix = Promise.withResolvers()
+                const { source, ctx, count } = measured(size, r.CHAIN_MODE.Scatter), suffix = Promise.withResolvers()
                 const prefix = new r.Chain(r.run(source, [], "slice", [0, -1], ctx, {}), ctx)
                 const copy = new r.Chain(r.run(prefix, [], "concat", [open ? suffix.promise : [10]], ctx, {}), ctx, mode)
                 const answer = r.run(copy, [], method, args, ctx, method === "slice" ? {} : mutate)

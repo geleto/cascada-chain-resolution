@@ -113,7 +113,7 @@ describe("generated operation sequences", () => {
         for (const dimension of product(["container"], ["array", "record"])
             .concat(product(["target"], ["absent", "present"]), product(["sibling"], [1, 2, 3]),
                 product(["release"], ["predecessor-first", "predecessor-last"]), product(["observed"], [false, true]),
-                product(["policy"], ["Complete", "Sequential", "Unordered"]), harnessModes))
+                product(["policy"], ["Complete", "Stream", "Scatter"]), harnessModes))
             assert(coverage.dimensions.includes(dimension), `missing ${dimension}`)
     })
 
@@ -125,7 +125,7 @@ describe("generated operation sequences", () => {
         const timings = ["ready", "synchronous", "native", "ordered"]
         const required = [
             ...harnessModes,
-            ...product(["policy"], ["Complete", "Sequential", "Unordered"]),
+            ...product(["policy"], ["Complete", "Stream", "Scatter"]),
             ...product(["entry"], ["set", "delete", "noop", "pending", "prefix", "repair", "reject"], ["delayed", "ready"]),
             ...product(["direct"], ["set", "pending", "delete", "prefix", "repair", "reject", "poison"]),
             ...product(["structural"], ["reverse", "shift", "pop", "push", "unshift", "splice-remove", "splice-insert"], ["direct", "entry"]),

@@ -167,7 +167,7 @@ describe("Array interaction audit", function () {
             }
         })
 
-    for (const sourceMode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+    for (const sourceMode of [r.CHAIN_MODE.Stream, r.CHAIN_MODE.Scatter])
         it(`collects distinct regional causes and restores only the reported hole in mode ${sourceMode}`, async () => {
             const execution = new r.Execution()
             const ctx = { execution, errorContext: "read and repair" }
