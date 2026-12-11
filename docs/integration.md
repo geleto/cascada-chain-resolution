@@ -16,7 +16,7 @@ The current kernel selects the Array mode on each Chain. `CHAIN_MODE` exposes th
 
 For example, after `[7, 8].splice!(K, 0, 9)` with the start held, a Stream cursor waits at index 0. An unbounded Scatter cursor can already deliver 7 or 8 with a pending index. If `K` resolves to 0, both modes give the indexed Array `[9, 7, 8]`. A delivered item can itself have a pending payload in either mode.
 
-The Array rewrite gives each logical Array version its own edit mode and specifies per-Array conversions. Its proposed order-free collection is separate from Scatter. [Rewrite §5.17](array-rewrite-plan-claude.md#517-array-modes-and-conversion)
+The Array rewrite gives each logical Array version its own edit mode and specifies per-Array conversions. For the rewrite, `iterate(chain, path, ctx, facts)` must carry an explicit reader request independently of the Array's edit mode and the loop item's `bindingMode`. Capture the original version for an intrinsic receiver or direct loop. An ordinary transfer of an existing Array follows D21, including when nested. An independent captured holder keeps its own version. The default for a loop with no reader request remains a contract decision. The proposed order-free collection is separate from Scatter. [Rewrite §5.17](array-rewrite-plan-claude.md#517-array-modes-and-conversion)
 
 ## Public surface
 
