@@ -1,12 +1,10 @@
 # Cascada Kernel
 
-[Quick start](#using-cascada-kernel) · [API overview](#api-overview) · [API reference](#api-reference)
-
 ## Introduction
 
-Cascada Kernel powers fine-grained concurrency and transparent array streaming in the next generation of Cascada.
+Cascada Kernel powers fine-grained concurrency and transparent array streaming in the next generation of [Cascada](https://cascada.dev/).
 
-Every Cascada variable has a `Chain` that holds its value, including parts that are still pending. The kernel handles reads, writes, method calls and iteration as operations on these Chains. It tracks dependencies down to individual properties and array elements, so independent work can run concurrently while conflicting reads and mutations take effect in script order.
+Every Cascada variable has a [`Chain`](#new-chain) that holds its value, including parts that are still pending. The kernel handles reads, writes, method calls and iteration as operations on these Chains. It tracks dependencies down to individual properties and array elements, so independent work can run concurrently while conflicting reads and mutations take effect in script order.
 
 The kernel manages ownership and versioning, propagates errors to dependent operations and isolates each execution's state, even when several executions import the same data.
 
@@ -29,7 +27,7 @@ Two operations on the same variable can run concurrently even if the script comp
 
 An operation's position in the script determines which version it sees. A version captures which properties exist, how objects are nested, the length and element order of each array, and the values at every path.
 
-A variable that holds an earlier version can keep changing it independently. Versions share unchanged data through copy-on-write. The kernel releases each version as soon as no variable or operation needs it.
+A variable that [holds an earlier version](#capturepath) can keep changing it independently. Versions share unchanged data through copy-on-write. The kernel releases each version as soon as no variable or operation needs it.
 
 ### Work with incomplete data
 
@@ -58,7 +56,7 @@ Suppose an `if` block may apply a discount to `order.total`. While the condition
 
 ### Every array is a stream
 
-An ordinary Cascada `for` loop can process elements as they become available. With **scatter execution**, elements can arrive and be processed in any order while the output retains its intended order.
+An ordinary Cascada `for` loop can process elements as they become available. With **[scatter execution](#iterate)**, elements can arrive and be processed in any order while the output retains its intended order.
 
 This works across [array methods](#run) such as `splice`, `slice`, `concat` and `reverse`, even before the final length or positions are known. If a script inserts `"C"` into `["A", "B"]` at a pending index, the next loop can already start processing `"A"` and `"B"`.
 
