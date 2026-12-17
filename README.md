@@ -2,11 +2,72 @@
 
 ## Introduction
 
-Cascada is a runtime kernel for an implicitly asynchronous data language. A
-value may contain Promises at any depth, and operations can be issued without
-waiting for earlier Promises. The runtime preserves program order so the
-observable result is the same as if all values had been available and every
-operation had run sequentially.
+This project provides the execution engine for the next generation of Cascada.
+It enables fine-grained concurrency and transparent array streaming.
+
+### Concurrent execution, sequential semantics
+
+Operations can run concurrently and finish out of order. The engine guarantees
+the same observable results and effects as if all values had been available
+from the start and every operation had run sequentially in script order.
+
+### Work with incomplete data
+
+Values can contain Promises at any depth. Scripts can issue new operations
+without waiting for earlier Promises to settle. For example,
+`items.includes(42)` can return `true` as soon as one element matches, even if
+every other element is still pending.
+
+### Unified variables and data channels
+
+The engine makes it possible to unify `var` and `data` in Cascada, eliminating
+the need for separate data channels and explicit `snapshot()` calls.
+
+It tracks dependencies down to individual properties and array elements, even
+in deeply nested data structures. This lets scripts read and modify different
+parts of the same object concurrently.
+
+Two operations can run concurrently and see the same data structure as it
+existed at different points in the script. The engine automatically preserves
+each version for as long as it's needed, even if later operations have already
+transformed the data.
+
+### Every array is a stream
+
+The engine lets an ordinary `for` loop process array elements as they become
+available, without extra keywords or streaming APIs. With **scatter execution**,
+elements can arrive and be processed in any order while the final output
+retains its intended order.
+
+This model can extend to all JavaScript array methods. Even during structural
+operations such as `splice`, `slice`, `concat` and `reverse`, the engine can
+process elements before it knows their final positions or the length of the
+resulting array.
+
+For example, suppose a script inserts `"C"` into `["A", "B"]` while the
+insertion index is still being calculated. With scatter execution, the next
+loop can start processing `"A"` and `"B"` before it knows their final positions.
+
+### Explicit mutation
+
+Ordinary method calls leave their receiver unchanged. In Cascada,
+`items.reverse()` returns a reversed copy, while `items.reverse!()` reverses
+`items` itself. The engine isolates the change from other owners and preserves
+previously captured versions.
+
+The engine lets Cascada apply **explicit sequencing** (`!`) to local variables
+and their properties. It also supports **passing arguments by reference**, so
+functions can modify caller-owned variables and work with shared state.
+
+### Fine-grained error handling
+
+A failure in one property or array element leaves unrelated work free to
+continue. Errors propagate through dependent operations and retain their
+original cause and source, so Cascada can report which operation failed even
+when the error surfaces elsewhere. Scripts can inspect errors, repair the
+affected location or replace a failed value.
+
+### Using the runtime kernel
 
 A `Chain` holds a logical root value. Path operations read and update its graph,
 Promise versions preserve the exact property versions captured by pending work,
