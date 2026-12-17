@@ -1,6 +1,6 @@
 # Twelve additional logical Array methods
 
-**D31, 15 December 2026.** Part of [plan v114](array-rewrite-plan-claude.md#additional-array-methods). This is a rewrite target. The incumbent kernel keeps its current method table until integration.
+**D31, 15 December 2026.** Part of [plan v115](array-rewrite-plan-claude.md#additional-array-methods). This is a rewrite target. The incumbent kernel keeps its current method table until integration.
 
 ## Public surface
 

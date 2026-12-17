@@ -1,6 +1,6 @@
 # Typed thenables and skippable failures
 
-**D32, approved 16 December 2026.** [Plan v114](array-rewrite-plan-claude.md#typed-inputs-and-skipped-operations) and [window v96](array-uncertainty-window.md#4-operations) use this contract in Scatter, Stream and Complete. The [current kernel](integration.md#public-surface) does not implement it. Examples use Cascada syntax. As in [D31](array-method-additions.md#public-surface), `a.splice!` stands for `a!.splice`. The other controls in earlier plans are ordinary unless marked.
+**D32, approved 16 December 2026.** [Plan v115](array-rewrite-plan-claude.md#typed-inputs-and-skipped-operations) and [window v96](array-uncertainty-window.md#4-operations) use this contract in Scatter, Stream and Complete. The [current kernel](integration.md#public-surface) does not implement it. Examples use Cascada syntax. As in [D31](array-method-additions.md#public-surface), `a.splice!` stands for `a!.splice`. The other controls in earlier plans are ordinary unless marked.
 
 ## What the caller chooses
 

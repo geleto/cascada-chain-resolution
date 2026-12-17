@@ -2,6 +2,14 @@
 
 These entries preserve earlier decisions, their reasoning and the evidence available at each revision. They describe different snapshots. Use the [current plan](array-rewrite-plan-claude.md), the [window contract](array-uncertainty-window.md) and the [phase reading guide](array-rewrite-plan-claude.md#phase-reading-guide) for implementation. No historical instruction is an active phase requirement.
 
+## Patterned Scatter starts in plan v115
+
+On 17 December 2026 the [mask workload](array-scatter.md#patterned-starts-through-flat-and-repair) exposed a cost specific to a possible representation. Consider the fully repaired sequence over E and X. Take `2d` symbols from the start of each encoded block except the last two. The first d Xs always fit. Reading whether E immediately precedes each of those Xs recovers the block number. There are at least `2^d − 2` distinct such substrings.
+
+Suppose a rope uses uniform leaves, binary joins, sharing, subranges and reversal. Leaves supply at most two such strings. A join introduces at most `2d − 1` strings crossing its seam in each orientation. Restriction introduces none. At d = 26 that needs at least `ceil((2^26 − 4)/102) = 657,930` distinct joins. Literal leaves would also pay for explicit data. The same problem can begin in `flat` if it materializes the union as a sequence of bits. This bound says nothing about spans that can derive the order directly.
+
+An in-memory model for aligned masks checked pairwise disjointness before adding subtree counts. It used those counts to choose a branch by repaired rank. It matched every position at d = 2, 4, 8 and 12. With balanced blocks and shared identical joins, the masks needed 770 joins at d = 26. Across 1,486 sampled lookups the mean sum of active masks over the levels of a descent was about 541. That count excludes the disjointness proof and separate passes at a level. The model rejects overlap and does not establish costs for general edits, publication or release. These figures justify testing reuse of the existing projection before choosing a representation. They set no performance target.
+
 ## Typed domains in plan v114 and window v96
 
 On 16 December 2026 the [D32 revision](array-typed-thenables.md#answers-before-the-exact-type) separated declared successful domains from permission to veto. In v113 a failed ordinary Number could still obstruct a String search or open a window as a `concat` part. In v114 the mismatch and the one present slot follow from the established domain. The stored Error and ordinary control recovery remain. [D5](array-uncertainty-window.md#failure-origins-and-reporting) uses the original failures before reporting reduces them to a singleton. The [held-key dispatch](array-scatter-assignment.md#required-progress) covers final deletion as well as assignment.
