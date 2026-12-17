@@ -9,7 +9,7 @@ import {
     continueOperation,
 } from "../src/internal-step.js"
 import { createPoisonError, ERROR_KIND } from "../src/error.js"
-import { returnOperationResult, isFatalError } from "cascada-chain-resolution"
+import { returnOperationResult, isFatalError } from "cascada-kernel"
 import { deferred, flushMicrotasks } from "./support.js"
 
 describe("operation lifecycle", () => {

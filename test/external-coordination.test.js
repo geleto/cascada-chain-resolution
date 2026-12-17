@@ -1,7 +1,7 @@
 import { externalLocations, externalLocationPaths } from "./support.js"
 import { TREE_NODE } from "../src/external-mutation-tree.js"
 import assert from "node:assert/strict"
-import * as runtime from "cascada-chain-resolution"
+import * as runtime from "cascada-kernel"
 
 const context = (execution = new runtime.Execution()) => Object.freeze({
     execution, errorContext: Object.freeze({ operation: "external coordination" }),

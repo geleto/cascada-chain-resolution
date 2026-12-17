@@ -18,8 +18,8 @@ import { hasCycleCut } from "./support.js"
 import { verifyRefCounts } from "./verify-refcounts.js"
 
 import { expect, errorCause, readPath, deferred, flushMicrotasks } from "./support.js"
-import * as packageRuntime from "cascada-chain-resolution"
-import { export as packageExport } from "cascada-chain-resolution"
+import * as packageRuntime from "cascada-kernel"
+import { export as packageExport } from "cascada-kernel"
 import { exportManyValues } from "../src/export.js"
 import * as operationLifecycle from "../src/operation-lifecycle.js"
 

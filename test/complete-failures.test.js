@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import * as runtime from "cascada-chain-resolution"
+import * as runtime from "cascada-kernel"
 import * as metadata from "../src/meta.js"
 import { ready } from "./ordered-thenable.js"
 import { verifyRefCounts } from "./verify-refcounts.js"

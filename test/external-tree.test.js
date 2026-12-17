@@ -1,7 +1,7 @@
 import { captureRoute } from "../src/path-context.js"
 import { externalLocationPaths, findBranch } from "./support.js"
 import assert from "node:assert/strict"
-import * as runtime from "cascada-chain-resolution"
+import * as runtime from "cascada-kernel"
 import { TREE_NODE } from "../src/external-mutation-tree.js"
 
 const context = () => ({ execution: new runtime.Execution(), errorContext: "context tree" })

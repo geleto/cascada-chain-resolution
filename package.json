@@ -1,7 +1,7 @@
 {
-  "name": "cascada-chain-resolution",
+  "name": "cascada-kernel",
   "version": "1.0.0",
-  "description": "The cascada chain resolution/lookup/mutation algorithm",
+  "description": "Runtime kernel for fine-grained concurrency, versioned data and array streaming in Cascada",
   "main": "./src/index.js",
   "exports": {
     ".": "./src/index.js"
@@ -24,7 +24,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/geleto/cascada-chain-resolution.git"
+    "url": "git+https://github.com/geleto/cascada-kernel.git"
   },
   "keywords": [],
   "author": "",
@@ -34,7 +34,7 @@
   },
   "type": "module",
   "bugs": {
-    "url": "https://github.com/geleto/cascada-chain-resolution/issues"
+    "url": "https://github.com/geleto/cascada-kernel/issues"
   },
-  "homepage": "https://github.com/geleto/cascada-chain-resolution#readme"
+  "homepage": "https://github.com/geleto/cascada-kernel#readme"
 }

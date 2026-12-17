@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import * as r from "cascada-chain-resolution"
+import * as r from "cascada-kernel"
 import { OrderedThenable, ChainedThenable } from "./ordered-thenable.js"
 
 describe("partial import progress", () => {

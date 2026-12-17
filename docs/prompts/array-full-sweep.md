@@ -1,6 +1,6 @@
 # Review the standalone Array implementation
 
-Perform a full sweep of the Array implementation in `geleto/cascada-chain-resolution`.
+Perform a full sweep of the Array implementation in `geleto/cascada-kernel`.
 
 At kickoff, the person or tool preparing the sweep takes one snapshot of the latest project working tree, including staged and unstaged edits, deletions and new unignored project files. Give all three reviewers that same snapshot. Review the supplied snapshot in a clean private checkout with Node.js 24 or newer. Keep the report, probes and instrumented copies outside it.
 

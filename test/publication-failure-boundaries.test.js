@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import * as r from "cascada-chain-resolution"
+import * as r from "cascada-kernel"
 import { OrderedThenable, ChainedThenable } from "./ordered-thenable.js"
 
 describe("captured publication failure boundaries", () => {

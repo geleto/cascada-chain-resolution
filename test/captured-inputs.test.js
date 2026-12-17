@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import * as r from "cascada-chain-resolution"
+import * as r from "cascada-kernel"
 import { OrderedThenable } from "./ordered-thenable.js"
 
 describe("managed input capture", () => {

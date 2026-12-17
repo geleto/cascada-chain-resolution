@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import * as r from "cascada-chain-resolution"
+import * as r from "cascada-kernel"
 import { OrderedThenable, ready } from "./ordered-thenable.js"
 
 const context = (execution, source) => ({ execution, errorContext: { source } })

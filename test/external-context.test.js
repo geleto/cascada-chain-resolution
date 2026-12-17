@@ -13,7 +13,7 @@ import {
 import { externalLocations, externalLocationPaths, findBranch } from "./support.js"
 import { TREE_NODE } from "../src/external-mutation-tree.js"
 import assert from "node:assert/strict"
-import * as runtime from "cascada-chain-resolution"
+import * as runtime from "cascada-kernel"
 import { OrderedThenable, ready } from "./ordered-thenable.js"
 import { deferred, errorCause, expect, flushMicrotasks, readPath } from "./support.js"
 function external(value = {}) {

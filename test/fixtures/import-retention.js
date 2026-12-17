@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import * as runtime from "cascada-chain-resolution"
+import * as runtime from "cascada-kernel"
 
 const ctx = { execution: new runtime.Execution(), errorContext: {} }
 const pending = Promise.withResolvers()

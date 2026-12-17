@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
-import * as r from "cascada-chain-resolution"
+import * as r from "cascada-kernel"
 
 describe("prepared join failure boundaries", function () {
     this.timeout(15000)
@@ -32,7 +32,7 @@ describe("prepared join failure boundaries", function () {
     it("joins the stored text of a maximum-length sparse Array with an empty separator", () => {
         const result = spawnSync(process.execPath, ["--unhandled-rejections=strict", "--input-type=module", "-e", `
             import assert from "node:assert/strict"
-            import * as r from "cascada-chain-resolution"
+            import * as r from "cascada-kernel"
             for (const mode of Object.values(r.CHAIN_MODE)) {
                 const ctx = { execution: new r.Execution(), errorContext: "sparse text" }
                 const last = Promise.withResolvers(), array = new Array(0xffffffff)

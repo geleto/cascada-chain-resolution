@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
-import * as runtime from "cascada-chain-resolution"
+import * as runtime from "cascada-kernel"
 import { verifyRefCounts } from "./verify-refcounts.js"
 import { OrderedThenable } from "./ordered-thenable.js"
 
