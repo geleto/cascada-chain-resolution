@@ -2,6 +2,12 @@
 
 These entries preserve earlier decisions, their reasoning and the evidence available at each revision. They describe different snapshots. Use the [current plan](array-rewrite-plan-claude.md), the [window contract](array-uncertainty-window.md) and the [phase reading guide](array-rewrite-plan-claude.md#phase-reading-guide) for implementation. No historical instruction is an active phase requirement.
 
+## Coordinate composition and Scatter work in plan v116
+
+On 17 December 2026 the reviews of v114 prompted an [early Phase 2 comparison](array-rewrite-plan-claude.md#coordinate-composition-in-phase-2). v60 fixed the fold order because grouping can change the precision of a read. v116 keeps that reference and allows equivalent regrouping. A reverse-settlement model counted one boundary update and a replay of j four-edit blocks at each step, for j from 0 through K − 1. That gives 499,500 steps at K = 500. In the empty-part example r rounds append r copies of the pair and retain the last n cells for an input of length n. That compact calculation matched 34,320 indexed reads for lengths 0 through 32 and 1 through 65 rounds. It establishes neither a general fold nor a cache cost. A single clamped affine map cannot express every monotone splice length.
+
+In the [remote-cause workload](array-scatter.md#local-causes-away-from-the-first-gap) an explicit token model agreed on 8,580 group checks through N = 65 across full and clipped selections with distinct and shared causes. The comparison isolates repeated work from the cost of delivering different cause lists. It leaves the private index open. [Gate A](array-rewrite-plan-claude.md#gate-a-checklist) now checks both retained D32 uses and D12 parent counters through retirement and re-entry.
+
 ## Patterned Scatter starts in plan v115
 
 On 17 December 2026 the [mask workload](array-scatter.md#patterned-starts-through-flat-and-repair) exposed a cost specific to a possible representation. Consider the fully repaired sequence over E and X. Take `2d` symbols from the start of each encoded block except the last two. The first d Xs always fit. Reading whether E immediately precedes each of those Xs recovers the block number. There are at least `2^d − 2` distinct such substrings.

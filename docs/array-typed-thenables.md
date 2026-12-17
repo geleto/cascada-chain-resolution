@@ -1,6 +1,6 @@
 # Typed thenables and skippable failures
 
-**D32, approved 16 December 2026.** [Plan v115](array-rewrite-plan-claude.md#typed-inputs-and-skipped-operations) and [window v96](array-uncertainty-window.md#4-operations) use this contract in Scatter, Stream and Complete. The [current kernel](integration.md#public-surface) does not implement it. Examples use Cascada syntax. As in [D31](array-method-additions.md#public-surface), `a.splice!` stands for `a!.splice`. The other controls in earlier plans are ordinary unless marked.
+**D32, approved 16 December 2026.** [Plan v116](array-rewrite-plan-claude.md#typed-inputs-and-skipped-operations) and [window v96](array-uncertainty-window.md#4-operations) use this contract in Scatter, Stream and Complete. The [current kernel](integration.md#public-surface) does not implement it. Examples use Cascada syntax. As in [D31](array-method-additions.md#public-surface), `a.splice!` stands for `a!.splice`. The other controls in earlier plans are ordinary unless marked.
 
 ## What the caller chooses
 
@@ -512,6 +512,14 @@ Use these small variants inside the [existing groups](array-rewrite-plan-claude.
 - **Group 7.** Add the [typed length comparison and extraction](#capacity-and-typed-progress) to the footer and late proof case. Let the disjoint search release P in all modes. Require a compatible wait and ordinary width failure on the Stream and Complete control. Check committed and fresh filter evaluations with and without a default. Use trusted producers at the extraction boundary. Check the [one-slot proof](#answers-before-the-exact-type) for ordinary and skippable scalars at M and M − 1.
 
 A missing decision, lost use or eager publication that the interface cannot represent requires revisiting Phase 2 under the existing stop rule. L1/L2 agreement cannot prove that the public boundary preserved the facts.
+
+#### Record re-entry in group 6
+
+Use one ordinary Record with three uses of the same E. Store `badE | int`, untyped `badE` and the direct result `r = a.splice!(badE | int,b[0],"X")` on `a = ["A","B"]`. Take `b[0]` from the [shared-E copy](#selecting-a-use) while L is held. Use `assignPath` and `lookupPath` with the proposed trusted transfer. Read the fields through the public API in opposite orders on separate runs. All three graph results give E now. `["text"].includes(x)` gives false for the Number use and E for the untyped use.
+
+Reuse each field as the start of `splice!(x,0,"Y")` on a fresh Scatter `["B"]`. The typed failure gives a clean full slice and repair preserves `["B"]`. The ordinary failure leaves E on the slice and repair gives `[E,"B"]`. With r the choice still needs L. Let exact collection of the Record release L. For L = 0 require a rejection and a clean slice. For L = 2 require an unplaced E on the slice. Compare both repairs.
+
+Repeat with a Record admitted through [common reception](integration.md#managed-value-reception-and-delivery) carrying those uses. Drop the holder, confirm retirement and re-enter the same imported identity in the same execution while L is held. Check fresh lookups without resupplying the use facts or registering a second subscription. Keep the imported input unchanged. A raw managed result retained across intervening operations is outside the handoff contract.
 
 ### After Gate A
 

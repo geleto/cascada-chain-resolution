@@ -1,6 +1,6 @@
 # Indexed assignment on logical Arrays
 
-**D30, 15 December 2026, [plan v115](array-rewrite-plan-claude.md#indexed-assignment).** Use this rule for Scatter, Stream and Complete. It replaces the growth and failed-key rules in D7, D15, D25 and D29. [Ordinary Scatter gaps](array-scatter.md) and [existing windows](array-uncertainty-window.md#42-width-preserving-writes) still describe structural loss. Neither represents a rejected bounds check.
+**D30, 15 December 2026, [plan v116](array-rewrite-plan-claude.md#indexed-assignment).** Use this rule for Scatter, Stream and Complete. It replaces the growth and failed-key rules in D7, D15, D25 and D29. [Ordinary Scatter gaps](array-scatter.md) and [existing windows](array-uncertainty-window.md#42-width-preserving-writes) still describe structural loss. Neither represents a rejected bounds check.
 
 ## Decision
 
