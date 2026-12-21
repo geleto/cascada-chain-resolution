@@ -51,6 +51,89 @@ describe("captured Array iteration", () => {
             assert((await cursor.next()).done)
         }
     })
+
+    for (const edit of ["assignment", "deletion"]) it(`preserves moving Scatter occurrences across a held ${edit}`, async () => {
+        const pending = Symbol("pending")
+        for (const index of [0, 2]) for (const position of [0, 1]) {
+            const ctx = context(), array = new r.Chain(["A"], ctx, r.CHAIN_MODE.Scatter)
+            const start = Promise.withResolvers(), key = Promise.withResolvers()
+            const splice = r.run(array, [], "splice", [start.promise, 0, "X"], ctx, { mutationScopeDepth: 0 })
+            assert.equal(r.lookupPath(array, ["length"], ctx), 2)
+            const write = edit === "assignment" ? r.assignPath(array, [key.promise], 1, ctx)
+                : r.deletePath(array, [key.promise], ctx)
+            const readPair = windowEnd => {
+                const cursor = r.iterate(array, [], ctx, { windowEnd, metadata: ["index0"] })
+                const steps = []
+                const read = async () => {
+                    steps.push(await cursor.next())
+                    steps.push(await cursor.next())
+                }
+                return { cursor, steps, done: read() }
+            }
+            const narrow = readPair(1), wide = readPair(2)
+            await new Promise(setImmediate)
+            assert.equal(narrow.steps.length, 0)
+            assert.equal(wide.steps.length, 0)
+
+            key.resolve(index)
+            await new Promise(setImmediate)
+            if (index === 0) {
+                // The edit fixes the first destination whichever way the insertion moves.
+                assert.equal(narrow.steps.length, 1)
+                const [first] = narrow.steps
+                assert.equal(first.index, 0)
+                assert.equal(payload(first, ctx), edit === "assignment" ? 1 : undefined)
+                narrow.cursor.setWindow(1, 2)
+            } else {
+                // Neither occurrence fits one credit. Widen the same outstanding pull.
+                assert.equal(narrow.steps.length, 0)
+                assert.equal(wide.steps.length, 2)
+                narrow.cursor.setWindow(0, 2)
+            }
+            const fresh = readPair(2), readers = [narrow, wide, fresh]
+            await new Promise(setImmediate)
+            if (index === 2) {
+                for (const { steps } of readers) {
+                    assert.deepEqual(steps.map(step => payload(step, ctx)).sort(), ["A", "X"])
+                    for (const step of steps) {
+                        assert.equal(await Promise.race([step.index, pending]), pending)
+                        assert.equal(await Promise.race([step.metadata.index0, pending]), pending)
+                    }
+                }
+                // Issued ranks must still settle for a reader that stops here.
+                await fresh.cursor.return()
+            }
+
+            start.resolve(position)
+            await Promise.all([splice, write])
+            const expected = ["A"]
+            expected.splice(position, 0, "X")
+            if (edit === "assignment") expected[index] = 1
+            else delete expected[index]
+            for (const { steps, done } of readers) {
+                await done
+                const values = []
+                for (const step of steps) {
+                    const rank = await step.index
+                    assert.equal(await step.metadata.index0, rank)
+                    values[rank] = await payload(step, ctx)
+                }
+                assert.deepEqual(values, [expected[0], expected[1]])
+            }
+            await narrow.cursor.return()
+            if (index === 0) await fresh.cursor.return()
+            wide.cursor.setWindow(0, 3)
+            // The incumbent grows on assignment at the end. D30 will report a rejection there.
+            if (expected.length === 3) {
+                const tail = await wide.cursor.next()
+                assert.equal(tail.index, 2)
+                assert.equal(payload(tail, ctx), 1)
+            }
+            assert((await wide.cursor.next()).done)
+            assert.deepEqual(await r.export(array, [], ctx), expected)
+        }
+    })
+
     it("credits a permanent marker through a dense copy before its cause arrives", async () => {
         const ctx = context(), wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Scatter)
         const source = wrap(["survivor"]), diagnostic = Promise.withResolvers()

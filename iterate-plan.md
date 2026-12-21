@@ -573,7 +573,7 @@ For an expression-produced Array, transfer the captured result into an ordinary 
 
 ### Scatter pulls are a scheduling interface
 
-At D33 cutover this scheduling contract applies to both `ordered` and admitted `complete`. Only `prefix` requires successive delivery. Apply the [output slot rule](docs/array-iteration-views.md#scheduling-after-admission) to fixed destinations. One pending captured placement can be final for delivery even when a write can still change its occupant, status or presence. Moving occurrences require the separate survival and rank proofs.
+At D33 cutover this scheduling contract applies to both `ordered` and admitted `complete`. Only `prefix` requires successive delivery. Apply the [output slot rule](docs/array-iteration-views.md#fixed-slots-and-moving-occurrences) to fixed destinations. One pending captured placement can be final for delivery even when a write can still change its occupant, status or presence. Even when the length is known, a moving occurrence still needs proofs of survival and rank bounds.
 
 A Scatter next() transfers one available guaranteed occurrence, its elem Chain and its captured index fact to a trusted consumer. Delivery order may differ from logical order. It is not an application-visible first(), ordered collection operation, or arrival-order loop. Consumers implement language-visible decisions and effects through the indexed branch protocol or the ordinary ordered selection queries. Closing this cursor after its first available result does not prove that the logical first occurrence was consumed.
 

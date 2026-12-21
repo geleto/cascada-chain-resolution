@@ -113,9 +113,29 @@ With K held, the saved slice can still contain a loss marker on ordinary rejecti
 - With credit `[0,2)`, `ordered` and `complete` must offer B now. Both possible ranks fit. Its two `last` fields are true, both zero-based reverse indexes are 0 and `loop.source.present` is true. Both forward indexes and lengths can wait for K. Let receipt of B release K. On rejection the older Complete reader refuses and the new loop still visits the hole before B in logical order.
 - With `[0,1)`, B can fall outside the grant. A `prefix` reader needs the first established position. Neither can issue B ahead of that decision. Run independent work early only where the body’s guards and accesses permit it. An earlier exit can still suppress later effects.
 
-**Which slot binds.** For a fixed destination, bind the captured output placement once when its membership, admission and credit are established. A held key in `a[K] = v` or `delete a[K]` on healthy fixed-length a can leave the occupant, presence or status undecided. All three views can deliver the first slot with one credit. Preserve its pending selection through close or a later overwrite. The same rule applies to fixed positions under `fill!` and `copyWithin!`. Never bind an old occupant that can be replaced. A possible surviving loss still gates Complete and can stop a prefix. A moving insertion needs a guaranteed occurrence and sufficient credit for its possible ranks. A length bound alone cannot identify it.
-
 **Refusal.** Once an enabled Complete traversal certainly refuses, close body and `else` issuance and make its [declared target effects](integration.md#array-view-integration) available at their ordered turns. The exact failure can remain pending. Keep one refusal and one set of causes on the captured traversal. A consumer asking for the exact Error still gets the completed collection.
+
+### Fixed slots and moving occurrences
+
+**A fixed length alone does not establish which occurrence goes at each index.** A pending key can cover the entire Array. For `ordered` and admitted `complete`, consider the outcomes in which the edit leaves a given slot untouched. If different predecessor occurrences can occupy it, keep their survival and rank bounds. The pending edit alone cannot fix their order.
+
+On `["A","B"]`, issue `a[J] = 1` or `delete a[J]` with J held. Every outcome that leaves slot 0 untouched keeps A there. All three views can deliver slot 0 with one credit. Its occupant, presence or status can still depend on J. Bind the captured output slot once when membership, admission and credit permit. Preserve its pending selection through close or a later overwrite. Never expose a replaceable old occupant. The same rule applies to fixed destinations under `fill!` and `copyWithin!`. A possible surviving loss still gates Complete and can stop a prefix.
+
+```js
+a = ["A"]
+a.splice!(I | int(0), 0, "X")
+delete a[J]                     // on a fresh run use a[J] = 1 instead
+```
+
+The [guaranteed insertion](array-typed-thenables.md#required-progress) gives two indexed positions even if I fails. Start 0 gives `["X","A"]` and start 1 gives `["A","X"]`. Complete admits immediately. While both controls are held, J can affect either position. Neither A nor X is guaranteed to survive. For `ordered` and admitted `complete`, committing to rank 0 now would prevent delivery of both moving values if J misses. Their delivery may be the only way to release I. Apply the following rules even to a pull already waiting on both inputs.
+
+| First fact learned | Required progress before the other input settles |
+| --- | --- |
+| J = 0 | With one credit bind slot 0 immediately. Deletion gives a hole (`undefined`, `present = false`). Assignment gives 1 (`present = true`). The other value still depends on I. |
+| J = 2 | Both A and X survive. With `[0,1)` either could fall outside the grant. With `[0,2)` deliver both on successive pulls with their values ready and their ranks pending. Deletion misses. Assignment adds one [D30 rejection](array-scatter-assignment.md#iteration) at logical rank 2, outside both grants. |
+| I settles first | The two positions now have fixed correspondence. Bind slot 0 with one credit while J still selects its occupant or presence. Settling J must never issue that slot again. |
+
+`prefix` binds successive positions. With one credit, bind slot 0 immediately on captures both before and after the final edit. Every outcome establishes that position without an earlier or tied loss. Its payload can wait. Copies, effects and exit follow logical order in every view.
 
 ## Captured source metadata
 
