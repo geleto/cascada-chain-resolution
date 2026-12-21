@@ -1,6 +1,6 @@
 # Chain modes, structural failure, and repair
 
-The current kernel selects Complete, Stream or Scatter on each Chain. This document specifies their failure and repair behavior. The Array rewrite gives each Array version an edit mode and defines explicit conversions. [Current kernel API](docs/integration.md#array-modes) · [Rewrite §5.17](docs/array-rewrite-plan-claude.md#517-array-modes-and-conversion)
+The **current kernel** selects Complete, Stream or Scatter on each Chain. This document specifies that behavior until cutover. The [Array rewrite](docs/array-rewrite-plan-claude.md#517-scatter-recovery-and-iteration-views) uses [one recovery model](docs/array-recovery.md). Each captured Array selects [`ordered`, `prefix` or `complete`](docs/array-iteration-views.md) for iteration and `loopLength()`. On [certain Complete refusal at cutover](docs/integration.md#array-view-integration), publish each declared terminal failure once at its ordered turn, even when the exact cause is pending. An admitted Complete loop shares Scatter scheduling with `ordered`. Keep the [current kernel API](docs/integration.md#array-modes) separate from those targets.
 
 ## 1. Policy belongs to the Chain
 

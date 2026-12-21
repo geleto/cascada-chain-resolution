@@ -1,6 +1,46 @@
 # Array rewrite history
 
-These entries preserve earlier decisions, their reasoning and the evidence available at each revision. They describe different snapshots. Use the [current plan](array-rewrite-plan-claude.md), the [window contract](array-uncertainty-window.md) and the [phase reading guide](array-rewrite-plan-claude.md#phase-reading-guide) for implementation. No historical instruction is an active phase requirement.
+These entries preserve earlier decisions and the evidence available at each revision. They describe different snapshots. Use the [current plan](array-rewrite-plan-claude.md), [phase reading guide](array-rewrite-plan-claude.md#phase-reading-guide) and [D33](array-iteration-views.md) for implementation.
+
+## Structural report position and evidence in plan v121
+
+On 18 December 2026 [D33](array-iteration-views.md#captured-source-metadata) kept one optional field, `loop.source.errorPosition`. An `ordered` report uses the first possible structural interruption in captured indexed coordinates. A [standalone rejected write](array-scatter-assignment.md#iteration) has no such position. With zero indexed cells the same E can accompany repair to `[]` or `[E]`. The position can therefore wait even when the rank is 0.
+
+The former extent could highlight a rough region. In [the split insertion](array-scatter.md#an-insertion-creates-a-clean-interior) both histories give the same endpoints but opposite answers for X. Dropping the extent removes the per-group furthest-gap query and the obligation to settle a relative distance before both endpoints. Exact gap support still matters for selection, reversal and repair.
+
+A saved view must survive assignment and a later unfiltered loop. Selecting only at the loop header would lose that choice. A macro can request a particular view explicitly on the full capture. A Complete refusal and its failure targets explain why no traversal started. Including independent payloads would make the exact refusal wait for values the loop never selected. A prefix terminal replaces the omitted remainder in a real copy, so it retains [all owed causes on demand](array-recovery.md#collecting-member-errors).
+
+L0 distinguishes [two first reports](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) with the same possible children but different confirmed causes. Phase 2 checks the shared evidence interface before it freezes. Child delivery stays in the later streaming phase. The [overlapping starts experiment](array-scatter.md#overlapping-starts) now includes irregular masks at scale. Merging outer gaps across a child expansion could interrupt a clean selection. Retain exact grouping and the existing stop rule.
+
+## Source coordinates for ordered reports in plan v120
+
+On 18 December 2026 v120 moved the start and extent of a report under `loop.source`. In E, X, F with only X indexed, F has logical rank 2 but follows one source position. The two fields in that revision were `errorStart` and `errorSpan`. [v121](#structural-report-position-and-evidence-in-plan-v121) superseded them.
+
+## Counts and diagnostic delivery in plan v119
+
+On 18 December 2026 [D28](array-iteration-views.md#first-loss-and-admission) retained `loopLength()` so a caller can request a total before the first binding. It shares the calculation with `loop.length`. The previous Complete convention returned the prefix count even on refusal. With the recovery window retired there is no sequence of that length for a refused Complete traversal. Return the structural Error without triggering a loop's reserved effects.
+
+Keep the [full prefix terminal](array-iteration-views.md#first-loss-and-admission), including independent failures in the omitted suffix. An actual loop copy may be all the caller retains. Keep [separate ordered reports](array-scatter.md#reporting-at-the-first-surviving-gap) for independent correction after repair. The rewrite delivers completed diagnostics. The [later streaming phase](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) lets a confirmed child release a pending contributor without weakening either rule.
+
+## Iteration progress and source coordinates in plan v118
+
+On 17 December 2026 D33 kept structural admission for `complete` and replaced its proposed successive delivery with the [same Scatter scheduling](array-iteration-views.md#scheduling-after-admission) as `ordered` once admitted. After a held one-cell slice, delete its first position and append B. Both possible layouts admit, so B can release the control with two credits while its front index still waits. The older slice can still refuse. A certain refusal can publish declared failure effects before the full cause is known. Only `prefix` retains successive delivery.
+
+[`loop.source`](array-iteration-views.md#captured-source-metadata) describes the indexed Array captured for the loop. The existing fields describe the traversal including reports. A numeric coordinate can be pending. Synthetic items have no source position. Keep the full source length and derive each field independently. A write through the original owner uses its current placement at the supplied coordinate. The capture retains its original items and coordinates.
+
+Keep visiting holes. On `[, "B", undefined]` the current Cascada scripts (`6c1524d9`, `each`, `for` and `for … of 2`) and all three kernel modes at `3ea0fa8` each delivered three items. Node’s Array iterator also visits holes. Skipping them would make a pending deletion decide membership, rank, credit and empty exhaustion. Use `loop.source.present` to distinguish the two undefined values without imposing that dependency on delivery.
+
+## One recovery model in plan v117
+
+On 17 December 2026 D33 replaced per-mode edits with [Scatter recovery](array-scatter.md) for every Array and three lazy iteration views. In `["H"].concat(badE,["T"])` every view has three positions. All can read T. A prefix loop gets H then the terminal E, an ordered loop keeps all three positions and a Complete loop refuses. Overwriting index 1 restores admission. With `[badE]` as the middle part instead, E is a payload and all three views deliver the full sequence. A retained earlier view sees its own captured version.
+
+### Retired window contracts
+
+The previous plan v116 at `fa223c4` and [window v96](array-uncertainty-window.md) used separate Stream and Complete recovery. Their uncertain middle let a caller retain information about hypothetical widths. Reusing Scatter instead fixes the positions for subsequent edits, supports a direct correction and preserves the suffix for independent consumers. The cost is giving up the hypothetical length and missing-count bound. Only actual indexed positions and surviving interruptions matter after recovery. Pending controls, real capacity and open issuer bounds still matter.
+
+This retired D1 and D2 window state, D15 splitting, D16 merging, window absorption of loss markers, conversion in either direction, the `maxMissing` field and E11/E12. D5 agreement, D9 and D10 evidence, D11 producer duties, D17 relevance, D18 and D19 searches and the whole-sort exception continue under [common recovery](array-recovery.md). The three filters replace the proposed conversion and switching methods. `ordered` preserves Scatter delivery with logical effects. Historical `Unordered` referred to Scatter. A resolution-order traversal is a separate, deferred idea.
+
+The [integration record](integration.md#array-view-integration) separates compiler work, filter dispatch and deferred metadata from the kernel pilot. The v115 and v116 scaling checks below still apply. The implementation can group equal-support contributions without summing missing widths. Distinct starts, local causes and independent release duties still distinguish histories.
 
 ## Coordinate composition and Scatter work in plan v116
 
@@ -350,7 +390,7 @@ Versioned drafts and their decision history are in `12d6ef4-rewrite-plan-2026120
 
 **v74, 14 December.** [One width calculation](array-uncertainty-window.md#projecting-unplaced-interruptions) serves a Scatter aggregate and a Stream or Complete window. An indexed loss Error occupies one position even after deletion compression. A failed static length write has maximum M. Independent contributions can sum beyond M. Phase 2 checks exact contraction with and without a mode change. See §3.3 for distinct origins, §4 for agreement of occurrences and §5 for admission after selection.
 
-**v73, 14 December.** [Marker absorption](array-rewrite-plan-claude.md#marker-absorption) keeps the Error as a window member and ends its indexed role. The mapped structural split determines which end carries an occurrence, even with equal payloads. A held expansion can still change the loop count after refusal is certain. See §3.5 for the width precision experiment and §7 for recovery at capacity.
+**v73, 14 December.** [Marker absorption](array-uncertainty-window.md#35-other-modes) keeps the Error as a window member and ends its indexed role. The mapped structural split determines which end carries an occurrence, even with equal payloads. A held expansion can still change the loop count after refusal is certain. See §3.5 for the width precision experiment and §7 for recovery at capacity.
 
 **v72, 14 December.** Use translated counts for the two-level depth fallback (§4.3), bound absorbed members from both ends (§3.5) and distinguish growth from an overwrite at capacity (§7). The broader scope retains committed independent writes on late proof of overflow. A controlled path write preserves the captured predecessor through copy-on-write.
 

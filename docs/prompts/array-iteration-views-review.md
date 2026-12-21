@@ -6,6 +6,9 @@ Imagine the revised rewrite passes every planned check. **What could still force
 
 Use the [Array design review](array-rewrite-design-review.md) for its evidence standard, independent derivation, cost comparisons and reporting threshold. This round explicitly covers replacing the uncertainty window. Review the change and the shared boundaries it affects. Reopen an earlier decision only for a new consequence. Distinguish the old recovery window from a cursor's bounded grant of logical positions.
 
+> [!IMPORTANT]
+> **Two phases of Error delivery.** Read [the phase boundary](../array-recovery.md#error-delivery-across-phases) and [the streaming examples](../streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) before reporting a wait. The rewrite can bind an item before its completed Error is ready. Early inspection of individual causes is planned after the Array rewrite. Flag a blocked independent answer, incorrect report membership or missing evidence for that later phase. A wait only for the rest of an owed diagnostic is expected in this rewrite. Use the planned L0 and Phase 2 evidence checks to judge whether the same capture could supply confirmed contributions without replay.
+
 Read `AGENTS.md`, `docs/data-limitations.md`, the revised [rewrite plan](../array-rewrite-plan-claude.md) including prompts and gates, and the current contracts for [Scatter](../array-scatter.md), [assignment](../array-scatter-assignment.md), [additional methods](../array-method-additions.md), [typed inputs](../array-typed-thenables.md) and iteration views. Follow obligations into `iterate-plan.md`, poison and repair policy, integration, the kernel, callers and tests. Use `fa223c4` (plan v116 §§5.17 and 9, window v96) as the comparison baseline where available. Separate incumbent behavior, the previous proposal, the revised proposal and future work. In a companion Cascada checkout, inspect actual script and template lowering, filter binding, loop dispatch, command ordering and failure targets. State any evidence you could not inspect.
 
 ## Intended mapping
@@ -37,7 +40,7 @@ c = a | complete
 a.push!("later")
 ```
 
-Read p twice, once through a stored nested value. Close one reader. Vary K between an empty part, two cells and rejection. Compare a previously reserved open producer with a new mutation. Compare a view on the producer before an edit with a view on its result. Try `p | complete`, an explicit relaxation, a child kept as a value and the same child expanded by `concat` or `flat`. Test identity, `p.at(-1)`, `p.length`, `p.loopLength()`, repair, new Array results and native export. Can an implementation accidentally force validation, truncate the source, change a sibling's policy, recapture a newer version or erase the policy at a Promise or compiler temporary? Compare a custom filter with the same spelling.
+Read p twice, once through a stored nested value. Close one reader. Vary K between an empty part, two cells and rejection. Compare a previously reserved open producer with a new mutation. Compare a view on the producer before an edit with a view on its result. Try `p | complete`, an explicit relaxation, a child kept as a value and the same child expanded by `concat` or `flat`. Test identity, `p.at(-1)`, `p.length`, `p.loopLength()`, repair, new Array results and native export. Can an implementation accidentally force validation, truncate the source, change a sibling's policy, recapture a newer version or erase the policy at a Promise or compiler temporary? Compare a custom filter with the same spelling. Check an unsupported input before any pull and a failed input with a D32 use.
 
 ### Which positions and which Errors are promised?
 
@@ -52,7 +55,9 @@ Compare every successful start, the recovered receiver, a loop copy, shallow rep
 
 Apply a positional edit after a failure, including one issued while the failure is still pending. Compare with the old window outcome. Which unaffected value could a formerly uncertain write now overwrite? Check whether the next `prefix` or `complete` traversal can distinguish the histories it needs to distinguish. Examine a clean selection that excludes earlier evidence and a capture retained before correction.
 
-Contrast an unplaced gap on zero cells, an indexed loss marker, a payload Error and a rejected write with no changed cell. Reuse the same Error leaf in several roles. For each view derive item bindings, the first obstruction, terminal outcome, `else`, loop metadata, exact causes, output mutations and what a retry can correct. Can a diagnostic create a body without a source position, disappear as healthy exhaustion or make a clean prefix wait for an unrelated suffix? Compare whole-Array reporting with failure of this particular traversal.
+Contrast an unplaced gap on zero cells, an indexed loss marker, a payload Error and a rejected write with no changed cell. Reuse the same Error leaf in several roles. For each view derive item bindings, the first obstruction, terminal outcome, `else`, loop metadata, exact causes, output mutations and what a retry can correct. Can a diagnostic create a body without a source position, disappear as healthy exhaustion or make a clean prefix wait for an unrelated suffix? Compare whole-Array reporting with failure of this particular traversal. Ask for `loopLength()` before starting a loop. Separate the structural Error of a refused Complete count from the target effects of an actual refusal.
+
+Compare a standalone rejection with a coalesced structural group at the same terminal rank. Can `loop.source.errorPosition` settle independently, including a choice between 0 and `undefined` after close? On `prefix` separate the work of binding from inspecting the omitted members. Contrast a branch-local reflection failure with the query’s own failure and keep a terminal copy through owner replacement.
 
 ### Which work may start?
 
@@ -69,7 +74,7 @@ Trace one pending edit through both outputs, recovery, publication, cursor deliv
 
 ### What could cleanup accidentally remove?
 
-Use the recent [v115 and v116 evidence](../array-rewrite-history.md) as controls. Check patterned starts through `flat` and partial repair, causes away from a group's first gap, and the early Phase 2 comparison of coordinate composition under changing bounds. Distinguish uncertainty about a live input from a failed operation's settled recovery. Compare fresh and parked readers through collapse. In Gate A check the same Error leaf with different typed uses and a retired parent's deep Error counters on re-entry, including settlement during retirement. Preserve the discriminating observations when replacing old window fixtures. Report only material gaps in the revised checks.
+Use the recent [v115 and v116 evidence](../array-rewrite-history.md) as controls. Check patterned starts through `flat` and partial repair, including irregular overlapping masks, causes away from a group's first gap, and the early Phase 2 comparison of coordinate composition under changing bounds. Distinguish uncertainty about a live input from a failed operation's settled recovery. Compare fresh and parked readers through collapse. In Gate A check the same Error leaf with different typed uses and a retired parent's deep Error counters on re-entry, including settlement during retirement. Preserve the discriminating observations when replacing old window fixtures. Report only material gaps in the revised checks.
 
 ## Optional final challenge if resolution order is proposed
 

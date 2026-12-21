@@ -6,6 +6,9 @@ Imagine the rewrite is implemented faithfully and passes its planned checks. Whi
 
 Search as hard for ways to simplify the design or improve recovery and concurrency as for defects. A correct proposal can still commit us to building machinery we could avoid entirely.
 
+> [!IMPORTANT]
+> **Check [which Error delivery phase applies](../array-recovery.md#error-delivery-across-phases).** The rewrite gives completed diagnostics. [Streaming compound Errors](../streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) will let Cascada inspect confirmed children earlier. A wait solely for other owed causes is already covered. Report a wrong dependency, delayed binding or effect, lost cause, unnecessary retention or an interface that prevents the planned streaming delivery. Distinguish early inspection from exact collection in both phases.
+
 ## What belongs in this review
 
 For each candidate, try to fix it **after implementation, before release**, as cheaply as a competent maintainer could. Trace the consequences of that fix.
@@ -27,12 +30,12 @@ Read the following paths relative to the repository root.
 
 - `AGENTS.md` and `docs/data-limitations.md` for runtime invariants and established boundaries.
 - `docs/array-rewrite-plan-claude.md`, including the implementation prompts, experiments, stop rules and acceptance gates.
-- `docs/array-scatter.md` (D26), `docs/array-scatter-assignment.md` (D30) and `docs/array-method-additions.md` (D31).
-- `docs/array-uncertainty-window.md`, `docs/array-method-specification.md` and `docs/declined-optimizations.md`.
+- `docs/array-scatter.md` (D26), `docs/array-scatter-assignment.md` (D30), `docs/array-method-additions.md` (D31), `docs/array-typed-thenables.md` (D32) and `docs/array-iteration-views.md` (D33).
+- `docs/array-recovery.md`, `docs/array-method-specification.md` and `docs/declined-optimizations.md`.
 
 Follow relevant obligations into `iterate-plan.md`, `docs/integration.md`, `docs/error-handling.md`, `poison-policy-plan.md`, `repair-simplification-plan.md`, source and tests. Use `docs/array-rewrite-history.md` to check prior alternatives and superseded assumptions.
 
-Keep Scatter central. Follow a decision through the shared Array engine, kernel, compiler and callers wherever they would have to live with it. Include Stream and Complete at shared boundaries, especially conversion and expansion. Leave window replacement to its separate review. Check whether today’s boundaries would make that choice unnecessarily expensive.
+Keep Scatter central. Follow a decision through the shared Array engine, kernel, compiler and callers wherever they would have to live with it. Cover `ordered`, `prefix` and `complete` where they share recovery, capture, expansion, traversal and repair. Use the retired `docs/array-uncertainty-window.md` only for historical comparisons.
 
 Distinguish current kernel behavior, the intended rewrite, and proposals for later work. Give approved choices their strongest reasonable interpretation. Reopen one when a new witness, a missed cost or a materially better alternative justifies it.
 
@@ -118,7 +121,7 @@ Identify the latest point at which we can decide cheaply. Use the phase boundari
 - **Before freezing Phase 2 interfaces**, settle what facts must survive, who owns them and whether the design admits the required work bounds.
 - **Before extending the pilot beyond Gate A**, establish the assumptions that need real kernel publication, progress or release.
 
-Use the plan’s existing experiments and gates wherever they decide the question in time. For example, E12 already compares storage choices. An objection to both alternatives’ shared assumption could warrant action now. Recommend earlier work only if a consequential commitment precedes the evidence or the proposed check cannot discriminate between the alternatives. Give the smallest additional check, its pass and fail outcomes and which choice each changes. Leave routine verification in its assigned phase.
+Use the plan’s existing experiments and gates wherever they decide the question in time. For example, Phase 2 already compares representations for [overlapping starts](../array-scatter.md#overlapping-starts). An objection to a shared assumption or a case the comparison cannot distinguish could warrant action now. Recommend earlier work only if a consequential commitment precedes the evidence or the proposed check cannot discriminate between the alternatives. Give the smallest additional check, its pass and fail outcomes and which choice each changes. Leave routine verification in its assigned phase.
 
 ## Report
 
