@@ -1,0 +1,4350 @@
+{
+  "origins-Complete-A-0": {
+    "mode": "Complete",
+    "prepares": "A",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "right",
+      "leaves": [
+        {
+          "id": "right",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "right"
+  },
+  "origins-Complete-A-1": {
+    "mode": "Complete",
+    "prepares": "A",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Complete-B-0": {
+    "mode": "Complete",
+    "prepares": "B",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "result1",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "result2",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "result2",
+      "leaves": [
+        {
+          "id": "right",
+          "host": "host",
+          "source": "B",
+          "kind": "OperationInputFailed"
+        },
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "result2"
+  },
+  "origins-Complete-B-1": {
+    "mode": "Complete",
+    "prepares": "B",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "result1",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "result2",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "result1",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        },
+        {
+          "id": "right",
+          "host": "host",
+          "source": "B",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "result1"
+  },
+  "origins-Complete-repeat-0": {
+    "mode": "Complete",
+    "prepares": "repeat",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "left"
+      ],
+      [
+        "left",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Complete-repeat-1": {
+    "mode": "Complete",
+    "prepares": "repeat",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "left"
+      ],
+      [
+        "left",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Stream-A-0": {
+    "mode": "Stream",
+    "prepares": "A",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "right",
+      "leaves": [
+        {
+          "id": "right",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "right"
+  },
+  "origins-Stream-A-1": {
+    "mode": "Stream",
+    "prepares": "A",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Stream-B-0": {
+    "mode": "Stream",
+    "prepares": "B",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "result1",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "result2",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "result2",
+      "leaves": [
+        {
+          "id": "right",
+          "host": "host",
+          "source": "B",
+          "kind": "OperationInputFailed"
+        },
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "result2"
+  },
+  "origins-Stream-B-1": {
+    "mode": "Stream",
+    "prepares": "B",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "result1",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "result2",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "result1",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        },
+        {
+          "id": "right",
+          "host": "host",
+          "source": "B",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "result1"
+  },
+  "origins-Stream-repeat-0": {
+    "mode": "Stream",
+    "prepares": "repeat",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "left"
+      ],
+      [
+        "left",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Stream-repeat-1": {
+    "mode": "Stream",
+    "prepares": "repeat",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "left"
+      ],
+      [
+        "left",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Scatter-A-0": {
+    "mode": "Scatter",
+    "prepares": "A",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "right",
+      "leaves": [
+        {
+          "id": "right",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "right"
+  },
+  "origins-Scatter-A-1": {
+    "mode": "Scatter",
+    "prepares": "A",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "right",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Scatter-B-0": {
+    "mode": "Scatter",
+    "prepares": "B",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "result1",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "result2",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "result2",
+      "leaves": [
+        {
+          "id": "right",
+          "host": "host",
+          "source": "B",
+          "kind": "OperationInputFailed"
+        },
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "result2"
+  },
+  "origins-Scatter-B-1": {
+    "mode": "Scatter",
+    "prepares": "B",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "right"
+      ],
+      [
+        "right",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "result1",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "result2",
+        "leaves": [
+          {
+            "id": "right",
+            "host": "host",
+            "source": "B",
+            "kind": "OperationInputFailed"
+          },
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "result1",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        },
+        {
+          "id": "right",
+          "host": "host",
+          "source": "B",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "result1"
+  },
+  "origins-Scatter-repeat-0": {
+    "mode": "Scatter",
+    "prepares": "repeat",
+    "k": 0,
+    "uses": [
+      [
+        "left",
+        "left"
+      ],
+      [
+        "left",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 2,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "origins-Scatter-repeat-1": {
+    "mode": "Scatter",
+    "prepares": "repeat",
+    "k": 1,
+    "uses": [
+      [
+        "left",
+        "left"
+      ],
+      [
+        "left",
+        "left"
+      ]
+    ],
+    "joins": [
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      },
+      {
+        "id": "left",
+        "leaves": [
+          {
+            "id": "left",
+            "host": "host",
+            "source": "A",
+            "kind": "OperationInputFailed"
+          }
+        ]
+      }
+    ],
+    "pending": true,
+    "early": "pending",
+    "has": true,
+    "count": 3,
+    "selected": {
+      "id": "left",
+      "leaves": [
+        {
+          "id": "left",
+          "host": "host",
+          "source": "A",
+          "kind": "OperationInputFailed"
+        }
+      ]
+    },
+    "stored": "left"
+  },
+  "markers-0": {
+    "batches": [
+      {
+        "start": 0,
+        "end": 32,
+        "count": 32,
+        "causes": [
+          "E",
+          "F"
+        ]
+      }
+    ],
+    "value": "B",
+    "rank": 32,
+    "positions": [
+      "E",
+      "F",
+      "E",
+      "F"
+    ],
+    "complete": "E"
+  },
+  "markers-1": {
+    "batches": [
+      {
+        "start": 0,
+        "end": 32,
+        "count": 32,
+        "causes": [
+          "E",
+          "F"
+        ]
+      }
+    ],
+    "value": "B",
+    "rank": 32,
+    "positions": [
+      "F",
+      "E",
+      "F",
+      "E"
+    ],
+    "complete": "F"
+  },
+  "issuer-Complete-seal-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    }
+  },
+  "issuer-Complete-possible-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    }
+  },
+  "issuer-Complete-append-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    }
+  },
+  "issuer-Complete-nested-append-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    }
+  },
+  "issuer-Complete-nested-missing-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "between": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Complete-scope-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": true,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "between": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Complete-append-first-payload": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "payload",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "outer": 2,
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": "pending",
+      "two": "pending",
+      "later": "pending"
+    },
+    "between": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "outer": 2,
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": "pending",
+      "two": "pending",
+      "later": "pending"
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "outer": 2,
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Complete-append-first-seal": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "outer": 2,
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": "pending",
+      "two": "pending",
+      "later": "pending"
+    },
+    "between": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "outer": 2,
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "outer": 2,
+      "missing": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Complete-missing-first-payload": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "payload",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "outer": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "append": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": "pending",
+      "two": "pending",
+      "later": "pending"
+    },
+    "between": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "outer": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "append": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": "pending",
+      "two": "pending",
+      "later": "pending"
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "outer": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "append": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Complete-missing-first-seal": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "outer": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "append": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": "pending",
+      "two": "pending",
+      "later": "pending"
+    },
+    "between": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "outer": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "append": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "outer": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "append": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Stream-seal-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    }
+  },
+  "issuer-Stream-possible-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    }
+  },
+  "issuer-Stream-append-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    }
+  },
+  "issuer-Stream-nested-append-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    }
+  },
+  "issuer-Stream-nested-missing-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "missing": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "missing": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "missing": 2
+    }
+  },
+  "issuer-Stream-scope-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": true,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "between": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Stream-append-first-payload": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "payload",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "pending",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "B",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "B",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    }
+  },
+  "issuer-Stream-append-first-seal": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "pending",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "pending",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "B",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    }
+  },
+  "issuer-Stream-missing-first-payload": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "payload",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "pending",
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "B",
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "B",
+      "later": 4
+    }
+  },
+  "issuer-Stream-missing-first-seal": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "pending",
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "pending",
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "B",
+      "later": 4
+    }
+  },
+  "issuer-Scatter-seal-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    }
+  },
+  "issuer-Scatter-possible-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 1,
+      "binding": "A"
+    }
+  },
+  "issuer-Scatter-append-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    }
+  },
+  "issuer-Scatter-nested-append-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": false
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "append": 2
+    }
+  },
+  "issuer-Scatter-nested-missing-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "missing": 2
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "missing": 2
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 2,
+      "binding": "A",
+      "missing": 2
+    }
+  },
+  "issuer-Scatter-scope-seal": {
+    "options": {
+      "maximumCount": 1,
+      "mayPoisonScope": true,
+      "mayEmitMissingOutput": false
+    },
+    "nested": false,
+    "order": "seal",
+    "issue": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending"
+    },
+    "spent": {
+      "first": "pending",
+      "absent": "pending",
+      "length": "pending",
+      "binding": "pending",
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "between": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    },
+    "final": {
+      "first": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "absent": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "length": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "binding": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "poison": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      }
+    }
+  },
+  "issuer-Scatter-append-first-payload": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "payload",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "pending",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "B",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "B",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    }
+  },
+  "issuer-Scatter-append-first-seal": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "pending",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "pending",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "missing": 3,
+      "one": "B",
+      "two": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "later": 4
+    }
+  },
+  "issuer-Scatter-missing-first-payload": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "payload",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "pending",
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "B",
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "B",
+      "later": 4
+    }
+  },
+  "issuer-Scatter-missing-first-seal": {
+    "options": {
+      "maximumCount": 2,
+      "mayPoisonScope": false,
+      "mayEmitMissingOutput": true
+    },
+    "nested": true,
+    "order": "seal",
+    "issue": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "pending"
+    },
+    "open": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": "pending",
+      "binding": "A"
+    },
+    "spent": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "pending",
+      "later": 4
+    },
+    "between": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "pending",
+      "later": 4
+    },
+    "final": {
+      "first": "A",
+      "absent": {
+        "$": "undefined"
+      },
+      "length": 3,
+      "binding": "A",
+      "outer": 2,
+      "append": 3,
+      "one": {
+        "kind": "OperationInputFailed",
+        "at": "E",
+        "causes": [
+          [
+            "E",
+            "E"
+          ]
+        ]
+      },
+      "two": "B",
+      "later": 4
+    }
+  },
+  "handoff-direct": {
+    "snapshot": [
+      1,
+      1
+    ],
+    "current": [
+      2,
+      1
+    ],
+    "native": true,
+    "fault": false
+  },
+  "handoff-await": {
+    "snapshot": [
+      1,
+      1
+    ],
+    "current": [
+      2,
+      1
+    ],
+    "native": true,
+    "fault": false
+  },
+  "handoff-resolve": {
+    "snapshot": [
+      1,
+      1
+    ],
+    "current": [
+      2,
+      1
+    ],
+    "native": true,
+    "fault": false
+  },
+  "handoff-forward": {
+    "snapshot": [
+      2,
+      1
+    ],
+    "current": [
+      2,
+      1
+    ],
+    "native": true,
+    "fault": true
+  },
+  "descriptor-Complete-early": {
+    "inspections": 0,
+    "answer": true
+  },
+  "descriptor-Complete-required": {
+    "inspections": 1,
+    "answer": {
+      "kind": "InvocationFailed",
+      "at": "reflection.required",
+      "causes": [
+        [
+          "descriptor",
+          "reflection.required"
+        ]
+      ]
+    }
+  },
+  "descriptor-Stream-early": {
+    "inspections": 0,
+    "answer": true
+  },
+  "descriptor-Stream-required": {
+    "inspections": 1,
+    "answer": {
+      "kind": "InvocationFailed",
+      "at": "reflection.required",
+      "causes": [
+        [
+          "descriptor",
+          "reflection.required"
+        ]
+      ]
+    }
+  },
+  "descriptor-Scatter-early": {
+    "inspections": 0,
+    "answer": true
+  },
+  "descriptor-Scatter-required": {
+    "inspections": 1,
+    "answer": {
+      "kind": "InvocationFailed",
+      "at": "reflection.required",
+      "causes": [
+        [
+          "descriptor",
+          "reflection.required"
+        ]
+      ]
+    }
+  },
+  "cursor-true": {
+    "first": "a",
+    "before": 0,
+    "probes": 1,
+    "rejection": {
+      "kind": "LookupReflectionFailed",
+      "at": "cursor.slot",
+      "causes": [
+        [
+          "slot",
+          "cursor.slot"
+        ]
+      ]
+    }
+  },
+  "hasError-true": {
+    "immediate": false,
+    "scans": 1,
+    "answer": true
+  },
+  "getErrors-true": {
+    "immediate": false,
+    "scans": 1,
+    "answer": {
+      "kind": "QueryReflectionFailed",
+      "at": "query.getErrors",
+      "causes": [
+        [
+          "query",
+          "query.getErrors"
+        ]
+      ]
+    }
+  },
+  "snapshot-true": {
+    "before": 1,
+    "subscriptions": 1,
+    "output": {
+      "kind": "InvalidExternalSnapshot",
+      "at": "snapshot",
+      "causes": [
+        [
+          "External snapshots cannot contain thenables",
+          "snapshot"
+        ]
+      ]
+    }
+  },
+  "authority-true": {
+    "before": {
+      "calls": 0,
+      "value": {
+        "kind": "PropertyValidation",
+        "at": "scope",
+        "causes": [
+          [
+            "A managed mutation scope cannot contain mutable external locations",
+            "scope"
+          ]
+        ]
+      }
+    },
+    "calls": 0,
+    "answer": {
+      "kind": "PropertyValidation",
+      "at": "scope",
+      "causes": [
+        [
+          "A managed mutation scope cannot contain mutable external locations",
+          "scope"
+        ]
+      ]
+    }
+  },
+  "preparer-true": {
+    "names": [
+      "B",
+      "A"
+    ],
+    "shared": true,
+    "first": {
+      "kind": "OperationInputFailed",
+      "at": "B",
+      "causes": [
+        [
+          "member",
+          "B"
+        ]
+      ]
+    },
+    "second": {
+      "kind": "OperationInputFailed",
+      "at": "B",
+      "causes": [
+        [
+          "member",
+          "B"
+        ]
+      ]
+    }
+  },
+  "cursor-false": {
+    "first": "a",
+    "before": 1,
+    "probes": 1,
+    "rejection": {
+      "kind": "LookupReflectionFailed",
+      "at": "cursor.slot",
+      "causes": [
+        [
+          "slot",
+          "cursor.slot"
+        ]
+      ]
+    }
+  },
+  "hasError-false": {
+    "immediate": true,
+    "scans": 1,
+    "answer": true
+  },
+  "getErrors-false": {
+    "immediate": true,
+    "scans": 1,
+    "answer": {
+      "kind": "QueryReflectionFailed",
+      "at": "query.getErrors",
+      "causes": [
+        [
+          "query",
+          "query.getErrors"
+        ]
+      ]
+    }
+  },
+  "snapshot-false": {
+    "before": 0,
+    "subscriptions": 0,
+    "output": [
+      7
+    ]
+  },
+  "authority-false": {
+    "before": {
+      "calls": 0,
+      "value": "pending"
+    },
+    "calls": 1,
+    "answer": 7
+  },
+  "preparer-false": {
+    "names": [
+      "A",
+      "B"
+    ],
+    "shared": true,
+    "first": {
+      "kind": "OperationInputFailed",
+      "at": "A",
+      "causes": [
+        [
+          "member",
+          "A"
+        ]
+      ]
+    },
+    "second": {
+      "kind": "OperationInputFailed",
+      "at": "A",
+      "causes": [
+        [
+          "member",
+          "A"
+        ]
+      ]
+    }
+  },
+  "host-external-leaf": {
+    "direct": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "captured": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "first": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "blocked": true,
+    "calls": [
+      7
+    ]
+  },
+  "host-external-nested": {
+    "direct": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "captured": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "first": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "blocked": true,
+    "calls": [
+      7
+    ]
+  },
+  "host-managed-leaf": {
+    "direct": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "captured": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "first": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "blocked": true,
+    "calls": [
+      7
+    ]
+  },
+  "host-managed-nested": {
+    "direct": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "captured": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "first": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    },
+    "blocked": true,
+    "calls": [
+      7
+    ]
+  },
+  "alias-during": {
+    "pendingChild": true,
+    "original": true,
+    "isolated": true,
+    "onReturn": true,
+    "settled": true,
+    "exact": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    }
+  },
+  "alias-after": {
+    "pendingChild": true,
+    "original": true,
+    "isolated": true,
+    "onReturn": "pending",
+    "settled": true,
+    "exact": {
+      "kind": "OperationInputFailed",
+      "at": "E",
+      "causes": [
+        [
+          "E",
+          "E"
+        ]
+      ]
+    }
+  }
+}

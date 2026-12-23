@@ -1,0 +1,228 @@
+import assert from "node:assert/strict"
+import { createHash } from "node:crypto"
+import { isDeepStrictEqual } from "node:util"
+import { binding } from "./evidence.mjs"
+import { at } from "./trace.mjs"
+import { obligations } from "./observations.mjs"
+
+const pending = value => value?.$ === "pending"
+
+// Keep the move acknowledgements separately so equal runs are one row. No merge across
+// cases, no dropped checkpoint, no normalization of legal cursor choices.
+export async function record(p) {
+    const { execute } = await import("./runner.mjs")
+    const table = new Map(), moves = {}
+    for (const mode of p.modes) for (const route of p.routes) {
+        const id = mode + "/" + route
+        const trace = await execute(p, mode, route)
+        const receipt = []
+        for (const [phase, changes] of trace) {
+            for (const key in changes) if (key.startsWith("move.")) {
+                receipt.push([phase, key, changes[key]])
+                delete changes[key]
+            }
+        }
+        if (receipt.length) moves[id] = receipt
+        const key = JSON.stringify(trace)
+        if (!table.has(key)) table.set(key, { on: [], trace })
+        table.get(key).on.push(id)
+    }
+    const receipts = Object.values(moves)
+    const shared = receipts.length === p.modes.length && receipts.every(r => isDeepStrictEqual(r, receipts[0]))
+    return { id: p.id, binding: binding(p), cases: Array.from(table.values()), moves: shared ? receipts[0] : moves }
+}
+
+export function expand(row, id) {
+    const trace = row.cases.find(c => c.on.includes(id))?.trace
+    assert(trace, "Missing variant " + row.id + "/" + id)
+    const receipts = id.endsWith("/move") && (Array.isArray(row.moves) ? row.moves : row.moves[id])
+    if (!receipts) return trace
+    return trace.map(([phase, changes]) => [phase, {
+        ...Object.fromEntries(receipts.filter(r => r[0] === phase).map(([, k, v]) => [k, v])), ...changes
+    }])
+}
+
+export function validateTrace(p, trace) {
+    const phases = trace.map(([k]) => k)
+    assert.equal(new Set(phases).size, phases.length, p.id)
+    const state = at(trace, phases.at(-1))
+    for (const phase of ["issue", "drained", ...p.schedule]) assert(phases.includes(phase), p.id)
+    for (const [phase, name] of p.checks) {
+        assert(phases.includes(phase), p.id + " absent phase " + phase)
+        // Payloads and ranks of an undelivered occurrence need not have a property yet.
+        assert(Object.hasOwn(state, name) || /\.\d+\b/.test(name), p.id + " missing " + name)
+    }
+}
+
+const projected = (state, names) => Object.fromEntries(names.map(k => {
+    assert(Object.hasOwn(state, k), k)
+    return [k, state[k]]
+}))
+
+export function compareRoutes(programs, records) {
+    const differences = []
+    let variants = 0, checkpoints = 0
+    const rows = new Map(records.map(r => [r.id, r]))
+    for (const [group, peers] of Object.entries(Object.groupBy(programs.filter(p => p.equivalence),
+        p => p.equivalence.group))) {
+        const first = peers[0], { observations, agreement } = first.equivalence
+        assert(peers.length >= 2, group + " has no peer")
+        for (const mode of first.modes) for (const route of first.routes) {
+            variants++
+            const id = mode + "/" + route
+            const traces = peers.map(p => expand(rows.get(p.id), id))
+            const phases = traces[0].map(([k]) => k)
+            for (const t of traces) assert.deepEqual(t.map(([k]) => k), phases, group + " phase mismatch")
+            const { readyAt, partial } = first.equivalence
+            if (agreement === "length") assert(phases.includes(readyAt), group + " missing length deadline")
+            if (partial) assert(phases.includes(partial.until))
+            for (const [index, phase] of phases.entries()) {
+                if (agreement === "settled" && index !== phases.length - 1) continue
+                if (agreement === "length" && index < phases.indexOf(readyAt)) continue
+                const states = traces.map(t => at(t, phase))
+                const before = partial && index < phases.indexOf(partial.until)
+                const keys = before ? partial.observations : observations
+                const answers = states.map(s => projected(s, keys))
+                checkpoints++
+                const late = agreement === "length" && states.some(s => !Object.hasOwn(s, "length") ||
+                    pending(s.length) || s.length !== states[0].length)
+                if (late || !answers.every(v => isDeepStrictEqual(v, answers[0])))
+                    differences.push({ group, id, phase, answers, ...late ? { lengths: states.map(s => s.length) } : {} })
+            }
+        }
+    }
+    return { variants, checkpoints, differences }
+}
+
+// Compare the transports as well as the method peers within each transport.
+// Move acknowledgments are extra observations belonging only to that route.
+export function compareReception(programs, rows) {
+    const differences = []
+    let checkpoints = 0
+    const saved = new Map(rows.map(row => [row.id, row]))
+    for (const p of programs) for (const mode of p.modes) {
+        const traces = p.routes.map(route => saved.get(p.id).cases.find(c => c.on.includes(mode + "/" + route)).trace)
+        const phases = traces[0].map(([phase]) => phase)
+        for (const t of traces) assert.deepEqual(t.map(([phase]) => phase), phases, p.id)
+        for (const phase of phases) {
+            checkpoints++
+            const states = traces.map(t => at(t, phase))
+            for (const key of new Set(states.flatMap(s => Object.keys(s)))) {
+                const answers = states.map(s => Object.hasOwn(s, key) ? s[key] : { $: "unissued" })
+                if (!answers.every(v => isDeepStrictEqual(v, answers[0])))
+                    differences.push({ id: p.id, mode, phase, key, answers })
+            }
+        }
+    }
+    return { checkpoints, differences }
+}
+
+export async function runAll(programs) {
+    const rows = []
+    for (const p of programs) {
+        const row = await record(p)
+        for (const variant of row.cases) validateTrace(p, variant.trace)
+        rows.push(row)
+    }
+    return rows
+}
+
+const contribution = v => !!v && typeof v === "object" && (Object.hasOwn(v, "error") || !!v.kind)
+
+// An Error expectation can name a single contribution or exact membership.
+// Extra diagnostic fields are observable but only constrained when declared.
+// Native lists retain order, cardinality, holes and aliases.
+export function agrees(expected, observed) {
+    if (contribution(expected))
+        return Object.entries(expected).every(([k, v]) => isDeepStrictEqual(v, observed?.[k]))
+    if (!Array.isArray(expected)) return isDeepStrictEqual(expected, observed)
+    if (expected.length && expected.every(contribution) && !Array.isArray(observed)) {
+        const left = observed?.causes?.slice()
+        if (left?.length !== expected.length) return false
+        for (const leaf of expected) {
+            const i = left.findIndex(item => agrees(leaf, item))
+            if (i < 0) return false
+            left.splice(i, 1)
+        }
+        return true
+    }
+    return Array.isArray(observed) && expected.length === observed.length &&
+        expected.every((v, i) => agrees(v, observed[i]))
+}
+
+function classify(rule, expected, observed) {
+    if (observed?.$ === "unissued") return "unissued"
+    if (rule === "may-wait") return "permitted"
+    if (rule === "must-wait") return pending(observed) ? "wait" : "early"
+    if (pending(observed)) return "pending"
+    if (expected === undefined) return "timing only"
+    return agrees(expected, observed) ? "match" : "different"
+}
+
+export function progress(p, trace) {
+    const questions = []
+    for (const [phase, active] of obligations(p, trace.map(([k]) => k))) {
+        const state = at(trace, phase)
+        // A sync callback can occur inside an operation before its result
+        // exists. Compare only questions already issued by the preceding code.
+        if (phase.startsWith("callback.")) {
+            const issue = p.checks.filter(row => row[0] === "issue" && Object.hasOwn(state, row[1]))
+            active.push(...issue.filter(row => !active.some(other => other[1] === row[1])))
+        }
+        for (const [since, key, rule, expected] of active) {
+            const observed = Object.hasOwn(state, key) ? state[key] : { $: "unissued" }
+            const reader = key.split(".")[0]
+            const policy = Object.hasOwn(p.cursor?.minimum ?? {}, reader) || Object.hasOwn(p.cursor?.afterGrant?.minimum ?? {}, reader) ?
+                p.cursor.readers?.[reader] ?? p.cursor.views?.join(" or ") ?? p.cursor.policy : undefined
+            questions.push({ phase, since, key, rule, clause: p.clause, policy, expected, observed,
+                comparison: classify(rule, expected, observed) })
+        }
+    }
+    return questions
+}
+
+// Report incumbent contrasts. The old modes are comparison labels only.
+// No observed answer is a default for a missing L0 value.
+export function* contrasts(programs, rows, isolated, batches) {
+    const saved = new Map(rows.map(row => [row.id, row]))
+    const limited = new Map(isolated.map(p => [p.id, p]))
+    function* examine(p, mode, route, trace) {
+        const analogousView = { Complete: "complete", Stream: "prefix", Scatter: "ordered" }[mode]
+        for (const q of progress(p, trace)) yield { id: p.id, source: p.source, mode, route, analogousView, ...q,
+            decision: decisions[p.clause] ?? "Compare the specific contract and control in --frozen" }
+    }
+    for (const p of programs) for (const mode of p.modes) for (const route of p.routes)
+        yield* examine(p, mode, route, expand(saved.get(p.id), mode + "/" + route))
+    for (const { runs } of batches) for (const { id, trace } of runs) {
+        const [name, mode, route] = id.split("/")
+        yield* examine(limited.get(name), mode, route, trace)
+    }
+}
+
+export const difference = q => ["early", "pending", "different", "unissued"].includes(q.comparison)
+
+// Tag each comparison with the rule under examination, without claiming
+// that every observed deviation is an approved change or a runtime defect.
+export const decisions = {
+    D12: "Capacity proof, local failure and committed results",
+    D24: "Mutating versus observing call syntax and scope failure",
+    D25: "Static versus computed length and resize authority",
+    D26: "Omitted insertion, indexed loss, gap selection and reporting",
+    D30: "Issued bounds, indexed recovery and rejected writes",
+    D32: "Typed uses and permission independent of leaf identity",
+    D33: "Shared recovery, admission and logical traversal"
+}
+
+export function contrastSummary(questions) {
+    const totals = {}, byClause = {}, byMode = {}
+    const delta = createHash("sha256")
+    const count = (object, key) => { object[key] = (object[key] ?? 0) + 1 }
+    for (const q of questions) {
+        count(totals, q.comparison)
+        if (!difference(q)) continue
+        delta.update(JSON.stringify(q) + "\n")
+        count(byClause[q.clause] ??= {}, q.comparison)
+        count(byMode[q.mode] ??= {}, q.comparison)
+    }
+    return { totals, byClause, byMode, differences: delta.digest("hex") }
+}

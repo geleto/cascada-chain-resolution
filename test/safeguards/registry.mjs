@@ -525,7 +525,7 @@ export const SAFEGUARDS = [
     {
         id: "array-concat-releases-prepared-parts",
         guards: "Failed Complete concat releases prepared parts while an independent argument still owes diagnostics.",
-        faults: [edit("src/array-methods.js", "inputs = receiverExtent = failedWidths = undefined", "receiverExtent = failedWidths = undefined")],
+        faults: [edit("src/array-methods.js", "inputs = receiverExtent = receiverOrder = failedWidths = undefined", "receiverExtent = receiverOrder = failedWidths = undefined")],
         witnesses: ["checks array-validation-retention at stack limit 1000"],
     },
     {
@@ -2172,7 +2172,6 @@ export const SAFEGUARDS = [
             "        if (isLivePlacementVersion(owner, key, version, operationContext)) releaseCapture?.()\n")],
         witnesses: [
             "path assignment retains a Promise length payload after its object receiver resolves",
-            "complete publication failures retains every failure through a pending ancestor writeback",
         ],
     },
     {

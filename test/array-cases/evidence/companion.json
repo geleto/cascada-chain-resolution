@@ -1,0 +1,2571 @@
+{
+  "revision": "6c1524d94250b892ece8b63a2c861bc201ba4471",
+  "dirty": "",
+  "expressions": [
+    {
+      "id": "script-mixed-ready",
+      "code": "return x + s",
+      "before": {
+        "answer": {
+          "failed": "IncompatibleOperands",
+          "cause": "Operator '+' cannot be applied to number 1 and \"2\"",
+          "line": 1,
+          "column": 11,
+          "label": "Add"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "IncompatibleOperands",
+        "cause": "Operator '+' cannot be applied to number 1 and \"2\"",
+        "line": 1,
+        "column": 11,
+        "label": "Add"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-mixed-held",
+      "code": "return x + s",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "IncompatibleOperands",
+        "cause": "Operator '+' cannot be applied to number 1 and \"2\"",
+        "line": 1,
+        "column": 11,
+        "label": "Add"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-text-ready",
+      "code": "return x ~ s",
+      "before": {
+        "answer": "12",
+        "calls": 0
+      },
+      "answer": "12",
+      "calls": []
+    },
+    {
+      "id": "script-text-held",
+      "code": "return x ~ s",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "12",
+      "calls": []
+    },
+    {
+      "id": "script-opposites-ready",
+      "code": "return x + y",
+      "before": {
+        "answer": {
+          "failed": "NaNResult",
+          "cause": "value is NaN",
+          "line": 1,
+          "column": 11,
+          "label": "Add"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 11,
+        "label": "Add"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-opposites-held",
+      "code": "return x + y",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 11,
+        "label": "Add"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-product-ready",
+      "code": "return x * y",
+      "before": {
+        "answer": {
+          "failed": "NaNResult",
+          "cause": "value is NaN",
+          "line": 1,
+          "column": 11,
+          "label": "Mul"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 11,
+        "label": "Mul"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-product-held",
+      "code": "return x * y",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 11,
+        "label": "Mul"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-nan-ready",
+      "code": "return x + 1",
+      "before": {
+        "answer": {
+          "failed": "NaNResult",
+          "cause": "value is NaN",
+          "line": 1,
+          "column": 11,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-nan-held",
+      "code": "return x + 1",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-unsafe-ready",
+      "code": "return x + 1",
+      "before": {
+        "answer": 9007199254740992,
+        "calls": 0
+      },
+      "answer": 9007199254740992,
+      "calls": []
+    },
+    {
+      "id": "script-unsafe-held",
+      "code": "return x + 1",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": 9007199254740992,
+      "calls": []
+    },
+    {
+      "id": "script-int-string-ready",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": 23,
+        "calls": 0
+      },
+      "answer": 23,
+      "calls": []
+    },
+    {
+      "id": "script-int-string-held",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": 23,
+      "calls": []
+    },
+    {
+      "id": "script-int-fraction-ready",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": 2,
+        "calls": 0
+      },
+      "answer": 2,
+      "calls": []
+    },
+    {
+      "id": "script-int-fraction-held",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": 2,
+      "calls": []
+    },
+    {
+      "id": "script-int-parse-ready",
+      "code": "return x | int(1, 16)",
+      "before": {
+        "answer": 255,
+        "calls": 0
+      },
+      "answer": 255,
+      "calls": []
+    },
+    {
+      "id": "script-int-parse-held",
+      "code": "return x | int(1, 16)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": 255,
+      "calls": []
+    },
+    {
+      "id": "script-int-variable-ready",
+      "code": "return x | int(y)",
+      "before": {
+        "answer": 9,
+        "calls": 0
+      },
+      "answer": 9,
+      "calls": []
+    },
+    {
+      "id": "script-int-variable-held",
+      "code": "return x | int(y)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": 9,
+      "calls": []
+    },
+    {
+      "id": "script-int-override-ready",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": "custom",
+        "calls": 1
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "script-int-override-held",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "script-int-reject-ready",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 11,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-int-reject-held",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-int-override-reject-ready",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 11,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-int-override-reject-held",
+      "code": "return x | int(1)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-number-ready",
+      "code": "return x | number(1)",
+      "before": {
+        "answer": {
+          "failed": "RuntimeError",
+          "cause": "filter not found: number",
+          "line": 0,
+          "column": 0,
+          "label": "Root(PosNode)"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "RuntimeError",
+        "cause": "filter not found: number",
+        "line": 0,
+        "column": 0,
+        "label": "Root(PosNode)"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-number-held",
+      "code": "return x | number(1)",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "Error",
+        "cause": "filter not found: number"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-string-ready",
+      "code": "return x | string",
+      "before": {
+        "answer": "1,2",
+        "calls": 0
+      },
+      "answer": "1,2",
+      "calls": []
+    },
+    {
+      "id": "script-string-held",
+      "code": "return x | string",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "1,2",
+      "calls": []
+    },
+    {
+      "id": "script-template-default-ready",
+      "code": "return x | string('none')",
+      "before": {
+        "answer": "false",
+        "calls": 0
+      },
+      "answer": "false",
+      "calls": []
+    },
+    {
+      "id": "script-template-default-held",
+      "code": "return x | string('none')",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "false",
+      "calls": []
+    },
+    {
+      "id": "script-propagation-ready",
+      "code": "return x + 1",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 11,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-propagation-held",
+      "code": "return x + 1",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-filter-ready",
+      "code": "return x | prefix",
+      "before": {
+        "answer": "custom",
+        "calls": 1
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "script-filter-held",
+      "code": "return x | prefix",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "script-same-spelling-ready",
+      "code": "return x | ordered",
+      "before": {
+        "answer": "custom",
+        "calls": 1
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "script-same-spelling-held",
+      "code": "return x | ordered",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "script-complete-reject-ready",
+      "code": "return x | complete",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 11,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "script-complete-reject-held",
+      "code": "return x | complete",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 11,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-mixed-ready",
+      "code": "{{ x + s }}",
+      "before": {
+        "answer": "12",
+        "calls": 0
+      },
+      "answer": "12",
+      "calls": []
+    },
+    {
+      "id": "template-mixed-held",
+      "code": "{{ x + s }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "12",
+      "calls": []
+    },
+    {
+      "id": "template-text-ready",
+      "code": "{{ x ~ s }}",
+      "before": {
+        "answer": "12",
+        "calls": 0
+      },
+      "answer": "12",
+      "calls": []
+    },
+    {
+      "id": "template-text-held",
+      "code": "{{ x ~ s }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "12",
+      "calls": []
+    },
+    {
+      "id": "template-opposites-ready",
+      "code": "{{ x + y }}",
+      "before": {
+        "answer": {
+          "failed": "NaNResult",
+          "cause": "value is NaN",
+          "line": 1,
+          "column": 3,
+          "label": "Add"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 3,
+        "label": "Add"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-opposites-held",
+      "code": "{{ x + y }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 3,
+        "label": "Add"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-product-ready",
+      "code": "{{ x * y }}",
+      "before": {
+        "answer": {
+          "failed": "NaNResult",
+          "cause": "value is NaN",
+          "line": 1,
+          "column": 3,
+          "label": "Mul"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 3,
+        "label": "Mul"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-product-held",
+      "code": "{{ x * y }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 3,
+        "label": "Mul"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-nan-ready",
+      "code": "{{ x + 1 }}",
+      "before": {
+        "answer": {
+          "failed": "NaNResult",
+          "cause": "value is NaN",
+          "line": 1,
+          "column": 3,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-nan-held",
+      "code": "{{ x + 1 }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "NaNResult",
+        "cause": "value is NaN",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-unsafe-ready",
+      "code": "{{ x + 1 }}",
+      "before": {
+        "answer": "9007199254740992",
+        "calls": 0
+      },
+      "answer": "9007199254740992",
+      "calls": []
+    },
+    {
+      "id": "template-unsafe-held",
+      "code": "{{ x + 1 }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "9007199254740992",
+      "calls": []
+    },
+    {
+      "id": "template-int-string-ready",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": "23",
+        "calls": 0
+      },
+      "answer": "23",
+      "calls": []
+    },
+    {
+      "id": "template-int-string-held",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "23",
+      "calls": []
+    },
+    {
+      "id": "template-int-fraction-ready",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": "2",
+        "calls": 0
+      },
+      "answer": "2",
+      "calls": []
+    },
+    {
+      "id": "template-int-fraction-held",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "2",
+      "calls": []
+    },
+    {
+      "id": "template-int-parse-ready",
+      "code": "{{ x | int(1, 16) }}",
+      "before": {
+        "answer": "255",
+        "calls": 0
+      },
+      "answer": "255",
+      "calls": []
+    },
+    {
+      "id": "template-int-parse-held",
+      "code": "{{ x | int(1, 16) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "255",
+      "calls": []
+    },
+    {
+      "id": "template-int-variable-ready",
+      "code": "{{ x | int(y) }}",
+      "before": {
+        "answer": "9",
+        "calls": 0
+      },
+      "answer": "9",
+      "calls": []
+    },
+    {
+      "id": "template-int-variable-held",
+      "code": "{{ x | int(y) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "9",
+      "calls": []
+    },
+    {
+      "id": "template-int-override-ready",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": "custom",
+        "calls": 1
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "template-int-override-held",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23,
+          1
+        ]
+      ]
+    },
+    {
+      "id": "template-int-reject-ready",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 3,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-int-reject-held",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-int-override-reject-ready",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 3,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-int-override-reject-held",
+      "code": "{{ x | int(1) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-number-ready",
+      "code": "{{ x | number(1) }}",
+      "before": {
+        "answer": {
+          "failed": "RuntimeError",
+          "cause": "filter not found: number",
+          "line": 0,
+          "column": 0,
+          "label": "Root(PosNode)"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "RuntimeError",
+        "cause": "filter not found: number",
+        "line": 0,
+        "column": 0,
+        "label": "Root(PosNode)"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-number-held",
+      "code": "{{ x | number(1) }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "RuntimeError",
+        "cause": "filter not found: number",
+        "line": 1,
+        "column": 7,
+        "label": "Filter"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-string-ready",
+      "code": "{{ x | string }}",
+      "before": {
+        "answer": "1,2",
+        "calls": 0
+      },
+      "answer": "1,2",
+      "calls": []
+    },
+    {
+      "id": "template-string-held",
+      "code": "{{ x | string }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "1,2",
+      "calls": []
+    },
+    {
+      "id": "template-template-default-ready",
+      "code": "{{ x | string('none') }}",
+      "before": {
+        "answer": "false",
+        "calls": 0
+      },
+      "answer": "false",
+      "calls": []
+    },
+    {
+      "id": "template-template-default-held",
+      "code": "{{ x | string('none') }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "false",
+      "calls": []
+    },
+    {
+      "id": "template-propagation-ready",
+      "code": "{{ x + 1 }}",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 3,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-propagation-held",
+      "code": "{{ x + 1 }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-filter-ready",
+      "code": "{{ x | prefix }}",
+      "before": {
+        "answer": "custom",
+        "calls": 1
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "template-filter-held",
+      "code": "{{ x | prefix }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "template-same-spelling-ready",
+      "code": "{{ x | ordered }}",
+      "before": {
+        "answer": "custom",
+        "calls": 1
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "template-same-spelling-held",
+      "code": "{{ x | ordered }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": "custom",
+      "calls": [
+        [
+          23
+        ]
+      ]
+    },
+    {
+      "id": "template-complete-reject-ready",
+      "code": "{{ x | complete }}",
+      "before": {
+        "answer": {
+          "failed": "ContextValueRejected",
+          "cause": "input E",
+          "line": 1,
+          "column": 3,
+          "label": "Symbol"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    },
+    {
+      "id": "template-complete-reject-held",
+      "code": "{{ x | complete }}",
+      "before": {
+        "answer": {
+          "$": "pending"
+        },
+        "calls": 0
+      },
+      "answer": {
+        "failed": "ContextValueRejected",
+        "cause": "input E",
+        "line": 1,
+        "column": 3,
+        "label": "Symbol"
+      },
+      "calls": []
+    }
+  ],
+  "loops": [
+    {
+      "id": "script-loop-for-direct",
+      "code": "var saved = items\ntext out\nfor x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-for-array",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-for-generator",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-for-reverse",
+      "code": "var saved = items\ntext out\nfor x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "reverse": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "seen": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ],
+        [
+          "H",
+          0,
+          2,
+          false
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-for-throw",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 24,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "script-loop-for-empty",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        "else"
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "empty"
+    },
+    {
+      "id": "script-loop-for-generator-throw",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 3,
+        "column": 4,
+        "label": "For"
+      }
+    },
+    {
+      "id": "script-loop-each-direct",
+      "code": "var saved = items\ntext out\neach x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nendeach\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-each-array",
+      "code": "var saved = items | prefix\ntext out\neach x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nendeach\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-each-generator",
+      "code": "var saved = items | prefix\ntext out\neach x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nendeach\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ],
+        [
+          "T",
+          1,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-each-reverse",
+      "code": "var saved = items\ntext out\neach x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nendeach\nreturn out.snapshot()",
+      "reverse": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "seen": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ],
+        [
+          "H",
+          0,
+          2,
+          false
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-each-throw",
+      "code": "var saved = items | prefix\ntext out\neach x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nendeach\nreturn out.snapshot()",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 24,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "script-loop-each-empty",
+      "code": "var saved = items | prefix\ntext out\neach x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nendeach\nreturn out.snapshot()",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": ""
+    },
+    {
+      "id": "script-loop-each-generator-throw",
+      "code": "var saved = items | prefix\ntext out\neach x in saved\nout(see(x, loop.index0, loop.length, loop.last))\nendeach\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 3,
+        "column": 4,
+        "label": "AsyncEach"
+      }
+    },
+    {
+      "id": "script-loop-1-direct",
+      "code": "var saved = items\ntext out\nfor x in saved of 1\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-1-array",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 1\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-1-generator",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 1\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ],
+        [
+          "T",
+          1,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-1-reverse",
+      "code": "var saved = items\ntext out\nfor x in saved of 1\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "reverse": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "seen": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ],
+        [
+          "H",
+          0,
+          2,
+          false
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-1-throw",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 1\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 24,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "script-loop-1-empty",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 1\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        "else"
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "empty"
+    },
+    {
+      "id": "script-loop-1-generator-throw",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 1\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 3,
+        "column": 4,
+        "label": "For"
+      }
+    },
+    {
+      "id": "script-loop-2-direct",
+      "code": "var saved = items\ntext out\nfor x in saved of 2\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-2-array",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 2\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-2-generator",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 2\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ],
+        [
+          "T",
+          1,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-2-reverse",
+      "code": "var saved = items\ntext out\nfor x in saved of 2\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "reverse": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "seen": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ],
+        [
+          "H",
+          0,
+          2,
+          false
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "script-loop-2-throw",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 2\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 24,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "script-loop-2-empty",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 2\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        "else"
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "empty"
+    },
+    {
+      "id": "script-loop-2-generator-throw",
+      "code": "var saved = items | prefix\ntext out\nfor x in saved of 2\nout(see(x, loop.index0, loop.length, loop.last))\nelse\nout(empty())\nendfor\nreturn out.snapshot()",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 3,
+        "column": 4,
+        "label": "For"
+      }
+    },
+    {
+      "id": "template-loop-for-direct",
+      "code": "{% set saved = items %}{% for x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-for-array",
+      "code": "{% set saved = items | prefix %}{% for x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-for-generator",
+      "code": "{% set saved = items | prefix %}{% for x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-for-reverse",
+      "code": "{% set saved = items %}{% for x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "reverse": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "seen": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ],
+        [
+          "H",
+          0,
+          2,
+          false
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-for-throw",
+      "code": "{% set saved = items | prefix %}{% for x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 23,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "template-loop-for-empty",
+      "code": "{% set saved = items | prefix %}{% for x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        "else"
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "empty"
+    },
+    {
+      "id": "template-loop-for-generator-throw",
+      "code": "{% set saved = items | prefix %}{% for x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 1,
+        "column": 35,
+        "label": "For"
+      }
+    },
+    {
+      "id": "template-loop-each-direct",
+      "code": "{% set saved = items %}{% asyncEach x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endeach %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-each-array",
+      "code": "{% set saved = items | prefix %}{% asyncEach x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endeach %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-each-generator",
+      "code": "{% set saved = items | prefix %}{% asyncEach x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endeach %}",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ],
+        [
+          "T",
+          1,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-each-reverse",
+      "code": "{% set saved = items %}{% asyncEach x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endeach %}",
+      "reverse": [],
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-each-throw",
+      "code": "{% set saved = items | prefix %}{% asyncEach x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endeach %}",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 23,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "template-loop-each-empty",
+      "code": "{% set saved = items | prefix %}{% asyncEach x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endeach %}",
+      "seen": [
+        "else"
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "empty"
+    },
+    {
+      "id": "template-loop-each-generator-throw",
+      "code": "{% set saved = items | prefix %}{% asyncEach x in saved %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endeach %}",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 1,
+        "column": 35,
+        "label": "AsyncEach"
+      }
+    },
+    {
+      "id": "template-loop-1-direct",
+      "code": "{% set saved = items %}{% for x in saved of 1 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-1-array",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 1 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-1-generator",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 1 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ],
+        [
+          "T",
+          1,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-1-reverse",
+      "code": "{% set saved = items %}{% for x in saved of 1 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "reverse": [],
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-1-throw",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 1 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 23,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "template-loop-1-empty",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 1 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        "else"
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "empty"
+    },
+    {
+      "id": "template-loop-1-generator-throw",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 1 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 1,
+        "column": 35,
+        "label": "For"
+      }
+    },
+    {
+      "id": "template-loop-2-direct",
+      "code": "{% set saved = items %}{% for x in saved of 2 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-2-array",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 2 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          2,
+          false
+        ],
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-2-generator",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 2 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ],
+        [
+          "T",
+          1,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-2-reverse",
+      "code": "{% set saved = items %}{% for x in saved of 2 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "reverse": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ]
+      ],
+      "seen": [
+        [
+          "T",
+          1,
+          2,
+          true
+        ],
+        [
+          "H",
+          0,
+          2,
+          false
+        ]
+      ],
+      "calls": 0,
+      "pulls": 0,
+      "output": "HT"
+    },
+    {
+      "id": "template-loop-2-throw",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 2 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [],
+      "calls": 1,
+      "pulls": 0,
+      "output": {
+        "failed": "UserCallThrew",
+        "cause": "source E",
+        "line": 1,
+        "column": 23,
+        "label": "Filter"
+      }
+    },
+    {
+      "id": "template-loop-2-empty",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 2 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        "else"
+      ],
+      "calls": 1,
+      "pulls": 0,
+      "output": "empty"
+    },
+    {
+      "id": "template-loop-2-generator-throw",
+      "code": "{% set saved = items | prefix %}{% for x in saved of 2 %}{{ see(x, loop.index0, loop.length, loop.last) }}{% else %}{{ empty() }}{% endfor %}",
+      "seen": [
+        [
+          "H",
+          0,
+          {
+            "$": "undefined"
+          },
+          false
+        ]
+      ],
+      "calls": 1,
+      "pulls": 2,
+      "output": {
+        "failed": "IteratorThrew",
+        "cause": "iterator F",
+        "line": 1,
+        "column": 35,
+        "label": "For"
+      }
+    }
+  ],
+  "controls": [
+    {
+      "id": "control-for-0-write",
+      "code": "text out\nfor item in items\nout(see(item))\nendfor\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "H",
+        "T"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-for-0-return",
+      "code": "for item in items\nreturn see(item)\nendfor\nreturn \"empty\"",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": true
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    },
+    {
+      "id": "control-for-1-write",
+      "code": "text out\nfor item in items\nout(see(item))\nendfor\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "T"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "T",
+        "H"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-for-1-return",
+      "code": "for item in items\nreturn see(item)\nendfor\nreturn \"empty\"",
+      "before": {
+        "seen": [],
+        "returned": false
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    },
+    {
+      "id": "control-each-0-write",
+      "code": "text out\neach item in items\nout(see(item))\nendeach\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "H",
+        "T"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-each-0-return",
+      "code": "each item in items\nreturn see(item)\nendeach\nreturn \"empty\"",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": true
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    },
+    {
+      "id": "control-each-1-write",
+      "code": "text out\neach item in items\nout(see(item))\nendeach\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "T"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "T",
+        "H"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-each-1-return",
+      "code": "each item in items\nreturn see(item)\nendeach\nreturn \"empty\"",
+      "before": {
+        "seen": [],
+        "returned": false
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    },
+    {
+      "id": "control-1-0-write",
+      "code": "text out\nfor item in items of 1\nout(see(item))\nendfor\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "H",
+        "T"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-1-0-return",
+      "code": "for item in items of 1\nreturn see(item)\nendfor\nreturn \"empty\"",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": true
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    },
+    {
+      "id": "control-1-1-write",
+      "code": "text out\nfor item in items of 1\nout(see(item))\nendfor\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "T"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "T",
+        "H"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-1-1-return",
+      "code": "for item in items of 1\nreturn see(item)\nendfor\nreturn \"empty\"",
+      "before": {
+        "seen": [],
+        "returned": false
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    },
+    {
+      "id": "control-2-0-write",
+      "code": "text out\nfor item in items of 2\nout(see(item))\nendfor\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "H",
+        "T"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-2-0-return",
+      "code": "for item in items of 2\nreturn see(item)\nendfor\nreturn \"empty\"",
+      "before": {
+        "seen": [
+          "H"
+        ],
+        "returned": true
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    },
+    {
+      "id": "control-2-1-write",
+      "code": "text out\nfor item in items of 2\nout(see(item))\nendfor\nreturn out.snapshot()",
+      "before": {
+        "seen": [
+          "T"
+        ],
+        "returned": false
+      },
+      "seen": [
+        "T",
+        "H"
+      ],
+      "output": "HT"
+    },
+    {
+      "id": "control-2-1-return",
+      "code": "for item in items of 2\nreturn see(item)\nendfor\nreturn \"empty\"",
+      "before": {
+        "seen": [],
+        "returned": false
+      },
+      "seen": [
+        "H"
+      ],
+      "output": "H"
+    }
+  ]
+}

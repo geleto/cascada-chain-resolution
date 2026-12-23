@@ -1,0 +1,1848 @@
+{
+  "methods": {
+    "variants": 1566,
+    "checkpoints": 3492,
+    "differences": [
+      {
+        "group": "rear-prefix-bounded-ok",
+        "id": "Complete/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-ok",
+        "id": "Complete/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-ok",
+        "id": "Complete/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-ok",
+        "id": "Complete/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-ok",
+        "id": "Complete/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-ok",
+        "id": "Complete/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-reject",
+        "id": "Complete/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-reject",
+        "id": "Complete/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-reject",
+        "id": "Complete/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-reject",
+        "id": "Complete/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-reject",
+        "id": "Complete/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-reject",
+        "id": "Complete/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-never",
+        "id": "Complete/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-never",
+        "id": "Complete/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-never",
+        "id": "Complete/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-never",
+        "id": "Complete/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-never",
+        "id": "Complete/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-bounded-never",
+        "id": "Complete/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-ok",
+        "id": "Complete/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-ok",
+        "id": "Complete/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-ok",
+        "id": "Complete/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-ok",
+        "id": "Complete/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-ok",
+        "id": "Complete/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-ok",
+        "id": "Complete/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-reject",
+        "id": "Complete/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-reject",
+        "id": "Complete/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-reject",
+        "id": "Complete/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-reject",
+        "id": "Complete/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-reject",
+        "id": "Complete/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-reject",
+        "id": "Complete/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-never",
+        "id": "Complete/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-never",
+        "id": "Complete/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-never",
+        "id": "Complete/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-never",
+        "id": "Complete/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-never",
+        "id": "Complete/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "rear-prefix-host-never",
+        "id": "Complete/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": {
+              "$": "pending"
+            },
+            "out.errors": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": {
+              "$": "pending"
+            },
+            "out.has": true,
+            "out.errors": {
+              "$": "pending"
+            }
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Stream/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Stream/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Stream/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Stream/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Stream/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Stream/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Scatter/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Scatter/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Scatter/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Scatter/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Scatter/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-ok",
+        "id": "Scatter/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Stream/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Stream/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Stream/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Stream/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Stream/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Stream/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Scatter/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Scatter/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Scatter/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Scatter/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Scatter/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-reject",
+        "id": "Scatter/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Stream/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Stream/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Stream/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Stream/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Stream/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Stream/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Scatter/direct",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Scatter/direct",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Scatter/move",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Scatter/move",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Scatter/select",
+        "phase": "issue",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      },
+      {
+        "group": "includes-prefix-bounded-never",
+        "id": "Scatter/select",
+        "phase": "drained",
+        "answers": [
+          {
+            "out": {
+              "$": "pending"
+            }
+          },
+          {
+            "out": true
+          }
+        ]
+      }
+    ]
+  },
+  "reception": {
+    "checkpoints": 13008,
+    "differences": []
+  }
+}
