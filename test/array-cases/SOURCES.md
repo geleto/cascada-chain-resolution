@@ -517,7 +517,7 @@ Each numbered row is itself a historical case. Its first link contains the failu
 
 ## Archived audits
 
-The [file index](evidence/audits.tsv) accounts for all 609 files at `95837f705ce715a9e246b541cb7221aa5fa858af`. Use `git archive --format=tar -o audits.tar 95837f705ce715a9e246b541cb7221aa5fa858af` and extract to a separate temporary directory, or read one exact file with `git show <blob>`. The archive omits the original source-tree copies. A historical script can import another tree by absolute path or require a previous API or fault hook. Do not run it as a current regression without checking the fixture. Original timings, counterexamples and withdrawals belong to that revision.
+The [file index](evidence/audits.tsv) accounts for all 609 files at `95837f705ce715a9e246b541cb7221aa5fa858af`. Use `git archive --format=tar -o audits.tar 95837f705ce715a9e246b541cb7221aa5fa858af` and extract to a separate temporary directory, or read one exact file with `git show <blob>`. The [public archive branch](https://github.com/geleto/cascada-chain-resolution/tree/archive/array-audits) preserves this snapshot and historical kernel commits. Original checkout directories are absent. A historical script can import another tree by absolute path or require a previous API or fault hook. Do not run it as a current regression without checking the fixture. Original timings, counterexamples and withdrawals belong to that revision.
 
 | Report and line | Recorded finding | Related comparison |
 | --- | --- | --- |
@@ -527,14 +527,18 @@ The [file index](evidence/audits.tsv) accounts for all 609 files at `95837f705ce
 | `3f8f77a3-claude-opus-20261201:80` | 4. Zero-reader `slice` chains settle quadratically. Regression in 9242834. Medium. | Retain the zero-reader slice settlement measurement |
 | `3f8f77a3-claude-opus-20261201:94` | 5. Early readers miss facts that a fresh reader sees. Pre-existing on c35b001e through HEAD. Medium. | Retain each late versus early pair and their three source revisions |
 | `3f8f77a3-claude-opus-20261201:151` | 6. An excluded child stays alive while an unrelated concat tail is pending. Pre-existing. Low-medium. | Retain the excluded-child collection test while the unrelated tail is still held |
+| `3f8f77a3-claude-opus-20261201:171` | Lower-priority observations | O-1 compares a bounded pull without onSkip on ready and deferred tails against credited skips. O-2 measures issuance with an open mutable entry every 50 pushes. Keep the 2,000-edit stack control. |
+| `3f8f77a3-claude-opus-20261201:181` | Simplification result | Rejected S-1 at line 183. Sending hasError through consumeArrayValue delays true for [E, A].concat(held T) and a failed splice start with held count. Keep both controls and the simplification receipt. |
 | `5c340cc7:19` | F1 (MED, pre-existing): readers commit at issuance to a whole-layout route and are never re-routed | Retain the four distinct re-selection failures below |
 | `5c340cc7:27` | F1a: rear take through the capacity projection (`src/array-sequence.js` `rangeSteps`, ~line 813, and `projectEdge`, ~line 1023) | Retain the rear-take capacity projection and prior parked demand |
 | `5c340cc7:62` | F1b: front take on a pending selection with no `restrictChoice` (the `flat` copy) | Retain the flat copy lacking a restriction and the fresh front reader |
 | `5c340cc7:82` | F1c: an outer drop composed over an inner take that later re-selects (entries followed by `push!`) | Retain the interleaved entry, appended item and drop over a re-selected take |
 | `5c340cc7:106` | F1d: `at(-k)` commits to the exact length (`src/array-methods.js` `prepareAtIndex`, lines 141–157) | audit-revisit · rear demand with an earlier length held |
-| `5c340cc7:145` | F2 (MED, pre-existing): an early `hasError` misses a structural Error behind a `fill` copy of a streaming `flat` copy | audit-flat-fill-* · observer on/off, start 0/1 and held payload. test/array-partial-captures.test.js:434–453 |
+| `5c340cc7:125` | Retention consequence (LOW–MED, same decision sites) | While T is held, check reachability of the excluded child in [A, child, B].concat(T) after at(-1) or crops through toReversed and owner release. |
+| `5c340cc7:145` | F2 (MED, pre-existing): an early `hasError` misses a structural Error behind a `fill` copy of a streaming `flat` copy | audit-flat-fill-* keeps incumbent copying fill and the D24 wrong-kind case. audit-flat-write-* uses fill! on a private result. Compare observer on/off, start 0/1 and held payload. test/array-partial-captures.test.js:434–453 |
 | `5c340cc7:174` | F3 (HIGH, pre-existing): fatal stack overflow, and quadratic settlement below it, when held splice counts interleave with open entries | test/fixtures/array-history-depth.mjs:360–376 and array-pending-history.mjs:126–153 · splice, entry and no reader |
 | `5c340cc7:207` | F4 (MED–HIGH, pre-existing): an early `hasError` on a concat chain is Θ(N²) in both streams | test/fixtures/array-pending-history.mjs:126–153 · concat, early hasError, opposite orders and counters |
+| `5c340cc7:242` | Observations needing a policy decision | Keep Complete crop retention, open mutable entry retention of a sibling and optional progress on closed points or derived crops separate. The report left these as observations. |
 | `6621710-claude-opus-20261205:27` | F2 — A windowed reader makes a pending `copyWithin` apply its copy twice and lose data permanently | audit-f2-* · cropped copy, both delivery orders |
 | `6621710-claude-opus-20261205:58` | F6 — Settling one held count in a `copyWithin` history costs super-quadratic work; the documented depth-5000 check runs out of heap | audit-f6-* · small copy history. Retain the depth-5000 scaling experiment |
 | `6621710-claude-opus-20261205:107` | F4 — An early `includes` over two reversals of an open concat never settles | audit-f4-* · early includes present or absent before double reversal settles |
@@ -543,6 +547,7 @@ The [file index](evidence/audits.tsv) accounts for all 609 files at `95837f705ce
 | `c4dcffc-claude-opus-20261205-r2:36` | H (new) — A bounded `includes` over an Unordered `toSpliced` with a held start and payload fails the whole execution | audit-fh-* · bounded search over a held toSpliced |
 | `c4dcffc-claude-opus-20261205-r2:78` | G (new) — An early front reader of a reversed view strands that view's export, `hasError` and `getErrors` forever | audit-fg-* · prior front reader with export and queries |
 | `c4dcffc-claude-opus-20261205-r2:145` | A (new) — A rear point read after each `push!` behind an open concat walks the whole append history on every issuance | audit-fa-* · sampled append points. Retain original growth counters |
+| `c4dcffc-claude-opus-20261205-r2:180` | Persisting round-1 kernel findings (unchanged) | Repeat F3, F5 and F6 on round two. Preserve the F2 and F4 successes against their prior failures. |
 
 ## Test and fixture anchors
 

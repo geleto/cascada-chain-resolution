@@ -39,6 +39,8 @@ export function* limits(group) {
                     ["before", "at", "t", 0]
                 ], "The first native mutation starts immediately. Keep its completion. A reserved second call that still needs a failed input cannot start after proof. Earlier committed calls stand.",
                 [now("before", "T"), now("host.count", 1), wait("one"), wait("two"),
+                    now("host.count", schedule[0] === "P" ? 2 : 1, schedule[0]),
+                    now("one", 1, "P"), now("two", blocked ? capacity : 2, "P"),
                     now("host.count", blocked ? 1 : 2, schedule[1])], {
                     initial: { a: [], service: { $: "service", hold: "P" } }, actions: true,
                     controls: { K: held(sparse(n)), P: held(1) }, schedule

@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util"
 import { binding } from "./evidence.mjs"
 import { at } from "./trace.mjs"
 import { obligations } from "./observations.mjs"
+import { comparisonPolicy, readerChecks, views } from "./cursor.mjs"
 
 const pending = value => value?.$ === "pending"
 
@@ -159,7 +160,65 @@ function classify(rule, expected, observed) {
     return agrees(expected, observed) ? "match" : "different"
 }
 
-export function progress(p, trace) {
+function bindings(state, name) {
+    const result = []
+    for (const key of Object.keys(state)) {
+        const [reader, number, field] = key.split(".")
+        if (reader !== name || field || !/^\d+$/.test(number) || state[key] !== "bound") continue
+        const index = state[key + ".index"], metadata = state[key + ".index0"]
+        result.push({ pull: +number, value: state[key + ".value"], metadata,
+            rank: index === undefined || index?.$ === "undefined" ? metadata : index })
+    }
+    return result.sort((a, b) => a.pull - b.pull)
+}
+
+function readerVerdict(plan, state, items) {
+    const { name, minimum, candidates, first, end, pulls, policy, refusal } = plan
+    const initial = state[name + ".0"]
+    if (initial === undefined) return "unissued"
+    if (refusal) return !items.length && agrees(refusal, initial.rejected) ? "match" : "different"
+    if (!items.length && !minimum) {
+        if (plan.empty || plan.at === "order" && !candidates.length)
+            return initial === "done" ? "match" : pending(initial) ? "pending" : "different"
+        return pending(initial) ? "match" : "early"
+    }
+    if (items.length > pulls || items.length > candidates.length) return "different"
+    const ranks = new Set()
+    const remaining = candidates.slice()
+    for (const [i, { pull, rank, value, metadata }] of items.entries()) {
+        if (pull !== i || value === undefined || rank === undefined) return "unissued"
+        if (!pending(rank)) {
+            if (!Number.isInteger(rank) || rank < first || rank >= end || ranks.has(rank)) return "different"
+            if (Number.isInteger(metadata) && rank !== metadata) return "different"
+            if (policy === "prefix" && rank !== i) return "different"
+            ranks.add(rank)
+        }
+        // Fixed slots are distinguished by rank. Moving occurrences in
+        // these probes have distinct public values until their ranks settle.
+        const match = remaining.findIndex(candidate => {
+            if (candidate.moving && !pending(rank)) return false
+            const possible = candidate.ranks
+            if (possible && (possible.length > 1 ? !pending(rank) : possible[0] !== rank)) return false
+            return agrees(candidate.value, value)
+        })
+        if (match < 0) return "different"
+        remaining.splice(match, 1)
+    }
+    if (items.length < minimum)
+        return pending(state[name + "." + items.length]) ? "pending" : "different"
+    if (plan.exhausted) {
+        const terminal = state[name + "." + items.length]
+        if (terminal === undefined) return "unissued"
+        if (terminal !== "done") return pending(terminal) ? "pending" : "different"
+    }
+    if (plan.at === "order") {
+        const ordered = items.toSorted((a, b) => a.rank - b.rank)
+        if (!isDeepStrictEqual(ordered.map(item => item.value), state[name + ".logical"])) return "different"
+    }
+    return "match"
+}
+
+export function progress(p, trace, mode = "Scatter") {
     const questions = []
     for (const [phase, active] of obligations(p, trace.map(([k]) => k))) {
         const state = at(trace, phase)
@@ -172,11 +231,21 @@ export function progress(p, trace) {
         for (const [since, key, rule, expected] of active) {
             const observed = Object.hasOwn(state, key) ? state[key] : { $: "unissued" }
             const reader = key.split(".")[0]
-            const policy = Object.hasOwn(p.cursor?.minimum ?? {}, reader) || Object.hasOwn(p.cursor?.afterGrant?.minimum ?? {}, reader) ?
-                p.cursor.readers?.[reader] ?? p.cursor.views?.join(" or ") ?? p.cursor.policy : undefined
+            const policy = [p.cursor, p.cursor?.afterGrant, p.cursor?.afterRepair].some(plan =>
+                plan?.minimum && Object.hasOwn(plan.minimum, reader)) ?
+                comparisonPolicy(p.cursor, reader, mode) : undefined
+            if (policy === null) continue
             questions.push({ phase, since, key, rule, clause: p.clause, policy, expected, observed,
                 comparison: classify(rule, expected, observed) })
         }
+    }
+    for (const plan of readerChecks(p, mode)) {
+        const { name, policy, at: phase } = plan
+        if (!trace.some(([id]) => id === phase) && phase !== "order") continue
+        const state = at(trace, phase === "order" ? trace.at(-1)[0] : phase)
+        const observed = bindings(state, name)
+        questions.push({ phase, since: phase, key: name + ".deliveries", rule: "membership",
+            clause: p.clause, policy, expected: plan, observed, comparison: readerVerdict(plan, state, observed) })
     }
     return questions
 }
@@ -187,8 +256,8 @@ export function* contrasts(programs, rows, isolated, batches) {
     const saved = new Map(rows.map(row => [row.id, row]))
     const limited = new Map(isolated.map(p => [p.id, p]))
     function* examine(p, mode, route, trace) {
-        const analogousView = { Complete: "complete", Stream: "prefix", Scatter: "ordered" }[mode]
-        for (const q of progress(p, trace)) yield { id: p.id, source: p.source, mode, route, analogousView, ...q,
+        const analogousView = views[mode]
+        for (const q of progress(p, trace, mode)) yield { id: p.id, source: p.source, mode, route, analogousView, ...q,
             decision: decisions[p.clause] ?? "Compare the specific contract and control in --frozen" }
     }
     for (const p of programs) for (const mode of p.modes) for (const route of p.routes)
@@ -215,14 +284,20 @@ export const decisions = {
 
 export function contrastSummary(questions) {
     const totals = {}, byClause = {}, byMode = {}
+    const programs = new Set(), unique = new Set(), byQuestion = {}
     const delta = createHash("sha256")
     const count = (object, key) => { object[key] = (object[key] ?? 0) + 1 }
     for (const q of questions) {
         count(totals, q.comparison)
         if (!difference(q)) continue
         delta.update(JSON.stringify(q) + "\n")
+        programs.add(q.id)
+        const key = JSON.stringify([q.id, q.mode, q.key, q.comparison])
+        if (!unique.has(key)) count(byQuestion, q.comparison)
+        unique.add(key)
         count(byClause[q.clause] ??= {}, q.comparison)
         count(byMode[q.mode] ??= {}, q.comparison)
     }
-    return { totals, byClause, byMode, differences: delta.digest("hex") }
+    return { affectedPrograms: programs.size, distinctQuestions: unique.size, byQuestion,
+        totals, byClause, byMode, differences: delta.digest("hex") }
 }

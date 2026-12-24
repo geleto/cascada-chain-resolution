@@ -180,6 +180,10 @@ export function* coordinateCases() {
                     input === "frontBad" || input === "unreachable" ? allowed(k) :
                         id === "many" ? now(k, false) : wait(k))
             ]
+            // J changes no reachable supplier before K. A newly issued
+            // question has the same deadline as its already parked peer.
+            if (schedule[0] === "J") checks.push(...checks.map(([, key, ...rule]) =>
+                ["J.issue", "fresh." + key, ...rule]))
             const final = ops.reduce(step, cells(n))
             for (const prefix of ["", "fresh."]) {
                 // The long chain never selects J. K alone fixes every point
@@ -221,7 +225,11 @@ export function* coordinateCases() {
             ["base", "concat", "a", from("v")], ["end", "slice", "base", -3],
             ["two", "slice", "end", 0, 2], ["out", "slice", "two", -1], ...questions("")
         ], "Tighten a captured width from either direction. Compare fresh and already issued reads at the same state.",
-        [now("n", 1), wait("front"), wait("bad")], {
+        [now("n", 1), wait("front"), wait("bad"),
+            now("fresh.n", 1, schedule[0] + ".issue"), wait("fresh.front", schedule[0] + ".issue"),
+            ...name === "fail" && schedule[0] === "K" ?
+                [now("bad", true, "K"), now("fresh.bad", true, "K.issue")] :
+                [wait("fresh.bad", schedule[0] + ".issue")]], {
             initial: { a: [E], tail: [1, 2, 3] }, controls: { K: k, J: j }, schedule,
             after: { [schedule[0]]: questions("fresh.") }
         })

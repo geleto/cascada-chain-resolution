@@ -114,6 +114,27 @@ export function* typedTargets() {
             })
     }
 
+    // The failed ordinary start rules out skip permission on r. The receiver
+    // still has two possible recoveries while the filtered count is open.
+    for (const outcome of ["ok", "E", "F"]) {
+        const veto = outcome !== "ok", exact = outcome === "F" ? [E, F] : E
+        const scenarios = [["P"], ["S", "P"], ["P", "S"]].map(schedule => {
+            const start = schedule.length === 1 ? "issue" : "S", final = schedule.at(-1)
+            return { schedule, delivery: start === "issue" ? "ready" : schedule[0] === "S" ? "held" : "reverse",
+                checks: [now("r.has", true, start), now("r.permission", false, start), now("b.gap", true, start),
+                    ...final === "P" ? [wait("r.exact", start), wait("a.rejected", start)] : [],
+                    now("r.exact", exact, final), now("a.rejected", veto, final), now("a.gap", !veto, final),
+                    now("b.rejected", false, final), now("clean.export", exact, final)] }
+        })
+        yield typedTarget("ordinary-start-" + outcome, 351,
+            'r = ["A","B"].splice!(S, P | int, "X"). S fails with E. b = ["B"]. b.splice!(r,0,"Y"). Export b.slice().',
+            "An ordinary start rules out permission on the result. A required filtered count failure vetoes the first edit. Keep its effects ordered until that decision.",
+            "Filter the start too. Compare a successful count of 1, repeated E and distinct F in either order.",
+            { uses: [{ occurrence: "start", input: "S", filter: "bare", leaf: "E", skippable: false },
+                { occurrence: "count", input: "P", filter: "int", domain: "Number", outcome: veto ? outcome : 1, skippable: veto },
+                { occurrence: "r", role: "reused start", handoffs, skippable: false }], scenarios })
+    }
+
     const rows = [
         ["copy", 193, "Copy ordinary E over E|number with copyWithin!(0,1,L|number(0)). Use b[0] as a start.",
             "E is exact now. At L=0 veto, at L=2 an unplaced loss. Inspect slice, admission and repair.",

@@ -67,8 +67,20 @@ const blob = "4e7f9fc41328d611deade74837a69e7764a11943"
 // The registry is a standalone declaration module at this exact revision.
 // Keep the historical index readable after its live fault hooks are retired.
 assert.equal(git("rev-parse", revision + ":test/safeguards/registry.mjs"), blob)
-const source = git("cat-file", "blob", blob)
-const { SAFEGUARDS } = await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"))
+const corrected = "4af5adca9c666f004cbec2e32157d48b6ef83342"
+async function registry(id) {
+    const source = git("cat-file", "blob", id)
+    return (await import("data:text/javascript;base64," + Buffer.from(source).toString("base64"))).SAFEGUARDS
+}
+const original = await registry(blob)
+const SAFEGUARDS = await registry(corrected)
+assert.deepEqual(SAFEGUARDS.map(g => g.id), original.map(g => g.id))
+const corrections = {
+    "array-concat-releases-prepared-parts": "a5cc176 targets the full assignment including receiverOrder, leaving only inputs unreleased.",
+    "resumed-writer-releases-own-capture": "a5cc176 removed a title that matched no test. Keep the Promise length witness."
+}
+assert.deepEqual(SAFEGUARDS.filter((g, i) => JSON.stringify(g) !== JSON.stringify(original[i])).map(g => g.id),
+    Object.keys(corrections))
 
 export function safeguards() {
     const byId = new Map()
@@ -94,7 +106,9 @@ export function markdown() {
     const rows = Object.values(bySentence).map(([first, ...rest]) => ({ ...first, all: [first, ...rest] }))
     const lines = ["# Incumbent safeguards", "",
         "The [registry](../safeguards/registry.mjs) at \`" + revision.slice(0, 7) + "\` has " + indices.length +
-        " entries and " + rows.length + " distinct guard sentences. All are preserved verbatim with their Mocha witness fragments.",
+        " entries and " + rows.length + " distinct guard sentences. The same ordered IDs use the corrected faults and Mocha fragments from `a5cc176`. Both changes are marked below.",
+        "", "Two additional guards use [public observations](../array-proof-progress.test.js). `guard/array-overlapping-copy-failures` compares `copy-pair-*` with `copy-one-*`. `guard/array-independent-width-thresholds` checks `width-*` across both settlement orders.",
+        "", "Before removing a witness, name its surviving test or exact replacement, run the clean control and show that the matching injected fault still fails. A family link or a port ticket alone cannot retire a guard.",
         "", "The headings use [specification §2](../../docs/array-method-specification.md#2-closed-fact-and-query-vocabulary), the producer and the reader’s question. Kernel transitions cover every method that crosses the boundary. Each \`guard/<id>\` is an existing witness case, including resource and internal failure controls that have no standalone public Array program. Keep the observation when the old fault text loses its target. Historical policy names and growth rules describe the freeze.", ""]
     for (const fact of Object.values(facts)) {
         lines.push("## " + fact, "")
@@ -105,6 +119,7 @@ export function markdown() {
                 lines.push("- " + guards)
                 for (const item of all) {
                     lines.push("  - \`guard/" + item.id + "\`")
+                    if (corrections[item.id]) lines.push("    - " + corrections[item.id])
                     for (const title of item.witnesses ?? []) lines.push("    - " + title)
                     if (item.open) lines.push("    - " + item.open)
                 }

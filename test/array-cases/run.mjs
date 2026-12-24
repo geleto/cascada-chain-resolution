@@ -6,6 +6,7 @@ import { catalogue, counts, validate } from "./catalogue.mjs"
 import { targets } from "./targets.mjs"
 import { contrasts, contrastSummary, difference, decisions, compareRoutes, compareReception, expand, progress, record, runAll } from "./record.mjs"
 import { coverage } from "./phases.mjs"
+import { finalWaits } from "./waits.mjs"
 import { groups, limits, isolated } from "./limits.mjs"
 import { binding, original, manifest, requireHistory, verifyBindings, checkFreeze, readEvidence, save, describeLimits, experimentRows, revision } from "./evidence.mjs"
 import { harvest, writeSources, witnessRows } from "./sources.mjs"
@@ -39,10 +40,15 @@ function summarize(rows, verification) {
     const data = readEvidence("healthy.json")
     const limits = describeLimits(readEvidence("limits.jsonl"))
     const source = p => p.source.startsWith("refs/") ? "audits" : p.source.split(/[:#]/)[0]
+    const checks = programs.flatMap(p => p.checks)
     const summary = {
         verification, freeze: revision, publicPrograms: programs.length, publicRuns: participants.length,
         checkpoints: participants.reduce((sum, n) => n + sum, 0),
-        checks: counts(programs.flatMap(p => p.checks), c => c[2]),
+        checks: counts(checks, c => c[2]),
+        timingOnly: checks.filter(c => c[2] === "must-progress" && c.length === 3).length,
+        derivedReception: programs.filter(p => p.commands.some(command => command[1] === "receive")).length,
+        futureForms: counts(future, p => p.commands ? "commands" : typeof p.setup === "string" ? "prose" : "method"),
+        futureWithoutDeclaredChecks: future.filter(p => !p.checks?.length && !p.scenarios?.some(s => s.checks?.length)).length,
         families: counts(programs, "family"), publicByClause: counts(programs, "clause"),
         publicBySource: counts(programs, source), futurePrograms: future.length,
         futureByClause: counts(future, "clause"), futureBySource: counts(future, source),
@@ -70,11 +76,11 @@ function summarize(rows, verification) {
 }
 
 async function main() {
-    if (writing) checkFreeze()
+    if (writing && mode !== "--manifest") checkFreeze()
     if (["--check-history", "--sources", "--audits"].includes(mode)) requireHistory()
     if (["--source", "--tests"].includes(mode)) requireHistory([revision])
     if (mode === "--sites") requireHistory([revision, original])
-    if (["--check", "--check-history", "--summary", "--frozen", "--routes", "--stops", "--contrasts", "--manifest"].includes(mode)) {
+    if (["--check", "--check-history", "--summary", "--frozen", "--routes", "--stops", "--contrasts", "--waits", "--manifest"].includes(mode)) {
         const rows = readEvidence("traces.jsonl")
         verifyBindings(programs, rows, groupPrograms)
         const comparison = ["--manifest", "--check", "--check-history"].includes(mode) ?
@@ -97,6 +103,8 @@ async function main() {
             verification = data ? "portable + pinned Git inputs" : "portable evidence only"
         }
         summarize(records, verification)
+    } else if (mode === "--waits") {
+        print(finalWaits(programs, readEvidence("traces.jsonl"), isolatedPrograms, readEvidence("limits.jsonl")))
     } else if (mode === "--contrasts") {
         const questions = contrasts(programs, readEvidence("traces.jsonl"), isolatedPrograms, readEvidence("limits.jsonl"))
         if (!args[1]) return print(contrastSummary(questions))
@@ -124,14 +132,14 @@ async function main() {
             const data = mode === "--case" ? isolated(g) : readEvidence("limits.jsonl").find(r => r.group === g)
             return print({ program: p, group: g, status: data.status, stopped: data.unfinished,
                 diagnostic: data.diagnostic, completed: data.runs.filter(r => r.id.startsWith(p.id + "/"))
-                    .map(r => ({ ...r, comparison: progress(p, r.trace) })) })
+                    .map(r => ({ ...r, comparison: progress(p, r.trace, r.id.split("/")[1]) })) })
         }
         const m = args[2] ?? "Scatter", route = args[3] ?? "direct"
         assert(p.modes.includes(m) && p.routes.includes(route))
         const trace = mode === "--case" ? await (await import("./runner.mjs")).execute(p, m, route) :
             expand(readEvidence("traces.jsonl").find(row => row.id === p.id), m + "/" + route)
         print({ program: p, mode: m, route, decision: decisions[p.clause] ?? p.clause,
-            trace, comparison: progress(p, trace) })
+            trace, comparison: progress(p, trace, m) })
     } else if (mode === "--list") print(all.map(p => [p.id, p.clause, p.source]))
     else if (mode === "--programs") print(all)
     else if (mode === "--routes") print(readEvidence("relations.json"))

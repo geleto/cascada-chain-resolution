@@ -31,7 +31,7 @@ export function requireHistory(commits = [revision, original, archive]) {
         try { git("cat-file", "-e", id + "^{commit}") }
         catch {
             throw Error("Missing historical commit " + id +
-                (id === archive ? " (private refs/snapshots/array-audits)" : "") +
+                (id === archive ? " (fetch origin archive/array-audits with history)" : "") +
                 ". Run --check for the portable verification. See README.md for history replay.")
         }
     }
@@ -39,12 +39,22 @@ export function requireHistory(commits = [revision, original, archive]) {
 
 const digest = value => createHash("sha256").update(value).digest("hex")
 const hashFile = name => digest(readFileSync(new URL(name, import.meta.url), "utf8").replaceAll("\r\n", "\n"))
+// Only these inputs reach the interpreter. Keep controls in registration
+// order, including scheduled outcomes and the test for manual rescue.
+export function executionInputs(p) {
+    const { id, initial, commands, parked, before, after, schedule, feedback,
+        modes, routes, imported, inspect, dynamic, discard } = p
+    const controls = Object.fromEntries(Object.entries(p.controls).map(([name, { delivery, value }]) =>
+        [name, { delivery, value }]))
+    return { id, initial, commands, parked, before, after, controls, schedule, feedback,
+        modes, routes, imported, inspect, dynamic, discard, actions: p.clause === "E8" || !!p.actions }
+}
+
 let interpreter
-// Bind at capture. An edited program cannot be paired with an old receipt by
-// simply updating an index or regenerating the outer manifest.
 export function binding(program) {
     interpreter ??= ["runner.mjs", "trace.mjs"].map(hashFile)
-    return { revision, sha256: digest(JSON.stringify([revision, interpreter, program])) }
+    const inputs = Array.isArray(program) ? program.map(executionInputs) : executionInputs(program)
+    return { revision, sha256: digest(JSON.stringify([revision, interpreter, inputs])) }
 }
 
 export function verifyBindings(programs, rows, isolated) {
@@ -68,15 +78,20 @@ export function manifest(all, write = false, comparison) {
     const probes = ["boundaries", "probes", "companion", "reference", "healthy", "release",
         "experiments", "coordinates", "limits", "phases"].map(name => name + ".mjs")
     const files = [...evidence, ...probes, "INVARIANTS.md", "SITES.md", "SOURCES.md", "WITNESSES.md"]
-    const prior = write ? null : readEvidence("manifest.json")
+    const prior = readEvidence("manifest.json")
     const checks = comparison ?? prior?.contrasts
     assert(checks?.differences, "Provide the recorded contrast digest")
     const description = {
         revision, original, archive, companion: readEvidence("companion.json").revision,
-        programs: digest(JSON.stringify(all)), contrasts: checks,
+        catalogue: digest(JSON.stringify(all)), contrasts: checks,
         files: Object.fromEntries(files.sort().map(file => [file, hashFile(file)]))
     }
-    if (write) save("manifest.json", description)
+    if (write) {
+        // A contract correction can be indexed in a portable copy. Changes
+        // to the actual observations still require the frozen kernel.
+        if (evidence.some(file => prior.files[file] !== description.files[file])) checkFreeze()
+        save("manifest.json", description)
+    }
     else assert.deepEqual(description, prior,
         "Frozen inputs or observations changed. Inspect the diff before recording a new baseline.")
     return description

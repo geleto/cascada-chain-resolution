@@ -1,6 +1,10 @@
 # Incumbent safeguards
 
-The [registry](../safeguards/registry.mjs) at `4699554` has 344 entries and 344 distinct guard sentences. All are preserved verbatim with their Mocha witness fragments.
+The [registry](../safeguards/registry.mjs) at `4699554` has 344 entries and 344 distinct guard sentences. The same ordered IDs use the corrected faults and Mocha fragments from `a5cc176`. Both changes are marked below.
+
+Two additional guards use [public observations](../array-proof-progress.test.js). `guard/array-overlapping-copy-failures` compares `copy-pair-*` with `copy-one-*`. `guard/array-independent-width-thresholds` checks `width-*` across both settlement orders.
+
+Before removing a witness, name its surviving test or exact replacement, run the clean control and show that the matching injected fault still fails. A family link or a port ticket alone cannot retire a guard.
 
 The headings use [specification §2](../../docs/array-method-specification.md#2-closed-fact-and-query-vocabulary), the producer and the reader’s question. Kernel transitions cover every method that crosses the boundary. Each `guard/<id>` is an existing witness case, including resource and internal failure controls that have no standalone public Array program. Keep the observation when the old fault text loses its target. Historical policy names and growth rules describe the freeze.
 
@@ -566,6 +570,7 @@ The headings use [specification §2](../../docs/array-method-specification.md#2-
     - retains a fixed concat child while an earlier part is pending
 - Failed Complete concat releases prepared parts while an independent argument still owes diagnostics.
   - `guard/array-concat-releases-prepared-parts`
+    - a5cc176 targets the full assignment including receiverOrder, leaving only inputs unreleased.
     - checks array-validation-retention at stack limit 1000
 - Concat argument capture releases its own source binding independently of the inner remap capture.
   - `guard/array-concat-releases-input-source`
@@ -717,8 +722,8 @@ The headings use [specification §2](../../docs/array-method-specification.md#2-
     - entry structural publication at protects an ordinary pending element before a queued mutation can use it
 - A resumed path writer releases its own capture after transfer to a live destination, before deciding to copy.
   - `guard/resumed-writer-releases-own-capture`
+    - a5cc176 removed a title that matched no test. Keep the Promise length witness.
     - path assignment retains a Promise length payload after its object receiver resolves
-    - complete publication failures retains every failure through a pending ancestor writeback
 - A prepared mutation receiver stays active until publication across producer reactions.
   - `guard/mutation-outcome-holds-receiver`
     - bounded graph ownership bounds reactivation and Array extension work

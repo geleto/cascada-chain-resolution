@@ -3,7 +3,30 @@ import {
     reject, now, wait, facts
 } from "./program.mjs"
 
+// The oldest two slices form one balanced width block. Cross a read
+// threshold while the third contribution can still change the length.
+export function* widthCases() {
+    for (const n of [0, 2]) for (const fill of [false, true]) for (const [first, second] of [["K", "J"], ["J", "K"]]) {
+        const value = n === 0 ? undef : fill ? 1 : 8
+        yield program(["width", n ? "rise" : "fall", fill ? "fill" : "raw", first].join("-"),
+            plan + ":1510", "§8.2", [7, 8, 9], [
+                ["left", "slice", "a", 0, K], ["middle", "slice", "a", 0, J], ["right", "slice", "a", 0, P],
+                ["pair", "concat", "left", from("middle")], ["whole", "concat", "pair", from("right")],
+                ...fill ? [["fill", "fill!", "whole", 1]] : [],
+                ["point", "read", "whole", 3], ["lower", "read", "whole", 2], ["upper", "read", "whole", 4],
+                ["length", "read", "whole", "length"]
+            ], "Read 3 after two widths settle. A maximum of three proves absence. A minimum of four puts it in the second part. The other boundary still depends on P.",
+            [wait("point"), wait("point", first), now("point", value, second), now("fresh", value, second + ".issue"),
+                wait("length"), wait("length", first), wait("length", second), now("length", 2 * n + 1, "P"),
+                wait(n ? "upper" : "lower", second), now(n ? "lower" : "upper", n ? fill ? 1 : 7 : undef, second),
+                now("lower", n ? fill ? 1 : 7 : undef, "P"), now("upper", n ? fill ? 1 : 7 : undef, "P")],
+            { controls: { K: held(n), J: held(n), P: held(1) }, schedule: [first, second, "P"],
+                after: { [second]: [["fresh", "read", "whole", 3]] } })
+    }
+}
+
 export function* historyCases() {
+    yield* widthCases()
     for (const [name, supply] of Object.entries({
         clean: held([1, 9]), scalar: held(7), record: held({ name: 1 }), leaf: held(E),
         reject: reject(), damage: held(from("child")), nested: held({ wrapped: from("child") })

@@ -84,7 +84,9 @@ export function* methodCases() {
             ["before", "capture", "a"], ["sorted", op, "a", arg], ["status", "poisoned", "a"],
             ...facts("sorted"), ["repair", "repair", "a"], ...facts("a"), ...facts("before")
         ], "Comparator demand requires two sortable values. A required throwing comparison blocks a mutation until repair. A pure failure leaves the owner alone. Keep ties stable.",
-        [now("before.n", data.length), ...id === "held" ? [wait("sorted.has")] : []], {
+        [now("before.n", data.length), ...id === "held" ? [wait("sorted.has")] : [],
+            ...id === "unused" ? [now("sorted.data", [1, op === "sort!" ? hole : undef]),
+                now("a.data", op === "sort!" ? [1, hole] : [hole, 1])] : []], {
             controls: id === "pending" ? { P: held(4), K: never } : arg === K ? { K: reject() } : {},
         })
     }
@@ -125,6 +127,11 @@ export function* methodCases() {
             "An unused separator creates no obligation. Contrast the two-cell join.",
             [list.length === 2 ? wait("text") : now("text", list[0] === E ? E : "1")], { controls: { K: control } })
     }
+
+    yield program("ignored-from-index", plan + ":1636", "D17", [1], [
+        ["miss", "indexOf", "a", 2, K], ["hit", "indexOf", "a", 1, K]
+    ], "Only a possible match needs the start. Keep the §10.2 freeze example beside its dependent control.",
+    [now("miss", -1), wait("hit")], { controls: { K: never } })
 
     for (const [name, signal] of Object.entries({ success: held(2), failure: reject(), never })) {
         yield program("search-" + name, plan + ":636", "D17", [P, "Alice"], [

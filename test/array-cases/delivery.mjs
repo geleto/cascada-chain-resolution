@@ -14,10 +14,13 @@ export function* movingCases(guaranteed) {
             const close = miss && first === "J"
             const firstK = first === "K"
             const checks = [now("before", 2, "K"), now("a.n", 2, "K"),
-                now("one.logical", ordered, "order"), now("fresh.logical", ordered, "order")]
+                now("one.logical", ordered, "order"), now("fresh.logical", close && !guaranteed ? ["A"] : ordered, "order")]
             const minimum = { one: 0, two: 0 }
             const cursor = { policy: "ordered or admitted complete", before: first,
                 minimum, eligible: [], views: ["ordered", "complete"],
+                ...close && !guaranteed ? { retainedRanks: { fresh: [ordered.indexOf("A")] } } : {},
+                logicalByReader: { one: ordered, fresh: ordered,
+                    two: write && miss ? [...ordered, { rejection: { kind: "PropertyValidation", source: "edit" } }] : ordered },
                 prefix: guaranteed ? "Bind slot zero even with both controls held." :
                     "A failed insertion can interrupt at the first gap.",
                 report: write && miss ? "After successful insertion the missed assignment reports at rank 2." : "none",
@@ -30,11 +33,13 @@ export function* movingCases(guaranteed) {
                 eligible = ["slot0", "slot1"]
                 ranks = [[0], [1]]
                 count = 2
-                checks.push(now("one.0", "bound", "K"), now("one.0.index", 0, "K"), wait("one.0.value", "K"))
-            } else if (miss) {
-                // In the bare case rejection replaces X with a first-gap report.
-                // A still fits two credits. Complete needs the admission decision.
-                eligible = guaranteed ? ["A", "X"] : ["A"]
+                checks.push(now("one.0", "bound", "K"), now("two.0", "bound", "K"),
+                    now("one.0.index", 0, "K"), wait("one.0.value", "K"), now("one.0.value", ordered[0], "J"))
+            } else if (miss || !guaranteed) {
+                // With a bare start the failure alternative is report,A.
+                // J = 0 leaves report,corrected. The corrected position is
+                // certain, but the report can still shift its logical rank.
+                eligible = miss ? guaranteed ? ["A", "X"] : ["A"] : ["slot0"]
                 ranks = eligible.map(() => [0, 1])
                 count = eligible.length
                 if (!guaranteed) cursor.views = ["ordered"]
@@ -43,19 +48,25 @@ export function* movingCases(guaranteed) {
                     const phase = reader === "two" ? "J" : "J.drained"
                     for (let i = 0; i < count; i++) {
                         const step = reader + "." + i
-                        checks.push(now(step, "bound", phase), guaranteed ? [phase, step + ".value", "must-progress"] : now(step + ".value", "A", phase),
-                            wait(step + ".index", phase), wait(step + ".index0", phase),
-                            [last, step + ".index", "must-progress"], [last, step + ".index0", "must-progress"])
+                        const value = miss ? "A" : ordered[0]
+                        checks.push(now(step, "bound", phase),
+                            guaranteed ? [phase, step + ".value", "must-progress"] : now(step + ".value", value, phase),
+                            wait(step + ".index", phase), wait(step + ".index0", phase))
+                        for (const field of [".index", ".index0"])
+                            checks.push(guaranteed ? [last, step + field, "must-progress"] :
+                                now(step + field, ordered.indexOf(value), last))
                     }
                 }
             } else {
-                eligible = guaranteed ? ["slot0"] : []
-                ranks = guaranteed ? [[0]] : []
-                count = eligible.length
-                if (guaranteed) checks.push(now("one.0.value", write ? 1 : undef, "J"), now("one.0.index", 0, "J"))
+                eligible = ["slot0"]
+                ranks = [[0]]
+                count = 1
+                checks.push(now("one.0", "bound", "J"), now("two.0", "bound", "J"),
+                    now("one.0.value", ordered[0], "J"), now("one.0.index", 0, "J"))
             }
-            cursor.afterFirst = { at: first, eligible, ranks, minimum: { one: miss && !firstK ? 0 : Math.min(count, 1), two: count } }
-            cursor.afterGrant = { at: first + ".drained", eligible, ranks, minimum: { one: count, fresh: count } }
+            const values = firstK ? [{ $: "pending" }, { $: "pending" }] : miss ? eligible : [ordered[0]]
+            cursor.afterFirst = { at: first, eligible, ranks, values, minimum: { one: +ranks[0].every(rank => rank === 0), two: count } }
+            cursor.afterGrant = { at: first + ".drained", eligible, ranks, values, minimum: { one: count, fresh: count } }
             yield program((guaranteed ? "guaranteed-" : "") + id, views + "#fixed-slots-and-moving-occurrences",
                 guaranteed ? "D33" : "D26", ["A"], [
                     ["insert", "splice!", "a", K, 0, "X"], ["before", "read", "a", "length"],
@@ -232,16 +243,20 @@ export function* deliveryCases() {
             now("prefix.3", "bound", "drained"), now("prefix.3.last", lost, "drained"),
             now("prefix.3.length", lost ? 4 : 6, "drained"),
             lost ? wait("prefix.3.value", "drained") : now("prefix.3.value", E, "drained"),
-            ...label === "never" ? [] : [now("exact", label === "failed" ? [E, F] : E, "P"),
+            ...label === "never" ? [] : [...lost ? [now("prefix.3.value", label === "failed" ? [E, F] : E, "P")] : [],
+                now("exact", label === "failed" ? [E, F] : E, "P"),
                 now("corrected", label === "failed", "P")]],
         { initial: { a: [1, 2, 3], bag: {} }, controls: { P: supply },
             parked: [["stop", "close", "prefix"], ["clear", "set", "bag", [], {}], ["prior", "errors", "old"]],
             cursor: { policy: "prefix", readers: { prefix: "prefix", full: "complete" },
-                before: "P", minimum: { prefix: 4, full: lost ? 0 : 6 },
-                eligible: { prefix: lost ? [1, 2, 3, "terminal"] : [1, 2, 3, E, 5, "P"],
-                    full: lost ? [] : [1, 2, 3, E, 5, "P"] },
-                logical: lost ?
-                [1, 2, 3, "terminal(E + omitted members)"] : [1, 2, 3, E, 5, "P"],
+                before: "P", minimum: { prefix: 4, full: lost ? 0 : 6 }, ranks: [[0], [1], [2], [3], [4], [5]],
+                eligible: { prefix: lost ? [1, 2, 3, { terminal: { $: "pending" } }] : [1, 2, 3, E, 5, { $: "pending" }],
+                    full: lost ? [] : [1, 2, 3, E, 5, { $: "pending" }] },
+                logicalByReader: {
+                    prefix: lost ? [1, 2, 3, { terminal: label === "never" ? { $: "pending" } : label === "failed" ? [E, F] : E }] :
+                        [1, 2, 3, E, 5, label === "never" ? { $: "pending" } : supply.value],
+                    full: lost ? [] : [1, 2, 3, E, 5, label === "never" ? { $: "pending" } : supply.value]
+                },
                 complete: lost ? { refusal: E, bodies: 0, otherwise: false } : { count: 6 },
                 retained: "prefix.3.value" } })
     }

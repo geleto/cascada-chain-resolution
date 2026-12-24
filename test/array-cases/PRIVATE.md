@@ -1,6 +1,6 @@
 # Test cutover
 
-Use [the line index](SITES.md) for the exact files, private import bindings, callers, field reads and instrumentation strings at `4699554`. The table below gives the reason to port each family and the condition for retiring its old dependency. All paths are under `test/`. The numbers are **freeze** lines. This inventory marks future cutovers. Phase 0 leaves the assertions and production sources intact.
+Use [the line index](SITES.md) for the exact files, private import bindings, callers, field reads and instrumentation strings at `4699554`. The table below gives the reason to port each family and the condition for retiring its old dependency. Paths are under `test/` unless marked otherwise. The numbers are **freeze** lines. This inventory marks future cutovers. Phase 0 leaves the assertions and production sources intact.
 
 Keep the public part of every test. Where one file checks both visible behavior and storage, migrate only the observation of storage. An instrumentation-only replacement must first demonstrate a positive signal on a small control, preserve the original bound and fail if disabled. A successful output alone cannot prove work, ordering of release or retirement.
 
@@ -40,10 +40,12 @@ Fixture names in this table are under `fixtures/` unless another path is given. 
 
 ### Dynamic imports, hooks and live replay
 
-[SITES](SITES.md#private-imports-and-field-readers) includes 18 dynamic private imports across eleven fixtures, the embedded child in `publication-trace.test.js:10` and the re-export in `support.js:19`. These lines refer to the freeze. Recheck the live import graph when a module moves. In particular retain these controls until their replacements distinguish the same fault.
+[SITES](SITES.md#private-imports-and-field-readers) includes 18 dynamic private imports from the test tree plus the private `metaOf` import from `../docs/phase5-probes/work-histories.mjs:46`. It also lists the embedded child in `publication-trace.test.js:10` and the re-export in `support.js:19`. These lines refer to the freeze. Recheck the live import graph when a module moves. In particular retain these controls until their replacements distinguish the same fault.
 
 | Producer and last reader | Evidence needed before removing the old dependency |
 | --- | --- |
+| Loader controls in `runtime-loaders.test.js:46–54,140–169` → `../docs/phase5-probes/lifetime-overflow.mjs:44–49` and `lifetime-remaps.mjs:52–62` | Both executable probes must reject an unknown `METHOD` with the original diagnostic. Keep their lifetime workloads. A move must update the spawned paths and imports in the same change. |
+| Property versions, thenables, backing and owners → `../docs/phase5-probes/work-histories.mjs:23–49,100–126,131–143` | Keep all 144 histories, live and saved exports, bounds, partial settlement, final release and refcounts. Preserve the active counters and independently mute `captures` and `peakUses` under the loader. Port hooks in Phase 5 and owner reads by Phase 6. At line 91 split incumbent sparse growth into an explicit resize followed by replacement and a separate D30 rejected-write control. |
 | ArrayView and parent/lease state → `array-region-memory.mjs:33–35`, `pending-push-work.js:57–58` | Read retained backing, pending append and parent release separately. Port the work and liveness assertions to the new backing and owner registration. |
 | Publication and property enumeration → `array-enumeration-work.js:35`, `support.js:19`, `publication-trace.test.js:10` | Keep logical enumeration and count visits. The inline child must still detect an illicit external action in commit. Check callers of the re-export before removing its source. |
 | Identity, metadata and path selection → `identity-work.js:25–27`, `ownership-{destinations,interactions,lifecycle,work}.js`, `classification-declaration-failure.js:46`, `path-selection-work.mjs:20` | Keep version comparison, parents, retention, fault and branch-selection readers on surviving kernel APIs. Only migrate their Array-specific representation after the matching isolation or bounded-work assertion passes. |
@@ -53,7 +55,16 @@ The live Phase 0 scripts themselves use the incumbent mode, capture, cursor, mis
 
 ### Historical safeguard corrections
 
-[INVARIANTS](INVARIANTS.md) preserves the pinned registry including its two inherited defects. The current registry repairs `array-concat-releases-prepared-parts` by matching the full assignment including `receiverOrder` and omitting only the release of `inputs`. For `resumed-writer-releases-own-capture` the former second title matched no test. The Promise length assignment witness detects the fault. The correction removes the stale title, preserving the assertion and the injected edit. Both clean controls passed and both injected faults were detected. Repeat the two focused checks before migrating their last callers.
+[INVARIANTS](INVARIANTS.md) preserves the pinned guard order with both corrections from `a5cc176` marked inline. The current registry repairs `array-concat-releases-prepared-parts` by matching the full assignment including `receiverOrder` and omitting only the release of `inputs`. For `resumed-writer-releases-own-capture` the former second title matched no test. The Promise length assignment witness detects the fault. The correction removes the stale title, preserving the assertion and the injected edit. Both clean controls passed and both injected faults were detected. Repeat the two focused checks before migrating their last callers. Keep the two [progress witnesses](../array-proof-progress.test.js) with their new faults as well. Before deleting any file, map each affected guard to a surviving witness or an equally discriminating port. Run its clean and injected controls. A wildcard link or a future port by itself cannot justify deletion.
+
+Four first-match edits now identify one source location each. All 344 older injections still produce exactly the same edited source as at `a5cc176`. Before moving a hook, check the matched statement as well as running the corresponding witness.
+
+| Guard | Matched statement at the freeze |
+| --- | --- |
+| `declaration-releases-inspection-inputs` | `data-declarations.js:17`, release after the external declaration |
+| `external-call-releases-receiver` | `external-access.js:75`, release at result handling |
+| `capture-preserves-own-status` | `property-versions.js:43`, status on the captured version |
+| `path-writes-advance-generation` | `mutations.js:503`, capture before target handling |
 
 ### Additional readers
 

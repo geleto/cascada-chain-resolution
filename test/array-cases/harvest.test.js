@@ -6,6 +6,8 @@ import { compare, compositionSurvey, lostProofs } from "./coordinates.mjs"
 import { agrees, compareRoutes, compareReception, contrastSummary, expand, progress } from "./record.mjs"
 import { at } from "./trace.mjs"
 import { targets } from "./targets.mjs"
+import { checkHistories } from "./verify.mjs"
+import { finalWaits } from "./waits.mjs"
 
 // Ordinary tests check the portable interchange, independently of a checkout,
 // a compiler, large historical programs and any particular engine's behavior.
@@ -76,6 +78,152 @@ describe("Array behavior catalogue", () => {
         }
     })
 
+    it("checks occurrence membership, grants and ranks without picking a physical order", () => {
+        const pending = { $: "pending" }
+        function check(items, p = cases.get("grant-front"), mode = "Scatter", reader = "both") {
+            const state = {}
+            for (const [i, [value, rank = pending]] of items.entries()) {
+                const key = reader + "." + i
+                state[key] = "bound"
+                state[key + ".index"] = rank
+                state[key + ".value"] = value
+            }
+            const rows = progress(p, [["issue", {}], ["drained", state]], mode)
+            return rows.find(q => q.key === reader + ".deliveries" && q.phase === "drained")?.comparison
+        }
+        for (const pair of [["A", "B"], ["B", "A"]]) assert.equal(check(pair.map(v => [v])), "match")
+        for (const bad of [[["A"], ["A"]], [["X"], ["A"]], [["A", 2], ["B"]], [["B"], ["A"], ["X"]]])
+            assert.equal(check(bad), "different")
+        assert.equal(check([["A"]], cases.get("grant-front"), "Scatter", "small"), "different")
+        assert.equal(check([["A"]], cases.get("grant-front"), "Stream"), undefined)
+        for (const id of ["fixed-1", "program-six-held"])
+            assert.equal(check([], cases.get(id), "Scatter", "r"), "unissued")
+        const fixed = cases.get("fixed-1")
+        assert.equal(check([["X", 3], [8], [7]], fixed, "Scatter", "r"), "match")
+        assert.equal(check([["X", 4], [8], [7]], fixed, "Scatter", "r"), "different")
+        const prefix = [[1, 0], [2, 1], [3, 2]]
+        assert.equal(check(prefix, cases.get("program-six-held"), "Stream", "r"), "match")
+        assert.equal(check(prefix, cases.get("program-six-held"), "Complete", "r"), "different")
+        assert.equal(check(prefix, cases.get("program-six-held"), "Scatter", "r"), "different")
+        const lost = cases.get("program-six-lost-failed")
+        assert.deepEqual(lost.cursor.logicalByReader.full, [])
+        assert.deepEqual(lost.cursor.logicalByReader.prefix[3].terminal, [{ error: "E" }, { error: "F" }])
+        assert.equal(check([[1, 0]], lost, "Scatter", "full"), "different")
+    })
+
+    it("separates a pending admission from refusal, healthy exhaustion and lost markers", () => {
+        function first(p, name, value) {
+            const trace = [["issue", {}], ["drained", { [name + ".0"]: value }]]
+            return progress(cases.get(p), trace).find(q => q.key === name + ".deliveries" && q.phase === "drained").comparison
+        }
+        const refused = { rejected: { error: "E" } }
+        for (const id of ["save-empty", "save-pair", "save-never", "save-failure"]) {
+            assert.equal(first(id, "three", { $: "pending" }), "match")
+            assert.equal(first(id, "three", "done"), "early")
+        }
+        for (const outcome of [refused, "done"]) assert.equal(first("save-never", "three", outcome), "early")
+        assert.equal(first("program-six-lost-healthy", "full", refused), "match")
+        assert.equal(first("program-six-lost-healthy", "full", "done"), "different")
+        assert.equal(first("flat-empty-held", "r", "done"), "match")
+        assert.deepEqual(cases.get("role-missing").cursor.logical[1], { marker: { error: "E" } })
+    })
+
+    it("checks delivered copies through a wider grant, close, healthy end and Complete refusal", () => {
+        function verdict(id, name, items, terminal, logical = items.toSorted((a, b) => a[0] - b[0]).map(i => i[1])) {
+            const state = { [name + ".logical"]: logical }
+            for (const [i, [rank, value]] of items.entries()) {
+                const key = name + "." + i
+                state[key] = "bound"
+                state[key + ".index"] = rank
+                state[key + ".value"] = value
+            }
+            if (terminal) state[name + "." + items.length] = terminal
+            return progress(cases.get(id), [["order", state]]).find(q =>
+                q.key === name + ".deliveries" && q.phase === "order").comparison
+        }
+        const id = "moving-set-2-0-J"
+        const a = [1, "A"], x = [0, "X"], rejection = [2, { kind: "PropertyValidation", source: "edit" }]
+        assert.equal(verdict(id, "fresh", [a]), "match")
+        assert.equal(verdict(id, "fresh", [[0, "A"]]), "different")
+        assert.equal(verdict("moving-set-2-1-J", "fresh", [[0, "A"]]), "match")
+        assert.equal(verdict(id, "fresh", [a, x]), "different")
+        assert.equal(verdict(id, "two", [a, x, rejection], "done"), "match")
+        assert.equal(verdict(id, "two", [a, x], "done"), "different")
+        assert.equal(verdict(id, "two", [a, x, rejection], { $: "pending" }), "pending")
+        assert.equal(verdict(id, "one", [a, x], null, ["A", "X"]), "different")
+        assert.equal(verdict("optional-zero", "c", [], "done"), "match")
+        const refused = { rejected: { error: "E" } }
+        for (const [id, name] of [["optional-fail", "c"], ["save-failure", "three"],
+            ["admission-2-reject", "r"], ["release-reject-2-concat", "r"]]) {
+            assert.equal(verdict(id, name, [], refused), "match")
+            assert.equal(verdict(id, name, [], "done"), "different")
+        }
+    })
+
+    it("lists only final unresolved deadlines and counts one contrast across repeated phases and routes", () => {
+        const base = cases.get("fill-rear-never")
+        const p = { ...base, modes: ["Scatter"], routes: ["move", "direct"], checks: [["issue", "rear", "must-progress", 0]] }
+        const trace = [["issue", { rear: { $: "pending" } }], ["drained", {}]]
+        const on = p.routes.map(route => "Scatter/" + route)
+        const row = { id: p.id, cases: [{ on, trace }], moves: [] }
+        const result = () => finalWaits([p], [row], [], [])
+        assert.deepEqual(result().cases[0].keys, ["rear"])
+        assert.equal(result().runs, 2)
+        assert.equal(result().programModes, 1)
+        const questions = on.flatMap(route => progress(p, trace).map(q => ({ ...q, id: p.id, mode: "Scatter", route })))
+        assert.equal(contrastSummary(questions).totals.pending, 4)
+        assert.equal(contrastSummary(questions).byQuestion.pending, 1)
+        trace[1][1].rear = 0
+        assert.equal(result().runs, 0)
+    })
+
+    it("retains waits across unrelated facts and checks fresh answers and effects when due", () => {
+        function verdict(p, phases, key, value) {
+            const trace = phases.map(phase => [phase, { [key]: value }])
+            return progress(p, trace).find(q => q.phase === phases.at(-1) && q.key === key)?.comparison
+        }
+        const pending = { $: "pending" }
+        for (const op of ["set", "delete"]) {
+            const hit = cases.get("moving-" + op + "-0-1-J")
+            assert.deepEqual(hit.cursor.afterFirst.minimum, { one: 0, two: 1 })
+            assert.deepEqual(hit.cursor.afterFirst.ranks, [[0, 1]])
+            assert.deepEqual(hit.cursor.afterGrant.minimum, { one: 1, fresh: 1 })
+            assert.equal(verdict(hit, ["drained", "J"], "two.0.value", op === "set" ? 1 : { $: "undefined" }), "match")
+            const miss = cases.get("moving-" + op + "-2-1-J")
+            assert.equal(verdict(miss, ["issue", "J", "J.issue", "J.drained", "K.before"], "a.n", 2), "early")
+            assert.equal(verdict(miss, ["issue", "J", "K"], "a.n", 2), "match")
+            assert.equal(verdict(miss, ["order"], "fresh.logical", ["A"]), "match")
+            assert.equal(verdict(miss, ["order"], "fresh.logical", ["A", "X"]), "different")
+        }
+        const first = cases.get("coord-signed-allBad-4-J")
+        assert.equal(verdict(first, ["issue", "J", "J.issue"], "fresh.bad", pending), "pending")
+        assert.equal(verdict(first, ["issue", "J", "J.issue", "J.drained"], "fresh.any", pending), "pending")
+        const p = cases.get("payload-hit-oldFirst")
+        assert.equal(verdict(p, ["issue", "K", "P"], "exact", true), "early")
+        const capacity = Array.from(limits("capacity"), validate)
+        for (const prefix of ["started", "service"]) {
+            const full = first => capacity.find(p => p.id === prefix + "-full-" + first)
+            assert.equal(verdict(full("K"), ["issue", "K"], "two", 2), "early")
+            assert.equal(verdict(full("P"), ["issue", "P"], "host.count", 1), "different")
+            assert.equal(verdict(full("P"), ["issue", "P"], "two", 2), "match")
+            assert.equal(verdict(full("K"), ["issue", "K", "P"], "host.count", 1), "match")
+        }
+    })
+
+    it("does not use a hidden settlement to choose an earlier obligation", () => {
+        const a = cases.get("insert-Scatter-front"), b = structuredClone(cases.get("insert-Scatter-reject"))
+        assert(checkHistories([a, b]) > 0)
+        const wait = b.checks.find(c => c[0] === "issue" && c[1] === "a.n")
+        wait[2] = "must-progress"
+        assert.throws(() => checkHistories([a, b]), /disagree before delivery/)
+        const saved = structuredClone(cases.get("save-failure"))
+        saved.cursor.minimum.two = 0
+        assert.throws(() => checkHistories([saved, cases.get("save-pair")]), /disagree before delivery/)
+        const miss = cases.get("payload-miss-oldFirst").checks.find(c => c[1] === "exact" && c[3])
+        assert(agrees(miss[3], { causes: [{ error: "F" }, { kind: "PropertyValidation", source: "edit" }] }))
+        assert(!agrees(miss[3], { causes: [{ error: "F" }, { kind: "PropertyValidation", source: "other" }] }))
+    })
+
     it("keeps a guaranteed footer distinct from admission under a bounded grant", () => {
         const once = cases.get("fixed-1").cursor, twice = cases.get("fixed-2").cursor
         assert.deepEqual(once.eligible, twice.eligible)
@@ -88,8 +236,8 @@ describe("Array behavior catalogue", () => {
 
     it("keeps marker and report occurrences distinct across shallow repair", () => {
         const lost = cases.get("loss-all").cursor
-        assert.deepEqual(lost.logical, ["report(E)", "marker(E)"])
-        assert.deepEqual(lost.afterRepair.logical, [{ error: "E" }, "marker(E)"])
+        assert.deepEqual(lost.logical, [{ report: { error: "E" } }, { marker: { error: "E" } }])
+        assert.deepEqual(lost.afterRepair.logical, [{ error: "E" }, { marker: { error: "E" } }])
         assert.equal(lost.afterRepair.complete, "refuse E")
         assert.equal(cases.get("loss-insert").cursor.afterRepair.complete, "admit")
         assert.equal(cases.get("role-payload").cursor.complete, "admit")
@@ -119,13 +267,31 @@ describe("Array behavior catalogue", () => {
         assert.deepEqual(result.differences.map(d => d.key), ["out"])
     })
 
-    it("rejects a stale receipt even if the case name and phases still match", () => {
+    it("binds observations to execution independently of the proposed contract", () => {
         const original = cases.get("edge-held")
-        for (const edit of [p => { p.commands[0][4][0] = 1234 }, p => { p.checks[0][3] = false }]) {
+        for (const edit of [
+            p => { p.commands[0][4][0] = 1234 }, p => { p.initial.a.push(1) },
+            p => { p.controls.K.delivery = "reject" }, p => { p.controls.K.value = [1] },
+            p => { p.schedule = [] }, p => { p.parked = [["h", "has", "a"]] },
+            p => { p.before = { K: [["h", "has", "a"]] } }, p => { p.after = { K: [["h", "has", "a"]] } },
+            p => { p.routes.pop() }, p => { p.modes.pop() }, p => { p.inspect = "a" },
+            p => { p.imported = true }, p => { p.actions = true }, p => { p.feedback.K[1] = false },
+            p => { p.dynamic = { edit: 1 } }, p => { p.discard = ["direct"] }
+        ]) {
             const changed = structuredClone(original)
             edit(changed)
             assert.notDeepEqual(binding(changed), binding(original))
+            assert.notDeepEqual(binding([changed]), binding([original]))
         }
+        const revised = structuredClone(original)
+        revised.checks[0][3] = false
+        revised.target += " revised"
+        revised.controls.K.domain = ["valid"]
+        revised.source = "another clause"
+        assert.deepEqual(binding(revised), binding(original))
+        assert.deepEqual(binding([revised]), binding([original]))
+        const cursor = cases.get("grant-front")
+        assert.deepEqual(binding({ ...cursor, cursor: {} }), binding(cursor))
         const p = structuredClone(cases.get("shared-input-sync"))
         assert.equal(validate(p).checks.find(c => c[0] === "callback.K.1")[1], "sync.K")
         p.checks.push(["K.issue", "pair", "must-progress"])

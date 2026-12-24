@@ -3,17 +3,25 @@
   "original": "12d6ef46926fe7c8d61454c6a71da090fa8515a6",
   "archive": "95837f705ce715a9e246b541cb7221aa5fa858af",
   "companion": "6c1524d94250b892ece8b63a2c861bc201ba4471",
-  "programs": "4bab1841c909fce96cca9037296f23b317a05b3ddbb65bd31a73b852676a9240",
+  "catalogue": "39245997e9005909a2049854fb7007b80fc9d48ab856b67978700e8399072cac",
   "contrasts": {
+    "affectedPrograms": 649,
+    "distinctQuestions": 5296,
+    "byQuestion": {
+      "pending": 2850,
+      "different": 1916,
+      "early": 399,
+      "unissued": 131
+    },
     "totals": {
-      "match": 110265,
-      "pending": 17616,
-      "timing only": 131647,
-      "different": 11143,
-      "wait": 32274,
-      "early": 2139,
-      "unissued": 2322,
-      "permitted": 3402
+      "match": 115260,
+      "pending": 20199,
+      "timing only": 131599,
+      "different": 12019,
+      "wait": 55947,
+      "early": 2694,
+      "unissued": 1032,
+      "permitted": 7452
     },
     "byClause": {
       "§2": {
@@ -21,27 +29,27 @@
         "different": 6
       },
       "D26": {
-        "pending": 1146,
-        "early": 1236,
-        "different": 3204,
-        "unissued": 1008
+        "pending": 1509,
+        "early": 1707,
+        "different": 3255,
+        "unissued": 288
       },
       "D33": {
-        "pending": 1269,
-        "unissued": 846,
-        "different": 963,
+        "pending": 1443,
+        "unissued": 720,
+        "different": 1053,
         "early": 270
       },
       "D13": {
-        "pending": 33,
-        "unissued": 57,
-        "different": 66,
+        "pending": 24,
+        "different": 39,
+        "unissued": 9,
         "early": 3
       },
       "D30": {
-        "pending": 3657,
-        "different": 4740,
-        "early": 213,
+        "pending": 3828,
+        "different": 4917,
+        "early": 258,
         "unissued": 15
       },
       "D25": {
@@ -64,7 +72,7 @@
         "different": 18
       },
       "D24": {
-        "different": 252,
+        "different": 720,
         "pending": 324
       },
       "§6.routes": {
@@ -72,19 +80,19 @@
         "different": 18
       },
       "E6": {
-        "pending": 468,
-        "different": 84,
-        "unissued": 396,
+        "pending": 360,
+        "different": 54,
         "early": 27
       },
       "D17": {
-        "pending": 999,
-        "different": 102,
+        "pending": 1026,
+        "different": 105,
         "early": 3
       },
       "§5.4": {
-        "pending": 6369,
-        "different": 51
+        "pending": 8097,
+        "different": 63,
+        "early": 15
       },
       "D3": {
         "pending": 36,
@@ -92,8 +100,11 @@
         "different": 84
       },
       "D11": {
-        "different": 63,
-        "pending": 45
+        "different": 105,
+        "pending": 42
+      },
+      "§8.2": {
+        "pending": 192
       },
       "§5.7": {
         "pending": 72
@@ -110,58 +121,59 @@
         "different": 27
       },
       "D12": {
-        "different": 1216,
-        "pending": 678
+        "different": 1306,
+        "pending": 726,
+        "early": 24
       }
     },
     "byMode": {
       "Complete": {
-        "pending": 7923,
-        "different": 4408,
-        "unissued": 1098,
-        "early": 426
+        "pending": 9033,
+        "different": 4585,
+        "unissued": 537,
+        "early": 471
       },
       "Stream": {
-        "pending": 4986,
-        "different": 3474,
-        "early": 777,
-        "unissued": 921
+        "pending": 5517,
+        "different": 3507,
+        "early": 966,
+        "unissued": 180
       },
       "Scatter": {
-        "pending": 4707,
-        "early": 936,
-        "different": 3261,
-        "unissued": 303
+        "pending": 5649,
+        "early": 1257,
+        "different": 3927,
+        "unissued": 315
       }
     },
-    "differences": "8b5479ac370872d4ca0d6d993d93abed6d781ab5148814ada1651411dd8233a5"
+    "differences": "d6af96ba19c669383a44d2e92357a32a4ef9092f50c1182192ded70cefde419f"
   },
   "files": {
-    "INVARIANTS.md": "889c38a1e32faba6f34f4df9a72e2ce80cc570078fade228920891e689c7c861",
-    "SITES.md": "f01a18eb9e95de10cd5c0a85db7b186222eb0c5885337fa24e3754ca651bd2b4",
-    "SOURCES.md": "24f6c3f4d61648a76a7e0c45d5fe9b9f99d00263ba2fb360c7bca127e79f9bce",
-    "WITNESSES.md": "0fcf9e741e35ee1e6e138c82b7a0968075224e1b4d35009b036b1763abc1b87e",
+    "INVARIANTS.md": "486393fdda52c87bdd3ff8db40bb4e215d4e06cfbcf6ecbda72efd5af360fd9c",
+    "SITES.md": "0fba4cbb214f5f8748161817257117ef00b331bd4ccfe08673da403166caa579",
+    "SOURCES.md": "9b50e83a5cf835fff2663b2f823804ef9bbfe31b103bfd0486f16c2eb68e00d6",
+    "WITNESSES.md": "bba726fd9b1a318810100484062c50f27cb6484657825c29ef6da34f9a76e389",
     "boundaries.mjs": "267a4ed1838afcd1f145f775389532a8ccfbbe564b94ac41956824a5f6d811fd",
     "companion.mjs": "b9e4b3622ec773e43875a94b3e94c71a1c0beea4139685a96ff1201918230eb0",
-    "coordinates.mjs": "5c8a9ccf8c9fff0f1710c55bbefcfdbb405885aafb9f5f919b4c24de6de98468",
-    "evidence/audits.tsv": "767e6ed06b92df08bce59a98d418c527e18bad9fa7c9a42a97cdd206e3d46a2a",
+    "coordinates.mjs": "ca8b83de93b43173f7ae6fe0f8492e33ee8a1b80eac04678db1c5f962c3e30d0",
+    "evidence/audits.tsv": "d17cb2443350a65d7d80408e623d6c84b039ef61d93d37970585c25a0928cf75",
     "evidence/boundaries.json": "a2bdcf6ab4d7644301b5b0043d1d8bfd4733ac5dbddf25219b65f1da9c62b228",
     "evidence/companion.json": "29ea2af23ed4bd0907b87cd1f7b9aca6adffae2f008b8a3b11e7c1365d13aadb",
-    "evidence/coordinates.json": "2d0fd5528f1eb0143af50a3407fee0fb76fcccc194147e9373f716bd589e052f",
+    "evidence/coordinates.json": "92a2c37212a610ab5bb0b95f7f47752592639d582c155d9ab1b97e39ee886912",
     "evidence/experiments.jsonl": "9cabfe84d2d452f8ed46d0742aed4c712c2f39a368e1f48b3afb0b95afadec0e",
     "evidence/healthy.json": "878f89be93a7983e1a19af654c4a04a3f3ce19085b8ad476700950eb68c204e4",
-    "evidence/limits.jsonl": "161aca13f17dc49ff7454d386a69101b693b5f7b7625c3b9d70f4387668f4453",
+    "evidence/limits.jsonl": "50653a6c3b065d26669998f5741bea534383d14d1006c83e6fd5786f664bd5bb",
     "evidence/physical.json": "5e3bfff02ac3041828cabd771ce8a7c0ae35d1310518e1b754f25810f16201d0",
-    "evidence/reference.jsonl": "72a2d1cc7faf87101f68cf31970e45005f8f2f2ebf8b16ff99cfdb59045f499d",
-    "evidence/relations.json": "66ceb2b8f8528ce60f6b6ff1ff201b46edd7b9211b400248e6f05b565762aba8",
+    "evidence/reference.jsonl": "c8ce9a5dcb9393cab53798787f10ff89a032deef5f27257b5dc323b09ef62c98",
+    "evidence/relations.json": "e12096ee2db33cb80d25be2d365bbc9217ae186bcb8707aa97a520338aa57b11",
     "evidence/release.jsonl": "db1d8ba4ee3c1cc956191e0acc35db7c885ba00d0c1c952ebb03b464efa2eddd",
-    "evidence/traces.jsonl": "15dfe09918b0e773e2314e3e5c0f25bb70fe8d7821364bb6bfb2a210b8325e09",
+    "evidence/traces.jsonl": "8854fe129214e53bce6881a1dfde918b2cd76d7eeee70f17d7ff8539deae990d",
     "experiments.mjs": "02f2d9c35eed0b7372abcadf27019d20968c5ed4b7bacc5d99653f7e6f0eca97",
     "healthy.mjs": "1d00779be84c59cd563033b3f9869b78c1760492baa1596859e4b5ad932a0f5b",
-    "limits.mjs": "72f0369d5019456734813a620d861760de361f9f528578e363aabb0b60ff2950",
-    "phases.mjs": "efbef8ade4e53c92d46da2cd951eb9518299002cc70e5bf28fe12513c7bacbfb",
+    "limits.mjs": "4fdad1acaec92994816aacdd599a9669069762b4da26d620320602998be7f9f8",
+    "phases.mjs": "652720004b2f8f79fb709344f9aa186d68855b8afab03c8a434096db07ca2884",
     "probes.mjs": "a8bc40889162a1453d80700e39b60895b74449a0002bd3bf13d1c14138e89a80",
-    "reference.mjs": "bfcb260e0fe8c19e4e807a9f8e1f84a0c2be1c63ecbaaa922783bc96666c94b6",
+    "reference.mjs": "95b8e850544fca5ebbfd870a9dbe61acbe3f5f172d709cf9113865616e2d592c",
     "release.mjs": "0d6c71ad13a8b2c21a3aa2fc992f9405d326441e7eb01875cb4552197d49ef25"
   }
 }

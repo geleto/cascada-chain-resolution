@@ -49,7 +49,7 @@ The historical 86 counts physical lines comparing Array method names in eight Ar
 | `src/array-splice.js` | 2 | 2 | 26, 385 | — |
 | `src/invocation.js` | 5 | 10 | 61–62, 66–67, 81 | — |
 
-Count every literal comparison to a named Array operation, including multiple comparisons in one branch. This excludes the generic constructor prohibition at `run.js:92` and the explicit call to `push` at `index.js:117`. The ten cross-kernel tests are the four shape/result branches at `invocation.js:61–67` and the push-only check at line 81. Keep the five switch labels visible separately when measuring future lowering.
+Count every literal comparison to a named Array operation, including multiple comparisons in one branch. Exclude the generic constructor prohibition at `run.js:92`. Migrate the separately counted explicit `push` call in `appendMissingOutput` at `src/index.js:117`. The ten cross-kernel tests are the four shape/result branches at `invocation.js:61–67` and the push-only check at line 81. Keep the five switch labels visible separately when measuring future lowering.
 
 ## Kernel and Array sites
 
@@ -107,10 +107,13 @@ Search includes definitions, imports, branches, field reads and nearby named hel
 
 ## Private imports and field readers
 
-Scanned the freeze’s test JavaScript, including fixtures, safeguards and experiments. 94 files import a private source module. Includes 18 dynamic imports and the embedded publication child. Each entry names the import line, local bindings and subsequent matching lines. Public `index.js` imports are excluded. Other entries retain direct field reads, mode arguments, loader strings and instrumentation even when there is no private import. The patterns include general kernel neighbours, aliases and possible lexical matches. A hit alone never authorizes removing a whole test.
+Scanned the freeze’s test JavaScript and the three scripts under `../docs/phase5-probes` loaded by `runtime-loaders.test.js:46–54,140–169`. 95 files import a private source module. Includes 19 dynamic imports and the embedded publication child. Each entry names the import line, local bindings and subsequent matching lines. Public `index.js` imports are excluded. Other entries retain direct field reads, mode arguments, loader strings and instrumentation even when there is no private import. The patterns include general kernel neighbours, aliases and possible lexical matches. A hit alone never authorizes removing a whole test.
 
 | Under test/ | Private module and bindings → reader lines | Additional anchors and fields |
 | --- | --- | --- |
+| `../docs/phase5-probes/lifetime-overflow.mjs` | — | **hooks** 3 • **probe** 4, 24, 31, 38, 44, 49 |
+| `../docs/phase5-probes/lifetime-remaps.mjs` | — | **hooks** 3 • **probe** 35, 47, 52, 62 |
+| `../docs/phase5-probes/work-histories.mjs` | `dynamic meta:46 metaOf` → 100, 103 | **probes** 7–8, 25, 27, 29, 31, 33, 35, 41, 63, 102–103, 106, 108–109, 113 • **hooks** 2, 44–46 • **length** 134, 137 • **storage** 101, 103 • **anchors** 24 • **probe** 2, 47–48, 65, 69, 80, 83, 91, 94 |
 | `action-throw-boundaries.test.js` | `meta:3 metadata` → 55 | **hooks** 2–3 |
 | `array-argument-demand.test.js` | — | **hooks** 2 • **interface** 9, 13, 27, 57, 59, 64, 94, 114, 139, 156, 158, 193, 195, 221–222, 237, 243, 256, 274, 277, 297, 314, 316, 338, 351, 365, 367, 387–388, 401, 404, 421–422, 436, 460, 465, 469, 513 |
 | `array-backing-producers.test.js` | `meta:4 metaOf` → 17–18, 115, 173, 178, 201, 217, 221, 245, 268, 271, 285, 297, 300, 302, 311–314, 323, 329–330, 335, 339–343, 354<br>`refcounts:5 buildRefIndex` → 156, 243–244, 296, 324, 355<br>`array-view:6 ArrayView` → 26–27, 152–154, 158–159, 179<br>`array-layout:7 span` → 39<br>`array-sequence:8 publishLayout` → 39<br>`language-properties:9 readLanguagePlacement` → 38 | **hooks** 3–9 • **storage** 6, 8, 17–18, 26–28, 30, 39, 152–154, 158–159, 179, 354 • **status** 115, 173, 178, 201, 217, 245, 268, 297, 300, 314, 323, 329, 343, 354 • **anchors** 6–8 • **interface** 41 |
@@ -329,7 +332,7 @@ Scanned the freeze’s test JavaScript, including fixtures, safeguards and exper
 | `representation-identity.test.js` | — | **hooks** 2 |
 | `run.test.js` | `array-view:4 arrayViews` → 797, 842, 844, 910, 1595, 1772, 1891<br>`language-values:5 languageValues` → 506, 510<br>`meta:6 requiresCopyOnWrite, metaOf` → 424, 480, 505, 509, 607, 683, 845, 997, 1558, 2017, 2027, 2049, 2058, 2078, 2082, 2104, 2109, 2132, 2141, 2939, 2943, 2978, 2986, 3052, 3058, 3098, 3131, 3175, 3214, 3251, 3318<br>`refcounts:21 buildRefIndex, getRefCounter` → 1693, 3538<br>`error:27 errorUtils` → 1462–1463, 1829, 2568<br>`internal-step:28 internalSteps` → 45, 2540 | **hooks** 4–6, 20–21, 24, 27–28 • **length** 844 • **storage** 4, 31, 797–798, 803, 842–845, 910, 996, 1580, 1595, 1673, 1772, 1891 • **anchors** 4 • **interface** 113, 715, 725, 739, 826, 865, 951, 962, 970, 978, 986, 1206, 1214, 1222, 1231, 1242, 1252, 1263, 1273, 1322, 1344, 1361, 1482, 1806, 1953, 1980, 2035, 2090, 2120, 2151, 2179, 2220, 2236, 3261, 3597 |
 | `runtime-boundaries.test.js` | `meta:5 metaOf` → 99–100, 147, 188–189, 193–194 | **hooks** 4–5 • **interface** 144 |
-| `runtime-loaders.test.js` | — | **hooks** 6, 12, 58–60, 151–152, 177–179 • **length** 133–134 • **anchors** 131, 133–134 |
+| `runtime-loaders.test.js` | — | **probes** 49, 140 • **hooks** 6, 12, 58–60, 151–152, 177–179 • **length** 133–134 • **anchors** 131, 133–134 |
 | `runtime-transform.js` | — | **hooks** 2–3, 9, 11–12, 14 |
 | `safeguard-evidence.test.js` | — | **hooks** 14–15, 54–55 • **anchors** 13, 15 |
 | `safeguards/fault-hook.mjs` | — | **hooks** 3–4, 10, 13 |

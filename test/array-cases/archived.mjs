@@ -1,6 +1,6 @@
 // Transcriptions through the public API. Original programs, opposites and
 // instrumented scale runs remain available by blob ID in the archive index.
-import { program, K, J, P, held, reject, never, now, wait, facts, undef, from } from "./program.mjs"
+import { program, K, J, P, E, held, reject, never, now, wait, facts, undef, from } from "./program.mjs"
 
 const folder = {
     early: "3f8f77a3-claude-opus-20261201/", report: "5c340cc7/",
@@ -21,10 +21,27 @@ export function* archivedCases() {
                 ["copy", "fill", "stream", "X", heldStart ? J : start],
                 ...observer ? [["early", "has", "copy"]] : []
             ], "Replay the old observer-sensitive flat then fill copy. D24 rejects a plain fill. Keep the two-transform dependency for the replacement test.",
-            [now("fresh", true, at + ".issue"), ...observer ? [now("early", true)] : []],
+            [now("copy", { kind: "MutationCalledAsObservation" }), now("fresh", true, at + ".issue"), ...observer ? [now("early", true)] : []],
             { controls: { K: reject(), ...heldStart ? { J: held(start) } : {}, P: held("A") },
                 after: { [at]: [["fresh", "has", "copy"]] }, historical: { origin: "5c340cc7:145",
                     beforePayload: start === 1 ? true : "no positive proof", final: Boolean(start) } })
+        // Repeat the data operation on a private result. The failed splice
+        // leaves both an indexed marker and a gap. Only the point separates
+        // the two fill starts under D26. The whole still owes the gap.
+        yield program(["audit-flat-write", +observer, +heldStart, start].join("-"),
+            archive("report", "report-claude.md"), "D26", ["A"], [
+                ["source", "capture", "a", [], "Scatter"], ["cut", "splice!", "source", K, 2, P],
+                ["flat", "flat", "source", 1], ["copy", "capture", "flat", [], "Scatter"],
+                ["write", "fill!", "copy", "X", heldStart ? J : start],
+                ...observer ? [["early", "has", "copy"], ["point", "has", "copy", 0]] : []
+            ], "The unplaced insertion still reports E. Start zero replaces the indexed marker. Start one leaves it. The discarded payload cannot delay either Boolean.",
+            [now("fresh", true, at + ".issue"), now("selected", !!start, at + ".issue"),
+                now("whole", E, at + ".issue"), now("original", true, at + ".issue"),
+                ...observer ? [now("early", true, "K"), now("point", !!start, at),
+                    ...heldStart ? [wait("point", "K")] : []] : []],
+            { controls: { K: reject(), ...heldStart ? { J: held(start) } : {}, P: held("A") },
+                after: { [at]: [["fresh", "has", "copy"], ["selected", "has", "copy", 0],
+                    ["whole", "errors", "copy"], ["original", "has", "flat", 0]] } })
     }
     for (const schedule of orders) {
         yield program("audit-payload-" + schedule[0], archive("early", "report-claude.md"), "D21", ["Z", "A"], [

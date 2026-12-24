@@ -5,7 +5,7 @@ import assert from "node:assert/strict"
 const boundaries = [
     [1252, "capture", "D21", "capture-slot-*,role-*,view-capture,view-identity", "Repair the captured flag. The old alias retains status.",
         "Lookup then assign stores visible Error data.", 3],
-    [1253, "transfer", "D32", "typed-uses-*,typed-selection,typed-permission,typed-copy,typed-retirement,typed-twice-*,typed-converted,handoff-*,conversion-*,preparer-*,origins-*",
+    [1253, "transfer", "D32", "typed-uses-*,typed-selection,typed-permission,typed-copy,typed-retirement,typed-twice-*,typed-ordinary-start-*,typed-converted,handoff-*,conversion-*,preparer-*,origins-*",
         "Observe exact contribution, permission, stored cells and post-repair identity separately.",
         "Plain E, mixed conversion and forwarding Promise.", 3],
     [1254, "repair", "D3", "child-*,repair-*,flagged-hole-*",
@@ -35,9 +35,9 @@ const boundaries = [
 
 const groups = [
     [1, "1449", "edge-*", "Two positive Booleans before the opposite part, then both again."],
-    [2, "1450–1451", "repeat-cut-*,insert-*,moving-*,guaranteed-moving-*,key-*,correct-*,zero-splice-*,share-*,split-*,fixed,key-release,typed-shape,typed-twice-*,typed-converted,typed-copy-root,typed-delete",
+    [2, "1450–1451", "repeat-cut-*,insert-*,moving-*,guaranteed-moving-*,key-*,correct-*,zero-splice-*,share-*,split-*,fixed,key-release,typed-shape,typed-twice-*,typed-ordinary-start-*,typed-converted,typed-copy-root,typed-delete",
         "One issued edit, batch, receiver, publication, grant and feedback. Moving edit both ways."],
-    [3, "1452–1457", "program-six-*,role-*,marker-proof,held-final-delete-*,optional-zero,optional-one,optional-fail,terminal-*,zero-field,roles,count-only,report-demand,ordinal,effect",
+    [3, "1452–1457", "program-six-*,save-*,role-*,marker-proof,held-final-delete-*,optional-zero,optional-one,optional-fail,terminal-*,zero-field,roles,count-only,report-demand,ordinal,effect",
         "Capture, count, reports, refusal, binding versus demand, correction and retained fields."],
     [4, "1458", "zero-evidence-*,release-zero-*,release-one-*,release-reject-*,empty-gap-*,gap-collapse",
         "Selected cut, indexed collapse and both drain readers."],

@@ -137,6 +137,8 @@ The [guaranteed insertion](array-typed-thenables.md#required-progress) gives two
 
 `prefix` binds successive positions. With one credit, bind slot 0 immediately on captures both before and after the final edit. Every outcome establishes that position without an earlier or tied loss. Its payload can wait. Copies, effects and exit follow logical order in every view.
 
+Repeat with **bare I**. An ordinary failure omits X and contributes a report at gap 0. If J settles to 0 first, the corrected cell (1 or the hole) survives in every outcome. Its source index is 0, but its logical rank is 0 on success and 1 on omission. If J settles to 2 first, A survives with rank 0 or 1. In either case `ordered` must offer that survivor with two credits and must wait with one. Neither X nor the report is guaranteed. Closing the reader before I settles preserves only the delivered item and its outstanding metadata. The possible loss still gates `complete` and interrupts the start of `prefix`.
+
 ## Captured source metadata
 
 `loop` describes the full logical sequence selected for this traversal. Count every synthetic diagnostic, even when credit or an early exit limits delivery. **`loop.source` describes the indexed Array captured at loop issuance**, after earlier edits and recovery. It covers the entire Array, including a suffix omitted by `prefix`. For a slice or a reversed Array use that result’s own coordinates. The metadata is read-only and grants no access to the Array itself.

@@ -1,16 +1,35 @@
 // Pass a clean git archive of 12d6ef4 containing src/ and package.json.
 // Keep the historical mode spellings in the receipt.
 import { resolve } from "node:path"
+import { readdirSync, readFileSync } from "node:fs"
+import { createHash } from "node:crypto"
 import { pathToFileURL } from "node:url"
 import { setImmediate as drain } from "node:timers/promises"
 import assert from "node:assert/strict"
+import { git, original } from "./evidence.mjs"
+
+// An extracted archive has no .git directory. Check each Git blob before
+// loading the package. Several distinct older trees produce the same answers.
+function checkSource(directory) {
+    const entries = git("ls-tree", "-r", original, "--", "src", "package.json").split("\n")
+    const paths = ["package.json", ...readdirSync(resolve(directory, "src")).sort().map(f => "src/" + f)]
+    assert.deepEqual(paths, entries.map(line => line.split("\t")[1]), "Unexpected reference files")
+    for (const [i, file] of paths.entries()) {
+        const bytes = Buffer.from(readFileSync(resolve(directory, file), "utf8").replaceAll("\r\n", "\n"))
+        const blob = createHash("sha1").update("blob " + bytes.length + "\0").update(bytes).digest("hex")
+        assert.equal(blob, entries[i].split(/[\t ]/)[2], "Expected " + original + ":" + file)
+    }
+}
 
 export async function reference(directory) {
+    checkSource(directory)
     const r = await import(pathToFileURL(resolve(directory, "src/index.js")))
     assert.deepEqual(Object.keys(r.CHAIN_MODE), ["Complete", "Sequential", "Unordered"])
     const rows = []
     const describe = v => r.isPoisonError(v) ? { kind: v.kind, at: v.errorContext } :
-        v instanceof Promise ? "pending" : v === undefined ? "undefined" : v
+        v instanceof Promise ? "pending" : v === undefined ? "undefined" :
+            Array.isArray(v) ? Array.from({ length: v.length }, (_, i) =>
+                Object.hasOwn(v, i) ? describe(v[i]) : { $: "hole" }) : v
     for (const [name, mode] of Object.entries(r.CHAIN_MODE)) {
         for (const method of ["shift", "pop", "none"]) {
             const ctx = { execution: new r.Execution(), errorContext: "probe40" }

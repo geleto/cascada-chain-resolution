@@ -208,9 +208,9 @@ path	blob	class	comparison	disposition
 12d6ef4-rewrite-plan-20261206/probe35-output.txt	50760a598cd3f69f8144c167dd8ad72ad5b09edb	receipt	—	Output, measurement or original exclusion list. No independent call.
 12d6ef4-rewrite-plan-20261206/probe36-output.txt	6f44dbe7644fa1da4b027239b71b19d8e9508738	receipt	—	Output, measurement or original exclusion list. No independent call.
 12d6ef4-rewrite-plan-20261206/probe36-sort-relevance.mjs	4de619b85d80a1422bf0f038266a80ccf3357c04	probe	sort-*	Standalone script names an old checkout or public mode. Compare the recorded assertion or archived output.
-12d6ef4-rewrite-plan-20261206/probe37-invalid-values.mjs	bfcccba83ebf5f994fec9e9726f00b1671115dd7	probe	key-set-invalid	Standalone script names an old checkout or public mode. Compare the recorded assertion or archived output.
+12d6ef4-rewrite-plan-20261206/probe37-invalid-values.mjs	bfcccba83ebf5f994fec9e9726f00b1671115dd7	probe	—	Retain ready invalid, pending, invalid delivery and rejection for length, with and indexed writes, including empty selections. See empty-projection-with-* and length-edit-*.
 12d6ef4-rewrite-plan-20261206/probe37-output.txt	79cbc42a10d3674c5471c7ceac601eb812e3c964	receipt	—	Output, measurement or original exclusion list. No independent call.
-12d6ef4-rewrite-plan-20261206/probe37b-invalid-kinds.mjs	b2d52fc1cfdbb55ed1ef57f85bd1ea8af9729951	probe	key-set-invalid	Standalone script names an old checkout or public mode. Compare the recorded assertion or archived output.
+12d6ef4-rewrite-plan-20261206/probe37b-invalid-kinds.mjs	b2d52fc1cfdbb55ed1ef57f85bd1ea8af9729951	probe	—	Retain ready conversion, invalid key, length and out-of-range with controls. Compare key-set-invalid and length-edit-* only for their own branches.
 12d6ef4-rewrite-plan-20261206/probe37b-output.txt	f2b5f1333ea56f57310a1517aa9dd53b346ba621	receipt	—	Output, measurement or original exclusion list. No independent call.
 12d6ef4-rewrite-plan-20261206/probe38-output.txt	5f69d1e5cb3fa63504a6b239447f5bdded8e9292	receipt	—	Output, measurement or original exclusion list. No independent call.
 12d6ef4-rewrite-plan-20261206/probe38-suffix-capacity.mjs	4d7c8fe46baf12b7661b7ec219018353e5a04c81	probe	footer-*	Standalone script names an old checkout or public mode. Compare the recorded assertion or archived output.
@@ -603,8 +603,8 @@ c4dcffc-claude-opus-20261205-r2/witness/fH-includes-fatal.mjs	0344f4bd00b92f1cb1
 d2dcfcf-retrospective-20261202/profile-baseline.json	70d1e15470423e593e7f00a6e2742944caa452cc	receipt	—	Output, measurement or original exclusion list. No independent call.
 d2dcfcf-retrospective-20261202/profile-eager.json	516a9d3b4071efbc13375f505ad07f0a0d286d0e	receipt	—	Output, measurement or original exclusion list. No independent call.
 d2dcfcf-retrospective-20261202/profile-summary.json	48fb518347434946c4c220095cc41ca88f7c2e86	receipt	—	Output, measurement or original exclusion list. No independent call.
-d2dcfcf-retrospective-20261202/profile.cjs	9bc05236612c437d36c26e00880cdbcb2a4a2a04	measurement	audit-fa-*	Preserve historical profile and trial sizes. Candidate checkout not in archive.
-d2dcfcf-retrospective-20261202/run.cjs	7ce54c7e037586e79cb99926a69d1beee69a7bf6	measurement	audit-fa-*	Preserve historical profile and trial sizes. Candidate checkout not in archive.
+d2dcfcf-retrospective-20261202/profile.cjs	9bc05236612c437d36c26e00880cdbcb2a4a2a04	measurement	—	d2dcfcfd word-facts trial for array-flat-prefix. Retain the baseline and eager profiles, differential seeds, opposing controls and finite-flat heap check.
+d2dcfcf-retrospective-20261202/run.cjs	7ce54c7e037586e79cb99926a69d1beee69a7bf6	measurement	—	d2dcfcfd word-facts trial for array-flat-prefix. Retain the baseline and eager profiles, differential seeds, opposing controls and finite-flat heap check.
 d2dcfcf-retrospective-20261202/trials.json	a66541e473f94c06dad47d5a51b8206bc9e73408	receipt	—	Output, measurement or original exclusion list. No independent call.
-d2dcfcf-retrospective-20261202/word-facts.cjs	caf76fe0e6d29b6b3aa79bc8ea18ea6cc5004389	measurement	audit-fa-*	Preserve historical profile and trial sizes. Candidate checkout not in archive.
+d2dcfcf-retrospective-20261202/word-facts.cjs	caf76fe0e6d29b6b3aa79bc8ea18ea6cc5004389	measurement	—	d2dcfcfd word-facts trial for array-flat-prefix. Retain the baseline and eager profiles, differential seeds, opposing controls and finite-flat heap check.
 excluded-source-trees.txt	79f83209315c228135bd631149b5541374f0774f	receipt	—	Output, measurement or original exclusion list. No independent call.

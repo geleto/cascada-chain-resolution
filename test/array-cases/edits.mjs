@@ -87,7 +87,7 @@ export function* editCases() {
                 failed || miss ? now("hit", true, "K") : wait("hit", "K"), wait("exact", "K"),
                 now("value", hit ? error("V") : failed ? [E, F] : F, need),
                 now("hit", true, need), now("exact", hit ? error("V") : failed ? [E, F] :
-                    miss ? [{ kind: "PropertyValidation", role: "bounds" }, F] : F, need),
+                    miss ? [{ kind: "PropertyValidation", source: "edit" }, F] : F, need),
                 ...order === "discarded" && name === "covered" ? [wait("earlier", "P")] : []],
             { controls: { K: key, P: P0, V }, schedule })
         }
@@ -243,7 +243,7 @@ export function* editCases() {
             ], "The earlier deletion cannot extend to 4. Only resizing before the write makes 4 reachable.",
             [now("p2", undef), now("p3", undef), now("p4", grow ? "X" : undef),
                 grow ? now("n", 5) : wait("n"), now("same", action === "delete"),
-                ...miss ? [now("bad", true)] : [], ...cut ? [now("empty", [])] : []],
+                ...miss ? [now("bad", true)] : [], ...cut ? [now("empty", []), now("n", name === "bad" ? 2 : 1, "K")] : []],
             { controls: { K: input, ...cut ? { P: never } : {} } })
         }
     }
@@ -287,7 +287,7 @@ export function* editCases() {
             ["tail", "slice", "old", -1], ...facts("tail"), ["loop", "open", "old"], ["drain", "pull", "loop", 8],
             ["repair", "repair", "a"], ["repaired", "capture", "a"], ["overwrite", "set", "a", 1, "R"],
             ...facts("old"), ...facts("repaired"), ...facts("a")
-        ], "On rejection retain H,A,B,T and one report at 1 for either width. Repair stores H,E,A,B,T. Overwriting that payload admits the corrected owner only.",
+        ], "On rejection retain H,A,B,T and one report at 1 for either width. Repair stores H,E,A,B,T. All views admit that repaired capture. Overwriting the ordinary Error payload clears it on the new owner only.",
         [now("first", "H"), now("last", "T"), now("tail.data", ["T"])], { controls: { K: control } })
     }
 
@@ -297,7 +297,7 @@ export function* editCases() {
             ["before", "slice", "a", -1], ["second", "splice!", "a", J, 0, "Y"],
             ["after", "slice", "a", -1], ...facts("before"), ...facts("after"), ...facts("a")
         ], "The earlier suffix stays clean. The second failure contributes F alone on its selected suffix.",
-        [now("before.data", ["T"]), wait("after.has"), now("after.errors", F, "J")],
+        [now("before.data", ["T"]), wait("after.has"), now("after.has", true, "J"), now("after.errors", F, "J")],
         { controls: { K: reject(), J: reject("F") }, schedule })
     }
 

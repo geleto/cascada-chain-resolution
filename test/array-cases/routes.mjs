@@ -95,6 +95,27 @@ export function* routeCases() {
         }
     }
 
+    // Equal deep diagnostics hide a split alias in both managed receipts
+    // and failed exports. A membership test compares the actual identities.
+    for (const [line, family, agreement, requires, , peers] of relations) {
+        if (!["dense", "suffix"].includes(family)) continue
+        for (const shared of [true, false]) for (const [variant, operations] of peers.entries()) {
+            const group = family + "-identity-" + (shared ? "shared" : "distinct")
+            const source = family === "suffix" ? "b" : "a"
+            const members = [alias, shared ? { alias: "shared" } : { n: E }]
+            yield program("eq-" + group + "-" + variant, plan + ":" + line, "§6.routes", members, [
+                ["length", "read", "a", "length"], ...operations,
+                ["member", "move", "out", 0], ["alias", "same", "member", from("out", 1)],
+                ["kept", "same", "member", from(source, 0)], ["outer", "same", "out", from(source)],
+                ["exact", "errors", "out"]
+            ], "Keep the exact child and distinguish repeated references from two records carrying the same E.",
+            [now("alias", shared), now("kept", true), now("outer", false), now("exact", E)],
+            { initial: source === "a" ? { a: members } : { a: ["prefix"], b: members },
+                equivalence: { group, variant, agreement, requires, ...agreement === "length" ? { readyAt: "issue" } : {},
+                    observations: ["alias", "kept", "outer", "exact"] } })
+        }
+    }
+
     // Start fresh peers with the undecided width BEFORE the known suffix.
     // Hand off the derived version and then replace the producer's owner.
     for (const [line, family, agreement, requires, fields, variants] of relations.filter(

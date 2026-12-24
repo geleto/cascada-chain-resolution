@@ -3,16 +3,65 @@
 import assert from "node:assert/strict"
 import { readFileSync } from "node:fs"
 import { coordinateReports, lostProofs } from "./coordinates.mjs"
-import { describeLimits, readEvidence } from "./evidence.mjs"
+import { obligations } from "./observations.mjs"
+import { readerChecks } from "./cursor.mjs"
+import { describeLimits, readEvidence, executionInputs } from "./evidence.mjs"
 import { witnessRows } from "./sources.mjs"
 import { checkSites } from "./inventory.mjs"
 import { compareRoutes, compareReception, expand, validateTrace } from "./record.mjs"
 import { at } from "./trace.mjs"
+import { finalWaits } from "./waits.mjs"
 import { groups } from "./limits.mjs"
 
 const unique = xs => assert.equal(new Set(xs).size, xs.length)
 const pending = value => assert.equal(value?.$, "pending")
 const normalized = data => JSON.parse(JSON.stringify(data))
+
+// Compare only the program prefix that a reader could have observed.
+// A planned fulfillment, rejection or indefinitely held input looks the
+// same until its delivery. Later commands must not decide today's answer.
+export function checkHistories(programs) {
+    const seen = new Map()
+    let shared = 0
+    for (const p of programs) {
+        const { id, controls, schedule, parked, before, after, feedback, ...issued } = executionInputs(p)
+        const inputs = Object.entries(controls).map(([key, c]) => [key,
+            ["ready", "sync", "sync-reject"].includes(c.delivery) ? c : p.controls[key].domain])
+        const history = [issued, inputs, p.keyForm, p.uses]
+        const events = new Map([["issue"], ["drained"]])
+        if (parked) events.set("parked.issue", parked).set("parked.drained")
+        for (const k of schedule) {
+            if (before?.[k]) events.set(k + ".before", before[k])
+            events.set(k, [controls[k], feedback?.[k]])
+            if (after?.[k]) events.set(k + ".issue", after[k]).set(k + ".drained")
+        }
+        const readers = new Map()
+        if (p.cursor) for (const mode of p.modes) for (const plan of readerChecks(p, mode)) {
+            assert(plan.minimum <= Math.min(plan.pulls, plan.candidates.length), id + "/" + plan.name)
+            if (plan.at === "order") continue
+            if (!readers.has(plan.at)) readers.set(plan.at, [])
+            readers.get(plan.at).push([plan.at, mode + "/" + plan.name, "membership", plan])
+        }
+        for (const [phase, active] of obligations(p, events.keys())) {
+            history.push([phase, events.get(phase)])
+            const signature = JSON.stringify(history)
+            let answers = seen.get(signature)
+            if (!answers) seen.set(signature, answers = new Map())
+            else shared++
+            for (const [, key, rule, value] of active.concat(readers.get(phase) ?? [])) {
+                if (rule === "may-wait") continue
+                const prior = answers.get(key)
+                if (prior) {
+                    const where = prior.id + " and " + id + " disagree before delivery at " + phase + "/" + key
+                    assert.equal(rule, prior.rule, where)
+                    if (value !== undefined && prior.value !== undefined) assert.deepEqual(value, prior.value, where)
+                }
+                if (!prior || value !== undefined) answers.set(key, { id, rule, value })
+            }
+        }
+    }
+    return shared
+}
 
 export function checkCoverage(programs, rows, future) {
     assert.deepEqual(rows.map(row => row.id), programs.map(p => p.id))
@@ -223,6 +272,24 @@ function checkProbes(rows) {
     assert.equal(at(trace("rank-2"), "drained")["r.0.value"], "A")
     assert.equal(at(trace("capture-slot-value"), "issue").saved, 7)
     assert.equal(at(trace("capture-slot-value"), "issue").stored.error, "F")
+    const receipt = (id, mode, route, phase) => at(expand(rows.find(row => row.id === id), mode + "/" + route), phase)
+    for (const mode of ["Complete", "Stream", "Scatter"]) for (const route of ["direct", "move", "select"]) {
+        const direct = receipt("ignored-from-index", mode, route, "issue")
+        assert.equal(direct.miss, -1)
+        pending(direct.hit)
+        const sync = receipt("key-set-syncError", mode, route, "issue")
+        const later = receipt("key-set-failure", mode, route, "K")
+        assert.equal(sync.edit.error, "E")
+        assert.equal(later.edit.$, "undefined")
+        assert.deepEqual(sync["old.n"], later["old.n"])
+        for (const method of ["dense", "suffix"]) for (const shape of ["shared", "distinct"])
+            for (const i of [0, 1]) {
+                const state = receipt("eq-" + method + "-identity-" + shape + "-" + i, mode, route, "issue")
+                assert.equal(state.exact.error, "E")
+                assert.equal(state.alias, shape === "shared")
+                assert(state.kept && !state.outer)
+            }
+    }
     assert.equal(at(trace("key-set-end"), "K")["old.n"], 3)
     assert.equal(at(trace("key-set-end"), "K")["K.release"], "manual rescue")
     assert.equal(at(trace("repeat-cut-1-ok"), "K")["K.release"], "answer")
@@ -279,6 +346,7 @@ function checkProbes(rows) {
         if (row.id.startsWith("probe29")) {
             assert(row.healthy && !row.present)
             assert.equal(row.issue[2], true)
+            assert.deepEqual(row.issue[6], [1, ...Array(row.length - 1).fill({ $: "hole" })])
             if (row.id.endsWith("pending")) assert.equal(row.issue[3], "pending")
         } else {
             assert.equal(row.final, "undefined")
@@ -341,6 +409,9 @@ function checkProbes(rows) {
     const release = readEvidence("release.jsonl")
     unique(release.map(r => r.id))
     assert.equal(release.length, 48)
+    const overwrite = release.filter(r => /-(Stream|Scatter)-overwrite-/.test(r.id))
+    assert.equal(overwrite.length, 16)
+    for (const r of overwrite) assert(r.live && r.after, r.id)
     for (const row of release) {
         if (row.id.includes("-saved-")) assert(row.live)
         if (row.id.includes("-replace-unused-") && row.committed) assert(!row.live)
@@ -366,12 +437,18 @@ function checkProbes(rows) {
 
 export async function verify(programs, rows, isolated, future, schedule, harvest) {
     checkCoverage(programs, rows, future)
+    checkHistories([...programs, ...isolated, ...future.filter(p => p.commands)])
     witnessRows([...programs, ...isolated, ...future].map(p => p.id)
         .concat(Object.keys(readEvidence("boundaries.json")), readEvidence("release.jsonl").map(r => r.id)))
     assert.deepEqual(schedule.gate.map(g => g.group), [1, 2, 3, 4, 5, 6, 7])
     assert.equal(schedule.boundaries.length, 11)
     assert.equal(schedule.acceptance.length, 6)
     for (const b of schedule.boundaries) assert(b.control && b.required && b.phases.includes(0) && b.cases.length)
+    for (const k of ["ok", "E", "F"]) assert(schedule.gate[1].cases.includes("typed-ordinary-start-" + k))
+    for (const k of ["empty", "pair", "failure", "never"]) assert(schedule.gate[2].cases.includes("save-" + k))
+    const waits = finalWaits(programs, rows, isolated, readEvidence("limits.jsonl"))
+    assert.deepEqual([waits.programs, waits.programModes, waits.runs], [32, 62, 186])
+    assert(waits.cases.every(c => c.reason && c.disposition))
     assert(schedule.gate[6].cases.includes("feedback-overflow"))
     assert(!schedule.gate[6].cases.includes("fixed-1"))
     checkCoordinates(programs, rows, isolated, future)
@@ -400,7 +477,13 @@ export async function verify(programs, rows, isolated, future, schedule, harvest
     const { sources, tests } = checkSites()
     const filesByPath = new Map(tests.map(t => [t.path, t]))
     const dynamic = tests.flatMap(t => t.imports.filter(d => d.kind === "dynamic"))
-    assert.equal(dynamic.length, 18)
+    assert.equal(dynamic.length, 19)
+    for (const name of ["lifetime-overflow", "lifetime-remaps", "work-histories"])
+        assert(filesByPath.get("docs/phase5-probes/" + name + ".mjs").hits.probe)
+    const histories = filesByPath.get("docs/phase5-probes/work-histories.mjs")
+    assert(histories.imports.some(d => d.module === "meta" && d.names.includes("metaOf")))
+    assert(histories.hits.storage && histories.hits.hooks)
+    assert.equal(sources.find(s => s.path === "src/index.js").methods.calls, "117")
     assert(filesByPath.get("test/fixtures/length-fork-work.js").imports.some(d => d.names.includes("LengthState")))
     assert(filesByPath.get("test/publication-trace.test.js").imports.some(d => d.start === 10 && d.reads.split(", ").includes("10") && d.module === "error"))
     assert(filesByPath.get("test/support.js").imports.some(d => d.kind === "export" && d.names.includes("logicalKeys")))

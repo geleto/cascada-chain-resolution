@@ -58,15 +58,17 @@ function cursorChecks(p) {
     if (id === "metadata-close") return [
         now("s.0.last", true, "drained"), wait("s.0.length", "drained"),
         wait("s.0.index", "J"), wait("s.0.length", "J"), wait("t.0", "J"),
-        now("s.0.index", 1, "K"), now("s.0.index0", 1, "K"), now("s.0.length", 2, "K")]
+        due("t.0", "K"), now("s.0.index", 1, "K"), now("s.0.index0", 1, "K"), now("s.0.length", 2, "K")]
     if (id.startsWith("optional-") && !id.startsWith("optional-key-")) {
         const rank = +(id !== "optional-zero")
         return [wait("s.0.length", "drained"), wait("c.0", "drained"),
-            now("s.0.index", rank, "K"), now("s.0.length", rank + 1, "K")]
+            due("n.0", "K"), due("c.0", "K"), now("s.0.index", rank, "K"), now("s.0.length", rank + 1, "K")]
     }
     if (id === "sparse-loop") return [now("s.logical", [undef, undef, "T"], "order")]
     if (id.startsWith("grant-")) return [due("free.0.value", "drained"), due("free.0.index", "K"),
-        due("both.0.value", "drained"), due("both.1.value", "drained")]
+        due("both.0.value", "drained"), due("both.1.value", "drained"), due("both.2", "K"), due("small.0", "K")]
+    if (id === "fixed-payload") return [now("one.0.value", "H", "P")]
+    if (/^(admission-2-|release-(zero|one|reject)-2-)/.test(id)) return [due("r.0", "K")]
     if (id.startsWith("skip-")) return [wait("r.0.value", "drained"), now("r.0.value", E, "P")]
     return []
 }
@@ -79,7 +81,7 @@ function special(p) {
     if (id.startsWith("terminal-")) return [
         ...(controls.K ? [wait("first.0", "drained"), wait("exact", "K")] : []),
         now("first.0", "bound", controls.K ? "K" : "drained"),
-        wait("first.0.value", controls.K ? "K" : "drained"), now("exact", [E, F], "P")]
+        wait("first.0.value", controls.K ? "K" : "drained"), now("first.0.value", [E, F], "P"), now("exact", [E, F], "P")]
     if (id.startsWith("flagged-hole-")) return ["visible", "saved", "copy"].flatMap(key =>
         controls.P.delivery === "held" ? [wait(key), now(key, E, "P")] : [now(key, E)])
     if (/^key-(set|delete)-/.test(id)) {
@@ -91,12 +93,12 @@ function special(p) {
             ...assign ? [wait("identity")] : [now("identity", true), wait("first")])
         return check
     }
-    if (id.startsWith("save-")) return [now("copyExport", ["T"]), wait("saved.n"), wait("built.n"),
+    if (id.startsWith("save-")) return [...p.schedule.length ? [due("three.0", "K")] : [], now("copyExport", ["T"]), wait("saved.n"), wait("built.n"),
         wait("saved.errors"), wait("built.errors"), wait("saved.has"), wait("built.has"),
         wait("saved.data"), wait("built.data")]
     if (id === "known-input") return [wait("saved.data"), wait("saved.errors"), wait("saved.has"),
         now("saved.n", 3), now("slot", E, "P")]
-    if (id.startsWith("child-")) return [wait("independent"),
+    if (id.startsWith("child-")) return [wait("independent"), now("independent", 5, "J"),
         ...p.schedule[0] === "J" && !id.includes("-flag-") ? [wait("same", "J")] : []]
     if (id === "audit-revisit") return [wait("edit"), wait("edit", "P"), now("fresh", "T", "P.issue")]
     if (id.startsWith("flat-") && id.endsWith("-held") && p.family === "selections") {
@@ -144,15 +146,13 @@ export function declare(p) {
     return { ...p, ...cursor ? { cursor } : {}, checks: Array.from(checks.values()) }
 }
 
-// A verdict on a named question remains in force through the same transition.
-// A new external fact ends a waiting obligation. A committed result stands.
-// Counts are successive observations of an instrument, not scalar results.
+// A delivery changes only the questions with a replacement declaration.
+// A committed answer stands through unrelated deliveries and reader close.
+// Sync counts describe just the callback that observed them.
 export function* obligations(p, phases) {
     const active = new Map()
     for (const phase of phases) {
         for (const [key] of active) if (key.startsWith("sync.")) active.delete(key)
-        if (p.schedule.includes(phase)) for (const [key, row] of active)
-            if (row[2] !== "must-progress" || key === "host.count") active.delete(key)
         // A wider grant changes what can be delivered even with the same inputs.
         // Payload and rank dependencies of items already bound are unaffected.
         const commands = phase === "parked.issue" ? p.parked :

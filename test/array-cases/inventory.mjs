@@ -18,6 +18,7 @@ const mixed = {
 }
 
 const fields = {
+    probes: /docs\/phase5-probes\/|\b(?:ReviewHistoryUses|reviewHistoryCounts|peakBacking|peakOwners)\b/,
     hooks: /\b(?:registerHooks|instrumentRuntime|normalizeModuleURL|runtimeTransform|traceRuntime)\b|(?:^|\/)src\/[\w-]+\.js\b|(?:\.\/|\/)runtime-transform\.js/,
     length: /\b(?:lengthNotificationCount|LengthState|__countLengthNode|captureWidth|widthInRange|LinkedWidth|fixedWidth|projectedCount|captureLength|minimumLength|maximumLength|lengthState|_nextLayoutSlot)\b|\.(?:widths|widthQuestions|lengthQuestions|blocks|cuts|readers|notifications|questions|lossQuestions|baseQuestions)\b/,
     storage: /\b(?:arrayRange|arrayBacking|ArrayView|arrayViews|backingRecord|implicitRanges|layoutAt|LayoutRegion|LayoutBuilder|captureOrder|captureSequence|selectSequenceLayout|readSequenceLayout|placementCounts|publishLayout|requireRegion|regionKey|captureInRange)\b|\.(?:backing|borrowed|region|fixedStorage|fixedSlots|fixedHead|fixedCoordinates|overrides|producers|arrayLength|origins|layoutSource|layoutChild|pendingPresence|fixedResult)\b/,
@@ -80,21 +81,22 @@ export function dependencies(lines) {
 // Count operators independently of physical lines and switch dispatch.
 // The sole generic comparison in run.js tests invocation of "constructor".
 function methodSites(lines) {
-    const comparisons = [], labels = []
+    const comparisons = [], labels = [], calls = []
     const dispatch = lines.some(l => l.includes("switch (work.method)"))
     for (const [i, line] of lines.entries()) {
         for (const m of line.matchAll(/\bmethod\s*[!=]==\s*"([^"]+)"/g))
             if (m[1] !== "constructor") comparisons.push(i + 1)
+        if (/\brun\(chain, \[\], "push",/.test(line)) calls.push(i + 1)
         if (dispatch) for (let n = line.match(/case "[^"]+":/g)?.length ?? 0; n; n--) labels.push(i + 1)
     }
     const distinct = [...new Set(comparisons)]
     return { operators: comparisons.length, lines: distinct.length, sites: ranges(distinct),
-        labels: labels.length, cases: ranges([...new Set(labels)]) }
+        labels: labels.length, cases: ranges([...new Set(labels)]), calls: ranges(calls) }
 }
 
 export function inventory() {
     const before = filesAt(original, /^src\/.*\.js$/)
-    const now = filesAt(revision, /^(?:src|test)\/.*\.m?js$/)
+    const now = filesAt(revision, /^(?:(?:src|test)\/.*\.m?js|docs\/phase5-probes\/(?:lifetime-overflow|lifetime-remaps|work-histories)\.mjs)$/)
     const sources = [], tests = []
     for (const [path, lines] of Object.entries(now)) {
         if (path.startsWith("src/")) {
@@ -107,6 +109,7 @@ export function inventory() {
         } else {
             const imports = dependencies(lines)
             const hits = scan(lines, fields)
+            if (path.startsWith("docs/")) Object.assign(hits, scan(lines, { probe: /METHOD|\br\.(?:assignPath|run)\(|\.\.?\/test\// }))
             if (imports.length || Object.keys(hits).length ||
                 /(?:ownership-work|runtime-loaders|completed-work-retention|internal-stage-failure|trace-runtime)/.test(path))
                 tests.push({ path, length: lines.length, imports, hits })
@@ -123,6 +126,7 @@ export function siteReport({ sources, tests }) {
     const changed = sources.filter(s => s.changes)
     const array = sources.filter(s => s.path.startsWith("src/array-"))
     const privateTests = tests.filter(t => t.imports.length)
+    const explicit = sources.filter(s => s.methods.calls).map(s => code(s.path + ":" + s.methods.calls))
     const methods = sources.filter(s => s.methods.lines || s.methods.labels)
     const sum = (sources, field) => sources.reduce((n, s) => n + s.methods[field], 0)
     const lines = [
@@ -149,7 +153,7 @@ export function siteReport({ sources, tests }) {
         ...methods.map(({ path, methods: m }) => "| " + code(path) + " | " + m.lines + " | " + m.operators +
             " | " + m.sites + " | " + (m.labels ? m.labels + " on " + m.cases : "—") + " |"),
         "", "Count every literal comparison to a named Array operation, including multiple comparisons in one branch. " +
-        "This excludes the generic constructor prohibition at `run.js:92` and the explicit call to `push` at `index.js:117`. " +
+        "Exclude the generic constructor prohibition at `run.js:92`. Migrate the separately counted explicit `push` call in `appendMissingOutput` at " + explicit.join(", ") + ". " +
         "The ten cross-kernel tests are the four shape/result branches at `invocation.js:61–67` and the push-only check at line 81. " +
         "Keep the five switch labels visible separately when measuring future lowering.", "",
         "## Kernel and Array sites", "",
@@ -160,7 +164,7 @@ export function siteReport({ sources, tests }) {
             .map(s => "| " + code(s.path.slice(4)) + " | " + (s.present || "—") + " | " +
                 (s.count || "—") + " | " + describe(s.hits) + " |"),
         "", "## Private imports and field readers", "",
-        "Scanned the freeze’s test JavaScript, including fixtures, safeguards and experiments. " +
+        "Scanned the freeze’s test JavaScript and the three scripts under `../docs/phase5-probes` loaded by `runtime-loaders.test.js:46–54,140–169`. " +
         privateTests.length + " files import a private source module. " +
         "Includes " + privateTests.flatMap(t => t.imports).filter(d => d.kind === "dynamic").length +
         " dynamic imports and the embedded publication child. Each entry names the import line, local bindings and subsequent matching lines. Public `index.js` imports are excluded. " +
@@ -168,7 +172,7 @@ export function siteReport({ sources, tests }) {
         "The patterns include general kernel neighbours, aliases and possible lexical matches. A hit alone never authorizes removing a whole test.", "",
         "| Under test/ | Private module and bindings → reader lines | Additional anchors and fields |",
         "| --- | --- | --- |",
-        ...tests.map(s => "| " + code(s.path.slice(5)) + " | " + (s.imports.map(d =>
+        ...tests.map(s => "| " + code(s.path.startsWith("docs/") ? "../" + s.path : s.path.slice(5)) + " | " + (s.imports.map(d =>
             code((d.kind === "import" ? "" : d.kind + " ") + d.module + ":" + d.start + " " + d.names.join(", ")) + " → " + (d.reads || "import only"))
             .join("<br>") || "—") + " | " + (describe(s.hits) || "—") + " |")
     ]

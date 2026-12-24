@@ -321,7 +321,7 @@ const numbered = {
     17: "flat-100000-*", 18: "flat-92681-*", 19: "rank-*", 20: "flat-53-*", 21: "insert-*",
     22: "erasure-*", 23: "copy-*", 24: "split-*", 25: "narrow-*", 26: "role-*", 27: "role-*",
     28: "typed-uses-*", 29: "probe29", 30: "authority-true", 31: "split-*", 32: "probe32-*",
-    33: "coord-inner-*", 34: "clip-*", 35: "coordinate-order-*", 36: "sort-*", 37: "key-set-invalid",
+    33: "coord-inner-*", 34: "clip-*", 35: "coordinate-order-*", 36: "sort-*",
     38: "footer-*", 39: "child-*", 40: "probe40-*", 41: "insert-*", 42: "optional-*", 43: "loss-*",
     45: "copy-*", 46: "eq-*", 47: "plain-*"
 }
@@ -336,6 +336,9 @@ function auditCase(path) {
     if (/\/src\//.test(path)) return ["source", "", "Patched historical source excerpt. No independent witness."]
     if (/\.m?js$|\.cjs$/.test(path)) {
         const n = Number(name.match(/^probe(\d+)/)?.[1])
+        if (n === 37) return ["probe", "", name.startsWith("probe37b") ?
+            "Retain ready conversion, invalid key, length and out-of-range with controls. Compare key-set-invalid and length-edit-* only for their own branches." :
+            "Retain ready invalid, pending, invalid delivery and rejection for length, with and indexed writes, including empty selections. See empty-projection-with-* and length-edit-*."]
         if (n) {
             const reason = n === 24 || n === 31 ? "Superseded window model. Preserve counterexample, not policy." :
                 [13, 14, 16, 17, 18, 20].includes(n) ? "Scale or cyclic expansion. Use heap-limited children for public counts." :
@@ -345,7 +348,8 @@ function auditCase(path) {
         if (/^array-/.test(name)) return ["experiment", "edge-*", "Historical input copy. Compare the three in-tree experiments by revision."]
         if (/^(lib|h|w|count-hook|prof-sum|anchor-check|list-safeguards|stale-history|stale-check)\./.test(name))
             return ["helper", "audit-*", "Shared probe, profiler or source audit helper. No independent public result."]
-        if (path.startsWith("d2dc")) return ["measurement", "audit-fa-*", "Preserve historical profile and trial sizes. Candidate checkout not in archive."]
+        if (path.startsWith("d2dc")) return ["measurement", "",
+            "d2dcfcfd word-facts trial for array-flat-prefix. Retain the baseline and eager profiles, differential seeds, opposing controls and finite-flat heap check."]
         if (/^(gx|ix|px|power|ex\.|ox\.|am\.)/.test(name)) {
             const about = name.startsWith("px") ? "Early versus fresh reader differential" :
                 name.startsWith("gx") ? "Checkpoint unanimity and all-ready oracle" :
@@ -377,7 +381,7 @@ function auditCase(path) {
 function archiveCases(files, ids) {
     const cases = files.map(({ path, blob }) => {
         const [kind, related, reason] = auditCase(path)
-        if (kind === "probe" || kind === "witness") assert(related, path)
+        if (kind === "probe" || kind === "witness") assert(related || reason, path)
         if (related) assert(ids.some(id => related.endsWith("*") ? id.startsWith(related.slice(0, -1)) : id === related), path)
         return { path, blob, kind, related, reason }
     })
@@ -387,11 +391,13 @@ function archiveCases(files, ids) {
     for (const { path, blob } of reports) {
         const lines = contents.get(blob)
         for (const [i, text] of lines.entries()) {
-            if (!/^#{2,4} (?:\d+\.|F\d|[AHG] \()/.test(text)) continue
+            if (!/^#{2,4} /.test(text)) continue
+            const heading = text.replace(/^#+ /, "")
+            if (reportContext.has(heading)) continue
             const key = path.split("/")[0].split("-")[0] + ":" + (i + 1)
             const comparison = reportLinks[key]
             assert(comparison, "Unmapped finding " + key)
-            findings.push({ path, line: i + 1, text: text.replace(/^#+ /, ""), comparison })
+            findings.push({ path, line: i + 1, text: heading, comparison })
         }
     }
     assert.equal(findings.length, Object.keys(reportLinks).length)
@@ -416,6 +422,14 @@ const literal = value => "`" + String(value).replaceAll("|", "\\|") + "`"
 const flatText = s => s.replaceAll("|", "\\|").replaceAll("\t", " ")
 // Key by the pinned report directory and line. Different rounds reused
 // finding numbers. A new heading must never shift another finding's evidence.
+// Classify every section. Retain these contextual headings with the full
+// report. The findings table separates historical results from withdrawals.
+const reportContext = new Set([
+    "Findings", "Findings by impact", "Coverage", "Reconciliation", "Review machinery",
+    "Withdrawn candidates", "Withdrawn or not defects", "Controlled Array methods (22)",
+    "Kernel routes", "Oracle power, measured against the repository safeguard faults",
+    "Commands and seeds", "Verdict"
+])
 const reportLinks = {
     "3f8f77a3:12": "audit-payload-* · reverse the startup and payload deliveries",
     "3f8f77a3:39": "Retain the report’s reverse/splice scaling script and heap outcome",
@@ -423,14 +437,18 @@ const reportLinks = {
     "3f8f77a3:80": "Retain the zero-reader slice settlement measurement",
     "3f8f77a3:94": "Retain each late versus early pair and their three source revisions",
     "3f8f77a3:151": "Retain the excluded-child collection test while the unrelated tail is still held",
+    "3f8f77a3:171": "O-1 compares a bounded pull without onSkip on ready and deferred tails against credited skips. O-2 measures issuance with an open mutable entry every 50 pushes. Keep the 2,000-edit stack control.",
+    "3f8f77a3:181": "Rejected S-1 at line 183. Sending hasError through consumeArrayValue delays true for [E, A].concat(held T) and a failed splice start with held count. Keep both controls and the simplification receipt.",
     "5c340cc7:19": "Retain the four distinct re-selection failures below",
     "5c340cc7:27": "Retain the rear-take capacity projection and prior parked demand",
     "5c340cc7:62": "Retain the flat copy lacking a restriction and the fresh front reader",
     "5c340cc7:82": "Retain the interleaved entry, appended item and drop over a re-selected take",
     "5c340cc7:106": "audit-revisit · rear demand with an earlier length held",
-    "5c340cc7:145": "audit-flat-fill-* · observer on/off, start 0/1 and held payload. test/array-partial-captures.test.js:434–453",
+    "5c340cc7:125": "While T is held, check reachability of the excluded child in [A, child, B].concat(T) after at(-1) or crops through toReversed and owner release.",
+    "5c340cc7:145": "audit-flat-fill-* keeps incumbent copying fill and the D24 wrong-kind case. audit-flat-write-* uses fill! on a private result. Compare observer on/off, start 0/1 and held payload. test/array-partial-captures.test.js:434–453",
     "5c340cc7:174": "test/fixtures/array-history-depth.mjs:360–376 and array-pending-history.mjs:126–153 · splice, entry and no reader",
     "5c340cc7:207": "test/fixtures/array-pending-history.mjs:126–153 · concat, early hasError, opposite orders and counters",
+    "5c340cc7:242": "Keep Complete crop retention, open mutable entry retention of a sibling and optional progress on closed points or derived crops separate. The report left these as observations.",
     "6621710:27": "audit-f2-* · cropped copy, both delivery orders",
     "6621710:58": "audit-f6-* · small copy history. Retain the depth-5000 scaling experiment",
     "6621710:107": "audit-f4-* · early includes present or absent before double reversal settles",
@@ -438,7 +456,8 @@ const reportLinks = {
     "6621710:173": "audit-f3-* · switch point and Boolean reader order",
     "c4dcffc:36": "audit-fh-* · bounded search over a held toSpliced",
     "c4dcffc:78": "audit-fg-* · prior front reader with export and queries",
-    "c4dcffc:145": "audit-fa-* · sampled append points. Retain original growth counters"
+    "c4dcffc:145": "audit-fa-* · sampled append points. Retain original growth counters",
+    "c4dcffc:180": "Repeat F3, F5 and F6 on round two. Preserve the F2 and F4 successes against their prior failures."
 }
 
 export function sourceMarkdown(harvested) {
@@ -474,7 +493,7 @@ export function sourceMarkdown(harvested) {
         "The [file index](evidence/audits.tsv) accounts for all " + historical.cases.length +
         " files at " + literal(archive) + ". Use " + literal("git archive --format=tar -o audits.tar " + archive) +
         " and extract to a separate temporary directory, or read one exact file with " + literal("git show <blob>") +
-        ". The archive omits the original source-tree copies. A historical script can import another tree by absolute path or require a previous API or fault hook. Do not run it as a current regression without checking the fixture. Original timings, counterexamples and withdrawals belong to that revision.",
+        ". The [public archive branch](https://github.com/geleto/cascada-chain-resolution/tree/archive/array-audits) preserves this snapshot and historical kernel commits. Original checkout directories are absent. A historical script can import another tree by absolute path or require a previous API or fault hook. Do not run it as a current regression without checking the fixture. Original timings, counterexamples and withdrawals belong to that revision.",
         "", "| Report and line | Recorded finding | Related comparison |", "| --- | --- | --- |")
     for (const { path: file, line, text, comparison } of historical.findings) {
         out.push("| " + literal(file.split("/")[0] + ":" + line) + " | " + flatText(text) + " | " +

@@ -808,7 +808,8 @@ export const SAFEGUARDS = [
     {
         id: "declaration-releases-inspection-inputs",
         guards: "Declaration failures preserve lazy diagnostics while releasing constructor and target bindings.",
-        faults: [edit("src/data-declarations.js", "finally { value = undefined }", "finally {}"),
+        faults: [edit("src/data-declarations.js", "return value\n        })\n    } finally { value = undefined }",
+            "return value\n        })\n    } finally {}"),
             edit("src/data-declarations.js", "classes = undefined", "undefined")],
         witnesses: ["checks inspection-failure-retention at stack limit 1000"],
     },
@@ -1214,8 +1215,8 @@ export const SAFEGUARDS = [
     {
         id: "external-call-releases-receiver",
         guards: "Receiver access ends after direct result handling, including failed selection.",
-        faults: [edit("src/external-access.js", "finally { receiver = undefined }",
-            "finally {}")],
+        faults: [edit("src/external-access.js", "} : imported\n            } finally { receiver = undefined }",
+            "} : imported\n            } finally {}")],
         witnesses: ["checks call-selection-release at stack limit 1000"],
     },
     {
@@ -2013,7 +2014,8 @@ export const SAFEGUARDS = [
     {
         id: "capture-preserves-own-status",
         guards: "Complete captures preserve own status independently of data.",
-        faults: [edit("src/property-versions.js", "ownFailure: version.ownFailure,", "ownFailure: undefined,")],
+        faults: [edit("src/property-versions.js", "ownFailure: version.ownFailure,\n        role: version.role,",
+            "ownFailure: undefined,\n        role: version.role,")],
         witnesses: ["clears repeated status once without consuming the payload"],
     },
     {
@@ -2239,7 +2241,8 @@ export const SAFEGUARDS = [
     {
         id: "path-writes-advance-generation",
         guards: "Mutation captures affected path occurrences before exposing their unfinished views.",
-        faults: [edit("src/mutations.js", "            if (index > 0) publication.capture(parent)\n")],
+        faults: [edit("src/mutations.js", "            if (index > 0) publication.capture(parent)\n        }\n        if (atTarget) {",
+            "        }\n        if (atTarget) {")],
         witnesses: [
             "bounded graph ownership distinguishes exported generations before a pending mutation reaches its target",
         ],
@@ -2442,5 +2445,17 @@ export const SAFEGUARDS = [
             "const result = propertyVersions.transferPlacement({ ...resolved, position }, target.parent, target.key, operationContext)")],
         witnesses: ["preserves scoped failure after waiting for key order:"],
     },
-
+    {
+        id: "array-overlapping-copy-failures",
+        guards: "Aligned failures in the old destination and possible copy source settle the whole Boolean before the copy end.",
+        faults: [edit("src/array-interval.js", "overlappingFailures(old, restrict(node, low, lastHigh + 1))", "false")],
+        witnesses: ["reports an unavoidable copyWithin failure before the end settles"],
+    },
+    {
+        id: "array-independent-width-thresholds",
+        guards: "A parked point wakes when multiple independent widths prove presence or absence while the total stays open.",
+        faults: [edit("src/array-width.js", "function thresholdAllowance(gap, rooms) {",
+            "function thresholdAllowance(gap, rooms) { if (rooms.filter(n => n > 0).length > 1) return Infinity")],
+        witnesses: ["releases a parked point when independent slice widths cross its threshold"],
+    },
 ]

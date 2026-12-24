@@ -1,7 +1,7 @@
 {
   "methods": {
-    "variants": 1566,
-    "checkpoints": 3492,
+    "variants": 1602,
+    "checkpoints": 3564,
     "differences": [
       {
         "group": "rear-prefix-bounded-ok",
@@ -1842,7 +1842,7 @@
     ]
   },
   "reception": {
-    "checkpoints": 13008,
+    "checkpoints": 13386,
     "differences": []
   }
 }

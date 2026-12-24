@@ -77,7 +77,7 @@ export function* crossingCases() {
         { controls: { K: control }, parked: [["stop", "close", "free"]],
             cursor: { policy: "ordered", before: "K", eligible: ["A", "B"],
                 minimum: { free: 1, small: 0, both: 2 }, ranks: { A: [0, 1], B: [1, 2] },
-                logical: choice === "fail" ? ["report(E)", "A", "B"] :
+                logical: choice === "fail" ? [{ report: E }, "A", "B"] :
                     choice === "front" ? ["X", "A", "B"] : ["A", "B", "X"] } })
     }
 
@@ -98,5 +98,5 @@ export function* crossingCases() {
     [now("one.0", "bound", "drained"), wait("one.0.value", "drained"),
         now("two.1", "bound", "drained"), wait("status")],
     { controls: { P: held("H") }, cursor: { policy: "ordered", before: "P",
-        eligible: ["H", "T"], minimum: { one: 1, two: 2 }, ranks: { H: [0], T: [1] }, logical: ["H", "T"] } })
+        eligible: ["head", "T"], values: [{ $: "pending" }, "T"], minimum: { one: 1, two: 2 }, ranks: { head: [0], T: [1] }, logical: ["H", "T"] } })
 }
