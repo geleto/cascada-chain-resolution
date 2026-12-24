@@ -1,0 +1,16 @@
+diff --git a/src/external-snapshot.js b/src/external-snapshot.js
+index 276846a..03e1dec 100644
+--- a/src/external-snapshot.js
++++ b/src/external-snapshot.js
+@@ -108,11 +108,6 @@ class SnapshotCapture extends ManagedCapture {
+ 
+     consume(placement, visit) { return visit(placement.value) }
+ 
+-    consumeRegion(range, visit) {
+-        return range.region.pending ? this.invalid("External snapshots require settled Array structure") :
+-            super.consumeRegion(range, visit)
+-    }
+-
+     inspectPrototype(prototype) {
+         const { operationContext } = this.owner
+         try {

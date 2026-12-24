@@ -1,0 +1,19 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index 385627d..2c57c98 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -117,13 +117,7 @@ function flatStream(args, work) {
+     // Complete output can be discarded while other occurrences still require
+     // discovery. Clear only private terminal placements that can retain data.
+     function outputPlacement(p) {
+-        if (!complete || !p) return p
+-        if (!terminals) return
+-        if (!p.sourceVersion && !p.ownFailure && !isObjectLike(p.value))
+-            return p
+-        const copy = { ...p }
+-        terminals.push(copy)
+-        return copy
++        return p
+     }
+     // The same captured expansion serves every depth that reaches all its
+     // current leaves. A pending classification can change that threshold.

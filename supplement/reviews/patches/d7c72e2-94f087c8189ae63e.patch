@@ -1,0 +1,90 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index f7b80b0..754e9d5 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -1,6 +1,6 @@
+ import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
+ import { ArrayRegion } from "./array-region.js"
+-import { fixedWidth, sumExtent } from "./array-width.js"
++import { fixedWidth, sumExtent, widthInRange } from "./array-width.js"
+ import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
+ import { JoinedOccurrences } from "./array-occurrences.js"
+ import * as internalSteps from "./internal-step.js"
+@@ -176,10 +176,10 @@ function prepareWithArguments(work) {
+     if (args.length > 2) args.length = 2
+     const invalidIndex = () => errorUtils.validationError(
+         "Array index is out of range", ctx, errorUtils.ERROR_KIND.InvalidArrayOperation)
+-    const shape = resolveArrayInRange(0, work, present => present)
+-    if (shape === false || errorUtils.isPoisonError(shape)) {
++    const extent = work.arrayLength === undefined ? ArrayView.captureExtent(work.receiver, ctx, MAX_COUNT) : fixedWidth(work.arrayLength)
++    if (!extent.maximum) {
+         args = undefined
+-        return shape === false ? invalidIndex() : shape
++        return invalidIndex()
+     }
+     const discardReplacement = () => {
+         if (args.length > 1) {
+@@ -189,7 +189,7 @@ function prepareWithArguments(work) {
+     }
+     // A nested conversion can report its first failure while its other
+     // required causes are still pending. Only the empty-shape question lives on.
+-    let failedConversion = false, remainingShape
++    let failedConversion = false
+     work.discardPreparedOutput = () => {
+         if (!failedConversion) supplyErrorEvidence(work.resultEvidence, certainPoison)
+         failedConversion = true
+@@ -198,6 +198,9 @@ function prepareWithArguments(work) {
+     const index = numericInput(work.prepareArgument(0, args), work, 0)
+     work.releaseArgument(0)
+     if (args.length) args[0] = undefined
++    const rankOf = at => at < 0 ? -at - 1 : at
++    const initialRank = typeof index === "number" ? rankOf(index) : 0
++    const shape = widthInRange(extent, initialRank, work)
+     const checked = internalSteps.decideInputs([shape, index], ctx, ([nonempty, at]) => {
+         if (errorUtils.isPoisonError(nonempty)) return nonempty
+         if (nonempty === false) return invalidIndex()
+@@ -207,24 +210,19 @@ function prepareWithArguments(work) {
+             if (nonempty === true) return at
+             return
+         }
+-        const rank = at < 0 ? -at - 1 : at
+-        if (rank === 0) return nonempty === true ? at : undefined
++        const rank = rankOf(at)
++        if (rank === initialRank) return nonempty === true ? at : undefined
+         const validate = valid => errorUtils.isPoisonError(valid) ? valid : valid ? at : invalidIndex()
+-        return runArrayStep(work, () => remainingShape ? internalSteps.continueGraphTransition(
+-            inRange(remainingShape, rank), ctx, validate, undefined, work) : resolveArrayInRange(rank, work, validate))
++        return internalSteps.continueGraphTransition(widthInRange(extent, rank, work), ctx, validate, undefined, work)
+     }, work)
+     if (errorUtils.isPoisonError(checked)) {
+         work.discardPreparedOutput = undefined
+         args = undefined
+         return checked
+     }
+-    const capacity = !failedConversion && work.mode === CHAIN_MODE.Complete && resolveArrayInRange(MAX_ARRAY_LENGTH, work, over => over)
++    const capacity = !failedConversion && work.mode === CHAIN_MODE.Complete && widthInRange(extent, MAX_ARRAY_LENGTH, work)
+     const result = internalSteps.decideInputs([checked, capacity], ctx, ([at, over]) => {
+         if ((over === true || errorUtils.isPoisonError(over)) && !failedConversion) {
+-            // Only index validation can change the diagnostic. Capture its
+-            // length independently before dropping the receiver and replacement.
+-            if (work.arrayLength === undefined && languageValues.isPending(at, ctx))
+-                remainingShape = captureSequence(work.receiver, ctx, { limit: 0, keepExtent: true })
+             work.preparationFailed()
+         }
+         if (languageValues.isPending(at, ctx)) return
+diff --git a/src/array-width.js b/src/array-width.js
+index f8c2f04..a1644d1 100644
+--- a/src/array-width.js
++++ b/src/array-width.js
+@@ -109,9 +109,10 @@ function registerQuestion(questions, index, deliver) {
+     }
+ }
+ 
+-export function widthInRange(width, index) {
++export function widthInRange(width, index, owner) {
+     if (index < width.minimum) return true
+     if (index >= width.maximum) return false
++    if (owner) return captureWidth(width, index, undefined, owner).read()
+     const { promise, resolve } = Promise.withResolvers()
+     watchWidthIndex(width, index, resolve)
+     return promise

@@ -1,0 +1,58 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index d108443..0ff4c1b 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -510,6 +510,10 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
+     })
+     sequence.restrictChoice = (_extent, count, back, take) =>
+         (take ? takeSequence : dropSequence)(sequence.current, count, back, ctx)
++    return child => {
++        source = partition = child
++        knownRange = selected = () => child
++    }
+ }
+ 
+ class IntervalSelection extends SelectionQuestions {
+@@ -673,7 +677,7 @@ class IntervalSelection extends SelectionQuestions {
+         // Numeric controls may live on after every result holder retires.
+         // The captured placement belongs to the output's data selection.
+         const payload = captureFillPayload(this, ctx)
+-        const inputs = combineOperands(source.operands, payload.operands)
++        let inputs = combineOperands(source.operands, payload.operands), retirePartition
+         let wrote = false, lost, settled
+         const checkWrites = !safe && work.mutation
+         const cause = capacityCause(ctx)
+@@ -708,7 +712,15 @@ class IntervalSelection extends SelectionQuestions {
+             stopSource?.()
+             if (this.empty) return chosen = source
+             const known = knownRange()
+-            if (known) return chosen = known
++            if (known) {
++                chosen = known
++                if (!work.mutation) {
++                    source = known
++                    inputs = captured = undefined
++                    retirePartition?.(known)
++                }
++                return chosen
++            }
+             const select = n => {
+                 if (source.node) return fixed(project(source.node))
+                 if (safe && (fill || !this.failure)) {
+@@ -734,6 +746,7 @@ class IntervalSelection extends SelectionQuestions {
+         const point = (index, back) => {
+             let question
+             const select = proveSkip => {
++                if (chosen) return pointAt(chosen, index, back)
+                 if (settled) return layoutPoint(settled, index, back)
+                 const lo = source.minimum, hi = source.maximum
+                 if (index >= hi) return hole
+@@ -840,7 +853,7 @@ class IntervalSelection extends SelectionQuestions {
+                 }
+             }
+             const selectionSequence = seq
+-            attachIntervalPartition(seq, source, this, payload, choice, knownRange, selected)
++            retirePartition = attachIntervalPartition(seq, source, this, payload, choice, knownRange, selected)
+             const { last, suffix } = intervalLimits(this, source)
+             seq.tail = restrict(source.tail, Math.max(0, source.tail.length - suffix), source.tail.length)
+             if (last < source.maximum) {

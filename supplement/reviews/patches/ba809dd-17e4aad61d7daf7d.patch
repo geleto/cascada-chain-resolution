@@ -1,0 +1,21 @@
+diff --git a/src/iterate.js b/src/iterate.js
+index be03911..e036adf 100644
+--- a/src/iterate.js
++++ b/src/iterate.js
+@@ -132,7 +132,7 @@ class ArrayCursor extends OperationOwner {
+         const result = !release ? step : continueGraphTransition(step, ctx, result => { release(); return result })
+         this.reading = false
+         if (this.stopped || this.index === this.length) this.stop()
+-        if (this.array && isPending(result, ctx)) this.releaseConsumedPrefix()
++        if (this.array) this.releaseConsumedPrefix()
+         return result
+     }
+ 
+@@ -262,6 +262,7 @@ class ArrayCursor extends OperationOwner {
+                 let item
+                 try { item = this.item(placement, this.bindingContext, metadata) } finally { use?.release?.() }
+                 if (this.occurrences ? this.occurrences.done() : this.index === this.length) this.releaseSource()
++                else this.releaseConsumedPrefix()
+                 return { ...item, index }
+             }
+             const linear = !use && !candidate

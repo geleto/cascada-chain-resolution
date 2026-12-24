@@ -1,0 +1,49 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 57e32e4..9596fde 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -607,17 +607,28 @@ function captureSort(args, work, finish, reportWrites, noteFailure) {
+     const region = ArrayView.region(work.receiver, ctx)
+     if (region?.pending && !region.placements) {
+         const sequence = captureSequence(work.receiver, ctx, { inspect: action => runArrayStep(work, action) })
+-        if (!sequence.node && (noteFailure || args[0] !== undefined && typeof args[0] !== "function"))
+-            return sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure)
+-        return internalSteps.continueGraphTransition(sequence.ready, ctx, node =>
++        const sorted = !sequence.node && (noteFailure || args[0] !== undefined && typeof args[0] !== "function")
++            ? sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure)
++            : internalSteps.continueGraphTransition(sequence.ready, ctx, node =>
+             sortLayout(node, args, work, node.length, finish, reportWrites, noteFailure), undefined, work)
++        return exposeSortMembership(sorted, sequence, work)
+     }
+     // An open entry can change length after all surviving placements have
+     // been captured. Only a successful permutation consumes the final length.
+     const length = ArrayView.captureLength(work.receiver, ctx, work)
+     const maximum = ArrayView.maximumLength(work.receiver, ctx)
+     const node = captureLayout(work.receiver, ctx, maximum, 0, maximum, action => runArrayStep(work, action))
+-    return sortLayout(node, args, work, length, finish, reportWrites, noteFailure)
++    const sorted = sortLayout(node, args, work, length, finish, reportWrites, noteFailure)
++    return exposeSortMembership(sorted, fixed(node), work)
++}
++
++function exposeSortMembership(sorted, sequence, work) {
++    const ctx = work.operationContext
++    if (languageValues.isPending(sorted, ctx) && work.resultEvidence.inspect !== certainPoison) {
++        const stop = supplySuccessorEvidence(work, query => ArrayRegion.inspectEvidence(sequence, undefined, query))
++        markPromiseHandled(internalSteps.continueOperation(sorted, ctx, stop), ctx)
++    }
++    return sorted
+ }
+ 
+ // The same surviving occurrences establish comparator demand and an owner's
+diff --git a/src/invocation.js b/src/invocation.js
+index 2494c2f..73c437e 100644
+--- a/src/invocation.js
++++ b/src/invocation.js
+@@ -53,6 +53,7 @@ class InvocationWork extends PathOperation {
+     receiverReached = false
+     get resultEvidence() { return resultEvidence(this.delivery) }
+     get scopeEvidence() {
++        if (this.method === "sort") return this.resultEvidence
+         if (this.mode !== CHAIN_MODE.Complete) return
+         if (this.method === "fill" || this.method === "copyWithin") return this.resultEvidence
+         // splice! returns the removed elements. A retained Error belongs to its successor.

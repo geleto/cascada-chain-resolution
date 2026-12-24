@@ -1,0 +1,107 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 57e32e4..39f4ae8 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -750,8 +750,9 @@ function knownSortPoison(p) {
+         p.present !== false && (p.ownFailure || p.role === propertyVersions.STRUCTURAL_ERROR)
+ }
+ 
+-function sortableFacts(leaves, ctx) {
+-    let defined = 0, undefs = 0, unknown = false, poisoned = false, symbol = false, single
++function sortableFacts(leaves, ctx, trackDemand) {
++    let defined = 0, undefs = 0, unknown = false, poisoned = false, symbol = false, single, possible = 0
++    const pending = trackDemand ? [] : undefined
+     const failures = []
+     for (const [p, count] of leaves) {
+         if (errorUtils.isPoisonError(p)) { failures.push(p); continue }
+@@ -761,7 +762,13 @@ function sortableFacts(leaves, ctx) {
+             defined += count
+             single = p
+             poisoned = true
+-        } else if (p.transition || languageValues.isPending(value, ctx)) unknown = true
++        } else if (p.transition || languageValues.isPending(value, ctx)) {
++            unknown = true
++            if (pending) {
++                possible += count
++                pending.push({ input: p, count })
++            }
++        }
+         else if (value === undefined) undefs += count
+         else {
+             defined += count
+@@ -770,7 +777,7 @@ function sortableFacts(leaves, ctx) {
+             symbol ||= typeof value === "symbol"
+         }
+     }
+-    return { defined, undefs, unknown, poisoned, symbol, single, failures }
++    return { defined, undefs, unknown, poisoned, symbol, single, failures, possible, pending }
+ }
+ 
+ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure, preparation) {
+@@ -780,7 +787,8 @@ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure,
+         work.releaseReceiverLeases()
+         work.releaseCapturedReceiver = release
+     }
+-    const { defined, undefs, unknown, single, failures, poisoned } = sortableFacts(leaves, ctx)
++    const facts = sortableFacts(leaves, ctx, args[0] !== undefined && typeof args[0] !== "function")
++    const { defined, undefs, unknown, single, failures, poisoned } = facts
+     const shape = { length, undefs, noteFailure, preparation }
+     if (failures.length || defined >= 2 && poisoned) noteFailure?.()
+     for (const p of leaves.keys()) if (p?.transition || p?.present === false && p.ownFailure) {
+@@ -808,7 +816,7 @@ function sortLayout(node, args, work, length, finish, reportWrites, noteFailure,
+     })
+     const records = [...candidates.values()]
+     for (const error of failures) records.push({ input: error, count: 1 })
+-    return orderEntries(args, records, shape, work, reportWrites, finish, node)
++    return orderEntries(args, records, shape, work, reportWrites, finish, node, facts)
+ }
+ 
+ function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
+@@ -835,7 +843,7 @@ function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
+     return finish(publishLayout(projected.node, ctx), undefined, projected.failure)
+ }
+ 
+-function orderEntries(args, source, shape, work, reportWrites, finish, node) {
++function orderEntries(args, source, shape, work, reportWrites, finish, node, facts) {
+     const ctx = work.operationContext
+     if (!source.length || source.length === 1 && source[0].count === 1) {
+         work.discardArgument(0)
+@@ -852,7 +860,7 @@ function orderEntries(args, source, shape, work, reportWrites, finish, node) {
+                 length => publishSorted(span(present ? 1 : 0, placement), shape.undefs, length, shape.holes, work, finish), undefined, work)
+         }, undefined, work)
+     }
+-    const selection = selectSortComparator(args, source, work, shape.noteFailure)
++    const selection = selectSortComparator(args, facts, work, shape.noteFailure)
+     // Repair can expose a failed mutating receiver while comparator selection
+     // is pending. Individual inputs take over at the preparation boundary.
+     const release = work.mutation && languageValues.isPending(selection, ctx) && retainLayout(node, ctx)
+@@ -877,25 +885,13 @@ function requiredComparator(args, work, failures) {
+         undefined, work)
+ }
+ 
+-function selectSortComparator(args, source, work, noteFailure) {
++function selectSortComparator(args, facts, work, noteFailure) {
+     const ctx = work.operationContext
+     if (!args.length || args[0] === undefined || typeof args[0] === "function")
+         return work.prepareArgument(0, args)
+-    let defined = 0, possible = 0, poisoned = false
+-    const pending = [], errors = []
+-    for (const record of source) {
+-        const { input, count } = record
+-        if (errorUtils.isPoisonError(input)) errors.push(input)
+-        else if (knownSortPoison(input)) { defined += count; poisoned = true }
+-        else if (input.transition || languageValues.isPending(propertyVersions.placementValue(input), ctx)) {
+-            pending.push(record)
+-            possible += count
+-        } else if (input.present !== false && propertyVersions.placementValue(input) !== undefined) {
+-            defined += count
+-            poisoned ||= errorUtils.isPoisonError(propertyVersions.placementValue(input))
+-        }
+-    }
+-    source = undefined
++    let { defined, possible, poisoned } = facts
++    const { pending, failures: errors } = facts
++    facts = undefined
+     if (defined >= 2) {
+         const comparator = select(true)
+         if (poisoned) noteFailure?.()

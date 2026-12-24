@@ -1,0 +1,118 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index ccf35d4..7524355 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -457,6 +457,48 @@ function uncertainCopy(source, bounds, marker, ctx) {
+         restrict(source, last, length))
+ }
+ 
++// Diagnostic trial: an unresolved fixed copy window owns only possible
++// predecessor selections. Retain its original coordinates with empty spans.
++function maskedCopyRange(input, first, end, bounds) {
++    const ranges = [[first, end]], affected = destinationWindow(bounds, first, end)
++    if (affected) ranges.push([copiedIndexes(affected[0], bounds)[0], copiedIndexes(affected[1] - 1, bounds)[1] + 1])
++    ranges.sort((a, b) => a[0] - b[0])
++    const merged = []
++    for (const range of ranges) {
++        const previous = merged.at(-1)
++        if (previous && range[0] <= previous[1]) previous[1] = Math.max(previous[1], range[1])
++        else merged.push(range)
++    }
++    let output = empty, at = 0
++    for (const [lo, hi] of merged) {
++        output = join(output, join(span(lo - at), restrict(input, lo, hi)))
++        at = hi
++    }
++    return join(output, span(input.length - at))
++}
++
++// Defined outside the full partition's lexical scope so the selection
++// callback cannot retain its original input, source or sibling partition.
++function pendingFixedCopyRange(input, first, end, selection, change, ctx) {
++    const output = selectedSequence(layoutOperands(input), fixedWidth(end - first), change, () => {
++        const b = selection.bounds(input.length)
++        let mapped
++        if (selection.failure) mapped = uncertainCopy(input, b, structuralPlacement(selection.failure), ctx)
++        else {
++            const range = intervalRange("copyWithin", input.length, b.t, b.s, b.E)
++            mapped = overwriteLayout((lo, hi) => restrict(input, lo, hi), input.length, range, false, ctx).node
++        }
++        return fixed(restrict(mapped, first, end))
++    }, ctx)
++    output.projectChoice = (_extent, count, back, take) => {
++        const lo = back ? take ? end - count : first : take ? first : first + count
++        const hi = back ? take ? end : end - count : take ? first + count : end
++        const narrowed = maskedCopyRange(input, lo, hi, selection.bounds(input.length))
++        return pendingFixedCopyRange(narrowed, lo, hi, selection, change, ctx)
++    }
++    return output
++}
++
+ function attachIntervalPartition(sequence, source, selection, payload, choice, knownRange, selected) {
+     const ctx = selection.ctx
+     // Each bound can expose another run of original positions.
+@@ -503,6 +545,9 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
+             if (old.skipped && old.skipped !== old.length)
+                 return concatSequence(undecided(old.left, offset),
+                     undecided(old.right, offset + old.left.length), ctx)
++            if (remaining === 1 && !old.skipped)
++                return pendingFixedCopyRange(maskedCopyRange(input, offset, offset + old.length, b),
++                    offset, offset + old.length, selection, change, ctx)
+             const part = selectedSequence(sequence.operands,
+                 fixedWidth(old.length), change, () => edgeWindow(next(), offset, offset + old.length, false, ctx), ctx)
+             if (old.skipped) {
+diff --git a/src/array-region.js b/src/array-region.js
+index f17df89..35d1c9a 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -31,6 +31,41 @@ function finishPoint(gate, placement, ctx) {
+     return result
+ }
+ 
++// Diagnostic fixed-width partial-output handoff. The projected capture
++// already owns its candidates; no reader on the former full region is needed.
++function visitRestrictedOutput(sequence, range, work, visit, fail, needsOutput) {
++    const ctx = work.operationContext
++    const intervals = []
++    range.intervals((first, end) => intervals.push([first, end]))
++    range = { first: range.first, end: range.end, count: range.count, offset: range.offset,
++        contains: index => intervals.some(([first, end]) => first <= index && index < end),
++        intervals: read => { for (const [first, end] of intervals) read(first, end) } }
++    let selected = fixed(span(0)), offset = 0
++    range.intervals((first, end) => {
++        end = Math.min(end, sequence.maximum)
++        if (first >= end) return
++        if (first > offset) selected = concatSequence(selected, fixed(span(first - offset)), ctx)
++        selected = concatSequence(selected, edgeWindow(sequence, first, end, false, ctx), ctx)
++        offset = end
++    })
++    sequence = undefined
++    return continueGraphTransition(selected.ready, ctx, node =>
++        continueGraphTransition(compactLayout(visibleLayout(node), ctx), ctx, captured => {
++            const terminal = new LayoutRegion(implicitLayout(captured)), waits = []
++            const clipped = { ...range, intervals: read => range.intervals((first, end) => {
++                if (first < captured.length) read(first, Math.min(end, captured.length))
++            }) }
++            const implicit = terminal.visit(clipped, work, visit, fail, needsOutput)
++            if (isPending(implicit, ctx)) waits.push(implicit)
++            clipped.intervals((first, end) => storedPlacements(restrict(captured, first, end), (index, placement) => {
++                if (!work.open) return
++                const result = visit(placement, String(index - range.offset))
++                if (isPending(result, ctx)) waits.push(result)
++            }, first))
++            if (waits.length) return collectInputs(waits, ctx, () => undefined, work)
++        }, undefined, work), undefined, work)
++}
++
+ // Fixed prefix storage and one open contribution use the same terminal layout
+ // as a closed result. Only selected positions need individual transitions.
+ class ArrayRegion extends LayoutRegion {
+@@ -156,6 +191,8 @@ class ArrayRegion extends LayoutRegion {
+             while (first < range.end && !range.contains(first)) first++
+             if (first >= widths.maximum) return
+         }
++        if (needsOutput && this.sequence.minimum === this.sequence.maximum && range.count < this.sequence.maximum)
++            return visitRestrictedOutput(this.sequence, range, work, visit, fail, needsOutput)
+         const stopObserving = needsOutput ? undefined :
+             ArrayRegion.observeMembership(this.sequence, range, work, visit, fail, this.placements)
+         if (stopObserving === true) return

@@ -1,0 +1,27 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index f7b80b0..d00d4a4 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -210,8 +210,20 @@ function prepareWithArguments(work) {
+         const rank = at < 0 ? -at - 1 : at
+         if (rank === 0) return nonempty === true ? at : undefined
+         const validate = valid => errorUtils.isPoisonError(valid) ? valid : valid ? at : invalidIndex()
+-        return runArrayStep(work, () => remainingShape ? internalSteps.continueGraphTransition(
+-            inRange(remainingShape, rank), ctx, validate, undefined, work) : resolveArrayInRange(rank, work, validate))
++        return runArrayStep(work, () => {
++            const valid = remainingShape ? inRange(remainingShape, rank) : resolveArrayInRange(rank, work, answer => answer)
++            if (work.receiver && !work.receiverCapture && languageValues.isPending(valid, ctx)) {
++                const stop = supplySuccessorEvidence(work, query => {
++                    if (!work.receiver) return
++                    const first = at >= 0 ? at : Math.max(0, ArrayView.minimumLength(work.receiver, ctx) + at)
++                    const last = at >= 0 ? at : ArrayView.maximumLength(work.receiver, ctx) + at
++                    query.inspectArrayRange(work.receiver, 0, first)
++                    query.inspectArrayRange(work.receiver, last + 1, MAX_COUNT)
++                })
++                markPromiseHandled(internalSteps.continueOperation(valid, ctx, stop), ctx)
++            }
++            return internalSteps.continueGraphTransition(valid, ctx, validate, undefined, work)
++        })
+     }, work)
+     if (errorUtils.isPoisonError(checked)) {
+         work.discardPreparedOutput = undefined

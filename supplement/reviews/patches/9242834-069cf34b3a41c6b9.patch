@@ -1,0 +1,13 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index 5602141..e7a4952 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -262,7 +262,7 @@ class ArrayRegion extends LayoutRegion {
+             const resume = () => {
+                 if (work.open) { update(); scan() }
+             }
+-            const release = watch(part, resume)
++            const release = !selection && watch(part, resume)
+             if (release) releases.push(release)
+             const unselect = selection?.(resume)
+             if (unselect) releases.push(unselect)

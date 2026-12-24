@@ -1,0 +1,59 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index 385627d..34e9529 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -1,6 +1,6 @@
+ import { captureIdentity, compareIdentities } from "./captured-identity.js"
+ import { finiteFlatLayout } from "./array-flat.js"
+-import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, restrict, span, structuralPlacement } from "./array-layout.js"
++import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, placementCounts, restrict, span, structuralPlacement } from "./array-layout.js"
+ import { appendContribution, capacitySequence, captureSequence, fixed, inRange, pendingSequence, publishFixedCopy, publishLayout, publishSequence, splitSequence, takeSequence } from "./array-sequence.js"
+ import { ArrayView, isLogicalArray } from "./array-view.js"
+ import { sliceOutput } from "./array-remap.js"
+@@ -65,6 +65,7 @@ function flatStream(args, work) {
+     const sequential = work.mode === CHAIN_MODE.Sequential
+     const append = (left, right) => appendContribution(left, right, sequential, ctx)
+     const leases = createLeaseLedger(ctx), sources = new WeakMap(), receipts = new WeakMap(), domains = new WeakMap()
++    let rootLease, rootCaptured = false
+     const sharedDomains = new Set()
+     let nextSource = 0
+     const complete = work.mode === CHAIN_MODE.Complete
+@@ -274,9 +275,18 @@ function flatStream(args, work) {
+     }
+     function readRecord(record, budget) {
+         if (!record.input) {
+-            leases.acquire(record.source)
++            const root = record.source === work.receiver
++            if (root) (rootLease ??= createLeaseLedger(ctx)).acquire(record.source)
++            else leases.acquire(record.source)
+             record.input = captureFlatInput(record.source, ctx, inspect)
+             record.source = undefined
++            if (root && !complete && budget === 1 && record.input.node) {
++                rootCaptured = true
++                for (const [p] of placementCounts(record.input.node)) {
++                    if (p && (isPoisonError(p) || p.transition || p.sourceVersion || p.ownFailure ||
++                        isPending(p.value, ctx))) rootCaptured = false
++                }
++            }
+             if (complete && budget === Infinity && !isPoisonError(record.input))
+                 record.input = unlimitedInput(record.input)
+         }
+@@ -442,6 +452,7 @@ function flatStream(args, work) {
+     }
+     function release() {
+         args = terminals = deferred = undefined
++        rootLease?.release()
+         leases.release()
+         producer.close()
+     }
+@@ -464,7 +475,9 @@ function flatStream(args, work) {
+                 try { return failure ?? (node.length > MAX_ARRAY_LENGTH ? capacityError(ctx) : work.retainOutput(publishLayout(node, ctx))) }
+                 finally { release() }
+             }, work)
+-        return work.retainOutput(publishSequence(capacitySequence(result, ctx), ctx, release))
++        const output = work.retainOutput(publishSequence(capacitySequence(result, ctx), ctx, release))
++        if (rootCaptured) rootLease?.release()
++        return output
+     } catch (failure) { release(); throw failure }
+ }
+ 

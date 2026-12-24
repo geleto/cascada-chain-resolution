@@ -1,0 +1,45 @@
+diff --git a/src/managed-invocation.js b/src/managed-invocation.js
+index a111568..f6bfcf4 100644
+--- a/src/managed-invocation.js
++++ b/src/managed-invocation.js
+@@ -39,13 +39,15 @@ function prepareManagedReceiverAndArguments(work) {
+     work.prepareArgumentFrontier()
+     const errors = new Set()
+     const capture = work.receiverCapture ?? new ManagedCapture(work, errorUtils.ERROR_KIND.InvalidManagedReceiver, collect)
+-    const argumentsCapture = new ManagedCapture(work, errorUtils.ERROR_KIND.ExportReflectionFailed, collect)
++    const joint = !work.receiverCapture
++    const argumentsCapture = joint ? capture
++        : new ManagedCapture(work, errorUtils.ERROR_KIND.ExportReflectionFailed, collect)
+     work.discardPreparedOutput = discardOutput
+     let unregister, prepared
+-    const receiverReady = work.receiverCapture ? undefined : capture.capture([work.receiver])
++    const receiverReady = joint ? capture.capture([work.receiver, ...work.args]) : undefined
+     work.receiverCapture = undefined
+     work.releaseReceiverLeases()
+-    const argumentsReady = argumentsCapture.capture(work.args)
++    const argumentsReady = joint ? undefined : argumentsCapture.capture(work.args)
+     work.releaseArgumentLeases()
+     // Selection needs complete data/Error capture, but no output alias partition.
+     // Rejected calls allocate no exported arguments or working receiver.
+@@ -62,9 +64,9 @@ function prepareManagedReceiverAndArguments(work) {
+             () => selectMethod(root, work), operationContext, errorUtils.ERROR_KIND.LookupReflectionFailed)
+         if (typeof callable !== "function") { release(); return callable }
+         prepared = { capture, callable, release }
+-        return internalSteps.collectInputs([capture.resolve(), argumentsCapture.resolve()], operationContext, () => {
+-            prepared.args = assembleCapturedGraph(argumentsCapture)
+-            argumentsCapture.discard()
++        return internalSteps.collectInputs([capture.resolve(), joint ? undefined : argumentsCapture.resolve()], operationContext, () => {
++            prepared.args = assembleCapturedGraph(argumentsCapture).slice(joint ? 1 : 0)
++            if (!joint) argumentsCapture.discard()
+             return prepared
+         }, work)
+     }, work)
+@@ -79,7 +81,7 @@ function prepareManagedReceiverAndArguments(work) {
+ 
+     function discardOutput() {
+         capture.discard()
+-        argumentsCapture.discard()
++        if (!joint) argumentsCapture.discard()
+     }
+ 
+     function release() {

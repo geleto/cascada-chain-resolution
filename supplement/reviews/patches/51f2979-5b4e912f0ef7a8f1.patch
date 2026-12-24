@@ -1,0 +1,13 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index c56ca09..f2ba200 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -275,7 +275,7 @@ function flatStream(args, work) {
+     function expandRecord(record, budget, spent, ancestry, array = record.source) {
+         // Finite depth counts physical expansions. Logical identity is a
+         // dependency only for the unlimited-depth cycle marker.
+-        if (budget !== Infinity && budget > spent && activeAncestors(ancestry?.path, record.index)) {
++        if (budget !== Infinity && budget > 64 && budget > spent && activeAncestors(ancestry?.path, record.index)) {
+             requireDepth(ancestry, Infinity)
+             return finiteCycle(array, budget, spent)
+         }

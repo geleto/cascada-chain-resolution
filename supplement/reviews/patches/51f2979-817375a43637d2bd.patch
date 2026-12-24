@@ -1,0 +1,50 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index c56ca09..1f3f2f0 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -66,7 +66,6 @@ function flatStream(args, work) {
+     const sequential = work.mode === CHAIN_MODE.Sequential
+     const append = (left, right) => appendContribution(left, right, sequential, ctx)
+     const sources = new WeakMap(), receipts = new WeakMap(), domains = new WeakMap()
+-    const sharedDomains = new Set()
+     let nextSource = 0
+     const complete = work.mode === CHAIN_MODE.Complete
+     const leases = createLeaseLedger(ctx)
+@@ -263,7 +262,6 @@ function flatStream(args, work) {
+             const index = nextSource++
+             let domain = domains.get(identity.domain)
+             if (domain === undefined) domains.set(identity.domain, domain = index)
+-            else sharedDomains.add(domain)
+             record = { identity, index, domain, source: array }
+             sources.set(array, record)
+         }
+@@ -307,14 +305,6 @@ function flatStream(args, work) {
+         }
+         return record.input
+     }
+-    // Distinct physical Arrays in one lineage can have different fallible
+-    // reads. Cutting a logical back-edge must precede any cached descendant.
+-    function sameAncestry(left, right) {
+-        if (left === right) return true
+-        for (const domain of sharedDomains)
+-            if (activeAncestors(left, domain) !== activeAncestors(right, domain)) return false
+-        return true
+-    }
+     function project(record, budget, spent, ancestry) {
+         const key = typeof budget === "number" && budget !== Infinity ?
+             budget > Number.MAX_SAFE_INTEGER ? spent : Math.max(0, budget - spent) : budget
+@@ -324,8 +314,7 @@ function flatStream(args, work) {
+             return exact
+         }
+         const deep = record.expansion
+-        if (deep && budget - spent >= deep.height && !deep.change?.done &&
+-            (budget !== Infinity || sameAncestry(deep.path, ancestry?.path))) {
++        if (deep && budget - spent >= deep.height && !deep.change?.done) {
+             requireDepth(ancestry, deep.height + 1, deep.change)
+             if (!deep.change || budget !== Infinity && key === deep.key) return deep.output
+             if (budget !== Infinity && complete && !terminals) return build(record, budget, spent, ancestry, key)
+@@ -510,3 +499,4 @@ function captureFlatInput(array, ctx, inspect) {
+ }
+ 
+ export { flatStream }
++

@@ -1,8 +1,10 @@
 # Array audit archive
 
-Historical evidence for the December 2026 Array rewrite audits. Keep this branch separate from `main`. The reports and experiments describe the revisions they tested.
+Historical evidence for the November and December 2026 Array work. Keep this branch separate from `main`. The reports and experiments describe the revisions they tested.
 
-The first parent of the preservation commit holds the original 609 files and their 23-commit history. The other four parents retain source snapshots under their original Git IDs. The only file added to the archive tree is this guide.
+The [review supplement](supplement/README.md) preserves the earlier Array branches, reviewed experiments and the December 1–3 reports separately. Start with its [replay instructions](supplement/README.md#replay-a-review) or the [failed fill witness](supplement/fill-release.mjs).
+
+The first parent of preservation commit `59d949b` holds the original 609 files and their 23-commit history. The other four parents retain source snapshots under their original Git IDs. That commit added only this guide to the original archive tree.
 
 | Commit | Contents |
 | --- | --- |

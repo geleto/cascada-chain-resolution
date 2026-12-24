@@ -1,0 +1,35 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..755644c 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -157,7 +157,7 @@ function search(inputs, work) {
+             if (failure) return failure
+             const needle = inputs.needle()
+             if (isPoisonError(needle)) return needle
+-            const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx))
++            const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx), work)
+             return decideInputs([needle, identity], ctx, ([value, element], _settled, remaining) =>
+                 isPoisonError(value) ? value : !remaining ? compareIdentities(element, value, work, any) : undefined, work)
+         }, work)
+diff --git a/src/property-versions.js b/src/property-versions.js
+index a692c96..0b38d83 100644
+--- a/src/property-versions.js
++++ b/src/property-versions.js
+@@ -117,7 +117,7 @@ function visiblePlacement(placement) {
+     return placement
+ }
+ 
+-function resolveVisiblePlacement(placement, operationContext, onReady) {
++function resolveVisiblePlacement(placement, operationContext, onReady, operation) {
+     placement = visiblePlacement(placement)
+     if (!languageValues.isPending(placementValue(placement), operationContext)) return onReady(placement)
+     let version = placement.sourceVersion
+@@ -127,7 +127,7 @@ function resolveVisiblePlacement(placement, operationContext, onReady) {
+             if (!languageValues.isPending(captured.value, operationContext)) captured.sourceVersion = undefined
+             return onReady(captured, releaseCapture)
+         } finally { version = onReady = undefined }
+-    }, undefined, placementValue)
++    }, operation, placementValue)
+ }
+ 
+ // Sort and flat can transfer an own flag without consuming its cause. Keep

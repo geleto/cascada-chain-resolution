@@ -1,0 +1,75 @@
+diff --git a/src/array-view.js b/src/array-view.js
+index aa6b02f..be58c6e 100644
+--- a/src/array-view.js
++++ b/src/array-view.js
+@@ -393,7 +393,7 @@ class ArrayView {
+         return shared
+     }
+ 
+-    static backingVersion(owner, key, operationContext) {
++    static backingVersion(owner, key, operationContext, materialize = true) {
+         const meta = metadata.metaOf(owner, operationContext)
+         if (meta?.type !== metadata.TYPE.Array || !isArrayIndex(key) && !ArrayView.mayHaveVirtualIndex(owner, key, operationContext)) return
+         const range = meta.arrayRange
+@@ -404,7 +404,7 @@ class ArrayView {
+         const index = (range?.start ?? 0) + Number(key)
+         const borrowed = range?.borrowed
+         return borrowed && index < borrowed.length ? getOwnPlacementVersion(borrowed.record.producers, borrowed.start + index, operationContext) :
+-            getOwnPlacementVersion(record?.producers, index, operationContext) ?? record?.region?.versionAt(index)
++            getOwnPlacementVersion(record?.producers, index, operationContext) ?? (materialize ? record?.region?.versionAt(index) : undefined)
+     }
+ 
+     static capturePoint(owner, key, operationContext) {
+diff --git a/src/mutations.js b/src/mutations.js
+index 380fd82..a9addc1 100644
+--- a/src/mutations.js
++++ b/src/mutations.js
+@@ -59,9 +59,11 @@ function createMutationOutcome(value, result, operationContext, published = true
+         failure: errorUtils.isPoisonError(value) ? value : undefined, releasePublication: publication.release }
+ }
+ 
+-function transformProperty(target, operationContext, transform, { replace = false, supersede = false, repair = false, consumeRestored = false, beforeWait } = {}) {
++function transformProperty(target, operationContext, transform, { replace = false, supersede = false, repair = false, consumeRestored = false, beforeWait, discardPrevious = false } = {}) {
+     let { parent, key } = target
+-    let baseline = replace || target.sourceVersion
++    const maskedSelection = discardPrevious && !repair && !target.sourceVersion && isArrayIndex(key) &&
++        ArrayView.region(parent, operationContext) && !propertyVersions.getOwnPlacementVersion(parent, key, operationContext)
++    let baseline = maskedSelection ? { value: undefined, present: false, position: Infinity } : replace || target.sourceVersion
+         ? propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion)
+         : languageProperties.readLanguagePlacement(parent, key, operationContext)
+     if ((!repair && !baseline.ownFailure && languageValues.isPending(baseline.value, operationContext)) || baseline.transition) beforeWait?.()
+diff --git a/src/path-operation.js b/src/path-operation.js
+index 5bc1e6c..d5b8204 100644
+--- a/src/path-operation.js
++++ b/src/path-operation.js
+@@ -289,7 +289,7 @@ class PathOperation extends OperationOwner {
+                     return { placement, result, published }
+                 }
+             }, { replace: replaceScope && depth === requestedDepth, supersede: replaceScope && depth === requestedDepth, repair: this.repair,
+-                consumeRestored: true, beforeWait: this.beforeWait })
++                consumeRestored: true, beforeWait: this.beforeWait, discardPrevious: replaceScope && depth === requestedDepth && !deleting })
+             return steps.continueGraphTransition(outcome, operationContext, published => {
+                 // The destination has accepted the capture. Detach this private
+                 // placement so later delivery cannot repopulate a spent holder.
+diff --git a/src/property-versions.js b/src/property-versions.js
+index c763e6c..4956c27 100644
+--- a/src/property-versions.js
++++ b/src/property-versions.js
+@@ -622,7 +622,7 @@ function detachPlacementVersion(owner, key, operationContext) {
+ }
+ 
+ function isLivePlacementVersion(owner, key, version, operationContext) {
+-    return getPlacementVersion(owner, key, operationContext) === version
++    return (getOwnPlacementVersion(owner, key, operationContext) ?? ArrayView.backingVersion(owner, key, operationContext, false)) === version
+ }
+ 
+ function continueCapturedPromiseVersion(promise, promiseVersion, operationContext, onValue, operation, project) {
+@@ -863,7 +863,7 @@ function replacePlacement(owner, key, placement, operationContext, writeBack = t
+             detachPlacementVersion(owner, key, operationContext)
+             if (absent === undefined ||
+                 placement.promiseBacked || placement.ownFailure || placement.role || placement.discoveryBlocked ||
+-                ArrayView.backingVersion(owner, key, operationContext))
++                ArrayView.region(owner, operationContext) || ArrayView.backingVersion(owner, key, operationContext))
+                 installPlacementVersion(owner, key, placement, operationContext)
+         }, writeBack === CACHE_WRITE)()
+     } finally { owner = placement = undefined }

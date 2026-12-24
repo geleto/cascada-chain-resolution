@@ -1,0 +1,50 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index 16b51ce..b77601c 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -395,24 +395,30 @@ function flatStream(args, work) {
+             return mapped.get(root)
+         }
+         function pendingInput(part) {
++            const maximum = budget === 0 ? part.maximum : undefined
++            const pending = (input, select) => {
++                const output = pendingSequence(input, select, ctx, 0, maximum)
++                if (budget === 0) output.widthFailure = undefined
++                return output
++            }
+             if (part.split && !part.minimum) {
+                 // A growing run has no occupied side to split at issuance.
+                 // Its first admitted position opens that split independently
+                 // of later entries and the final length.
+                 requireDepth(frame, Infinity)
+-                return pendingSequence(inRange(part, 0), present => {
++                return pending(inRange(part, 0), present => {
+                     if (!present) return empty
+                     const pair = splitSequence(part, ctx)
+                     if (pair) return append(projectInput(pair[0]), projectInput(pair[1]))
+                     const child = part.current
+                     return child ? projectInput(child) : remainder(part)
+-                }, ctx)
++                })
+             }
+             if (part.awaitSelection) {
+                 const choice = Promise.withResolvers()
+                 if (part.awaitSelection(() => choice.resolve(part.current))) {
+                     requireDepth(frame, Infinity)
+-                    return pendingSequence(choice.promise, next => next ? projectInput(next) : remainder(part), ctx)
++                    return pending(choice.promise, next => next ? projectInput(next) : remainder(part))
+                 }
+             }
+             return remainder(part)
+@@ -421,7 +427,10 @@ function flatStream(args, work) {
+             const head = part.head
+             const shape = receive(part, done => continueGraphTransition(part.ready, ctx, done, undefined, producer))
+             if (!shape.done) requireDepth(frame, 1, shape)
+-            return append(map(head, child), pendingSequence(shape.value, node => map(restrict(node, head.length, node.length), child), ctx))
++            const rest = pendingSequence(shape.value, node => map(restrict(node, head.length, node.length), child), ctx,
++                0, budget === 0 ? Math.max(0, part.maximum - head.length) : undefined)
++            if (budget === 0) rest.widthFailure = undefined
++            return append(map(head, child), rest)
+         }
+     }
+     function release() {

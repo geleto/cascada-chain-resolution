@@ -1,0 +1,49 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 8365c3b..53dc113 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -998,18 +998,8 @@ function sortCapturedEntries(records, shape, comparator, work, reportWrites, pub
+         // Default keys are pure prepared strings. A span is sorted once;
+         // distinct placements with equal keys keep their original order.
+         Reflect.apply(arraySort, sortable, [comparePreparedKeys])
+-        const ties = new Set()
+-        for (let i = 1; i < sortable.length; i++)
+-            if (sortable[i].key === sortable[i - 1].key) ties.add(sortable[i].key)
+-        const stable = ties.size && tiedSortRuns(shape.order, ties)
+         const ordered = new LayoutBuilder()
+-        for (const record of sortable) {
+-            if (!ties.has(record.key)) ordered.append(span(record.count, record.placement))
+-            else if (stable.has(record.key)) {
+-                ordered.append(stable.get(record.key))
+-                stable.delete(record.key)
+-            }
+-        }
++        for (const record of sortable) ordered.append(span(record.count, record.placement))
+         return publishOrder(ordered.finish())
+ 
+         function sortUsing(compare) {
+@@ -1062,24 +1052,6 @@ function comparePreparedKeys(left, right) {
+     return 0
+ }
+ 
+-function tiedSortRuns(root, keys, cache = new Map()) {
+-    if (cache.has(root)) return cache.get(root)
+-    let runs
+-    if (root.left) {
+-        runs = new Map(tiedSortRuns(root.left, keys, cache))
+-        for (const [key, right] of tiedSortRuns(root.right, keys, cache)) {
+-            const left = runs.get(key)
+-            runs.set(key, left ? joinLayout(left, right) : right)
+-        }
+-    } else {
+-        runs = new Map()
+-        const record = root.placement
+-        if (record?.defined && keys.has(record.key)) runs.set(record.key, span(root.length, record.placement))
+-    }
+-    cache.set(root, runs)
+-    return runs
+-}
+-
+ function compareExported(comparator, left, right, operationContext) {
+     let result
+     try {

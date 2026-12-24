@@ -1,0 +1,26 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 8365c3b..9dc2835 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -741,21 +741,6 @@ function publishSorted(ordered, undefs, length, sourceHoles, work, finish) {
+ 
+ function orderEntries(args, source, shape, work, reportWrites, finish, node) {
+     const ctx = work.operationContext
+-    if (!source.length || source.length === 1 && source[0].count === 1) {
+-        work.discardArgument(0)
+-        args = undefined
+-        const selected = source[0]?.input
+-        source = undefined
+-        if (errorUtils.isPoisonError(selected)) return selected
+-        const presence = selected && propertyVersions.resolvePlacementTransition(selected, ctx, p => p)
+-        return internalSteps.continueGraphTransition(presence, ctx, placement => {
+-            if (errorUtils.isPoisonError(placement)) return placement
+-            const present = placement && placement.present !== false
+-            if (work.mutation) reportWrites(Boolean(present || shape.undefs))
+-            return internalSteps.continueGraphTransition(shape.length?.read ? shape.length.read() : shape.length, ctx,
+-                length => publishSorted(span(present ? 1 : 0, placement), shape.undefs, length, shape.holes, work, finish), undefined, work)
+-        }, undefined, work)
+-    }
+     const selection = selectSortComparator(args, source, work, shape.noteFailure)
+     // Repair can expose a failed mutating receiver while comparator selection
+     // is pending. Individual inputs take over at the preparation boundary.

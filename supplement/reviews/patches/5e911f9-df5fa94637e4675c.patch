@@ -1,0 +1,12 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index 385627d..f6ccdd9 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -274,7 +274,6 @@ function flatStream(args, work) {
+     }
+     function readRecord(record, budget) {
+         if (!record.input) {
+-            leases.acquire(record.source)
+             record.input = captureFlatInput(record.source, ctx, inspect)
+             record.source = undefined
+             if (complete && budget === Infinity && !isPoisonError(record.input))

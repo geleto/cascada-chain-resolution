@@ -1,0 +1,13 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index f17df89..86a1bf7 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -283,7 +283,7 @@ class ArrayRegion extends LayoutRegion {
+                     for (const remove of [unwatch, unselect]) if (releases.delete(remove)) remove()
+                 scan()
+             }
+-            unwatch = watch(part, resume)
++            if (!selection) unwatch = watch(part, resume)
+             if (unwatch) releases.add(unwatch)
+             unselect = selection?.(resume)
+             if (unselect) releases.add(unselect)

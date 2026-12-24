@@ -1,0 +1,28 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 8365c3b..1993120 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -351,22 +351,7 @@ function prepareConcatArguments(work) {
+     work.discardPreparedOutput = () => { inputs = undefined; work.releaseArgumentLeases() }
+     for (let i = 0; i < args.length; i++) inputs.push(concatInput(args[i], work))
+     args = undefined
+-    const prepared = internalSteps.prepareInputs(inputs, ctx, parts => runArrayStep(work, () => {
+-        let remaining = MAX_ARRAY_LENGTH
+-        // An open argument can narrow independently of the receiver. Their
+-        // combined sequence below owns that capacity question.
+-        for (const part of parts) {
+-            if (typeof part.length !== "number") return parts
+-            remaining -= part.length
+-            if (remaining < 0) break
+-        }
+-        const over = remaining < 0 || resolveArrayInRange(remaining, work, value => value)
+-        return internalSteps.continueGraphTransition(over, ctx, over => {
+-            try {
+-                return over ? capacityError(ctx) : parts
+-            } finally { parts = undefined }
+-        }, undefined, work)
+-    }), work)
++    const prepared = internalSteps.prepareInputs(inputs, ctx, parts => parts, work)
+     if (languageValues.isPending(prepared, ctx)) {
+         const stop = supplySuccessorEvidence(work, query => {
+             // Failed preparation drops every success-only part immediately.

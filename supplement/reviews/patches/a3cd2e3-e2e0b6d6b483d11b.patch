@@ -1,0 +1,56 @@
+diff --git a/src/enter.js b/src/enter.js
+index cd64739..9087960 100644
+--- a/src/enter.js
++++ b/src/enter.js
+@@ -114,16 +114,18 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
+             const holderMeta = metadata.requireMeta(entered._state, operationContext)
+             holderMeta.entryGate = gate
+             holderMeta.entryPublication = gate.publication
+-            if (append && append.mayPoisonScope === false && !node && !entered._rootPath.length &&
+-                !captured.ownFailure &&
+-                metadata.metaOf(captured.value, operationContext)?.type === metadata.TYPE.Array) {
++            if (append && append.mayPoisonScope === false && !node && !entered._rootPath.length && !captured.ownFailure) {
++                const parentAppend = enclosing
++                const promote = value => {
++                if (!gate || !entered || entered._closed ||
++                    metadata.metaOf(value, operationContext)?.type !== metadata.TYPE.Array) return
+                 const open = errors.catchExternalThrow(() => {
+                     if (entered._mode === CHAIN_MODE.Complete && (append.mayEmitMissingOutput ||
+-                        !(append.maximumCount <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(captured.value, operationContext)))) {
+-                        releasePrefix = supplyArrayPrefixEvidence(resultEvidence(gate.version.transition), captured.value)
++                        !(append.maximumCount <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(value, operationContext)))) {
++                        releasePrefix = supplyArrayPrefixEvidence(resultEvidence(gate.version.transition), value)
+                         return
+                     }
+-                    return new OpenAppend(captured.value, append.maximumCount, operationContext)
++                    return new OpenAppend(value, append.maximumCount, operationContext)
+                 }, operationContext, errors.ERROR_KIND.LookupReflectionFailed, () => undefined)
+                 if (open) {
+                     entered._openAppend = open
+@@ -132,9 +134,25 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
+                     versions.completePlacementGate(gate, placement, operationContext)
+                     holderMeta.entryGate = undefined
+                     holderMeta.entryPublication = appendPublication
+-                    enclosing?.update(placement)
++                    parentAppend?.update(placement)
+                     gate = undefined
+                 }
++                return open
++                }
++                if (values.isPending(captured.value, operationContext)) {
++                    let latest
++                    entered._openAppend = {
++                        update(placement) { latest = placement },
++                        remainingCount() {},
++                        seal() { latest = undefined },
++                    }
++                    const follow = steps.continueGraphTransition(captured.value, operationContext, value => {
++                        const selected = promote(value)
++                        if (selected && latest) selected.update(latest)
++                        latest = undefined
++                    })
++                    markPromiseHandled(follow, operationContext)
++                } else promote(captured.value)
+             }
+         }
+         enclosing = undefined

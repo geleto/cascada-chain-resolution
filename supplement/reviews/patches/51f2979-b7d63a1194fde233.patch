@@ -1,0 +1,54 @@
+diff --git a/src/array-flat.js b/src/array-flat.js
+index f62610d..00870d7 100644
+--- a/src/array-flat.js
++++ b/src/array-flat.js
+@@ -1,12 +1,12 @@
+ import { isLogicalArray } from "./array-view.js"
+ import { join, mapLayout, placementCounts, span, structuralPlacement } from "./array-layout.js"
+-import { PendingFailure, placementValue, resolvePlacementPresence, resolvePresentPlacement, resolveVisiblePlacement } from "./property-versions.js"
++import { PendingFailure, placementValue, resolvePresentPlacement, resolveVisiblePlacement } from "./property-versions.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
+ import * as steps from "./internal-step.js"
+ import * as values from "./language-values.js"
+ import * as errors from "./error.js"
+ 
+-const UNREAD = 0, PRESENCE_PENDING = 1, PRESENCE_READY = 2, VALUE_PENDING = 3, VALUE_READY = 4
++const UNREAD = 0, VALUE_PENDING = 1, VALUE_READY = 2
+ const discarded = { value: undefined, present: true }
+ 
+ // One physical representation has one placement capture. Depth requests only
+@@ -106,7 +106,7 @@ class FlatCapture {
+     extend(node) {
+         const { work } = this
+         for (const record of node.parts) {
+-            if (node.depth > 0 && record.state < VALUE_PENDING) {
++            if (record.state < VALUE_PENDING) {
+                 record.state = VALUE_PENDING
+                 this.follow(resolvePresentPlacement(record.input, work.operationContext, p => p), placement => {
+                     record.state = VALUE_READY
+@@ -114,7 +114,7 @@ class FlatCapture {
+                     // A pending version has now selected its terminal value.
+                     if (record.present) record.placement = this.output(placement) ?? discarded
+                     record.input = undefined
+-                    if (!record.present) return
++                    if (!record.present || node.depth <= 0) return
+                     // The same captured slot can also occur at depth zero.
+                     // Collect its visible cause without replacing repair data.
+                     if (placement.ownFailure instanceof PendingFailure) {
+@@ -127,16 +127,6 @@ class FlatCapture {
+                     if (errors.isPoisonError(value)) record.error = value
+                     else if (isLogicalArray(value, work.operationContext)) record.child = this.receive(value, node.depth - 1)
+                 })
+-            } else if (record.state === UNREAD) {
+-                record.state = PRESENCE_PENDING
+-                this.follow(resolvePlacementPresence(record.input, work.operationContext, p => p), placement => {
+-                    record.present = placement.present !== false
+-                    if (record.state === PRESENCE_PENDING) {
+-                        record.state = PRESENCE_READY
+-                        if (record.present) record.placement = this.output(placement) ?? discarded
+-                    }
+-                    if (this.root.depth <= 1) record.input = undefined
+-                })
+             } else if (record.child) this.request(record.child, node.depth - 1)
+         }
+     }

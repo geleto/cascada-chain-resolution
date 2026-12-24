@@ -1,0 +1,128 @@
+diff --git a/src/array-invocation.js b/src/array-invocation.js
+index 83b9043..ab4d0e4 100644
+--- a/src/array-invocation.js
++++ b/src/array-invocation.js
+@@ -1,6 +1,8 @@
+ import { createMutationOutcome } from "./mutations.js"
+ import * as internalSteps from "./internal-step.js"
+ import * as errorUtils from "./error.js"
++import { supplyErrorEvidence } from "./error-evidence.js"
++import { placementPoisoned, observePlacement } from "./property-versions.js"
+ import { isPending } from "./language-values.js"
+ import { advanceEntryIdentity, inheritIdentity, IdentityPublication } from "./captured-identity.js"
+ import { assembleExternalSnapshot } from "./external-snapshot.js"
+@@ -93,6 +95,18 @@ function prepareArrayMethodArguments(methodDefinition, invocationWork) {
+     // A separator needs a second occurrence.
+     if (args.length && argumentIndex !== undefined) {
+         const needed = runArrayStep(invocationWork, () => resolveArrayInRange(argumentIndex, invocationWork, present => present))
++        const inspect = query => {
++            if (!invocationWork.receiver) return
++            const visit = p => {
++                if (placementPoisoned(p)) return query.found()
++                query.wait(observePlacement(p, operationContext, value => {
++                    if (errorUtils.isPoisonError(value) || typeof value === "symbol") query.found()
++                }, query))
++            }
++            query.inspectArrayRange(invocationWork.receiver, 0, Infinity, visit)
++        }
++        inspect.provesRoot = true
++        supplyErrorEvidence(invocationWork.resultEvidence, inspect)
+         if (isPending(needed, operationContext))
+             invocationWork.prepareArgumentFrontier(1, args)
+         return internalSteps.continueGraphTransition(needed, operationContext, present => {
+diff --git a/src/invocation.js b/src/invocation.js
+index 2494c2f..ad2b73d 100644
+--- a/src/invocation.js
++++ b/src/invocation.js
+@@ -8,7 +8,7 @@ import { createLeaseLedger, releaseDetached } from "./ownership.js"
+ import { PathOperation } from "./path-operation.js"
+ import { CHAIN_MODE } from "./chain.js"
+ import { receiveValue } from "./input-preparations.js"
+-import { resultEvidence } from "./error-evidence.js"
++import { certainPoison, resultEvidence, supplyErrorEvidence } from "./error-evidence.js"
+ 
+ // One preparation is shared by receiver discovery and selected dispatch. The
+ // invocation retains it until capture; a pending delivery then has its own
+@@ -146,6 +146,8 @@ class InvocationWork extends PathOperation {
+     }
+ 
+     preparationFailed() {
++        if (this.controlledArray && (this.method === "join" || this.method === "toString"))
++            supplyErrorEvidence(this.resultEvidence, certainPoison)
+         this.releaseReceiverLeases()
+         this.discardPreparedOutput?.()
+     }
+diff --git a/src/language-conversion.js b/src/language-conversion.js
+index 604cf06..255eb5c 100644
+--- a/src/language-conversion.js
++++ b/src/language-conversion.js
+@@ -110,6 +110,10 @@ function conversionError(operation, message = "Cannot convert object to primitiv
+ 
+ // Only actual descents extend the persistent path. Siblings share their parent's extension.
+ function nestedArrayText(array, ancestry, operation) {
++    const conversions = ancestry.nestedText ??= new WeakMap()
++    let text = conversions.get(array)
++    if (text !== undefined) return text
++    const source = array
+     const ctx = operation.operationContext
+     const index = ancestry.index ??= { domains: new WeakMap(), next: 0 }
+     if (!ancestry.path) {
+@@ -121,14 +125,16 @@ function nestedArrayText(array, ancestry, operation) {
+     const identity = captureIdentity(array, ctx), key = index.domains.get(identity.domain)
+     const ancestor = key === undefined ? undefined : findAncestor(activeAncestors(ancestry.path, key), identity, operation)
+     const child = { identity, index, parentPath: ancestry.path }
+-    if (!languageValues.isPending(ancestor, ctx)) return ancestor ? "" : joinLogicalArray(array, ",", child, operation)
+-
+-    const unread = retainUnreadArray(array, operation)
+-    array = undefined
+-    return internalSteps.continueGraphTransition(ancestor, ctx, same => {
+-        try { return same ? "" : joinLogicalArray(unread.array, ",", child, operation) }
+-        finally { if (!--unread.uses) unread.release() }
+-    }, undefined, operation)
++    if (!languageValues.isPending(ancestor, ctx)) text = ancestor ? "" : joinLogicalArray(array, ",", child, operation)
++    else {
++        const unread = retainUnreadArray(array, operation)
++        text = internalSteps.continueGraphTransition(ancestor, ctx, same => {
++            try { return same ? "" : joinLogicalArray(unread.array, ",", child, operation) }
++            finally { if (!--unread.uses) unread.release() }
++        }, undefined, operation)
++    }
++    conversions.set(source, text)
++    return text
+ }
+ 
+ // A pending identity decision has not yet captured this physical Array's placements.
+diff --git a/src/observations.js b/src/observations.js
+index 1265e60..f009832 100644
+--- a/src/observations.js
++++ b/src/observations.js
+@@ -27,7 +27,7 @@ class ErrorQueryWork extends PathOperation {
+         if (kind === COLLECT) this.errors = new Set()
+         else this.receiveEvidence = (inspect, terminal) => {
+             if (inspect === certainPoison) return this.found()
+-            if (terminal && this.deep && !this.inspectedEvidence?.has(inspect)) {
++            if (terminal && (this.deep || inspect.provesRoot) && !this.inspectedEvidence?.has(inspect)) {
+                 ;(this.inspectedEvidence ??= new WeakSet()).add(inspect)
+                 inspect(this)
+             }
+@@ -81,17 +81,17 @@ class ErrorQueryWork extends PathOperation {
+ 
+     // A gated mutation can name ranges that survive every successful write.
+     // Their errors prove this Boolean even if the mutation fails at its scope.
+-    inspectArrayRange(array, first, end) {
++    inspectArrayRange(array, first, end, visit = p => this.visitPlacement(p)) {
+         if (!this.open || first >= end) return
+         const ctx = this.operationContext
+         errorUtils.catchExternalThrow(() => {
+             for (const key of languageProperties.enumerableLanguageKeys(array, ctx, first, end, undefined, true)) {
+-                this.visitPlacement(languageProperties.readLanguagePlacement(array, key, ctx))
++                visit(languageProperties.readLanguagePlacement(array, key, ctx))
+                 if (!this.open) return
+             }
+             for (const range of ArrayView.implicitRanges(array, ctx, first, end)) {
+                 if (range.errors > 0) return this.found()
+-                this.wait(range.region.visit(range, this, p => this.visitPlacement(p), () => this.found()))
++                this.wait(range.region.visit(range, this, visit, () => this.found()))
+                 if (!this.open) return
+             }
+         }, ctx, errorUtils.ERROR_KIND.QueryReflectionFailed, () => this.found())

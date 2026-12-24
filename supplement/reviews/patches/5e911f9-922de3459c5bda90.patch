@@ -1,0 +1,41 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index 385627d..91cf74b 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -72,14 +72,10 @@ function flatStream(args, work) {
+     // Complete has to release successful input even while another branch is
+     // collecting Errors. Hand deferred captures to their remaining discovery
+     // work before dropping the whole-result lease.
+-    let deferred
+     const marker = error => {
+         if (terminals) {
+             for (const p of terminals) p.value = p.sourceVersion = p.transition = p.ownFailure = undefined
+             terminals = undefined
+-            const held = deferred
+-            deferred = undefined
+-            for (const open of held ?? []) open()
+             leases.release()
+             work.preparationFailed()
+         }
+@@ -310,12 +306,10 @@ function flatStream(args, work) {
+             let opened
+             const resume = action => {
+                 if (opened) return opened
+-                deferred?.delete(open)
+                 try { return opened = action(record, budget, spent, ancestry, key) }
+                 finally { record = ancestry = undefined }
+             }
+             const open = () => resume(build)
+-            if (complete && budget !== Infinity) (deferred ??= new Set()).add(open)
+             const changed = deep.change.value ?? (deep.change.signal ??= Promise.withResolvers()).promise
+             const part = pendingSequence(changed, () => resume(project),
+                 ctx, deep.minimum, deep.maximum, { openForRead: deep.minimum ? open : undefined })
+@@ -441,7 +435,7 @@ function flatStream(args, work) {
+         }
+     }
+     function release() {
+-        args = terminals = deferred = undefined
++        args = terminals = undefined
+         leases.release()
+         producer.close()
+     }

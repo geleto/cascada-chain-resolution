@@ -1,0 +1,28 @@
+diff --git a/src/array-remap.js b/src/array-remap.js
+index f99e3be..2e26044 100644
+--- a/src/array-remap.js
++++ b/src/array-remap.js
+@@ -153,11 +153,9 @@ function capturePhysicalArray(work, length, at, cut, inserted) {
+         // A mutation consumes the cut as well. Preserve the single listing
+         // and source order of its complete receiver capture. An observation
+         // never reflects on discarded descriptors.
+-        const whole = removed || !cut
+-        copy(0, whole ? length : at)
++        copy(0, length)
+         for (let i = 0; i < inserted.length; i++)
+             place(output, at + i, inserted[i])
+-        if (!whole) copy(after, length)
+         return { output, removed }
+     } finally { source = storage = output = removed = inserted = undefined }
+ 
+@@ -171,7 +169,9 @@ function capturePhysicalArray(work, length, at, cut, inserted) {
+     function copy(first, end) {
+         if (first === end) return
+         for (const key of languageProperties.enumerableLanguageKeyCandidates(source, ctx, first, end)) {
+-            const i = Number(key), segment = i < storage.prefix ? storage : storage.tail
++            const i = Number(key)
++            if (!removed && i >= at && i < after) continue
++            const segment = i < storage.prefix ? storage : storage.tail
+             const physical = segment.start + i
+             let to = output, index = i
+             if (reverse) index = length - 1 - i

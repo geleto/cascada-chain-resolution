@@ -1,0 +1,39 @@
+diff --git a/src/array-splice.js b/src/array-splice.js
+index 8b81a52..556c7d0 100644
+--- a/src/array-splice.js
++++ b/src/array-splice.js
+@@ -18,6 +18,7 @@ import { PendingFailure, retainPlacement } from "./property-versions.js"
+ import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
+ import { checkArrayCapacity, numericInput, runArrayStep } from "./array-methods.js"
++import { supplyErrorEvidence } from "./error-evidence.js"
+ 
+ function replacesPrefixRange(start, count, width, work) {
+     const ctx = work.operationContext, length = ArrayView.prefixLength(work.receiver, ctx)
+@@ -62,6 +63,13 @@ function prepareSpliceArguments(work) {
+         if (length === undefined && maximum > MAX_ARRAY_LENGTH && replacesPrefixRange(at, cut, width, work))
+             return checkArrayCapacity(MAX_ARRAY_LENGTH, work, () => command)
+         const minimum = length ?? ArrayView.minimumLength(work.receiver, ctx)
++        // Diagnostic trial: a known front range survives every count outcome.
++        // Mutating splice returns the removed range, so its result is separate.
++        if (typeof at === "number" && isPending(cut, ctx)) {
++            const first = normalizeIndex(at, minimum)
++            if (first > 0) supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence,
++                query => { if (work.receiver) query.inspectArrayRange(work.receiver, 0, first) })
++        }
+         const failed = minimum > 0 && (isPoisonError(at) && (width || typeof cut === "number" && cut > 0 || isPoisonError(cut)) ||
+             isPoisonError(cut) && typeof at === "number" && normalizeIndex(at, minimum) < minimum)
+         if (failed || !work.receiverCapture && cannotFitInsertion(minimum, at, cut, width, MAX_ARRAY_LENGTH)) {
+diff --git a/src/invocation.js b/src/invocation.js
+index a78a0dd..42b752d 100644
+--- a/src/invocation.js
++++ b/src/invocation.js
+@@ -53,6 +53,8 @@ class InvocationWork extends PathOperation {
+     receiverReached = false
+     get resultEvidence() { return resultEvidence(this.delivery) }
+     get scopeEvidence() {
++        if (this.mode === CHAIN_MODE.Complete && this.method === "splice")
++            return this.spliceReceiverEvidence ??= {}
+         if (this.mode === CHAIN_MODE.Complete && (this.method === "fill" || this.method === "copyWithin"))
+             return this.resultEvidence
+     }

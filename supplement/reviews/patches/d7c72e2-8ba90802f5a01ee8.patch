@@ -1,0 +1,188 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index f7b80b0..e18c4e6 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -1,6 +1,6 @@
+ import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
+ import { ArrayRegion } from "./array-region.js"
+-import { fixedWidth, sumExtent } from "./array-width.js"
++import { fixedWidth, sumExtent, widthInRange } from "./array-width.js"
+ import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
+ import { JoinedOccurrences } from "./array-occurrences.js"
+ import * as internalSteps from "./internal-step.js"
+@@ -9,7 +9,7 @@ import * as arrayRemaps from "./array-remap.js"
+ import * as conversion from "./language-conversion.js"
+ import * as errorUtils from "./error.js"
+ import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
+-import { OperationOwner } from "./operation-lifecycle.js"
++import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
+ import { certainPoison, forwardResultEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+ import * as invocation from "./invocation.js"
+ import * as languageValues from "./language-values.js"
+@@ -176,10 +176,10 @@ function prepareWithArguments(work) {
+     if (args.length > 2) args.length = 2
+     const invalidIndex = () => errorUtils.validationError(
+         "Array index is out of range", ctx, errorUtils.ERROR_KIND.InvalidArrayOperation)
+-    const shape = resolveArrayInRange(0, work, present => present)
+-    if (shape === false || errorUtils.isPoisonError(shape)) {
++    const extent = work.arrayLength === undefined ? ArrayView.captureExtent(work.receiver, ctx, MAX_COUNT) : fixedWidth(work.arrayLength)
++    if (!extent.maximum) {
+         args = undefined
+-        return shape === false ? invalidIndex() : shape
++        return invalidIndex()
+     }
+     const discardReplacement = () => {
+         if (args.length > 1) {
+@@ -189,8 +189,9 @@ function prepareWithArguments(work) {
+     }
+     // A nested conversion can report its first failure while its other
+     // required causes are still pending. Only the empty-shape question lives on.
+-    let failedConversion = false, remainingShape
++    let failedConversion = false, stopEvidence
+     work.discardPreparedOutput = () => {
++        stopEvidence?.()
+         if (!failedConversion) supplyErrorEvidence(work.resultEvidence, certainPoison)
+         failedConversion = true
+         discardReplacement()
+@@ -198,6 +199,9 @@ function prepareWithArguments(work) {
+     const index = numericInput(work.prepareArgument(0, args), work, 0)
+     work.releaseArgument(0)
+     if (args.length) args[0] = undefined
++    const rankOf = at => at < 0 ? -at - 1 : at
++    const initialRank = typeof index === "number" ? rankOf(index) : 0
++    const shape = widthInRange(extent, initialRank, work)
+     const checked = internalSteps.decideInputs([shape, index], ctx, ([nonempty, at]) => {
+         if (errorUtils.isPoisonError(nonempty)) return nonempty
+         if (nonempty === false) return invalidIndex()
+@@ -207,24 +211,19 @@ function prepareWithArguments(work) {
+             if (nonempty === true) return at
+             return
+         }
+-        const rank = at < 0 ? -at - 1 : at
+-        if (rank === 0) return nonempty === true ? at : undefined
++        const rank = rankOf(at)
++        if (rank === initialRank) return nonempty === true ? at : undefined
+         const validate = valid => errorUtils.isPoisonError(valid) ? valid : valid ? at : invalidIndex()
+-        return runArrayStep(work, () => remainingShape ? internalSteps.continueGraphTransition(
+-            inRange(remainingShape, rank), ctx, validate, undefined, work) : resolveArrayInRange(rank, work, validate))
++        return internalSteps.continueGraphTransition(widthInRange(extent, rank, work), ctx, validate, undefined, work)
+     }, work)
+     if (errorUtils.isPoisonError(checked)) {
+         work.discardPreparedOutput = undefined
+         args = undefined
+         return checked
+     }
+-    const capacity = !failedConversion && work.mode === CHAIN_MODE.Complete && resolveArrayInRange(MAX_ARRAY_LENGTH, work, over => over)
++    const capacity = !failedConversion && work.mode === CHAIN_MODE.Complete && widthInRange(extent, MAX_ARRAY_LENGTH, work)
+     const result = internalSteps.decideInputs([checked, capacity], ctx, ([at, over]) => {
+         if ((over === true || errorUtils.isPoisonError(over)) && !failedConversion) {
+-            // Only index validation can change the diagnostic. Capture its
+-            // length independently before dropping the receiver and replacement.
+-            if (work.arrayLength === undefined && languageValues.isPending(at, ctx))
+-                remainingShape = captureSequence(work.receiver, ctx, { limit: 0, keepExtent: true })
+             work.preparationFailed()
+         }
+         if (languageValues.isPending(at, ctx)) return
+@@ -234,14 +233,53 @@ function prepareWithArguments(work) {
+         return over ? capacityError(ctx) : [at, work.prepareArgument(1, args)]
+     }, work)
+     // While a copy is still possible, capture its replacement at issuance.
+-    if (languageValues.isPending(result, ctx) && args.length > 1) work.prepareArgument(1, args)
++    if (languageValues.isPending(result, ctx) && !failedConversion) {
++        const replacement = args.length > 1 ? work.prepareArgument(1, args) : undefined
++        stopEvidence = supplySuccessorEvidence(work, withEvidence(work, extent, index, replacement))
++    }
+     return internalSteps.continueGraphTransition(result, ctx, value => {
++        stopEvidence?.()
+         work.discardPreparedOutput = undefined
+         args = undefined
+         return value
+     }, undefined, work)
+ }
+ 
++function withEvidence(work, extent, index, replacement) {
++    const ctx = work.operationContext
++    return query => {
++        query.wait(internalSteps.continueGraphTransition(replacement, ctx,
++            value => query.visitPlacement({ value, present: true }), undefined, query))
++        if (!query.open || !work.receiver || work.receiverCapture) return
++        if (languageValues.isPending(index, ctx) && extent.minimum === extent.maximum && extent.minimum >= 2) {
++            const layout = errorUtils.catchExternalThrow(() => captureLayout(work.receiver, ctx, extent.minimum),
++                ctx, errorUtils.ERROR_KIND.QueryReflectionFailed)
++            if (!errorUtils.isPoisonError(layout)) query.inspectRepeatedErrors(placementCounts(layout), 2, work.mode)
++        }
++        if (!query.open) return
++        query.wait(internalSteps.continueGraphTransition(index, ctx, at => {
++            if (!query.open || !work.receiver || typeof at !== "number") return
++            if (at >= 0) {
++                query.inspectArrayRange(work.receiver, 0, at)
++                query.inspectArrayRange(work.receiver, at + 1, MAX_COUNT)
++                return
++            }
++            let left = 0, right = MAX_COUNT
++            const narrow = (minimum, maximum) => {
++                if (!query.open || !work.receiver) return
++                const first = Math.max(0, minimum + at), after = Math.max(0, maximum + at + 1)
++                query.inspectArrayRange(work.receiver, left, first)
++                query.inspectArrayRange(work.receiver, after, right)
++                left = first
++                right = after
++            }
++            narrow(extent.minimum, extent.maximum)
++            if (query.open && extent.minimum !== extent.maximum)
++                releaseOnClose(query, extent.watch(narrow))
++        }, undefined, query))
++    }
++}
++
+ function observeAt(index, invocationWork) {
+     if (index && typeof index === "object")
+         return internalSteps.continueGraphTransition(index.placement, invocationWork.operationContext, p =>
+diff --git a/src/array-width.js b/src/array-width.js
+index f8c2f04..a1644d1 100644
+--- a/src/array-width.js
++++ b/src/array-width.js
+@@ -109,9 +109,10 @@ function registerQuestion(questions, index, deliver) {
+     }
+ }
+ 
+-export function widthInRange(width, index) {
++export function widthInRange(width, index, owner) {
+     if (index < width.minimum) return true
+     if (index >= width.maximum) return false
++    if (owner) return captureWidth(width, index, undefined, owner).read()
+     const { promise, resolve } = Promise.withResolvers()
+     watchWidthIndex(width, index, resolve)
+     return promise
+diff --git a/src/observations.js b/src/observations.js
+index 1265e60..5e43544 100644
+--- a/src/observations.js
++++ b/src/observations.js
+@@ -1,5 +1,6 @@
+ import { captureIdentity, visitRepresentation } from "./captured-identity.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
++import { releaseOnClose } from "./operation-lifecycle.js"
+ import * as errorUtils from "./error.js"
+ import { exportValue } from "./export.js"
+ import * as internalSteps from "./internal-step.js"
+@@ -110,6 +111,20 @@ class ErrorQueryWork extends PathOperation {
+         }
+         this.wait(propertyVersions.observePlacement(placement, ctx, inspect, this))
+     }
++    inspectRepeatedErrors(counts, needed, mode) {
++        const ctx = this.operationContext
++        for (const [placement, count] of counts) {
++            if (!this.open) break
++            if (!placement) continue
++            const child = new ErrorQueryWork(chainFromPlacement(placement, ctx, mode), [], ctx, 0, ANY)
++            const result = child.run()
++            const remove = child.open && releaseOnClose(this, () => child.close())
++            this.wait(internalSteps.continueGraphTransition(result, ctx, has => {
++                if (remove) remove()
++                if (has && (needed -= count) <= 0) this.found()
++            }, undefined, this))
++        }
++    }
+     found(error) {
+         if (!this.open) return
+         // A virtual slot can prove poison while the exact cause is pending.

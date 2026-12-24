@@ -1,0 +1,286 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index 9fb114ff24b74d8a3746c0c3288583ea1b19179b..4ebf471154480ff4b484424876fa5baabcaa6bd3 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -188,7 +188,7 @@ function intervalLimits(selection, source) {
+ 
+ // Once the source mapping is fixed, its extent can remain open. The
+ // overwrite owns only the two surviving ends and the replacement.
+-function knownInterval(source, selection, payload, ctx) {
++function knownInterval(source, selection, payload, ctx, projectWindow) {
+     if (!selection.done || selection.failure || selection.empty) return
+     const [target, start, end] = selection.values
+     if (selection.method === "fill" && start >= 0 && end > start && payload.placement) {
+@@ -203,6 +203,9 @@ function knownInterval(source, selection, payload, ctx) {
+     if (selection.method === "copyWithin" && target >= 0 && start >= 0 && end >= start) {
+         if (end <= source.minimum && end - start <= source.minimum - target)
+             return overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
++        // A point or crop can use the moving split before the length settles.
++        // A whole-layout consumer applies the edit once at its selected length.
++        if (!projectWindow) return
+         const size = sequenceExtent(source)
+         const stop = Math.min(size.maximum, end + Math.max(0, target - start))
+         let middle = edgeWindow(source, start, stop, false, ctx)
+@@ -870,12 +873,12 @@ class IntervalSelection extends SelectionQuestions {
+             if (!window) return this.changed()
+             for (const update of dataReaders ?? []) update()
+         }
+-        const knownRange = () => mappedRange ??= !source.node && knownInterval(source, this, payload, ctx)
++        const knownRange = (projectWindow = true) => mappedRange ??= !source.node && knownInterval(source, this, payload, ctx, projectWindow)
+         const selected = () => {
+             if (chosen) return chosen
+             stopSource?.()
+             if (this.empty) return chosen = source
+-            const known = knownRange()
++            const known = knownRange(false)
+             if (known) {
+                 chosen = known
+                 if (!checkWrites() && (fill || !effects)) {
+@@ -964,8 +967,18 @@ class IntervalSelection extends SelectionQuestions {
+                             return knownObstruction(placementFromSelection(this.read(() => select(false), readers()), ctx))
+                         }
+                     }
++                    // For known front coordinates only the candidate source
++                    // can fall past a moving end. One width threshold selects
++                    // the copied slot or the original, without building a crop.
++                    const [target, start, stop] = this.values
++                    if (!back && this.done && !this.failure && target >= 0 && start >= 0 && stop >= 0) {
++                        const from = start + (index - target)
++                        if (index < target || from >= stop || from === index) return at(i)
++                        if (from < index) return admitted(() => at(from))
++                        return continueGraphTransition(inRange(source, from), ctx, inside => inside ? at(from) : at(i))
++                    }
+                 }
+-                if (this.done) return read(selected(), index, back)
++                if (this.done) return read(knownRange() || selected(), index, back)
+             }
+             return this.read(() => {
+                 const answer = select(true)
+@@ -976,7 +989,7 @@ class IntervalSelection extends SelectionQuestions {
+                 }
+             }, readers())
+         }
+-        let seq = knownRange()
++        let seq = knownRange(false)
+         if (seq && !checkWrites() && (fill || !effects)) {
+             source = seq
+             inputs = captured = undefined
+diff --git a/src/array-layout-methods.js b/src/array-layout-methods.js
+index e1441980d9de302a1917459c99854f05304ac707..37ee113f0985cdd86cb1a6b6fd2ea06c0b75dc13 100644
+--- a/src/array-layout-methods.js
++++ b/src/array-layout-methods.js
+@@ -169,7 +169,7 @@ function applyEndpoint(args, work, finish, reportWrites) {
+     if (appending) lost = inRange(source, (work.missingOutput ? MAX_COUNT : MAX_ARRAY_LENGTH) - args.length)
+     else if (work.method === "unshift" && args.length)
+         lost = anyPresent([inRange(source, MAX_COUNT - args.length), hasUnmarkedRange(displacedRange(source, args.length, ctx), ctx)], ctx)
+-    else if (work.method === "reverse") lost = hasUnmarkedRange(dropSequence(output, MAX_ARRAY_LENGTH, false, ctx), ctx)
++    else if (work.method === "reverse") lost = hasUnmarkedRange(output, ctx, MAX_ARRAY_LENGTH)
+     return finish(view, result, reportCapacityLoss(lost, cause, ctx))
+ }
+ 
+diff --git a/src/array-sequence.js b/src/array-sequence.js
+index 43a81cec373198796691fd8194e177bf805d450d..c51c9f647e7a4a4476fe9479c2443fbc48acda14 100644
+--- a/src/array-sequence.js
++++ b/src/array-sequence.js
+@@ -1651,9 +1651,12 @@ function joinContributions(inputs, asSequence, sequential, ctx, operands) {
+     return parts[0] ?? fixed(empty)
+ }
+ 
+-function hasUnmarkedRange(sequence, ctx) {
+-    return continueGraphTransition(inRange(sequence, 0), ctx, present => present &&
+-        continueGraphTransition(sequence.ready, ctx, node => hasUnmarkedPlacement(node, ctx)))
++function hasUnmarkedRange(sequence, ctx, first = 0) {
++    // An empty suffix cannot lose a slot. Decide its existence from the
++    // shared width before walking any predecessor for marker provenance.
++    return continueGraphTransition(inRange(sequence, first), ctx, present => present &&
++        continueGraphTransition((first ? dropSequence(sequence, first, false, ctx) : sequence).ready, ctx,
++            node => hasUnmarkedPlacement(node, ctx)))
+ }
+ 
+ function displacedRange(source, width, ctx) {
+diff --git a/src/array-view.js b/src/array-view.js
+index 4275222ea4a60e1bc5d17a64a802dfb7b50bd9b3..ac54e4b1f8bd9f26f477d3b91de0319663ea99ce 100644
+--- a/src/array-view.js
++++ b/src/array-view.js
+@@ -460,10 +460,10 @@ class ArrayView {
+ 
+     // Capture the restriction and local point overrides, without reading any
+     // unknown numeric placement or retaining its former owner.
+-    static implicitRanges(owner, operationContext, from, to) {
++    static implicitRanges(owner, operationContext, from, to, includeSelections = false) {
+         const region = ArrayView.region(owner, operationContext)
+         if (!region) return []
+-        const suffix = ArrayView.implicitRange(owner, operationContext, region, from, to)
++        const suffix = ArrayView.implicitRange(owner, operationContext, region, from, to, includeSelections)
+         const prefix = region.prefix && ArrayView.implicitRange(owner, operationContext, region.prefix, from, to)
+         return prefix ? suffix ? [prefix, suffix] : [prefix] : suffix ? [suffix] : []
+     }
+@@ -475,7 +475,7 @@ class ArrayView {
+             !getOwnPlacementVersion(owner, key, operationContext)) return String(key)
+     }
+ 
+-    static implicitRange(owner, operationContext, region = ArrayView.region(owner, operationContext), from = 0, to = Infinity) {
++    static implicitRange(owner, operationContext, region = ArrayView.region(owner, operationContext), from = 0, to = Infinity, includeSelections = false) {
+         if (!region?.implicit) return
+         const offset = metadata.requireMeta(owner, operationContext).arrayRange?.start ?? 0
+         const first = Math.max(offset + from, region.start)
+@@ -491,7 +491,12 @@ class ArrayView {
+             ;(masked ??= new Set()).add(index)
+             if (!region.pending && placementPoisoned(member)) errors--
+         }
+-        if (region.pending) for (const index of region.pointKeys(first, end)) (masked ??= new Set()).add(index)
++        if (region.pending) for (const index of region.pointKeys(first, end)) {
++            // An open point reader still selects from this region. Its gate
++            // has its own counter, but cannot hide a guaranteed occurrence
++            // from a Boolean Error query. Owner overrides above still mask it.
++            if (!includeSelections || !region.gates?.get(index)?.owner) (masked ??= new Set()).add(index)
++        }
+         const count = (counts?.covered ?? end - first) - (masked?.size ?? 0)
+         if (count) return { region, first, end, offset, count, errors,
+             contains: index => index >= first && index < end && !masked?.has(index),
+diff --git a/src/observations.js b/src/observations.js
+index 2efc030e631b119c183d10edae9830336cc655e2..7e02eb6f6d73c516beedd5a930cc867519816344 100644
+--- a/src/observations.js
++++ b/src/observations.js
+@@ -314,7 +314,7 @@ function collectFencedErrors(value, queryWork) {
+             )
+             queryWork.visitPlacement(placement, walk)
+         }
+-        for (const range of ArrayView.implicitRanges(node, queryWork.operationContext)) {
++        for (const range of ArrayView.implicitRanges(node, queryWork.operationContext, 0, undefined, queryWork.errors === undefined)) {
+             if (!queryWork.open) break
+             queryWork.wait(range.region.visit(range, queryWork, p => queryWork.visitPlacement(p, walk), error => queryWork.found(error)))
+         }
+diff --git a/test/array-structural-work.test.js b/test/array-structural-work.test.js
+index e68f08561e6e912db21e6c9ef5f9e37bcea61456..c2855d2c8692b3d9d5e35fd40fc14b5d2f62bd7e 100644
+--- a/test/array-structural-work.test.js
++++ b/test/array-structural-work.test.js
+@@ -389,6 +389,33 @@ describe("Array structural work", () => {
+         }
+     })
+ 
++    it("keeps a guaranteed Error observable across a point reader and honors an actual overwrite", async () => {
++        for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const overwrite of [false, true]) {
++            const ctx = { execution: new r.Execution(), errorContext: "point read before Error query" }
++            const end = Promise.withResolvers(), member = Promise.withResolvers()
++            const source = new r.Chain(["A", "B"], ctx, mode)
++            const view = new r.Chain(r.run(source, [], "slice", [0, end.promise], ctx, {}), ctx, mode)
++            const cause = r.validationError("member", ctx, r.ERROR_KIND.OperationInputFailed)
++            r.run(view, [], "push", [member.promise], ctx, mutate)
++            const point = r.export(view, [0], ctx)
++            if (overwrite) r.assignPath(view, [0], "clean", ctx)
++            let observed
++            const query = Promise.resolve(r.hasError(view, [], ctx)).then(answer => {
++                observed = answer
++                if (!overwrite) end.resolve(0)
++            })
++            member.reject(cause)
++            await new Promise(setImmediate)
++            assert.equal(observed, overwrite ? undefined : true)
++            if (overwrite) end.resolve(0)
++            await query
++            assert.equal(observed, !overwrite)
++            assert.equal(await point, cause)
++            assert.equal(await r.getErrors(view, [], ctx), overwrite ? null : cause)
++            verifyRefCounts(ctx, await r.lookupPath(view, [], ctx))
++        }
++    })
++
+     it("finishes captured sparse spans while the unmasked snapshot still depends on the count", async () => {
+         for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered])
+         for (const withSearch of [false, true]) for (const outcome of [0, 1, "reject"]) {
+diff --git a/test/fixtures/array-history-depth.mjs b/test/fixtures/array-history-depth.mjs
+index 5e6c34b86693c35e6f20b062b2fa87fb55345d5c..cdc810d9ddc454838b74cb57f6c3905dbca7b135 100644
+--- a/test/fixtures/array-history-depth.mjs
++++ b/test/fixtures/array-history-depth.mjs
+@@ -5,7 +5,7 @@ import { instrumentRuntime } from "../runtime-transform.js"
+ const n = Number(process.argv[2] ?? 192)
+ assert(Number.isSafeInteger(n) && n >= 16)
+ let copies, leases, bounds, points, joins, childLinks, materializedSlots, capturedSlots, pointDepth = 0, maxPointDepth = 0
+-let rangeDepth = 0, maxRangeDepth = 0
++let rangeDepth = 0, maxRangeDepth = 0, layouts = 0
+ globalThis.__arrayMaterializedSlots = length => { materializedSlots += length }
+ globalThis.__arrayPointDepth = delta => { pointDepth += delta; maxPointDepth = Math.max(maxPointDepth, pointDepth) }
+ globalThis.__arrayRangeDepth = delta => { rangeDepth += delta; maxRangeDepth = Math.max(maxRangeDepth, rangeDepth) }
+@@ -16,6 +16,7 @@ globalThis.__arrayHistoryCount = name => {
+     if (name === "bound") bounds++
+     if (name === "point") points++
+     if (name === "join") joins++
++    if (name === "layout") layouts++
+     if (name === "childLink") childLinks++
+     if (name === "slot") capturedSlots++
+ }
+@@ -38,7 +39,7 @@ const loaded = instrumentRuntime([
+             "try { return selectEdge(current(), count, back, take, ctx) } finally { globalThis.__arrayRangeDepth(-1) }"],
+         count("function pointAt(source, index, back, project) {", "point")]],
+     ["array-sequence-layout.js", [["function deriveSequenceLayout(output, left, right, project, ctx, prerequisite) {",
+-        "$&\n    if (right) globalThis.__arrayHistoryCount(\"join\")"]]],
++        "$&\n    globalThis.__arrayHistoryCount(\"layout\"); if (right) globalThis.__arrayHistoryCount(\"join\")"]]],
+     ["array-view.js", [["region.children(undefined, placement => addParent(placement.value, record, placement, operationContext))",
+         "region.children(undefined, placement => { globalThis.__arrayHistoryCount(\"childLink\"); addParent(placement.value, record, placement, operationContext) })"]]],
+ ])
+@@ -57,7 +58,7 @@ async function history(method, mode) {
+         controls.push(() => signal.resolve(value))
+         return signal.promise
+     }
+-    copies = leases = bounds = points = joins = maxPointDepth = maxRangeDepth = 0
++    copies = leases = bounds = points = joins = layouts = maxPointDepth = maxRangeDepth = 0
+     const cuts = ["cuts", "splice-start", "toSpliced-start"].includes(method)
+     if (["tail", "reverse", "toReversed", "fill", "copyWithin"].includes(method)) {
+         call("splice", [1, input(1)], true)
+@@ -139,6 +140,7 @@ async function history(method, mode) {
+     if (["tail", "copies", "toSpliced", "front", "dense"].includes(method))
+         assert(copies < bound && leases < bound, method + " copies=" + copies + " leases=" + leases)
+     if (method === "concat") assert(bounds < bound, method + " bound updates=" + bounds)
++    if (method === "copyWithin") assert(layouts < 32 * n, method + " derived layouts=" + layouts)
+ }
+ 
+ async function heldIntervalHistory(method, mode, mapping) {
+@@ -311,6 +313,16 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
+     assert.equal(await r.lookupPath(array, [4096], ctx), "present")
+ }
+ const methods = process.argv.slice(3)
++if (!methods.length || methods.includes("open-reverse")) {
++    const ctx = { execution: new r.Execution(), errorContext: "reversal behind open concat" }
++    const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
++    const gate = Promise.withResolvers(), array = wrap(r.run(wrap(["A", "B"]), [], "concat", [gate.promise], ctx, {}))
++    layouts = 0
++    for (let i = 0; i < n; i++) r.run(array, [], "reverse", [], ctx, mutation)
++    assert(layouts < 16 * n, "reversal derived layouts=" + layouts)
++    gate.resolve(["C"])
++    assert.deepEqual(await r.export(array, [], ctx), n % 2 ? ["C", "B", "A"] : ["A", "B", "C"])
++}
+ if (!methods.length || methods.includes("bounded-rear")) {
+     const ctx = { execution: new r.Execution(), errorContext: "bounded rear candidates" }
+     const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Sequential)
+@@ -356,7 +368,7 @@ if (!methods.length || methods.includes("out-of-order"))
+ if (!methods.length || methods.includes("slice-edits"))
+     for (const method of ["push", "unshift", "splice", "length"]) await fixedEdits(method)
+ for (const method of methods.length ? methods : ["tail", "copies", "fill", "copyWithin", "reverse", "toReversed", "concat", "toSpliced", "front", "dense", "slice", "cuts", "splice-start", "toSpliced-start"]) {
+-    if (["out-of-order", "slice-edits", "interval-bounds", "splice-entry", "bounded-rear"].includes(method)) continue
++    if (["out-of-order", "slice-edits", "interval-bounds", "splice-entry", "bounded-rear", "open-reverse"].includes(method)) continue
+     await history(method, ["slice", "cuts"].includes(method) ? r.CHAIN_MODE.Sequential : r.CHAIN_MODE.Unordered)
+     if (method === "splice-start" || method === "toSpliced-start") await history(method, r.CHAIN_MODE.Sequential)
+     if (n >= 5000) console.log(method, n, "passed")
+diff --git a/test/safeguards/registry.mjs b/test/safeguards/registry.mjs
+index 06af0f56a53cf679b15d7ef3f3b5c33488a50166..5e81ae59f55afaa16b660a2e30c316999e42c2c6 100644
+--- a/test/safeguards/registry.mjs
++++ b/test/safeguards/registry.mjs
+@@ -119,7 +119,7 @@ export const SAFEGUARDS = [
+     {
+         id: "array-capture-follows-masked-spans",
+         guards: "A sparse capture can finish when all selected spans are ready and an excluded suffix stays open.",
+-        faults: [edit("src/array-region.js", "if (selected !== sequence) stopRange = observeSequenceLayout(selected, ctx, read)")],
++        faults: [edit("src/array-region.js", "const stopLayout = observeSequenceLayout(selected, ctx, read)", "const stopLayout = undefined")],
+         witnesses: ["finishes captured sparse spans while the unmasked snapshot still depends on the count"],
+     },
+     {
+@@ -281,7 +281,7 @@ export const SAFEGUARDS = [
+     {
+         id: "array-copy-observes-surviving-markers",
+         guards: "Guaranteed structural markers remain observable before the source layout is complete.",
+-        faults: [edit("src/array-interval.js", "const node = captured ?? source.head, limit", "const node = captured ?? empty, limit")],
++        faults: [edit("src/array-interval.js", "const node = captured ?? observedHead ?? source.head, limit", "const node = captured ?? empty, limit")],
+         witnesses: ["recognizes uniform holes and structural markers across an undecided copy"],
+     },
+     {

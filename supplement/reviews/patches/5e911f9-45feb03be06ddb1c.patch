@@ -1,0 +1,12 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 7cdb76e..c4c355f 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -416,7 +416,6 @@ function search(inputs, work) {
+         if (occurrences) occurrences.close()
+         source = occurrences = order = keys = undefined
+         runs = searched = unavailable = undefined
+-        work.releaseReceiverLeases()
+     }
+     function exhausted() {
+         releaseSource()

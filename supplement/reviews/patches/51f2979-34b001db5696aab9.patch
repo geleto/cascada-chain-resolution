@@ -1,0 +1,27 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index c56ca09..a4fbc04 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -310,10 +310,14 @@ function flatStream(args, work) {
+     // Distinct physical Arrays in one lineage can have different fallible
+     // reads. Cutting a logical back-edge must precede any cached descendant.
+     function sameAncestry(left, right) {
++        if (!sharedDomains.size) return true
++        return comparePaths(left, right)
++    }
++    function comparePaths(left, right, key = 0, bit = 1) {
+         if (left === right) return true
+-        for (const domain of sharedDomains)
+-            if (activeAncestors(left, domain) !== activeAncestors(right, domain)) return false
+-        return true
++        if (sharedDomains.has(key) && left?.top !== right?.top) return false
++        return comparePaths(left?.[0], right?.[0], key, bit * 2) &&
++            comparePaths(left?.[1], right?.[1], key + bit, bit * 2)
+     }
+     function project(record, budget, spent, ancestry) {
+         const key = typeof budget === "number" && budget !== Infinity ?
+@@ -510,3 +514,4 @@ function captureFlatInput(array, ctx, inspect) {
+ }
+ 
+ export { flatStream }
++

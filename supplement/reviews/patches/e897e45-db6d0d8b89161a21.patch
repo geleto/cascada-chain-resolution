@@ -1,0 +1,67 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 8365c3b..bef6677 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -347,11 +347,59 @@ function prepareConcatArguments(work) {
+     }
+     let args = work.args
+     work.prepareArgumentFrontier()
+-    let inputs = []
+-    work.discardPreparedOutput = () => { inputs = undefined; work.releaseArgumentLeases() }
++    let inputs = [], retainedParts, subscriptions = []
++    function stopWidths() {
++        for (const stop of subscriptions) stop?.()
++        subscriptions.length = 0
++    }
++    work.discardPreparedOutput = () => {
++        stopWidths()
++        inputs = retainedParts = undefined
++        work.releaseArgumentLeases()
++    }
+     for (let i = 0; i < args.length; i++) inputs.push(concatInput(args[i], work))
+     args = undefined
+-    const prepared = internalSteps.prepareInputs(inputs, ctx, parts => runArrayStep(work, () => {
++    let receipts = inputs, exceeds = false
++    const collecting = inputs.some(part => languageValues.isPending(part, ctx))
++    if (collecting) {
++        retainedParts = []
++        let minimum = 0
++        function contribute(increment) {
++            minimum += increment
++            if (minimum <= MAX_ARRAY_LENGTH) return
++            exceeds = true
++            work.preparationFailed()
++            supplyErrorEvidence(work.resultEvidence, certainPoison)
++        }
++        function observe(width) {
++            if (!retainedParts || width === undefined || errorUtils.isPoisonError(width)) return
++            if (typeof width === "number") return contribute(width)
++            let previous = width.minimum
++            contribute(previous)
++            if (!retainedParts || previous === width.maximum) return
++            const stop = width.watch(lo => {
++                if (!retainedParts) return
++                const increment = lo - previous
++                previous = lo
++                contribute(increment)
++            })
++            if (retainedParts) subscriptions.push(stop)
++            else stop?.()
++        }
++        receipts = inputs.map((part, index) => internalSteps.continueGraphTransition(part, ctx, ready => {
++            if (errorUtils.isPoisonError(ready)) return ready
++            if (!retainedParts) return
++            retainedParts[index] = ready
++            observe(Array.isArray(ready) ? ready.length : ready.widths ?? ready.length)
++        }, undefined, work))
++        if (retainedParts) observe(work.receiverCapture ? work.arrayLength :
++            runArrayStep(work, () => ArrayView.captureExtent(work.receiver, ctx, MAX_COUNT)))
++    }
++    const prepared = internalSteps.prepareInputs(receipts, ctx, resolved => runArrayStep(work, () => {
++        stopWidths()
++        if (exceeds) return capacityError(ctx)
++        let parts = collecting ? retainedParts : resolved
++        retainedParts = undefined
+         let remaining = MAX_ARRAY_LENGTH
+         // An open argument can narrow independently of the receiver. Their
+         // combined sequence below owns that capacity question.

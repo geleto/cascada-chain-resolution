@@ -1,0 +1,23 @@
+diff --git a/src/captured-identity.js b/src/captured-identity.js
+index f513397..dddd9e5 100644
+--- a/src/captured-identity.js
++++ b/src/captured-identity.js
+@@ -220,7 +220,8 @@ function groupCapturedIdentities(nodes) {
+ // Group only the completed capture; no source walk or history search is needed.
+ function resolveCapturedIdentities(nodes, owner) {
+     const anchors = new Map(), waits = []
+-    for (const node of groupCapturedIdentities(nodes).values()) {
++    const canonical = groupCapturedIdentities(nodes)
++    for (const node of canonical.values()) {
+         const first = anchors.get(node.identity.domain)
+         if (!first) anchors.set(node.identity.domain, node.identity)
+         else waits.push(compareIdentities(first, node.identity, owner))
+@@ -228,7 +229,7 @@ function resolveCapturedIdentities(nodes, owner) {
+     // Equal comparisons can finish by merging while their common predecessor
+     // is still pending. A false same-domain comparison settles both endpoints.
+     // Thus one anchor per domain suffices to fix the whole partition.
+-    return collectInputs(waits, owner.operationContext, () => groupCapturedIdentities(nodes), owner)
++    return collectInputs(waits, owner.operationContext, () => canonical, owner)
+ }
+ 
+ function waitIdentities(left, right, owner) {

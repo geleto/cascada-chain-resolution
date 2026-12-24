@@ -1,0 +1,311 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index 2676d84ee068034a7298ff42c2b629939642120e..6772d01666764f03e17cab3d00100aa3ba210c9d 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -1,7 +1,7 @@
+ import { captureIdentity, compareIdentities } from "./captured-identity.js"
+ import { finiteFlatLayout } from "./array-flat.js"
+ import { capacityError, captureLayout, MAX_ARRAY_LENGTH, mapLayout, restrict, span, structuralPlacement } from "./array-layout.js"
+-import { appendContribution, capacitySequence, captureSequence, fixed, pendingSequence, publishFixedCopy, publishLayout, publishSequence } from "./array-sequence.js"
++import { appendContribution, capacitySequence, captureSequence, fixed, pendingSequence, publishLayout, publishSequence } from "./array-sequence.js"
+ import { ArrayView, isLogicalArray } from "./array-view.js"
+ import { sliceOutput } from "./array-remap.js"
+ import { CHAIN_MODE } from "./chain.js"
+@@ -376,13 +376,11 @@ function flatStream(args, work) {
+     try {
+         const budget = !args.length || args[0] === undefined ? 1 : typeof args[0] === "number" ?
+             Math.max(0, Math.trunc(args[0]) || 0) : undefined
+-        const region = budget === 0 && ArrayView.region(work.receiver, ctx)
+-        if (budget === 0 && (region ? region.fixedCoordinates && ArrayView.readyLength(work.receiver, ctx) !== undefined :
+-            ArrayView.hasStoredVersions(work.receiver, ctx) && ArrayView.tryShareStorage(work.receiver, ctx))) {
++        if (budget === 0 && !ArrayView.region(work.receiver, ctx) && ArrayView.hasStoredVersions(work.receiver, ctx) &&
++            ArrayView.tryShareStorage(work.receiver, ctx)) {
+             const captured = readRecord(sourceRecord(work.receiver), budget)
+             if (captured.node?.dense && !captured.node.skipped) {
+-                try { return work.retainOutput(region ? publishFixedCopy(captured.node, ctx) :
+-                    sliceOutput(work.receiver, 0, captured.node.length, ctx)) }
++                try { return work.retainOutput(sliceOutput(work.receiver, 0, captured.node.length, ctx)) }
+                 finally { release() }
+             }
+         }
+diff --git a/src/array-interval.js b/src/array-interval.js
+index bb6c2b33f9e080e936a371907dd62ba23a72dae8..70e24531c17416d61652d7f3b7e96715e6bcad4e 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -1,5 +1,5 @@
+ import { capacityError, captureLayout, join, matchingLength, MAX_ARRAY_LENGTH, overlappingFailures, possibleWrites, projectCapacity, restrict, skippedLength, span, structuralPlacement } from "./array-layout.js"
+-import { capacitySequence, concatSequence, captureOrder, captureSequence, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishSequence, refine, SelectionQuestions,
++import { capacitySequence, concatSequence, captureOrder, captureSequence, fixed, inRange, obstructedSequence, pointAt, pointSelection, publishSequence, refine, SelectionQuestions,
+     takeSequence, boundedSequence, pendingSequence, trimmedSequence, watch } from "./array-sequence.js"
+ import { ArrayView } from "./array-view.js"
+ import { CHAIN_MODE } from "./chain.js"
+@@ -421,7 +421,7 @@ class IntervalSelection extends SelectionQuestions {
+                 }
+             }
+             const selectionSequence = seq
+-            if (!slice && source.node?.fixedPresence &&
++            if (!slice && source.node && !source.node.stored && !source.node.poison && !source.node.shared &&
+                 !this.values.some(isPoisonError) && this.indexes.filter(i => this.values[i] === undefined).length === 1) {
+                 // With one unknown bound a failed control distinguishes the
+                 // undecided destinations. Every other clean run is already
+@@ -441,26 +441,10 @@ class IntervalSelection extends SelectionQuestions {
+                     }
+                     function split(node, offset) {
+                         if (!changes(node)) return fixed(node)
+-                        if (!node.left) return undecided(restrict(input, offset, offset + node.length), offset)
++                        if (!node.left && node.placement === unknown) return pendingSequence(ready,
++                            result => fixed(restrict(result, offset, offset + node.length)), ctx, node.length, node.length)
+                         return concatSequence(split(node.left, offset), split(node.right, offset + node.left.length), ctx)
+                     }
+-                    function undecided(old, offset) {
+-                        // A blocked destination can still prove a skip before
+-                        // the control settles. Keep its point and skip proofs;
+-                        // adjacent healthy holes wait on one captured choice.
+-                        if (!fill && old.skipped && old.skipped !== old.length)
+-                            return concatSequence(undecided(old.left, offset),
+-                                undecided(old.right, offset + old.left.length), ctx)
+-                        const part = pendingSequence(ready, result => fixed(restrict(result, offset, offset + old.length)),
+-                            ctx, old.length, old.length)
+-                        if (!fill && old.skipped) {
+-                            delete part.awaitSelection
+-                            pointSelection(part, (index, back) => pointAt(selectionSequence,
+-                                offset + (back ? old.length - 1 - index : index), false), ctx)
+-                            forwardSkipRange(part, selectionSequence, offset, false, ctx)
+-                        }
+-                        return part
+-                    }
+                     return partition = split(layout, 0)
+                 } })
+             }
+diff --git a/src/array-layout-methods.js b/src/array-layout-methods.js
+index f8e98cd2df8415542148e0a046ac769f30b720de..da50a493d676078ad2538c62870e6fd7133a804f 100644
+--- a/src/array-layout-methods.js
++++ b/src/array-layout-methods.js
+@@ -30,7 +30,7 @@ function copyFixedRanges(work, length, at, cut, inserted) {
+     const { receiver, operationContext: ctx, method } = work
+     if (length === undefined || length > MAX_ARRAY_LENGTH || length - cut + inserted.length > MAX_ARRAY_LENGTH) return
+     const region = ArrayView.region(receiver, ctx)
+-    if (region ? !region.fixedCoordinates : !inserted.some(p => p.sourceVersion) && !ArrayView.hasStoredVersions(receiver, ctx)) return
++    if (region ? !region.fixedStorage : !inserted.some(p => p.sourceVersion) && !ArrayView.hasStoredVersions(receiver, ctx)) return
+     const read = (first, end) => captureLayout(receiver, ctx, length, first, end)
+     let node
+     if (method === "toReversed") node = reverseLayout(read(0, length))
+diff --git a/src/array-layout.js b/src/array-layout.js
+index 5a32ffbf30176cc01ea3ee747d1ea47795103202..87fe8b101cffb734225f3150722bd6216ac79198 100644
+--- a/src/array-layout.js
++++ b/src/array-layout.js
+@@ -30,7 +30,7 @@ function span(length, placement) {
+         poison: placement && (!placement.transition && payloadFailure || blockedPlacement(placement)) ? length : 0,
+         skipped: (placement?.transition ? placement.transition.structuralError : placement?.ownFailure || structural) ? length : 0,
+         covered: implicit ? length : 0, selection: placement?.transition, stored, shared,
+-        fixedPresence: !placement?.transition && !placement?.pendingPresence,
++        payloads: Boolean(placement?.sourceVersion), fixedPresence: !placement?.transition && !placement?.pendingPresence,
+         dense: !length || Boolean(placement && !placement.transition && placement.present === true) }
+ }
+ function branch(left, right) {
+@@ -41,7 +41,7 @@ function branch(left, right) {
+         errors: left.errors + right.errors, poison: left.poison + right.poison, skipped: left.skipped + right.skipped,
+         covered: left.covered + right.covered, selection: left.selection === right.selection ? left.selection : MIXED_SELECTION,
+         stored: left.stored || right.stored, shared: left.shared || right.shared, dense: left.dense && right.dense,
+-        fixedPresence: left.fixedPresence && right.fixedPresence }
++        payloads: left.payloads || right.payloads, fixedPresence: left.fixedPresence && right.fixedPresence }
+ }
+ function balanced(left, right) {
+     if (left.height > right.height + 1) {
+@@ -225,12 +225,8 @@ function fixedPayloads(node, ctx) {
+     return cell
+ 
+     function finish(layout) {
+-        cell.result = layout
+         cell.listeners = undefined
+-        const publications = cell.publications
+-        cell.publications = undefined
+-        for (const region of publications ?? []) region.publish(layout)
+-        return layout
++        return cell.result = layout
+     }
+     function relay(child, offset) {
+         if (!child) return
+@@ -623,13 +619,11 @@ function materializeIndividualSlots(node, ctx) {
+         }
+     }
+ }
+-function closedLayout(node, ctx, fixedCoordinates = false) {
+-    const array = !fixedCoordinates && materializeIndividualSlots(node, ctx)
++function closedLayout(node, ctx) {
++    const array = materializeIndividualSlots(node, ctx)
+     if (array) return array
+     const backing = createArrayFromRemap([], ctx)
+-    const region = new LayoutRegion(implicitLayout(node))
+-    if (fixedCoordinates) region.fixedCoordinates = true
+-    const producers = ArrayView.attachRegion(backing, region, ctx)
++    const producers = ArrayView.attachRegion(backing, new LayoutRegion(implicitLayout(node)), ctx)
+     storedPlacements(node, (index, p) => transferPlacement(p, producers, String(index), ctx, undefined, undefined, false))
+     return PlacementConstruction.initializeAndPublish(new ArrayView(backing, ctx, 0, node.length), ctx, () => {})
+ }
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 2f83950b474ea6a74493c805e6b4dab5c5d6e0eb..6d85fde2a83212a8ddc4bac5346f57fa5d80aa53 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -204,7 +204,7 @@ function endpointMethod(args, work, finish, reportWrites) {
+         return arrayRemaps.copyPhysicalArray(work, length, finish) ?? applyLayoutMethod(args, work, finish, reportWrites)
+     const region = ArrayView.region(work.receiver, ctx)
+     const removes = method === "shift" || method === "pop"
+-    if (region?.fixedCoordinates || method === "unshift" && args.length) {
++    if (region?.fixedStorage || method === "unshift" && args.length) {
+         const cut = removes && length ? 1 : 0
+         const at = method === "push" || method === "pop" ? length - cut : 0
+         const shared = copyFixedRanges(work, length, at, cut, args)
+diff --git a/src/array-occurrences.js b/src/array-occurrences.js
+index e85577690cfb3c5f77de237a8a0023c8b5c8e79d..4e3ea4ea7cfe8bc4d999d135a52068681c5db7b1 100644
+--- a/src/array-occurrences.js
++++ b/src/array-occurrences.js
+@@ -180,8 +180,7 @@ class JoinedOccurrences {
+             if (current?.awaitSelection && !current.origins && !current.parts && !current.split &&
+                 node.used >= current.head.length && !current.tail.length) {
+                 if (!node.resumeChoice) {
+-                    let release
+-                    release = current.awaitSelection(() => {
++                    const release = current.awaitSelection(() => {
+                         this.releases.delete(release)
+                         node.resumeChoice = undefined
+                         this.wake?.()
+diff --git a/src/array-region.js b/src/array-region.js
+index f71e70f50c2957082d34bdf352a22e4a5e514e20..fa75bfa15b4fdf14873714670d1941c557661ce0 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -288,14 +288,11 @@ class ArrayRegion extends LayoutRegion {
+ 
+     resumeLayout() {
+         if (this.fixedStorage && !this.receiveChild) {
+-            const delivery = this.fixedStorage
+-            if (!isPending(delivery.result, this.operationContext)) return this.publish(delivery.result)
+             const receive = this.receiveChild = (first, p, count) => {
+                 for (let index = first; index < first + count; index++) this.versionAt(index, p)
+             }
+             followFixedChildren(this.placements, receive)
+-            ;(delivery.listeners ??= new Set()).add(receive)
+-            ;(delivery.publications ??= new Set()).add(this)
++            ;(this.fixedStorage.listeners ??= new Set()).add(receive)
+         }
+         const node = this.dormant
+         if (!node) return
+@@ -307,7 +304,6 @@ class ArrayRegion extends LayoutRegion {
+ 
+     releaseLayout() {
+         this.fixedStorage?.listeners?.delete(this.receiveChild)
+-        this.fixedStorage?.publications?.delete(this)
+         this.receiveChild = undefined
+     }
+ 
+diff --git a/src/array-sequence.js b/src/array-sequence.js
+index b5bfa2ab96d36430e902d38796f74b15ce378a88..279a960f5ea15d01c20f6724b205228873077c34 100644
+--- a/src/array-sequence.js
++++ b/src/array-sequence.js
+@@ -98,7 +98,7 @@ function selectionReceipt(input, ctx) {
+         const waiting = listeners ??= new Set()
+         waiting.add(wake)
+         if (subscribe) markPromiseHandled(continueGraphTransition(input, ctx, deliver), ctx)
+-        if (input !== undefined) return () => waiting.delete(wake)
++        return () => waiting.delete(wake)
+     }
+ }
+ function inRange(sequence, index, ctx) {
+@@ -665,11 +665,11 @@ function cropSequence(source, first, last, ctx) {
+     const output = { minimum, maximum, length: continueGraphTransition(source.length, ctx, size),
+         head: restrict(source.head, Math.min(first, source.head.length), Math.min(source.head.length, first + minimum)),
+         tail: restrict(source.tail, Math.max(0, source.tail.length - last - minimum), Math.max(0, source.tail.length - last)),
+-        ready: continueGraphTransition(source.ready, ctx, crop) }
++          ready: continueGraphTransition(source.ready, ctx, crop) }
+     pointSelection(output, (index, back) => {
+-        if (index < output.minimum || !(back ? first : last)) return pointAt(source, index + (back ? last : first), back)
+-        return continueGraphTransition(source.length, ctx, n =>
+-            index < size(n) ? pointAt(source, index + (back ? last : first), back) : hole)
++            if (index < output.minimum || !(back ? first : last)) return pointAt(source, index + (back ? last : first), back)
++            return continueGraphTransition(source.length, ctx, n =>
++                index < size(n) ? pointAt(source, index + (back ? last : first), back) : hole)
+     }, ctx)
+     forwardSkipRange(output, source, first, false, ctx)
+     watch(source, (lo, hi, pending) => refine(output, size(lo), size(hi), pending), ctx)
+@@ -765,15 +765,14 @@ function publishLayout(node, ctx) { return publishSequence(fixed(node), ctx) }
+ // payload between copies. Duplication and structural selections continue to
+ // use the general counted layout. No payload gates publication of a sibling.
+ function publishFixedCopy(node, ctx) {
+-    if (!node.fixedPresence) return publishLayout(node, ctx)
++    if (!node.payloads || !node.fixedPresence) return publishLayout(node, ctx)
+     const delivery = fixedPayloads(node, ctx)
+-    if (!delivery || !isPending(delivery.result, ctx)) return closedLayout(delivery?.result ?? node, ctx, true)
++    if (!isPending(delivery.result, ctx)) return closedLayout(delivery.result, ctx)
+     const { region, output } = ArrayRegion.open(fixed(node), empty, ctx)
+     region.placements = node
+-    region.fixedCoordinates = true
+     region.fixedStorage = delivery
+-    region.settlement = delivery.result
+     region.resumeLayout()
++    region.settlement = continueGraphTransition(delivery.result, ctx, terminal => region.publish(terminal))
+     markPromiseHandled(region.settlement, ctx)
+     return output
+ }
+@@ -957,5 +956,5 @@ function capacitySequence(input, ctx, cause) {
+     return output
+ }
+ 
+-export { pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, trimmedSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, refine, watch, sequenceExtent, SelectionQuestions, beforeInsertion,
++export { pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, markerSequence, concatSequence, reversedSequence, trimmedSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, refine, watch, sequenceExtent, SelectionQuestions, beforeInsertion,
+     takeSequence, boundedSequence, denseSequence, pendingSequence, appendContribution, joinContributions, capacitySequence, inRange, afterFailedWidth, obstructedSequence }
+diff --git a/src/array-view.js b/src/array-view.js
+index b9daf7184f6d941fe6b801721291161dc2fc70ee..9c382d006db547bcbdfc25dbf3c7863491568b39 100644
+--- a/src/array-view.js
++++ b/src/array-view.js
+@@ -395,8 +395,7 @@ class ArrayView {
+     static *regionKeys(owner, region, operationContext, start, end) {
+         const offset = metadata.requireMeta(owner, operationContext).arrayRange?.start ?? 0
+         start = Math.max(start, region.start - offset)
+-        const regionEnd = region.sequence?.widths?.maximum ?? region.end
+-        end = Math.min(end ?? Infinity, ArrayView.maximumLength(owner, operationContext), regionEnd - offset)
++        end = Math.min(end ?? Infinity, ArrayView.maximumLength(owner, operationContext), region.end - offset)
+         if (start >= end || !region.implicit) return
+         if (region.layout) {
+             for (const index of region.keys(start + offset, end + offset)) yield String(index - offset)
+@@ -424,8 +423,7 @@ class ArrayView {
+         if (!region?.implicit) return
+         const offset = metadata.requireMeta(owner, operationContext).arrayRange?.start ?? 0
+         const first = Math.max(offset, region.start)
+-        const regionEnd = region.sequence?.widths?.maximum ?? region.end
+-        const end = Math.min(offset + ArrayView.maximumLength(owner, operationContext), regionEnd)
++        const end = Math.min(offset + ArrayView.maximumLength(owner, operationContext), region.end)
+         if (first >= end) return
+         const counts = region.layout && region.counts(first, end)
+         let masked, errors = counts?.poison ?? 0
+diff --git a/src/mutate-property.js b/src/mutate-property.js
+index 93bd7f810aa9cfa1bc60a1ae821e610c1356e345..296ec69eb58ac7d560af1e658d358f740fe49343 100644
+--- a/src/mutate-property.js
++++ b/src/mutate-property.js
+@@ -138,7 +138,7 @@ function assignManagedPath(
+             return errorUtils.catchExternalThrow(
+                 () => {
+                     const region = ArrayView.region(array, operationContext)
+-                    if (!region && isArrayView(array, operationContext) && length <= ArrayView.minimumLength(array, operationContext)) {
++                    if (isArrayView(array, operationContext) && length <= ArrayView.minimumLength(array, operationContext)) {
+                         const resized = arrayRemaps.sliceOutput(array, 0, length, operationContext)
+                         indexValueIfSourceIndexed(array, resized, operationContext)
+                         return resized
+diff --git a/src/property-versions.js b/src/property-versions.js
+index 84a7f1cd629d51dc5325875d4e50cdd0da55459b..716577e1e1a551ea5d1e0410908fbd93625e87ed 100644
+--- a/src/property-versions.js
++++ b/src/property-versions.js
+@@ -619,13 +619,7 @@ function continueCapturedPromiseVersion(promise, promiseVersion, operationContex
+         return consume(value, complete)
+     }
+     let result
+-    try {
+-        // A saved capture can be consumed after its exact version has already
+-        // published. Re-entry must restore ready data and parent edges now.
+-        const current = project ? project(promiseVersion) : promiseVersion.value
+-        if (current !== promise && !languageValues.isPending(current, operationContext)) promise = current
+-        result = resume(promise)
+-    }
++    try { result = resume(promise) }
+     catch (failure) { complete(); throw failure }
+     if (!languageValues.isPending(result, operationContext)) { complete(); return result }
+     if (operation) unregister = releaseOnClose(operation, complete)

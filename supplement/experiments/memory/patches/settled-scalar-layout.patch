@@ -1,0 +1,35 @@
+--- a/src/array-layout.js
++++ b/src/array-layout.js
+@@ -149,9 +149,32 @@
+     return placements
+ }
+ 
++// A settled primitive on an ordinary captured producer can live in the shared
++// terminal layout. Open selectors and managed deliveries retain their own path.
++function settledScalarLayout(node, seen = new Map()) {
++    if (!node.payloads || !node.fixedPresence) return node
++    if (node.scalarLayout) return node.scalarLayout
++    if (seen.has(node)) return seen.get(node)
++    let result = node
++    if (node.left) {
++        const left = settledScalarLayout(node.left, seen), right = settledScalarLayout(node.right, seen)
++        if (left !== node.left || right !== node.right) result = branch(left, right)
++    } else {
++        const p = node.placement, v = p.sourceVersion
++        if (v && v.present === true && !v.publication && !v.copiedDelivery && !v.transition && !v.pendingPresence &&
++            !v.ownFailure && !v.role && !v.discoveryBlocked && p.present === true &&
++            !p.ownFailure && !p.role && !p.discoveryBlocked && isObjectLike(p.value) && !isObjectLike(v.value))
++            result = span(node.length, { ...p, value: v.value, sourceVersion: undefined })
++    }
++    if (!result.payloads) node.scalarLayout = result
++    else seen.set(node, result)
++    return result
++}
++
+ // Publish a repeated placement once, including its managed parent relationships.
+ // An open prefix leaves repeated producers in the region until they settle.
+ function compactLayout(node, ctx, prefix = false) {
++    if (!prefix && node.stored && node.payloads && node.fixedPresence) node = settledScalarLayout(node)
+     if (!node.stored) return node
+     const repeated = new Set()
+     for (const [p, count] of placementCounts(node, part => part.stored)) {

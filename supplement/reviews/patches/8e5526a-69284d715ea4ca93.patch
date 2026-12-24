@@ -1,0 +1,12 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..8dd2155 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -147,7 +147,6 @@ function search(inputs, work) {
+     }
+     deferred = Promise.withResolvers()
+     if (isPending(bound, ctx)) markPromiseHandled(transition(bound, applyBound), ctx)
+-    inputs.needle()
+     return deferred.promise
+ 
+     function compare(placement) {

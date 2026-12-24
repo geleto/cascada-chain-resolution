@@ -1,0 +1,45 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 57e32e4..aa12c35 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -1,5 +1,6 @@
+ import { ArrayView, isLogicalArray, isArrayIndex } from "./array-view.js"
+ import { ArrayRegion } from "./array-region.js"
++import { captureIdentity } from "./captured-identity.js"
+ import { fixedWidth, sumExtent } from "./array-width.js"
+ import { observeSequenceLayout, SelectedOperands } from "./array-sequence-layout.js"
+ import { JoinedOccurrences } from "./array-occurrences.js"
+@@ -968,10 +969,16 @@ class SortPreparation {
+         this.capture?.discard()
+     }
+     read(value, save) {
+-        const work = this.work, ctx = work.operationContext, cached = this.started?.get(value)
++        const work = this.work, ctx = work.operationContext
++        if (!this.capture && isLogicalArray(value, ctx)) this.start(value)
++        const cached = this.started?.get(!this.capture && isLogicalArray(value, ctx) ? captureIdentity(value, ctx).domain : value)
+         if (cached) return internalSteps.continueGraphTransition(cached.ready, ctx, () => {
+             if (this.output) save(this.output.get(cached))
+         }, undefined, work)
++        return this.prepare(value, save)
++    }
++    prepare(value, save) {
++        const work = this.work, ctx = work.operationContext
+         if (this.capture) return this.capture.walk(value, save)
+         return internalSteps.continueGraphTransition(conversion.toStringValue(value, undefined, work), ctx, key => {
+             if (errorUtils.isPoisonError(key)) this.fail(key)
+@@ -980,11 +987,12 @@ class SortPreparation {
+     }
+     start(value) {
+         this.started ??= new WeakMap()
+-        if (this.started.has(value)) return
++        const token = !this.capture && isLogicalArray(value, this.work.operationContext) ? captureIdentity(value, this.work.operationContext).domain : value
++        if (this.started.has(token)) return
+         this.output ??= new WeakMap()
+         const receipt = {}, ctx = this.work.operationContext
+-        receipt.ready = this.read(value, key => this.output?.set(receipt, key))
+-        this.started.set(value, receipt)
++        receipt.ready = this.prepare(value, key => this.output?.set(receipt, key))
++        this.started.set(token, receipt)
+         if (languageValues.isPending(receipt.ready, ctx)) {
+             (this.pending ??= new Set()).add(receipt)
+             markPromiseHandled(internalSteps.continueOperation(receipt.ready, ctx, () => { this.pending.delete(receipt) }), ctx)

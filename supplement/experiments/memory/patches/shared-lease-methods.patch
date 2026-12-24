@@ -1,0 +1,61 @@
+--- a/src/ownership.js
++++ b/src/ownership.js
+@@ -84,26 +84,33 @@
+ 
+ // One consumer owns one ledger. Storage is allocated only for managed inputs;
+ // multiple appearances within that use share a lease, other consumers do not.
+-function createLeaseLedger(operationContext) {
+-    let values
+-    let closed = false
+-    return { acquire, release, get empty() { return !values?.size } }
++class LeaseLedger {
++    #operationContext
++    #values
+ 
+-    function acquire(value) {
+-        if (!closed && !values?.has(value) && metadata.isTraversableType(metadata.metaOf(value, operationContext)?.type) &&
++    constructor(operationContext) { this.#operationContext = operationContext }
++    get empty() { return !this.#values?.size }
++
++    acquire = value => {
++        const operationContext = this.#operationContext
++        if (operationContext && !this.#values?.has(value) && metadata.isTraversableType(metadata.metaOf(value, operationContext)?.type) &&
+             metadata.incrementReadLease(value, operationContext))
+-            (values ??= new Set()).add(value)
++            (this.#values ??= new Set()).add(value)
+         return value
+     }
+ 
+-    function release() {
+-        if (closed) return
+-        closed = true
+-        if (values && operationContext.execution.fatalError === null)
+-            for (const value of values) metadata.decrementReadLease(value, operationContext)
+-        values = undefined
+-        operationContext = undefined
++    release = () => {
++        const operationContext = this.#operationContext
++        if (!operationContext) return
++        this.#operationContext = undefined
++        if (this.#values && operationContext.execution.fatalError === null)
++            for (const value of this.#values) metadata.decrementReadLease(value, operationContext)
++        this.#values = undefined
+     }
++}
++
++function createLeaseLedger(operationContext) {
++    return new LeaseLedger(operationContext)
+ }
+ 
+ // A pending writer retains its destination but does not freeze its contents.
+--- a/test/fixtures/detached-cleanup-failure.js
++++ b/test/fixtures/detached-cleanup-failure.js
+@@ -14,7 +14,7 @@
+ registerHooks({ load(url, context, next) {
+     const result = next(url, context)
+     if (normalizeModuleURL(url) !== normalizeModuleURL(target)) return result
+-    const marker = "function release() {\n        if (closed) return"
++    const marker = "release = () => {\n        const operationContext = this.#operationContext\n        if (!operationContext) return"
+     const source = String(result.source).replaceAll("\r\n", "\n")
+     assert(source.includes(marker), "Lease cleanup fault anchor needs updating")
+     return { ...result, source: source.replace(marker,

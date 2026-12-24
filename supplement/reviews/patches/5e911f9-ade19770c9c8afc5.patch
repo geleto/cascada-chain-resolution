@@ -1,0 +1,28 @@
+diff --git a/src/array-sequence.js b/src/array-sequence.js
+index 755a0f8..d5fe419 100644
+--- a/src/array-sequence.js
++++ b/src/array-sequence.js
+@@ -46,7 +46,7 @@ function pointSelection(sequence, selectPoint, ctx) {
+             }
+             if (source.selectPoint && source.layoutSource?.signal?.pending) {
+                 const key = back ? -1 - index : index
+-                const waiting = source.layoutSource.points?.get(key) ?? source.waitingPoints?.get(key)
++                const waiting = source.layoutSource.points?.get(key)
+                 if (waiting) { value = waiting; break }
+                 ;(projections ??= []).push({ source, key })
+             }
+@@ -71,12 +71,9 @@ function sharePoint(source, key, value, ctx) {
+         if (layout.selection === selection && selection instanceof SelectedOperands && (selection.uses || selection.readUses))
+             (layout.points ??= new Map()).set(key, placement)
+     }
+-    if (!isPending(value, ctx)) { remember(value); return }
+-    const waiting = source.waitingPoints ??= new Map()
+-    waiting.set(key, value)
++    remember(value)
++    if (!isPending(value, ctx)) return
+     markPromiseHandled(continueGraphTransition(value, ctx, placement => {
+-        waiting.delete(key)
+-        if (!waiting.size) source.waitingPoints = undefined
+         remember(placement)
+     }), ctx)
+ }

@@ -1,0 +1,59 @@
+diff --git a/src/invocation.js b/src/invocation.js
+index 2494c2f..73c437e 100644
+--- a/src/invocation.js
++++ b/src/invocation.js
+@@ -53,6 +53,7 @@ class InvocationWork extends PathOperation {
+     receiverReached = false
+     get resultEvidence() { return resultEvidence(this.delivery) }
+     get scopeEvidence() {
++        if (this.method === "sort") return this.resultEvidence
+         if (this.mode !== CHAIN_MODE.Complete) return
+         if (this.method === "fill" || this.method === "copyWithin") return this.resultEvidence
+         // splice! returns the removed elements. A retained Error belongs to its successor.
+diff --git a/src/mutations.js b/src/mutations.js
+index 0a06450..cbae7e4 100644
+--- a/src/mutations.js
++++ b/src/mutations.js
+@@ -69,6 +69,9 @@ function transformProperty(target, operationContext, transform, { replace = fals
+         ? propertyVersions.capturePlacement(parent, key, operationContext, target.sourceVersion, undefined, deferPoint)
+         : languageProperties.readLanguagePlacement(parent, key, operationContext)
+     if ((!repair && !baseline.ownFailure && languageValues.isPending(baseline.value, operationContext)) || baseline.transition) beforeWait?.()
++    if (!repair && target.operation.method === "sort" && target.operation.receiveEvidence &&
++        target.pathDepth === target.operation.route.path.length && (baseline.transition || languageValues.isPending(baseline.value, operationContext)))
++        propertyVersions.observePlacementEvidence(baseline, target.operation, true)
+     let originalPlacement
+     let leased
+     let gate, releasePublication
+@@ -328,6 +331,7 @@ function walkMutationPath(
+     function completeTarget(target, writeBack) {
+         let nextReceiver = target.receiver
+         const result = onTarget({
++            pathDepth: end,
+             ...target,
+             operation,
+             publication,
+diff --git a/src/run.js b/src/run.js
+index 858b598..ae96b70 100644
+--- a/src/run.js
++++ b/src/run.js
+@@ -16,7 +16,8 @@ function run(chain, path, method, args, operationContext, facts, delivery) {
+     const operation = new invocation.InvocationWork(chain, path, operationContext, facts, method, [...args])
+     operation.delivery = delivery
+     delivery.carriesEvidence = true
+-    if (operation.mode === CHAIN_MODE.Complete && (method === "fill" || method === "copyWithin" || method === "concat")) {
++    const permutation = method === "sort" || method === "toSorted"
++    if (operation.mode === CHAIN_MODE.Complete && (method === "fill" || method === "copyWithin" || method === "concat" || permutation)) {
+         // A gated push-only Array supplies an unchanged prefix even before
+         // dispatch. Propagate only positions every successful edit preserves.
+         const start = args[method === "fill" ? 1 : 0], end = args[2]
+@@ -25,6 +26,10 @@ function run(chain, path, method, args, operationContext, facts, delivery) {
+         operation.receiveEvidence = (inspect, terminal, queue) => {
+             if (inspect === certainPoison) supplyErrorEvidence(operation.resultEvidence, inspect, queue)
+             else if (terminal && inspect.range) {
++                if (permutation) {
++                    supplyErrorEvidence(operation.resultEvidence, query => inspect.range(query, 0, Infinity), queue)
++                    return
++                }
+                 const preserved = (query, first, limit) => {
+                     if (method === "concat") return inspect.range(query, first, limit)
+                     inspect.range(query, first, Math.min(prefix, limit))

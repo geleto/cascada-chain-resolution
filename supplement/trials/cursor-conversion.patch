@@ -1,0 +1,13 @@
+diff --git a/src/language-conversion.js b/src/language-conversion.js
+index eee4a6bd2dcb360f78b81ce4632bf4ef6df2e6a6..ecc98545a1be688ad5d57c1aa8265b86f59956cb 100644
+--- a/src/language-conversion.js
++++ b/src/language-conversion.js
+@@ -110,7 +110,7 @@ function conversionError(operation, message = "Cannot convert object to primitiv
+ 
+ // Only actual descents extend the persistent path. Siblings share their parent's extension.
+ function nestedArrayText(array, ancestry, operation) {
+-    const conversions = ancestry.nestedText ??= new WeakMap()
++    const conversions = operation.nestedText ??= new WeakMap()
+     let text = conversions.get(array)
+     if (text !== undefined) return text
+     const ctx = operation.operationContext

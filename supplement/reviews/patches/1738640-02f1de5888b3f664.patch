@@ -1,0 +1,12 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..c9c2993 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -146,7 +146,6 @@ function search(inputs, work) {
+         if (result !== undefined) return result
+     }
+     deferred = Promise.withResolvers()
+-    if (isPending(bound, ctx)) markPromiseHandled(transition(bound, applyBound), ctx)
+     inputs.needle()
+     return deferred.promise
+ 

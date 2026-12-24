@@ -1,0 +1,30 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index f7b80b0..a548e51 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -181,7 +181,9 @@ function prepareWithArguments(work) {
+         args = undefined
+         return shape === false ? invalidIndex() : shape
+     }
++    let stopReplacement
+     const discardReplacement = () => {
++        stopReplacement?.()
+         if (args.length > 1) {
+             work.discardArgument(1)
+             args.length = 1
+@@ -234,8 +236,14 @@ function prepareWithArguments(work) {
+         return over ? capacityError(ctx) : [at, work.prepareArgument(1, args)]
+     }, work)
+     // While a copy is still possible, capture its replacement at issuance.
+-    if (languageValues.isPending(result, ctx) && args.length > 1) work.prepareArgument(1, args)
++    if (languageValues.isPending(result, ctx) && args.length > 1) {
++        const replacement = work.prepareArgument(1, args)
++        stopReplacement = supplySuccessorEvidence(work, query =>
++            query.wait(internalSteps.continueGraphTransition(replacement, ctx,
++                value => query.visitPlacement({ value, present: true }), undefined, query)))
++    }
+     return internalSteps.continueGraphTransition(result, ctx, value => {
++        stopReplacement?.()
+         work.discardPreparedOutput = undefined
+         args = undefined
+         return value

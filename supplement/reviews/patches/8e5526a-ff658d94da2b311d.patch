@@ -1,0 +1,62 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..5abe6ac 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -7,7 +7,7 @@ import { isNumericPrimitive, toIntegerOrInfinity } from "./language-conversion.j
+ import { enumerableLanguageKeyCandidates, readLanguagePlacement } from "./language-properties.js"
+ import { isPending } from "./language-values.js"
+ import { consumePlacementTransition, placementValue, resolvePlacementTransition, resolveVisiblePlacement, structuralFailure } from "./property-versions.js"
+-import { releaseOnClose } from "./operation-lifecycle.js"
++import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
+ import { runArrayStep } from "./array-methods.js"
+ import { unorderedOccurrences } from "./array-occurrences.js"
+@@ -150,7 +150,7 @@ function search(inputs, work) {
+     inputs.needle()
+     return deferred.promise
+ 
+-    function compare(placement) {
++    function compare(placement, use) {
+         return consumePlacementTransition(placement, ctx, selected => {
+             if (!any && selected.present === false) return false
+             const failure = structuralFailure(selected)
+@@ -159,8 +159,8 @@ function search(inputs, work) {
+             if (isPoisonError(needle)) return needle
+             const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx))
+             return decideInputs([needle, identity], ctx, ([value, element], _settled, remaining) =>
+-                isPoisonError(value) ? value : !remaining ? compareIdentities(element, value, work, any) : undefined, work)
+-        }, work)
++                isPoisonError(value) ? value : !remaining ? compareIdentities(element, value, use, any) : undefined, use)
++        }, use)
+     }
+ 
+     function eligible(low, high, position, within) {
+@@ -178,13 +178,22 @@ function search(inputs, work) {
+         if (typeof bound === "number" && (backwards ? low > bound : high < bound)) return false
+         const placement = read()
+         const evaluate = () => {
++            const admitted = typeof bound === "number" && (backwards ? high <= bound : low >= bound)
++            const use = admitted ? work : new OperationOwner(ctx)
++            const detach = admitted ? undefined : releaseOnClose(work, () => use.close())
+             const release = operands && isPending(placement, ctx) && retainOperands(operands, ctx)
+-            const unregister = release && releaseOnClose(work, release)
+-            const matches = transition(placement, release ? p => {
+-                try { return compare(p) }
+-                finally { release(); unregister?.() }
+-            } : compare)
+-            return matches === false ? false : conjunction(eligible(low, high, position, within), matches, work)
++            const unregister = release && releaseOnClose(use, release)
++            const matches = continueGraphTransition(placement, ctx, p => {
++                try { return compare(p, use) }
++                finally { if (release) { release(); unregister?.() } }
++            }, undefined, use)
++            const answer = matches === false ? false : conjunction(eligible(low, high, position, within), matches, work)
++            if (admitted) return answer
++            return transition(answer, result => {
++                use.close()
++                detach?.()
++                return result
++            })
+         }
+         // A ready match ends includes immediately. Capture the other
+         // placements now, and subscribe only if this sweep needs their answers.

@@ -1,0 +1,56 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index f7b80b0..20dae07 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -235,7 +235,19 @@ function prepareWithArguments(work) {
+     }, work)
+     // While a copy is still possible, capture its replacement at issuance.
+     if (languageValues.isPending(result, ctx) && args.length > 1) work.prepareArgument(1, args)
++    let stopSource
++    if (languageValues.isPending(result, ctx) && languageValues.isPending(index, ctx) && !failedConversion && !work.receiverCapture) {
++        stopSource = supplySuccessorEvidence(work, query => {
++            if (!work.receiver) return
++            const length = ArrayView.readyLength(work.receiver, ctx)
++            if (length === undefined || length < 2) return
++            const layout = errorUtils.catchExternalThrow(() => captureLayout(work.receiver, ctx, length),
++                ctx, errorUtils.ERROR_KIND.QueryReflectionFailed)
++            if (!errorUtils.isPoisonError(layout)) query.inspectRepeatedErrors(placementCounts(layout), 2, work.mode)
++        })
++    }
+     return internalSteps.continueGraphTransition(result, ctx, value => {
++        stopSource?.()
+         work.discardPreparedOutput = undefined
+         args = undefined
+         return value
+diff --git a/src/observations.js b/src/observations.js
+index 1265e60..5e43544 100644
+--- a/src/observations.js
++++ b/src/observations.js
+@@ -1,5 +1,6 @@
+ import { captureIdentity, visitRepresentation } from "./captured-identity.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
++import { releaseOnClose } from "./operation-lifecycle.js"
+ import * as errorUtils from "./error.js"
+ import { exportValue } from "./export.js"
+ import * as internalSteps from "./internal-step.js"
+@@ -110,6 +111,20 @@ class ErrorQueryWork extends PathOperation {
+         }
+         this.wait(propertyVersions.observePlacement(placement, ctx, inspect, this))
+     }
++    inspectRepeatedErrors(counts, needed, mode) {
++        const ctx = this.operationContext
++        for (const [placement, count] of counts) {
++            if (!this.open) break
++            if (!placement) continue
++            const child = new ErrorQueryWork(chainFromPlacement(placement, ctx, mode), [], ctx, 0, ANY)
++            const result = child.run()
++            const remove = child.open && releaseOnClose(this, () => child.close())
++            this.wait(internalSteps.continueGraphTransition(result, ctx, has => {
++                if (remove) remove()
++                if (has && (needed -= count) <= 0) this.found()
++            }, undefined, this))
++        }
++    }
+     found(error) {
+         if (!this.open) return
+         // A virtual slot can prove poison while the exact cause is pending.

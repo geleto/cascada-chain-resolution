@@ -1,0 +1,32 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 57e32e4..09627c4 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -607,6 +607,7 @@ function captureSort(args, work, finish, reportWrites, noteFailure) {
+     const region = ArrayView.region(work.receiver, ctx)
+     if (region?.pending && !region.placements) {
+         const sequence = captureSequence(work.receiver, ctx, { inspect: action => runArrayStep(work, action) })
++        supplySuccessorEvidence(work, query => ArrayRegion.inspectEvidence(sequence, undefined, query))
+         if (!sequence.node && (noteFailure || args[0] !== undefined && typeof args[0] !== "function"))
+             return sortOpenSequence(sequence, args, work, finish, reportWrites, noteFailure)
+         return internalSteps.continueGraphTransition(sequence.ready, ctx, node =>
+@@ -617,6 +618,7 @@ function captureSort(args, work, finish, reportWrites, noteFailure) {
+     const length = ArrayView.captureLength(work.receiver, ctx, work)
+     const maximum = ArrayView.maximumLength(work.receiver, ctx)
+     const node = captureLayout(work.receiver, ctx, maximum, 0, maximum, action => runArrayStep(work, action))
++    supplySuccessorEvidence(work, query => ArrayRegion.inspectEvidence(fixed(node), undefined, query))
+     return sortLayout(node, args, work, length, finish, reportWrites, noteFailure)
+ }
+ 
+diff --git a/src/invocation.js b/src/invocation.js
+index 2494c2f..73c437e 100644
+--- a/src/invocation.js
++++ b/src/invocation.js
+@@ -53,6 +53,7 @@ class InvocationWork extends PathOperation {
+     receiverReached = false
+     get resultEvidence() { return resultEvidence(this.delivery) }
+     get scopeEvidence() {
++        if (this.method === "sort") return this.resultEvidence
+         if (this.mode !== CHAIN_MODE.Complete) return
+         if (this.method === "fill" || this.method === "copyWithin") return this.resultEvidence
+         // splice! returns the removed elements. A retained Error belongs to its successor.

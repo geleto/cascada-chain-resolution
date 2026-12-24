@@ -1,0 +1,15 @@
+diff --git a/src/array-append.js b/src/array-append.js
+index 45caadf..2da2f12 100644
+--- a/src/array-append.js
++++ b/src/array-append.js
+@@ -56,9 +56,7 @@ class OpenAppend extends SelectionQuestions {
+         if (this.final) return 0
+         if (!this.initial) return Math.max(0, this.maximum - this.prefix.minimum)
+         // Cancel the common predecessor even if its width is still open.
+-        let appended = this.prefix
+-        while (appended instanceof OpenAppend) appended = appended.prefix
+-        const [before, after] = relativeParts(this.initial, appended)
++        const [before, after] = relativeParts(this.initial, this.prefix)
+         const used = Math.max(0, after.minimum - (before?.maximum ?? 0))
+         return Math.max(0, this.bound - used)
+     }

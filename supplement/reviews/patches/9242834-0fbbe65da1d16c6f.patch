@@ -1,0 +1,12 @@
+diff --git a/src/observations.js b/src/observations.js
+index c98c820..932e6eb 100644
+--- a/src/observations.js
++++ b/src/observations.js
+@@ -161,7 +161,6 @@ function lookupPath(chain, path, operationContext, firstDynamicSegment = path.le
+ 
+ function capturePath(chain, path, ctx, mode = chain._mode, firstDynamicSegment = path.length) {
+     const operation = new PathOperation(chain, path, ctx, undefined, false, firstDynamicSegment)
+-    forwardLookupEvidence(operation, operation)
+     let gate
+     const receive = placement => {
+         if (!gate) return chainFromPlacement(placement, ctx, mode)

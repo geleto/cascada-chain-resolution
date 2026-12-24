@@ -1,0 +1,15 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index 8eab93b..c5b50b4 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -79,8 +79,8 @@ class ArrayRegion extends LayoutRegion {
+         const existing = getOwnPlacementVersion(this.producers, index, ctx) ?? this.gates?.get(index)?.version
+         if (existing) return placementPresent(existing) ? existing : undefined
+         const fixed = this.placements ?? this.fixedHead
+-        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : undefined)
+-        if (established && !established.transition && !established.pendingPresence && !established.ownFailure &&
++        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : this.sequence.point(index, false))
++        if (established && !isPending(established, ctx) && !established.transition && !established.pendingPresence && !established.ownFailure &&
+             (!isObjectLike(established.value) || !this.indexed?.size && fixedPayloadError(established) ||
+                 established.layoutChild && !isTraversable(established.value, ctx)))
+             return established.present ? established : undefined

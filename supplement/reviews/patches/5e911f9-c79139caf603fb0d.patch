@@ -1,0 +1,13 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index f17df89..093ddce 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -267,7 +267,7 @@ class ArrayRegion extends LayoutRegion {
+         // contribution fully covered once has no additional membership facts.
+         const enqueue = (part, first, end) => {
+             end = Math.min(end, part.maximum)
+-            if (first >= end || whole.has(part)) return
++            if (first >= end || whole.has(part) || part.uniform) return
+             if (!first && end === part.maximum) whole.add(part)
+             todo.push([part, first, end])
+         }

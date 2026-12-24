@@ -1,0 +1,14 @@
+diff --git a/src/property-versions.js b/src/property-versions.js
+index c763e6c..f0c6bb9 100644
+--- a/src/property-versions.js
++++ b/src/property-versions.js
+@@ -243,7 +243,8 @@ function captureObservedPoint(array, index, point, ctx, owner) {
+ }
+ 
+ function densePlacement(placement, ctx) {
+-    return projectPlacement(placement, ctx, p => p.present === false ? { ...p, present: true } : p)
++    return placement.present === true ? placement :
++        projectPlacement(placement, ctx, p => p.present === false ? { ...p, present: true } : p)
+ }
+ 
+ // Replacing an inherited layout selection masks its contents. A command or

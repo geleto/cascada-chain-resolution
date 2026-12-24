@@ -1,0 +1,22 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index ace8a58..07708bc 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -95,16 +95,7 @@ function selectedWrites(selection, size, choice, ctx) {
+ 
+ function copyWrites(selection, source, choice, ctx) {
+     const size = sequenceExtent(source)
+-    if (source.dense || source.node?.dense) return selectedWrites(selection, size, choice, ctx)
+-    return continueGraphTransition(choice.pending, ctx, () => continueGraphTransition(size.length, ctx, n => {
+-        const b = selection.bounds(n)
+-        if (!canSelect(b)) return false
+-        const { count } = intervalRange("copyWithin", n, b.t, b.s, b.E)
+-        const presence = (from, end) => continueGraphTransition(edgeWindow(source, from, end, false, ctx).ready,
+-            ctx, node => possibleWrites([node], ctx))
+-        return anyPresent([presence(b.from, selection.failure ? b.stop : b.t + count),
+-            presence(b.s, selection.failure ? b.E : b.s + count)], ctx)
+-    }))
++    return selectedWrites(selection, size, choice, ctx)
+ }
+ 
+ // A Complete result may still return this data after a numeric decision.

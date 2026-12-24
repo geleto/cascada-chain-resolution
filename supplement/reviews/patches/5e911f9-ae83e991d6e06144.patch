@@ -1,0 +1,13 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index f17df89..fa4fa24 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -84,6 +84,8 @@ class ArrayRegion extends LayoutRegion {
+             (!isObjectLike(established.value) || !this.indexed?.size && fixedPayloadError(established) ||
+                 established.layoutChild && !isTraversable(established.value, ctx)))
+             return established.present ? established : undefined
++        if (!delivered && established && !isPending(established, ctx) && !established.transition && !established.pendingPresence &&
++            !established.ownFailure && isTraversable(established.value, ctx)) delivered = established
+         if (delivered && !this.indexed?.size) {
+             transferPlacement(delivered, this.producers, String(index), ctx, undefined, undefined, false)
+             return getOwnPlacementVersion(this.producers, index, ctx)

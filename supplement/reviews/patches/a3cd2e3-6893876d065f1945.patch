@@ -1,0 +1,53 @@
+diff --git a/src/array-append.js b/src/array-append.js
+index 45caadf..77ee0cb 100644
+--- a/src/array-append.js
++++ b/src/array-append.js
+@@ -51,13 +51,15 @@ class OpenAppend extends SelectionQuestions {
+         return remaining
+     }
+ 
+-    remainingCount() {
++    remainingCount(pending) {
+         if (this.bound === undefined) return
+         if (this.final) return 0
+         if (!this.initial) return Math.max(0, this.maximum - this.prefix.minimum)
+         // Cancel the common predecessor even if its width is still open.
++        if (this.initial.minimum === this.initial.maximum)
++            return Math.max(0, this.bound - (this.prefix.minimum - this.initial.minimum))
+         let appended = this.prefix
+-        while (appended instanceof OpenAppend) appended = appended.prefix
++        if (appended instanceof OpenAppend) appended = budgetPrefix(appended, pending)
+         const [before, after] = relativeParts(this.initial, appended)
+         const used = Math.max(0, after.minimum - (before?.maximum ?? 0))
+         return Math.max(0, this.bound - used)
+@@ -70,7 +72,7 @@ class OpenAppend extends SelectionQuestions {
+             if (current !== this.prefix || !this.completion) return
+             let maximum = this.maximum
+             if (this.initial) {
+-                if (!this.remainingCount()) this.final = true
++                if (!this.remainingCount(pending)) this.final = true
+                 maximum = this.initial.maximum + Math.min(this.bound, MAX_COUNT - this.initial.maximum)
+             }
+             if (this.final || current.minimum === maximum) {
+@@ -134,6 +136,21 @@ class OpenAppend extends SelectionQuestions {
+     }
+ }
+ 
++// Numeric readers in one width update visit the inner issuers first. During
++// that propagation the captures share the same innermost contribution.
++function budgetPrefix(append, pending) {
++    const cache = pending && (pending.appendPrefixes ??= new Map())
++    const visited = []
++    while (append instanceof OpenAppend) {
++        const saved = cache?.get(append)
++        if (saved) { append = saved; break }
++        if (cache) visited.push(append)
++        append = append.prefix
++    }
++    for (const item of visited) cache.set(item, append)
++    return append
++}
++
+ // Push preserves its predecessor. A shared left operand cancels even before
+ // its length settles, including when concat coalesced the two fixed tails.
+ function relativeParts(prefix, next) {

@@ -1,0 +1,50 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index f7b80b0..5507abb 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -9,7 +9,7 @@ import * as arrayRemaps from "./array-remap.js"
+ import * as conversion from "./language-conversion.js"
+ import * as errorUtils from "./error.js"
+ import { ManagedCapture, assembleCapturedGraph } from "./managed-capture.js"
+-import { OperationOwner } from "./operation-lifecycle.js"
++import { OperationOwner, releaseOnClose } from "./operation-lifecycle.js"
+ import { certainPoison, forwardResultEvidence, supplyErrorEvidence, supplySuccessorEvidence } from "./error-evidence.js"
+ import * as invocation from "./invocation.js"
+ import * as languageValues from "./language-values.js"
+@@ -210,8 +210,34 @@ function prepareWithArguments(work) {
+         const rank = at < 0 ? -at - 1 : at
+         if (rank === 0) return nonempty === true ? at : undefined
+         const validate = valid => errorUtils.isPoisonError(valid) ? valid : valid ? at : invalidIndex()
+-        return runArrayStep(work, () => remainingShape ? internalSteps.continueGraphTransition(
+-            inRange(remainingShape, rank), ctx, validate, undefined, work) : resolveArrayInRange(rank, work, validate))
++        return runArrayStep(work, () => {
++            const valid = remainingShape ? inRange(remainingShape, rank) : resolveArrayInRange(rank, work, answer => answer)
++            if (work.receiver && !work.receiverCapture && languageValues.isPending(valid, ctx)) {
++                const stop = supplySuccessorEvidence(work, query => {
++                    if (!work.receiver) return
++                    if (at >= 0) {
++                        query.inspectArrayRange(work.receiver, 0, at)
++                        query.inspectArrayRange(work.receiver, at + 1, MAX_COUNT)
++                        return
++                    }
++                    const extent = ArrayView.captureExtent(work.receiver, ctx, MAX_COUNT)
++                    let left = 0, right = MAX_COUNT
++                    const narrow = (minimum, maximum) => {
++                        if (!work.receiver || !query.open) return
++                        const first = Math.max(0, minimum + at), after = Math.max(0, maximum + at + 1)
++                        query.inspectArrayRange(work.receiver, left, first)
++                        query.inspectArrayRange(work.receiver, after, right)
++                        left = first
++                        right = after
++                    }
++                    narrow(extent.minimum, extent.maximum)
++                    if (query.open && extent.minimum !== extent.maximum)
++                        releaseOnClose(query, extent.watch(narrow))
++                })
++                markPromiseHandled(internalSteps.continueOperation(valid, ctx, stop), ctx)
++            }
++            return internalSteps.continueGraphTransition(valid, ctx, validate, undefined, work)
++        })
+     }, work)
+     if (errorUtils.isPoisonError(checked)) {
+         work.discardPreparedOutput = undefined

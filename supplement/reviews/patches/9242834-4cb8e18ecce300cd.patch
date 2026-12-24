@@ -1,0 +1,34 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index ace8a58..7c9514b 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -51,7 +51,8 @@ function intervalDecision(selection, source, ctx) {
+     const done = selection.read(() => selection.done || undefined)
+     if (unwatch) {
+         const finished = selection.method === "fill" ? selection.read(() => selection.minimum === selection.maximum ||
+-            selection.done && (selection.empty || selection.guaranteed || selection.failure) || undefined) : done
++            selection.done && (selection.empty || selection.guaranteed || selection.failure) || undefined) :
++            selection.read(() => selection.done && selection.minimum === selection.maximum || undefined)
+         markPromiseHandled(continueGraphTransition(finished, ctx, unwatch), ctx)
+     }
+     return valueSignal(done, ctx)
+@@ -442,7 +443,9 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, s
+         const known = knownInterval(source, selection, payload, ctx)
+         if (known) return known
+         const remaining = pendingBounds(selection)
+-        const change = selection.done ? valueSignal(size.length, ctx) : exact && remaining === 1 ? choice :
++        const low = size.minimum, high = size.maximum
++        const change = selection.done ? valueSignal(selection.read(() =>
++            size.minimum !== low || size.maximum !== high || undefined), ctx) : exact && remaining === 1 ? choice :
+             nextIntervalBound(selection, remaining, exact ? undefined : size, ctx)
+         let refined
+         const next = () => refined ??= finishRange(partitionNow())
+@@ -757,7 +760,7 @@ class IntervalSelection extends SelectionQuestions {
+                         }
+                     }
+                 }
+-                if (this.done) return pointAt(selected(), index, back)
++                if (this.done && lo === hi) return pointAt(selected(), index, back)
+             }
+             return this.read(() => {
+                 const answer = select(true)

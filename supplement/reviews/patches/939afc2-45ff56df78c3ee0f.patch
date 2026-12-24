@@ -1,0 +1,15 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index d108443..ac65702 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -217,9 +217,7 @@ function knownInterval(source, selection, payload, ctx) {
+         const prefix = concatSequence(takeSequence(source, target, false, ctx), middle, ctx,
+             { rightAt: target, extent: projectedCount(size, 0, ctx, 0, stop) })
+         const clipped = concatSequence(prefix, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
+-        // Both sides of a moving split can preserve the same old edge.
+-        // Keep that interval proof even while the split itself is undecided.
+-        return finishRange(partitionInterval(source, clipped, selection, payload, ctx))
++        return clipped
+     }
+ }
+ 

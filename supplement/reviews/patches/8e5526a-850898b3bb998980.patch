@@ -1,0 +1,116 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..8da3c11 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -150,16 +150,17 @@ function search(inputs, work) {
+     inputs.needle()
+     return deferred.promise
+ 
+-    function compare(placement) {
++    function compare(placement, use) {
+         return consumePlacementTransition(placement, ctx, selected => {
+             if (!any && selected.present === false) return false
+             const failure = structuralFailure(selected)
+             if (failure) return failure
+             const needle = inputs.needle()
+             if (isPoisonError(needle)) return needle
+-            const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx))
++            const identity = resolveVisiblePlacement(selected, ctx, ready => captureIdentity(ready.value, ctx), work)
+             return decideInputs([needle, identity], ctx, ([value, element], _settled, remaining) =>
+-                isPoisonError(value) ? value : !remaining ? compareIdentities(element, value, work, any) : undefined, work)
++                use?.retired ? false : isPoisonError(value) ? value :
++                    !remaining ? compareIdentities(element, value, work, any, use) : undefined, work)
+         }, work)
+     }
+ 
+@@ -178,13 +179,22 @@ function search(inputs, work) {
+         if (typeof bound === "number" && (backwards ? low > bound : high < bound)) return false
+         const placement = read()
+         const evaluate = () => {
++            const admitted = typeof bound === "number" && (backwards ? high <= bound : low >= bound)
++            const use = admitted ? undefined : {}
+             const release = operands && isPending(placement, ctx) && retainOperands(operands, ctx)
+             const unregister = release && releaseOnClose(work, release)
+-            const matches = transition(placement, release ? p => {
+-                try { return compare(p) }
+-                finally { release(); unregister?.() }
+-            } : compare)
+-            return matches === false ? false : conjunction(eligible(low, high, position, within), matches, work)
++            const matches = transition(placement, p => {
++                try { return compare(p, use) }
++                finally { if (release) { release(); unregister?.() } }
++            })
++            const answer = matches === false ? false : conjunction(eligible(low, high, position, within), matches, work)
++            if (!use) return answer
++            return transition(answer, result => {
++                use.retired = true
++                use.releaseComparison?.()
++                use.releaseComparison = undefined
++                return result
++            })
+         }
+         // A ready match ends includes immediately. Capture the other
+         // placements now, and subscribe only if this sweep needs their answers.
+diff --git a/src/captured-identity.js b/src/captured-identity.js
+index f513397..ac2e60b 100644
+--- a/src/captured-identity.js
++++ b/src/captured-identity.js
+@@ -186,7 +186,7 @@ class IdentityPublication {
+     }
+ }
+ 
+-function compareIdentities(left, right, owner, sameValueZero = false) {
++function compareIdentities(left, right, owner, sameValueZero = false, use) {
+     if (left === right || (sameValueZero && Object.is(left, right))) return true
+     if (left === null || right === null || typeof left !== "object" || typeof right !== "object") return false
+     // Copies can share mutation cells without sharing identity. Only cells in
+@@ -196,7 +196,9 @@ function compareIdentities(left, right, owner, sameValueZero = false) {
+     right = identityRoot(right.cell)
+     if (left === right) return true
+     if (left.state !== PENDING && right.state !== PENDING) return false
+-    return waitIdentities(left, right, owner)
++    const query = waitIdentities(left, right, owner)
++    if (use) use.releaseComparison = () => { if (query.left !== undefined) query.close() }
++    return query.promise
+ }
+ 
+ // Group the currently proved aliases. Managed snapshots can use this partition
+@@ -235,6 +237,7 @@ function waitIdentities(left, right, owner) {
+     const { promise, resolve } = Promise.withResolvers()
+     let unregister
+     const query = {
++        promise,
+         left, right,
+         detach() {
+             this.left?.queries?.delete(this)
+@@ -264,7 +267,7 @@ function waitIdentities(left, right, owner) {
+     }
+     unregister = releaseOnClose(owner, () => query.close())
+     query.resume()
+-    return promise
++    return query
+ }
+ 
+ // Logical equality never suppresses another representation's fallible reads.
+diff --git a/src/property-versions.js b/src/property-versions.js
+index a692c96..0b38d83 100644
+--- a/src/property-versions.js
++++ b/src/property-versions.js
+@@ -117,7 +117,7 @@ function visiblePlacement(placement) {
+     return placement
+ }
+ 
+-function resolveVisiblePlacement(placement, operationContext, onReady) {
++function resolveVisiblePlacement(placement, operationContext, onReady, operation) {
+     placement = visiblePlacement(placement)
+     if (!languageValues.isPending(placementValue(placement), operationContext)) return onReady(placement)
+     let version = placement.sourceVersion
+@@ -127,7 +127,7 @@ function resolveVisiblePlacement(placement, operationContext, onReady) {
+             if (!languageValues.isPending(captured.value, operationContext)) captured.sourceVersion = undefined
+             return onReady(captured, releaseCapture)
+         } finally { version = onReady = undefined }
+-    }, undefined, placementValue)
++    }, operation, placementValue)
+ }
+ 
+ // Sort and flat can transfer an own flag without consuming its cause. Keep

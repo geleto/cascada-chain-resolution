@@ -1,0 +1,27 @@
+diff --git a/src/iterate.js b/src/iterate.js
+index be03911..68dc31f 100644
+--- a/src/iterate.js
++++ b/src/iterate.js
+@@ -44,10 +44,12 @@ class ArrayCursor extends OperationOwner {
+         this.windowStart = 0
+         this.windowEnd = windowEnd
+         const selection = this.selection = new PathOperation(chain, path, operationContext, undefined, false, firstDynamicSegment)
+-        const capture = value => this.capture(value)
++        selection.cursor = this
++        const capture = value => selection.cursor?.capture(value)
+         const selected = selection.observe(capture, access => access.read(false, capture))
+         this.ready = continueGraphTransition(selection.finish(selected), operationContext, failure => {
+-            this.selection = undefined
++            if (selection.cursor) selection.cursor.selection = undefined
++            selection.cursor = undefined
+             return failure
+         })
+         markPromiseHandled(this.ready, operationContext)
+@@ -323,6 +325,7 @@ class ArrayCursor extends OperationOwner {
+         this.uses = this.available = this.skipped = this.onSkip = undefined
+         // A native observation that already started owns its reservation through
+         // completion. A suspended managed selection can release its path now.
++        if (this.selection) this.selection.cursor = undefined
+         if (this.selection && !this.selection.reachedExternal) {
+             this.selection.completeExternalEffect()
+             this.selection.close()

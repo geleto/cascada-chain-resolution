@@ -1,0 +1,389 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index dd9bb89a29bc0fb569238005f401d66f59570554..67e056db2d19d4ab86b7a843774b48cab9d5bfb3 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -2,6 +2,7 @@ import { anyPresent, capacityCause, capacityError, captureLayout, join, matching
+ import { capacitySequence, concatSequence, captureOrder, captureSequence, captureSkippedRange, fixed, forwardSkipRange, inRange, obstructedSequence, pointAt, pointSelection, publishLayout, publishSequence, useExtent,
+     selectedSequence, SelectionQuestions, sequenceExtent, edgeWindow, definePartition, finishRange, rangeSteps, windowSteps, layoutPoint, layoutWindow, takeSequence, projectEdge, dropSequence, valueSignal, watch, narrowRearCandidates, growingRange } from "./array-sequence.js"
+ import { ArrayView } from "./array-view.js"
++import { ArrayRegion } from "./array-region.js"
+ import { fixedWidth, LinkedWidth, projectedCount } from "./array-width.js"
+ import { combineOperands, deriveSequenceLayout, layoutOperands, observeSequenceLayout, retainOperands, selectSequenceLayout } from "./array-sequence-layout.js"
+ import { CHAIN_MODE } from "./chain.js"
+@@ -383,12 +384,15 @@ function selfCopyRange(bounds, from, stop) {
+ // Source bounds for consecutive destinations are monotone. Stop before the
+ // first destination which could select a body from outside the skipped run.
+ function copySkipEnd(node, bounds, first, limit) {
++    if (first >= node.length) return first
++    limit = Math.min(limit, node.length)
+     const end = first + skippedLength(node, first, limit)
+     const window = destinationWindow(bounds, first, end)
+     if (!window) return end
+     const [start, stop] = window
+     const low = copiedIndexes(start, bounds)[0], last = copiedIndexes(stop - 1, bounds)[1]
+-    const boundary = low + skippedLength(node, low, last + 1)
++    if (low >= node.length) return start
++    const boundary = low + skippedLength(node, low, Math.min(last + 1, node.length))
+     if (boundary > last) return end
+     return firstIndex(start, stop, i => copiedIndexes(i, bounds)[1] >= boundary)
+ }
+@@ -547,10 +551,10 @@ class IntervalSelection extends SelectionQuestions {
+         return watch(source, (lo, hi, active) => this.extent(lo, hi, active))
+     }
+ 
+-    observeUnchanged(work, query) {
++    observeUnchanged(inspect, query) {
+         let prefix = 0, suffix = Infinity, seenLength = 0
+         const check = () => {
+-            if (!query.open || !work.receiver) return
++            if (!query.open) return
+             const minimum = this.minimum
+             if (minimum > MAX_ARRAY_LENGTH) return query.found()
+             let first = minimum, end = 0
+@@ -563,8 +567,8 @@ class IntervalSelection extends SelectionQuestions {
+             end = Math.max(first, end)
+             // Range exclusion grows as controls and length become known.
+             const visitNew = (lo, hi) => {
+-                query.inspectArrayRange(work.receiver, Math.max(lo, prefix), Math.min(hi, suffix, seenLength))
+-                query.inspectArrayRange(work.receiver, Math.max(lo, seenLength), hi)
++                inspect(Math.max(lo, prefix), Math.min(hi, suffix, seenLength))
++                inspect(Math.max(lo, seenLength), hi)
+             }
+             visitNew(0, first)
+             visitNew(end, minimum)
+@@ -650,7 +654,19 @@ class IntervalSelection extends SelectionQuestions {
+             const release = this.observeExtent(source)
+             this.extent(source.minimum, source.maximum)
+             const valid = this.read(() => this.done && (!this.failure || this.requiredFailure) || undefined)
++            let evidenceSource = source
++            supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query => {
++                if (!evidenceSource) return
++                this.observeUnchanged((first, end) => {
++                    if (!evidenceSource || !query.open || first >= end) return
++                    const range = { first, end, count: end - first, intervals: visit => visit(first, end) }
++                    const stop = ArrayRegion.observeMembership(evidenceSource, range, query,
++                        p => query.visitPlacement(p), () => query.found())
++                    if (typeof stop === "function") releaseOnClose(query, stop)
++                }, query)
++            })
+             return publishAfterValidation(source, valid, ctx, result => {
++                evidenceSource = undefined
+                 release?.()
+                 return result === true ? this.publishSelected(source, work, finish, reportWrites) : result
+             })
+@@ -840,7 +856,7 @@ class IntervalSelection extends SelectionQuestions {
+                         if (!work.open) return
+                         const [self, after] = selfCopyRange(b, from, stop)
+                         if (self < after) inspect(node, self, after)
+-                        const known = captured ? stop : firstIndex(from, stop, i => copiedIndexes(i, b)[1] < node.length)
++                        const known = captured ? stop : firstIndex(from, stop, i => copiedIndexes(i, b)[1] >= node.length)
+                         if (work.open && from < known && hasCopyFailure(node, b, from, known)) fail()
+                     }
+                     observeSource()
+@@ -980,9 +996,10 @@ function prepareInterval(work) {
+         selection.payload = payload
+         selection.settlePayload()
+     }
+-    if (work.mode === CHAIN_MODE.Complete && !selection.done && (method !== "slice" || preparedReceiver)) {
++    if (work.mode === CHAIN_MODE.Complete && (!selection.done || selection.failure) && (method !== "slice" || preparedReceiver)) {
+         if (method !== "slice" && !preparedReceiver)
+-            supplyErrorEvidence(work.resultEvidence, query => selection.observeUnchanged(work, query))
++            supplyErrorEvidence(work.mutation ? work.scopeEvidence : work.resultEvidence, query =>
++                selection.observeUnchanged((first, end) => work.receiver && query.inspectArrayRange(work.receiver, first, end), query))
+         if (minimum !== maximum) {
+             const sequence = captureOrder(work.receiver, ctx)
+             if (sequence) {
+diff --git a/src/array-layout-methods.js b/src/array-layout-methods.js
+index 8738b50c8af8541b530d7f4e65929aa5b08a1dcc..e1441980d9de302a1917459c99854f05304ac707 100644
+--- a/src/array-layout-methods.js
++++ b/src/array-layout-methods.js
+@@ -6,7 +6,7 @@ import { CHAIN_MODE } from "./chain.js"
+ import { retainPlacement } from "./property-versions.js"
+ import { releaseOnClose } from "./operation-lifecycle.js"
+ import { readLanguagePlacement } from "./language-properties.js"
+-import { capacitySequence, captureSequence, concatSequence, denseSequence, displacedRange, fixed, inRange, publishFixedCopy, publishLayout, publishSequence, reversedSequence,
++import { capacitySequence, captureSequence, captureSequencePoint, concatSequence, denseSequence, displacedRange, fixed, inRange, publishFixedCopy, publishLayout, publishSequence, reversedSequence,
+     hasUnmarkedRange, takeSequence, dropSequence } from "./array-sequence.js"
+ import { continueGraphTransition } from "./internal-step.js"
+ import { anyPresent, MAX_ARRAY_LENGTH, MAX_COUNT, capacityCause, capacityError, captureLayout, denseLayout, individualFixedSlots, layoutFromRemap, join,
+@@ -138,8 +138,15 @@ function applyEndpoint(args, work, finish, reportWrites) {
+     case "pop": case "shift": {
+         const tail = work.method === "pop"
+         output = dropSequence(source, 1, tail, ctx)
+-        result = () => continueGraphTransition(removed ?? source.point(0, tail), ctx, p =>
+-            retainElement(p, work), undefined, work)
++        if (!work.mutation) break
++        const point = removed ? undefined : captureSequencePoint(source, 0, tail, ctx)
++        let releasePoint = point?.release
++        const dropPoint = () => { const drop = releasePoint; releasePoint = undefined; drop?.() }
++        const unregister = releasePoint && releaseOnClose(work, dropPoint)
++        result = () => continueGraphTransition(removed ?? point.placement, ctx, p => {
++            try { return retainElement(p, work) }
++            finally { unregister?.(); dropPoint() }
++        }, undefined, work)
+         break
+     }
+     case "reverse":
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 411fbe1fab3c13c7b23279b64b2b62b5a9a19da1..e5da3f40f06d1d7223bb6a3f5808811f09d0f232 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -12,7 +12,7 @@ import { certainPoison, supplyErrorEvidence } from "./error-evidence.js"
+ import * as invocation from "./invocation.js"
+ import * as languageValues from "./language-values.js"
+ import { prepareSearch, search } from "./array-search.js"
+-import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, fixed, inRange, publishLayout, publishSequence, retainLayout } from "./array-sequence.js"
++import { concatSequence, joinContributions, capacitySequence, captureOrder, captureSequence, captureSequencePoint, fixed, inRange, publishLayout, publishSequence, retainLayout } from "./array-sequence.js"
+ import { CHAIN_MODE } from "./chain.js"
+ import { applyEndpoint, reverseFixed, copyDense, fixedEdit, partialEndpoint } from "./array-layout-methods.js"
+ import { intervalMethod, prepareInterval } from "./array-interval.js"
+@@ -154,10 +154,8 @@ function prepareAtIndex([index = 0], work) {
+                 sequence = captureSequence(work.receiver, ctx, { omitEnd: Math.max(0, sequence.minimum + index),
+                     limit: end < prefixLength ? end : sequence.maximum, keepExtent: true })
+             }
+-            const rank = -1 - index, point = sequence.capturePoint?.(rank, true)
+-            const placement = point ? propertyVersions.captureObservedPoint(work.receiver, rank, point, ctx, work) :
+-                ArrayView.selectPoint(work.receiver, rank, sequence.point(rank, true), ctx, work)
+-            return { placement }
++            const rank = -1 - index, point = captureSequencePoint(sequence, rank, true, ctx)
++            return { placement: propertyVersions.captureObservedPoint(work.receiver, rank, point, ctx, work) }
+         }
+     }
+     return runArrayStep(work, () => index < 0
+diff --git a/src/array-occurrences.js b/src/array-occurrences.js
+index 4e0ab661693da03b5bf85c6fd2c4d4d17ac4688d..a27c8040e5f2d0b667496ae40f36b8940a4e3eb6 100644
+--- a/src/array-occurrences.js
++++ b/src/array-occurrences.js
+@@ -290,6 +290,7 @@ class JoinedOccurrences {
+                 this.unwatch(node)
+                 node.cut = cut
+                 node.length = node.part.length
++                node.widths = sequenceExtent(node.part)
+                 node.capacityCause = node.part.capacityCause
+                 branch(node, this.leaf(source), this.leaf(fixed(added)))
+                 const release = watch(cut, () => {
+@@ -418,7 +419,7 @@ class JoinedOccurrences {
+             }
+             const bounds = origin && start !== used ? projectionAt(coordinate, start, origin) : projection
+             const position = (delta = 0) => origin ? insertionPosition(coordinate, origin, start + delta, ctx) : start + delta
+-            return occurrence(origin ?? coordinate, origin ?? padding?.range.extent ?? part, low, high,
++            return occurrence(origin ?? coordinate, origin?.widths ?? padding?.range.extent ?? part, low, high,
+                 { low: bounds?.localLow ?? start, high: bounds?.localHigh ?? start, position, group, markers, capturedMarkers, read,
+                     operands: part.operands }, root, ctx)
+         }
+diff --git a/src/array-region.js b/src/array-region.js
+index 8eab93b2523ce8b789855d6fbea337bcf20a691e..781d51433dfb85fc38b0b88a93cbc99e283b82a7 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -12,7 +12,7 @@ import { releaseOnClose } from "./operation-lifecycle.js"
+ import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
+ import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
+ import { concatSequence, edgeWindow, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
+-import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
++import { observeSequenceLayout, retainOperands } from "./array-sequence-layout.js"
+ 
+ const hole = Object.freeze({ present: false, value: undefined })
+ 
+@@ -79,8 +79,8 @@ class ArrayRegion extends LayoutRegion {
+         const existing = getOwnPlacementVersion(this.producers, index, ctx) ?? this.gates?.get(index)?.version
+         if (existing) return placementPresent(existing) ? existing : undefined
+         const fixed = this.placements ?? this.fixedHead
+-        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : undefined)
+-        if (established && !established.transition && !established.pendingPresence && !established.ownFailure &&
++        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : this.sequence.point(index, false))
++        if (established && !isPending(established, ctx) && !established.transition && !established.pendingPresence && !established.ownFailure &&
+             (!isObjectLike(established.value) || !this.indexed?.size && fixedPayloadError(established) ||
+                 established.layoutChild && !isTraversable(established.value, ctx)))
+             return established.present ? established : undefined
+@@ -452,7 +452,7 @@ class ArrayRegion extends LayoutRegion {
+ 
+     resumeLayout() {
+         if (this.preservation)
+-            this.preservation.release ??= retainPublishedOperands(this.sequence, this.preservation.operands, this.operationContext, this.producers.backing)
++            this.preservation.release ??= retainOperands(this.preservation.operands, this.operationContext, this.producers.backing)
+         if (this.publication) {
+             const ready = this.publication.attach(this)
+             if (this.pending && ready) this.settlement = ready
+diff --git a/src/array-sequence-layout.js b/src/array-sequence-layout.js
+index 367e5d63193986ef8e0c7864022845918824cb4e..ca37c816c119d63ab86ee21dabf35a63c51e90ed 100644
+--- a/src/array-sequence-layout.js
++++ b/src/array-sequence-layout.js
+@@ -5,7 +5,6 @@ import { join, MAX_COUNT } from "./array-layout.js"
+ import { retainPlacement } from "./property-versions.js"
+ import { getOrCreateMeta, TYPE } from "./meta.js"
+ import { linkRetentionParent, unlinkRetentionParent } from "./parent-placements.js"
+-import { watchExactWidth } from "./array-width.js"
+ 
+ // A pending selection can acquire its data after a consumer starts using it.
+ // Selecting the same captured input for a second observer adds no new lease.
+@@ -154,6 +153,7 @@ class SelectedLayout extends SelectedOperands {
+         return this.child
+     }
+     build(initial) {
++        this.forward.points = undefined
+         const child = this.child = this.selectChild(this.choice.value)
+         this.unshare()
+         this.share = undefined
+@@ -185,7 +185,7 @@ class SelectedLayout extends SelectedOperands {
+         const share = this.share
+         if (share && share.cache.get(share.key) === share.sequence) share.cache.delete(share.key)
+     }
+-    suspend() { this.unshare(); this.unwatch?.(); this.unwatch = undefined }
++    suspend() { this.forward.points = undefined; this.unshare(); this.unwatch?.(); this.unwatch = undefined }
+ }
+ 
+ export function selectSequenceLayout(output, operands, choice, select, ctx) {
+@@ -216,57 +216,6 @@ export function retainOperands(root, ctx, parent) {
+     }
+ }
+ 
+-// A crop needs its exact width to finish assembling its layout. Until then
+-// an independent whole publication already protects every possible operand.
+-// Point and range readers continue to use the crop's ordinary projections.
+-export function retainPublishedOperands(sequence, root, ctx, parent) {
+-    let release = retainOperands(root, ctx, parent)
+-    const use = sequence.operands
+-    if (!release || !(use instanceof SelectedLayout) || use.forward !== sequence.layoutSource) return release
+-    const full = use.full ??= { owners: 0 }
+-    full.owners++
+-    return () => {
+-        if (!release) return
+-        const drop = release
+-        release = undefined
+-        if (!--full.owners) {
+-            use.full = undefined
+-            for (const wake of full.waiting ?? []) wake()
+-        }
+-        drop()
+-    }
+-}
+-
+-export function deferCoveredCrop(sequence, full, extent, empty, ctx) {
+-    const held = new SelectedOperands()
+-    let original = { layoutSource: sequence.layoutSource, operands: sequence.operands }
+-    const { promise, resolve } = Promise.withResolvers()
+-    const choice = { pending: promise }
+-    let unwatch
+-    const wake = () => choose(false)
+-    held.activate = () => {
+-        if (!choice.pending) return
+-        if (!full.owners || extent.minimum === extent.maximum) return choose(true)
+-        ;(full.waiting ??= new Set()).add(wake)
+-        let initial = true
+-        unwatch = watchExactWidth(extent, () => choose(initial))
+-        initial = false
+-    }
+-    held.suspend = () => { full?.waiting?.delete(wake); unwatch?.(); unwatch = undefined }
+-    function choose(initial) {
+-        if (!choice.pending) return
+-        held.suspend()
+-        const data = extent.maximum ? original : empty()
+-        original = full = empty = undefined
+-        choice.value = data
+-        choice.pending = undefined
+-        if (initial) held.input = data.operands
+-        else held.select(data.operands, ctx)
+-        resolve()
+-    }
+-    selectSequenceLayout(sequence, held, choice, data => data, ctx)
+-}
+-
+ // A structural signal carries availability only. An active publication or
+ // an independent data reader owns the forward operands needed for assembly.
+ function capture(sequence, ctx) {
+diff --git a/src/array-sequence.js b/src/array-sequence.js
+index abbea31c1a1da04ac3018948a7a016fd66dc7b6c..87ff3268cd54b11c4f8213fb2a2c80008a1b85e0 100644
+--- a/src/array-sequence.js
++++ b/src/array-sequence.js
+@@ -10,7 +10,7 @@ import { requireMeta } from "./meta.js"
+ import { releaseOnClose } from "./operation-lifecycle.js"
+ import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, placementPresent, resolvePlacementTransition, retainPlacement, structuralFailure } from "./property-versions.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
+-import { combineOperands, deferCoveredCrop, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, retainPublishedOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
++import { combineOperands, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
+ 
+ const empty = span(0)
+ 
+@@ -527,14 +527,7 @@ function sequencePoint(part, index, back, ctx, capture, loss) {
+     }
+     if (capture) {
+         if (part === root) return
+-        if (part.node) {
+-            const placement = layoutPoint(part.node, index, back)
+-            return { placement, release: retainPlacement(placement, ctx) }
+-        }
+-        const child = !part.parts && !part.capacityInput && part.capturePoint?.(index, back)
+-        if (child) return child
+-        const release = retainOperands(part.operands, ctx)
+-        return { placement: part.point(index, back), release }
++        return captureSequencePoint(part, index, back, ctx)
+     }
+     return pointWithCapacityLoss(part, index, back, loss, ctx)
+ }
+@@ -1286,7 +1279,7 @@ function publishSequence(sequence, ctx, releaseInputs, borrowed) {
+         let operands = combineOperands(sequence.operands, layoutOperands(sequence.tail))
+         if (borrowed || head.length < sequence.head.length) operands = combineOperands(operands, layoutOperands(sequence.head))
+         const { region, output } = ArrayRegion.open(sequence, prefix, ctx, borrowed, sharedHead)
+-        releaseLayout = retainPublishedOperands(sequence, operands, ctx, region.producers.backing)
++        releaseLayout = retainOperands(operands, ctx, region.producers.backing)
+         if (releaseLayout) {
+             region.preservation = { operands, release: releaseLayout }
+             region.updatePreservationReaders()
+@@ -1337,8 +1330,6 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
+                 if (output.parts || output.split)
+                     next.split = () => splitEdge(splitSequence(output, ctx), count, back, take, ctx)
+             }
+-            if (!take && extent.minimum !== extent.maximum && output.operands.full)
+-                deferCoveredCrop(next, output.operands.full, extent, () => { next.crop = undefined; return fixed(empty) }, ctx)
+         }
+         if (next instanceof PrefixDrop) {
+             const finish = next.finish
+@@ -1508,21 +1499,29 @@ function capacitySequence(input, ctx, cause) {
+     pointSelection(output, (index, back) => sequencePoint(output, index, back, ctx), ctx)
+     output.capturePoint = (index, back) => {
+         if (!back) return sequencePoint(output, index, false, ctx, true)
+-        let point = input.capturePoint?.(index, true)
+-        if (!point) {
+-            const selected = takeSequence(input, index + 1, true, ctx)
+-            point = { placement: selected.point(index, true), release: retainOperands(selected.operands, ctx) }
+-        }
++        const point = captureSequencePoint(input, index, true, ctx)
+         return capturedCapacityPoint(point, inRange(input, sumWidths(MAX_ARRAY_LENGTH, index)), cause, ctx)
+     }
+     return useExtent(output, sequenceExtent(input))
+ }
+ 
++function captureSequencePoint(sequence, index, back, ctx) {
++    const known = sequence.node ?? (back ? sequence.tail : sequence.head)
++    if (sequence.node || index < known.length) {
++        const placement = layoutPoint(known, index, back)
++        return { placement, release: retainPlacement(placement, ctx) }
++    }
++    const point = sequence.capturePoint?.(index, back)
++    if (point) return point
++    const selected = sequence.operands ? takeSequence(sequence, index + 1, back, ctx) : sequence
++    return { placement: selected.point(index, back), release: retainOperands(selected.operands, ctx) }
++}
++
+ function capturedCapacityPoint(point, overflow, cause, ctx) {
+     const project = p => capacityPlacement(p, cause, ctx)
+     return { release: point.release, placement: continueGraphTransition(overflow, ctx, lost =>
+         lost ? continueGraphTransition(point.placement, ctx, project) : point.placement) }
+ }
+ 
+-export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds, growingRange,
++export { hole, layoutWindow, edgeWindow, layoutPoint, undecidedCut, pointAt, pointSelection, selectionReceipt, captureSequence, captureSequencePoint, captureOrder, fixed, splitSequence, captureSkippedRange, forwardSkipRange, markerSequence, concatSequence, reversedSequence, dropSequence, publishLayout, publishFixedCopy, publishSequence, retainLayout, watch, sequenceExtent, valueSignal, SelectionQuestions, guaranteedOldWindow, possibleOldBounds, growingRange,
+     takeSequence, padSequence, projectEdge, denseSequence, pendingSequence, selectedSequence, appendContribution, joinContributions, capacitySequence, displacedRange, hasUnmarkedRange, inRange, afterFailedWidth, obstructedSequence, useExtent, selectedExtent, maskStoredPrefix, narrowRearCandidates }
+diff --git a/src/property-versions.js b/src/property-versions.js
+index 5f233a2debd1bc1961222c5f53f4c5bff2ec1680..08af80762ad2d956c26fbf2027be0ea320dc88f8 100644
+--- a/src/property-versions.js
++++ b/src/property-versions.js
+@@ -312,8 +312,6 @@ function copyPlacement(placement, owner, key, operationContext, writeBack = true
+             if (destination) { owner = destination.owner; key = destination.key }
+         }
+         const version = createCopiedVersion(placement, owner, key, operationContext)
+-        if (!languageValues.isPending(version.value, operationContext))
+-            return copyPlacement(version, owner, key, operationContext, writeBack)
+         // The bounds and topology of a private view are published together.
+         // Installing an overlay there consumes no predecessor descriptor.
+         if (!writeBack && metadata.metaOf(owner, operationContext)?.construction && isArrayView(owner, operationContext))

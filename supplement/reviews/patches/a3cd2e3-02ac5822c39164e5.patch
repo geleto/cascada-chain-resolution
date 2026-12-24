@@ -1,0 +1,138 @@
+diff --git a/src/array-append.js b/src/array-append.js
+index 45caadf..77ee0cb 100644
+--- a/src/array-append.js
++++ b/src/array-append.js
+@@ -51,13 +51,15 @@ class OpenAppend extends SelectionQuestions {
+         return remaining
+     }
+ 
+-    remainingCount() {
++    remainingCount(pending) {
+         if (this.bound === undefined) return
+         if (this.final) return 0
+         if (!this.initial) return Math.max(0, this.maximum - this.prefix.minimum)
+         // Cancel the common predecessor even if its width is still open.
++        if (this.initial.minimum === this.initial.maximum)
++            return Math.max(0, this.bound - (this.prefix.minimum - this.initial.minimum))
+         let appended = this.prefix
+-        while (appended instanceof OpenAppend) appended = appended.prefix
++        if (appended instanceof OpenAppend) appended = budgetPrefix(appended, pending)
+         const [before, after] = relativeParts(this.initial, appended)
+         const used = Math.max(0, after.minimum - (before?.maximum ?? 0))
+         return Math.max(0, this.bound - used)
+@@ -70,7 +72,7 @@ class OpenAppend extends SelectionQuestions {
+             if (current !== this.prefix || !this.completion) return
+             let maximum = this.maximum
+             if (this.initial) {
+-                if (!this.remainingCount()) this.final = true
++                if (!this.remainingCount(pending)) this.final = true
+                 maximum = this.initial.maximum + Math.min(this.bound, MAX_COUNT - this.initial.maximum)
+             }
+             if (this.final || current.minimum === maximum) {
+@@ -134,6 +136,21 @@ class OpenAppend extends SelectionQuestions {
+     }
+ }
+ 
++// Numeric readers in one width update visit the inner issuers first. During
++// that propagation the captures share the same innermost contribution.
++function budgetPrefix(append, pending) {
++    const cache = pending && (pending.appendPrefixes ??= new Map())
++    const visited = []
++    while (append instanceof OpenAppend) {
++        const saved = cache?.get(append)
++        if (saved) { append = saved; break }
++        if (cache) visited.push(append)
++        append = append.prefix
++    }
++    for (const item of visited) cache.set(item, append)
++    return append
++}
++
+ // Push preserves its predecessor. A shared left operand cancels even before
+ // its length settles, including when concat coalesced the two fixed tails.
+ function relativeParts(prefix, next) {
+diff --git a/src/enter.js b/src/enter.js
+index cd64739..5a05b0d 100644
+--- a/src/enter.js
++++ b/src/enter.js
+@@ -114,27 +114,32 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
+             const holderMeta = metadata.requireMeta(entered._state, operationContext)
+             holderMeta.entryGate = gate
+             holderMeta.entryPublication = gate.publication
+-            if (append && append.mayPoisonScope === false && !node && !entered._rootPath.length &&
+-                !captured.ownFailure &&
+-                metadata.metaOf(captured.value, operationContext)?.type === metadata.TYPE.Array) {
+-                const open = errors.catchExternalThrow(() => {
+-                    if (entered._mode === CHAIN_MODE.Complete && (append.mayEmitMissingOutput ||
+-                        !(append.maximumCount <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(captured.value, operationContext)))) {
+-                        releasePrefix = supplyArrayPrefixEvidence(resultEvidence(gate.version.transition), captured.value)
+-                        return
++            if (append && append.mayPoisonScope === false && !node && !entered._rootPath.length && !captured.ownFailure) {
++                const parentAppend = enclosing
++                function promote(value) {
++                    if (!gate || !entered || entered._closed ||
++                        metadata.metaOf(value, operationContext)?.type !== metadata.TYPE.Array) return
++                    const open = errors.catchExternalThrow(() => {
++                        if (entered._mode === CHAIN_MODE.Complete && (append.mayEmitMissingOutput ||
++                            !(append.maximumCount <= MAX_ARRAY_LENGTH - ArrayView.maximumLength(value, operationContext)))) {
++                            releasePrefix = supplyArrayPrefixEvidence(resultEvidence(gate.version.transition), value)
++                            return
++                        }
++                        return new OpenAppend(value, append.maximumCount, operationContext)
++                    }, operationContext, errors.ERROR_KIND.LookupReflectionFailed, () => undefined)
++                    if (open) {
++                        appendPublication = new IdentityPublication(operationContext, gate.publication)
++                        const placement = { value: open.output, present: true }
++                        versions.completePlacementGate(gate, placement, operationContext)
++                        holderMeta.entryGate = undefined
++                        holderMeta.entryPublication = appendPublication
++                        parentAppend?.update(placement)
++                        gate = undefined
+                     }
+-                    return new OpenAppend(captured.value, append.maximumCount, operationContext)
+-                }, operationContext, errors.ERROR_KIND.LookupReflectionFailed, () => undefined)
+-                if (open) {
+-                    entered._openAppend = open
+-                    appendPublication = new IdentityPublication(operationContext, gate.publication)
+-                    const placement = { value: open.output, present: true }
+-                    versions.completePlacementGate(gate, placement, operationContext)
+-                    holderMeta.entryGate = undefined
+-                    holderMeta.entryPublication = appendPublication
+-                    enclosing?.update(placement)
+-                    gate = undefined
++                    return open
+                 }
++                entered._openAppend = values.isPending(captured.value, operationContext) ?
++                    pendingAppend(captured.value, operationContext, promote) : promote(captured.value)
+             }
+         }
+         enclosing = undefined
+@@ -182,4 +187,28 @@ function enter(chain, path, operationContext, mutable, onEntered, firstDynamicSe
+     })
+ }
+ 
++function pendingAppend(value, ctx, promote) {
++    let current, latest
++    const pending = steps.continueGraphTransition(value, ctx, selected => {
++        if (!promote) return
++        current = promote(selected)
++        promote = undefined
++        if (current && latest) current.update(latest)
++        latest = undefined
++    })
++    markPromiseHandled(pending, ctx)
++    return {
++        get maximum() { return current?.maximum },
++        remainingCount() { return current?.remainingCount() },
++        update(placement) {
++            if (current) current.update(placement)
++            else if (promote) latest = placement
++        },
++        seal(placement) {
++            current?.seal(placement)
++            current = latest = promote = undefined
++        },
++    }
++}
++
+ export { enter }

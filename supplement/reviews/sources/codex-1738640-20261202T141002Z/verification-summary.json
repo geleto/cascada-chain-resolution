@@ -1,0 +1,527 @@
+{
+  "accepted": true,
+  "commit": "d2dcfcfd4939f691432783edc0339520cf710041",
+  "tree": "9b84b447d59050c2353aa6906b3900aedf9f09cf",
+  "finished": "2026-12-02T20:14:54.101Z",
+  "jobs": [
+    {
+      "label": "ordinary-final",
+      "receipt": "ordinary-final.json",
+      "log": "ordinary-final.log",
+      "seconds": 850.3234302000001,
+      "passing": 7557,
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4"
+      }
+    },
+    {
+      "label": "instrumented",
+      "receipt": "instrumented.json",
+      "log": "instrumented.log",
+      "seconds": 1198.615949,
+      "passing": 7557,
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4"
+      }
+    },
+    {
+      "label": "scaled-array-first",
+      "receipt": "scaled-array-first.json",
+      "log": "scaled-array-first.log",
+      "seconds": 3945.2181824000004,
+      "totals": {
+        "programs": 4800,
+        "runs": 43200,
+        "attempted": 4800,
+        "passed": 4800,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "800"
+      }
+    },
+    {
+      "label": "scaled-array-second",
+      "receipt": "scaled-array-second.json",
+      "log": "scaled-array-second.log",
+      "seconds": 3987.8280612000003,
+      "totals": {
+        "programs": 4800,
+        "runs": 43200,
+        "attempted": 4800,
+        "passed": 4800,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_SEQUENCE_START": "4800"
+      }
+    },
+    {
+      "label": "scaled-preparation-sequences",
+      "receipt": "scaled-preparation-sequences.json",
+      "log": "scaled-preparation-sequences.log",
+      "seconds": 267.53040450000003,
+      "totals": {
+        "programs": 12928,
+        "runs": 38784,
+        "jointPrograms": 128,
+        "seededPrograms": 12800,
+        "lifetimePrograms": 1600,
+        "lifetimeRuns": 4800,
+        "attempted": 14528,
+        "passed": 14528,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "scaled-placement-sequences",
+      "receipt": "scaled-placement-sequences.json",
+      "log": "scaled-placement-sequences.log",
+      "seconds": 81.70929,
+      "totals": {
+        "cases": 6400,
+        "distinctTraces": 6400,
+        "attempted": 6400,
+        "passed": 6400,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "scaled-nested-sequences",
+      "receipt": "scaled-nested-sequences.json",
+      "log": "scaled-nested-sequences.log",
+      "seconds": 723.7064986,
+      "totals": {
+        "programs": 9600,
+        "runs": 28800,
+        "attempted": 9600,
+        "passed": 9600,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "scaled-external-sequences",
+      "receipt": "scaled-external-sequences.json",
+      "log": "scaled-external-sequences.log",
+      "seconds": 476.03920120000004,
+      "totals": {
+        "programs": 9600,
+        "runs": 28800,
+        "attempted": 9600,
+        "passed": 9600,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "scaled-boundary-histories",
+      "receipt": "scaled-boundary-histories.json",
+      "log": "scaled-boundary-histories.log",
+      "seconds": 292.80810379999997,
+      "totals": {
+        "programs": 51200,
+        "retirementPrograms": 128,
+        "attempted": 12928,
+        "passed": 12928,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "scaled-pending-boundary-histories",
+      "receipt": "scaled-pending-boundary-histories.json",
+      "log": "scaled-pending-boundary-histories.log",
+      "seconds": 134.1457196,
+      "passing": 12800,
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "scaled-receiving-invocation-differential",
+      "receipt": "scaled-receiving-invocation-differential.json",
+      "log": "scaled-receiving-invocation-differential.log",
+      "seconds": 907.1393165000001,
+      "totals": {
+        "programs": 1600,
+        "histories": 152000,
+        "jointHistories": 153600,
+        "attempted": 1600,
+        "passed": 1600,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "scaled-promise-key-differential",
+      "receipt": "scaled-promise-key-differential.json",
+      "log": "scaled-promise-key-differential.log",
+      "seconds": 265.2495348,
+      "totals": {
+        "programs": 9602,
+        "witnesses": 2,
+        "runs": 28806,
+        "attempted": 9602,
+        "passed": 9602,
+        "failed": 0,
+        "skipped": 0
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600"
+      }
+    },
+    {
+      "label": "matrix-0",
+      "receipt": "matrix-0.json",
+      "log": "matrix-0.log",
+      "seconds": 768.999363,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "0/8"
+      }
+    },
+    {
+      "label": "matrix-1",
+      "receipt": "matrix-1.json",
+      "log": "matrix-1.log",
+      "seconds": 620.0922692,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "1/8"
+      }
+    },
+    {
+      "label": "matrix-2",
+      "receipt": "matrix-2.json",
+      "log": "matrix-2.log",
+      "seconds": 603.3839985,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "2/8"
+      }
+    },
+    {
+      "label": "matrix-3",
+      "receipt": "matrix-3.json",
+      "log": "matrix-3.log",
+      "seconds": 565.266244,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "3/8"
+      }
+    },
+    {
+      "label": "matrix-4",
+      "receipt": "matrix-4.json",
+      "log": "matrix-4.log",
+      "seconds": 546.9937495,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "4/8"
+      }
+    },
+    {
+      "label": "matrix-5",
+      "receipt": "matrix-5.json",
+      "log": "matrix-5.log",
+      "seconds": 498.4448874,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "5/8"
+      }
+    },
+    {
+      "label": "matrix-6",
+      "receipt": "matrix-6.json",
+      "log": "matrix-6.log",
+      "seconds": 884.8984092,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "6/8"
+      }
+    },
+    {
+      "label": "matrix-7",
+      "receipt": "matrix-7.json",
+      "log": "matrix-7.log",
+      "seconds": 1115.3798365,
+      "totals": {
+        "mode": "full",
+        "cases": 13005,
+        "runs": 117045,
+        "paired": 13005,
+        "triples": 2890,
+        "absentTriples": 2890
+      },
+      "settings": {
+        "CASCADA_TEST_WALLCLOCK_FACTOR": "4",
+        "CASCADA_SEQUENCE_SEEDS": "1600",
+        "CASCADA_CONFLICT_MATRIX": "full",
+        "CASCADA_CONFLICT_PART": "7/8"
+      }
+    }
+  ],
+  "qualification": [
+    {
+      "receipt": "receipts/heap-fixed-prefix-probe-seeded-prefix-final.json",
+      "points": [
+        "seeded-partial-finite-prefix"
+      ],
+      "seconds": 538.5250609999999
+    },
+    {
+      "receipt": "receipts/heap-fixed-work-probe-finite-work.json",
+      "points": [
+        "finite-compact-values",
+        "finite-compact-work"
+      ],
+      "seconds": 0.8979762000000001
+    },
+    {
+      "receipt": "receipts/heap-fixed-work-probe-finite-work-plain.json",
+      "points": [
+        "finite-compact-values",
+        "finite-compact-work"
+      ],
+      "seconds": 0.9432552000000001
+    },
+    {
+      "receipt": "receipts/heap-fixed-original-probe-finite-prefix.json",
+      "points": [
+        "finite-cycle-prefix",
+        "finite-cycle-required-wait",
+        "finite-cycle-final-equivalence",
+        "finite-cycle-cow",
+        "finite-cycle-issued-close"
+      ],
+      "seconds": 8.2755495
+    },
+    {
+      "receipt": "receipts/heap-fixed-original-probe-presence-deletion.json",
+      "points": [
+        "finite-presence-boundary",
+        "finite-presence-export-opposite",
+        "finite-presence-native-cow"
+      ],
+      "seconds": 1.5471651999999994
+    },
+    {
+      "receipt": "receipts/heap-fixed-original-probe-sparse-depth.json",
+      "points": [
+        "sparse-selected-hole-progress",
+        "sparse-present-status-opposite",
+        "sparse-depth-order-repair",
+        "sparse-native-presence-cow"
+      ],
+      "seconds": 8.9810634
+    },
+    {
+      "receipt": "receipts/heap-fixed-original-probe-finite-lifetime.json",
+      "points": [
+        "finite-output-last-use",
+        "finite-live-history-opposite"
+      ],
+      "seconds": 6.773868200000001
+    },
+    {
+      "receipt": "receipts/heap-fixed-original-probe-finite-controls.json",
+      "points": [
+        "finite-acyclic-prefix-opposite",
+        "prior-flat-contribution-control"
+      ],
+      "seconds": 2.8152703000000003
+    },
+    {
+      "receipt": "receipts/exact-final-ancestry-probe-flat-cache.json",
+      "points": [
+        "shared-cache-prefix",
+        "shared-cache-held-opposite",
+        "shared-cache-ready-equivalence",
+        "shared-cache-cycle-ancestry",
+        "shared-cache-issued-cursor",
+        "shared-cache-branch-counts"
+      ],
+      "seconds": 4.220237
+    },
+    {
+      "receipt": "receipts/exact-final-ancestry-probe-ancestry-work.json",
+      "points": [
+        "flat-ancestry-path-work",
+        "finite-and-single-source-opposite",
+        "ancestry-scaling-values",
+        "ancestry-phase-receipt"
+      ],
+      "seconds": 17.4008963
+    },
+    {
+      "receipt": "receipts/exact-final-unread-probe-unread-work.json",
+      "points": [
+        "unread-linear-work",
+        "unread-work-values",
+        "unread-work-control"
+      ],
+      "seconds": 4.559723099999999
+    },
+    {
+      "receipt": "receipts/exact-final-unread-probe-unread-disposal.json",
+      "points": [
+        "discarded-output-preserves-unread-cause",
+        "live-source-history-opposite",
+        "unread-required-progress",
+        "unread-branch-control"
+      ],
+      "seconds": 1.5878180999999996
+    },
+    {
+      "receipt": "receipts/exact-final-unread-probe-late-ancestry.json",
+      "points": [
+        "late-domain-refinement",
+        "late-tail-required-opposite",
+        "late-domain-exact-repair",
+        "late-domain-cursor",
+        "late-domain-counter-control"
+      ],
+      "seconds": 18.0589793
+    }
+  ],
+  "matrix": {
+    "shards": 8,
+    "cases": 104040,
+    "runs": 936360
+  },
+  "priorFailureRechecks": "ordinary-recheck-v2.json",
+  "carriedForward": [
+    {
+      "revision": "3a6770454b593b98fdf6c7aa7a3dfbb8ec11e948",
+      "scope": "Five manual findings do not call flat; their runtime paths are unchanged by the subsequent finite-flat cache correction",
+      "evidence": [
+        "receipts/depth-fixed-manual-reconstructed-findings.json"
+      ]
+    },
+    {
+      "revision": "9dc76ca9aaa18f03347c251632707c2f3a698a72",
+      "scope": "Original sort probes; later runtime changes are confined to finite flat substitution symbols",
+      "evidencePrefix": [
+        "receipts/committed-sort-"
+      ]
+    }
+  ],
+  "developmentEvidence": [
+    "ordinary.json",
+    "ordinary.log",
+    "heap-controls.json",
+    "heap-fix-development.json",
+    "receipts/extended-prefix-fixed-probe-partial-finite-1600.json",
+    "receipts/repeated-before-probe-repeated-prefix.json",
+    "receipts/repeated-fixed-probe-repeated-prefix.json"
+  ],
+  "limitations": [
+    "Manual pasted report is truncated in S1; its missing remainder and unavailable original probes cannot be certified. Five available claims were verified by explicitly labelled implementer reconstructions.",
+    "Standalone kernel verification does not claim compiler end-to-end coverage.",
+    "The earlier ordinary suite had twelve wall-clock failures and one real candidate heap exhaustion. Paired controls led to removing complete-plan cache flags. The final campaign uses a separately hashed factor-4 Mocha/subprocess wall-clock harness; source assertions, work counters, semantic timers and heap limits are unchanged."
+  ]
+}

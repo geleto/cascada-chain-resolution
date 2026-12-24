@@ -1,0 +1,83 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..7a28b33 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -18,45 +18,46 @@ import { retainOperands } from "./array-sequence-layout.js"
+ // and capture any still-possible input before a search suspends.
+ function prepareSearch(work) {
+     const ctx = work.operationContext, backwards = work.method === "lastIndexOf"
+-    let args = work.args, needle, bound
+-    let hasNeedle = false, hasBound = false
++    let args = work.args
++    const captured = new Array(2)
++    function read(index, prepare) {
++        if (Object.hasOwn(captured, index)) return captured[index]
++        captured[index] = undefined
++        return captured[index] = continueGraphTransition(prepare(), ctx,
++            value => captured[index] = value, undefined, work)
++    }
++    function prepareNeedle() {
++        const result = continueGraphTransition(work.prepareArgument(0, args), ctx,
++            value => isPoisonError(value) ? value : captureIdentity(value, ctx), undefined, work)
++        work.releaseArgument(0)
++        if (args.length) args[0] = undefined
++        return result
++    }
++    function prepareBound() {
++        if (args.length < 2) return backwards ? Infinity : 0
++        const number = toIntegerOrInfinity(work.prepareArgument(1, args), work)
++        args[1] = undefined
++        work.releaseArgument(1)
++        const relative = isPending(number, ctx) || typeof number === "number" && number < 0
++        const shape = relative && (work.arrayLength ?? ArrayView.captureLength(work.receiver, ctx, work))
++        return continueGraphTransition(number, ctx, index => {
++            if (isPoisonError(index) || index >= 0) { shape?.release?.(); return index }
++            const floor = backwards ? -1 : 0
++            if (index < -MAX_COUNT) { shape?.release?.(); return floor }
++            return continueGraphTransition(shape.read ? shape.read(floor - index) : shape, ctx,
++                length => Math.max(floor, length + index), undefined, work)
++        }, undefined, work)
++    }
+     const inputs = {
+         simpleBound: isNumericPrimitive(args[1]),
+         // A ready comparison can exclude its position without consuming an
+         // expensive bound. If the needle also needs preparation, try range first.
+         prepareRangeFirst: args[0] !== null && (typeof args[0] === "object" || typeof args[0] === "function"),
+         unrestricted: args.length < 2 || args[1] == null || args[1] === 0 || args[1] === -Infinity,
+-        needle() {
+-            if (hasNeedle) return needle
+-            hasNeedle = true
+-            needle = continueGraphTransition(work.prepareArgument(0, args), ctx,
+-                value => isPoisonError(value) ? value : captureIdentity(value, ctx), undefined, work)
+-            work.releaseArgument(0)
+-            if (args.length) args[0] = undefined
+-            return needle
+-        },
+-        bound() {
+-            if (hasBound) return bound
+-            hasBound = true
+-            if (args.length < 2) return bound = backwards ? Infinity : 0
+-            const number = toIntegerOrInfinity(work.prepareArgument(1, args), work)
+-            args[1] = undefined
+-            work.releaseArgument(1)
+-            const relative = isPending(number, ctx) || typeof number === "number" && number < 0
+-            const shape = relative && (work.arrayLength ?? ArrayView.captureLength(work.receiver, ctx, work))
+-            bound = continueGraphTransition(number, ctx, index => {
+-                if (isPoisonError(index) || index >= 0) { shape?.release?.(); return index }
+-                const floor = backwards ? -1 : 0
+-                if (index < -MAX_COUNT) { shape?.release?.(); return floor }
+-                return continueGraphTransition(shape.read ? shape.read(floor - index) : shape, ctx,
+-                    length => Math.max(floor, length + index), undefined, work)
+-            }, undefined, work)
+-            if (isPending(bound, ctx)) markPromiseHandled(continueGraphTransition(bound, ctx,
+-                value => { bound = value }, undefined, work), ctx)
+-            return bound
+-        },
++        needle: () => read(0, prepareNeedle),
++        bound: () => read(1, prepareBound),
+     }
+-    work.discardPreparedOutput = () => { args = needle = bound = undefined }
++    work.discardPreparedOutput = () => { args = undefined; captured.fill(undefined) }
+     if (work.receiverCapture) work.prepareArgumentFrontier(2, args)
+     return inputs
+ }

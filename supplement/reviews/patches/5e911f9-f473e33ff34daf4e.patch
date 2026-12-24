@@ -1,0 +1,72 @@
+diff --git a/src/array-append.js b/src/array-append.js
+index 7c6c4b4..6d19285 100644
+--- a/src/array-append.js
++++ b/src/array-append.js
+@@ -4,7 +4,7 @@ import { LinkedWidth } from "./array-width.js"
+ import { ArrayView } from "./array-view.js"
+ import { captureSequence, concatSequence, fixed, pendingSequence, publishSequence, useExtent, SelectionQuestions, dropSequence, watch } from "./array-sequence.js"
+ import { continueGraphTransition } from "./internal-step.js"
+-import { createLeaseLedger } from "./ownership.js"
++import { SelectedOperands, selectSequenceLayout } from "./array-sequence-layout.js"
+ import { resolveVisiblePlacement } from "./property-versions.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
+ 
+@@ -16,10 +16,9 @@ class OpenAppend extends SelectionQuestions {
+     constructor(source, bound, ctx) {
+         super()
+         this.ctx = ctx
+-        this.leases = createLeaseLedger(ctx)
+         const range = ArrayView.borrowPrefix(source, ArrayView.readyLength(source, ctx), ctx)
+         this.prefix = captureSequence(source, ctx, { omitEnd: range?.length })
+-        this.leases.acquire(source)
++        this.data = new SelectedOperands(this.prefix.operands)
+         this.tail = span(0)
+         const maximum = this.prefix.maximum + Math.min(bound ?? MAX_COUNT, MAX_COUNT - this.prefix.maximum)
+         useExtent(this, LinkedWidth.pending(this.prefix.minimum, maximum, ctx))
+@@ -28,8 +27,13 @@ class OpenAppend extends SelectionQuestions {
+             this.bound = bound
+         }
+         this.completion = Promise.withResolvers()
+-        this.ready = continueGraphTransition(this.completion.promise, ctx, final => final.ready)
+-        this.output = publishSequence(this, ctx, () => this.leases.release(), range && { source, range })
++        const choice = {}
++        choice.pending = continueGraphTransition(this.completion.promise, ctx, final => {
++            choice.value = final
++            choice.pending = undefined
++        })
++        selectSequenceLayout(this, this.data, choice, final => final, ctx)
++        this.output = publishSequence(this, ctx, undefined, range && { source, range })
+         this.forwardIdentity = reserveEntryIdentity(source, this.output, ctx)
+         this.observe(this.prefix)
+     }
+@@ -59,6 +63,14 @@ class OpenAppend extends SelectionQuestions {
+ 
+     observe(current) {
+         this.unwatch?.()
++        this.unwatch = undefined
++        if (this.final) {
++            this.widths.select(current.widths ?? current)
++            this.changed()
++            this.completion?.resolve(current)
++            this.completion = this.initial = this.remainder = undefined
++            return
++        }
+         const update = (_lo, _hi, pending) => {
+             if (current !== this.prefix) return
+             let maximum = this.maximum
+@@ -95,14 +107,11 @@ class OpenAppend extends SelectionQuestions {
+             const value = selected.value
+             if (this.completion) {
+                 const prior = this.prefix, length = ArrayView.readyLength(value, ctx)
+-                const retained = createLeaseLedger(ctx)
+-                retained.acquire(value)
+-                this.leases.release()
+-                this.leases = retained
+                 // A push-only issuer preserves every earlier coordinate.
+                 const current = this.prefix = prior.node && length !== undefined && !ArrayView.region(value, ctx)?.pending ?
+                     fixed(join(prior.node, captureLayout(value, ctx, length, prior.node.length, length))) :
+                     captureSequence(value, ctx, { omitEnd: ArrayView.prefixLength(this.output, ctx) })
++                this.data.select(current.operands, ctx)
+                 this.remainder = undefined
+                 this.final = this.closed
+                 this.observe(current)

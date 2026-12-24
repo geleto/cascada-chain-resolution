@@ -1,0 +1,101 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index f17df89..d075c3e 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -12,7 +12,7 @@ import { releaseOnClose } from "./operation-lifecycle.js"
+ import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
+ import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
+ import { concatSequence, edgeWindow, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
+-import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
++import { observeSequenceLayout, readSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
+ 
+ const hole = Object.freeze({ present: false, value: undefined })
+ 
+@@ -148,7 +148,7 @@ class ArrayRegion extends LayoutRegion {
+ 
+     // A consumer records a restricted capture, without a gate for every
+     // possible index. Later point overrides cannot affect this question.
+-    visit(range, work, visit, fail, needsOutput) {
++    visit(range, work, visit, fail, needsOutput, notReady) {
+         if (!this.pending) return super.visit(range, work, visit, fail, needsOutput)
+         const widths = this.widths
+         let first = range.first
+@@ -164,6 +164,11 @@ class ArrayRegion extends LayoutRegion {
+         if (this.fixedHead && range.end <= this.fixedHead.length) return readSelected(this.fixedHead)
+         const current = this.sequence.current?.node
+         if (current) return readSelected(current)
++        if (notReady) {
++            const { selected } = captureWindow(range, this.sequence, Infinity, ctx)
++            const node = selected.node ?? (selected.layoutSource && readSequenceLayout(selected.layoutSource, true))
++            return node ? readSelected(node) : notReady()
++        }
+         const readers = this.readers ??= new Set()
+         let stopRange, waiting, answer
+         const read = (node, terminal) => {
+@@ -186,15 +191,7 @@ class ArrayRegion extends LayoutRegion {
+         // their original offsets and any holes between them.
+         const sequence = this.sequence
+         const observeWindow = limit => {
+-            let selected = fixed(span(0)), offset = 0, lastStart
+-            range.intervals((from, end) => {
+-                end = Math.min(end, limit)
+-                if (from >= end) return
+-                if (from > offset) selected = concatSequence(selected, fixed(span(from - offset)), ctx)
+-                selected = concatSequence(selected, edgeWindow(sequence, from, end, false, ctx), ctx)
+-                offset = end
+-                lastStart = from
+-            })
++            const { selected, lastStart } = captureWindow(range, sequence, limit, ctx)
+             if (selected === sequence) return
+             const stopLayout = observeSequenceLayout(selected, ctx, read)
+             let stopTrailing
+@@ -577,4 +574,17 @@ class ArrayRegion extends LayoutRegion {
+     }
+ }
+ 
++function captureWindow(range, sequence, limit, ctx) {
++    let selected = fixed(span(0)), offset = 0, lastStart
++    range.intervals((from, end) => {
++        end = Math.min(end, limit)
++        if (from >= end) return
++        if (from > offset) selected = concatSequence(selected, fixed(span(from - offset)), ctx)
++        selected = concatSequence(selected, edgeWindow(sequence, from, end, false, ctx), ctx)
++        offset = end
++        lastStart = from
++    })
++    return { selected, lastStart }
++}
++
+ export { ArrayRegion }
+diff --git a/src/external-snapshot.js b/src/external-snapshot.js
+index 276846a..a6c8aae 100644
+--- a/src/external-snapshot.js
++++ b/src/external-snapshot.js
+@@ -109,8 +109,8 @@ class SnapshotCapture extends ManagedCapture {
+     consume(placement, visit) { return visit(placement.value) }
+ 
+     consumeRegion(range, visit) {
+-        return range.region.pending ? this.invalid("External snapshots require settled Array structure") :
+-            super.consumeRegion(range, visit)
++        return super.consumeRegion(range, visit,
++            () => this.invalid("External snapshots require settled Array structure"))
+     }
+ 
+     inspectPrototype(prototype) {
+diff --git a/src/managed-capture.js b/src/managed-capture.js
+index 37cbcf1..70dadb8 100644
+--- a/src/managed-capture.js
++++ b/src/managed-capture.js
+@@ -89,10 +89,10 @@ class ManagedCapture {
+             (value, version) => visit(value, placementPresent(version)), owner)
+     }
+ 
+-    consumeRegion(range, visit) {
++    consumeRegion(range, visit, notReady) {
+         return range.region.visit(range, this.owner, (placement, key) =>
+             this.consume(placement, (child, present) => visit(child, key, present)), error => this.collect(error),
+-            () => Boolean(this.records))
++            () => Boolean(this.records), notReady)
+     }
+ 
+     walk(value, receive) {

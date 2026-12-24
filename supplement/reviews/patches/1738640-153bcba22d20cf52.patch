@@ -1,0 +1,13 @@
+diff --git a/src/array-invocation.js b/src/array-invocation.js
+index 83b9043..0f349f9 100644
+--- a/src/array-invocation.js
++++ b/src/array-invocation.js
+@@ -82,7 +82,7 @@ function prepareArrayMethodArguments(methodDefinition, invocationWork) {
+             const ctx = invocationWork.operationContext
+             const cause = markers === true ? invocationWork.prepareArgument(0) :
+                 resolvePlacementTransition(markers.point(0, false), ctx, structuralFailure)
+-            return isPending(cause, ctx) ? new PendingFailure(cause, ctx) : cause
++            return cause
+         }
+         return markers === true ? fixed(span(1, missingOutputMarker(invocationWork.prepareArgument(0), invocationWork.operationContext))) : markers
+     }

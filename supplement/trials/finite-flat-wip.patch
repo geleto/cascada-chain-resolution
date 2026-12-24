@@ -1,0 +1,294 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index 35086ad7354d5811a52ca007656c3ad2abe09b58..489fb3c2bba09d5d8fe2e965aba679ef730a83b5 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -413,16 +413,24 @@ function flatStream(args, work) {
+         return { head: transform(input.head), ready: continueGraphTransition(input.ready, ctx, transform) }
+     }
+     function finiteCycle(array, budget, spent) {
+-        const ready = finiteFlatLayout(array, budget, spent, producer, array => {
++        const capture = finiteFlatLayout(array, budget, spent, producer, array => {
+             const input = readRecord(sourceRecord(array), budget)
+             return input.ready ?? input
+         }, outputPlacement)
+-        return pendingDiscovery(ready, ({ layout, markers }) => {
++        function publish(layout, markers) {
+             if (!markers.size) return fixed(layout)
+-            const causes = new Set(markers.values())
+-            if (complete) return marker(combineErrors([...causes].map(p => p.value), ctx))
+-            return map(layout, p => causes.has(p) ? marker(p.value) : fixed(span(1, p)))
+-        })
++            if (complete) return marker(combineErrors([...markers].map(p => p.value), ctx))
++            return map(layout, p => markers.has(p) ? marker(p.value) : fixed(span(1, p)))
++        }
++        function rest(offset) {
++            const part = !complete && capture.prefix?.(offset)
++            const count = offset + (part ? part.layout.length : 0)
++            const tail = part?.wait ? pendingDiscovery(part.wait, () => rest(count)) :
++                pendingDiscovery(capture.ready, ({ layout, markers }) =>
++                    publish(restrict(layout, count, layout.length), markers))
++            return part ? append(publish(part.layout, part.markers), tail) : tail
++        }
++        return rest(0)
+     }
+     function flattenInput(input, child, budget, spent, frame) {
+         const mapped = new WeakMap()
+diff --git a/src/array-flat.js b/src/array-flat.js
+index f62610d72c7a79a757156011c82765aa567e862e..498f76bc38c0872479d7925a603cfeda8e1bc14d 100644
+--- a/src/array-flat.js
++++ b/src/array-flat.js
+@@ -1,5 +1,5 @@
+ import { isLogicalArray } from "./array-view.js"
+-import { join, mapLayout, placementCounts, span, structuralPlacement } from "./array-layout.js"
++import { join, mapLayout, placementCounts, restrict, span, structuralPlacement } from "./array-layout.js"
+ import { PendingFailure, placementValue, resolvePlacementPresence, resolvePresentPlacement, resolveVisiblePlacement } from "./property-versions.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
+ import * as steps from "./internal-step.js"
+@@ -58,10 +58,12 @@ class FlatCapture {
+         const transition = steps.continueGraphTransition(result, work.operationContext, callback, undefined, work)
+         if (!values.isPending(transition, work.operationContext)) return
+         this.waiting++
+-        markPromiseHandled(steps.continueGraphTransition(transition, work.operationContext, () => {
++        const drained = steps.continueGraphTransition(transition, work.operationContext, () => {
+             this.waiting--
+             this.drain()
+-        }, undefined, work), work.operationContext)
++        }, undefined, work)
++        markPromiseHandled(drained, work.operationContext)
++        return drained
+     }
+ 
+     drain() {
+@@ -79,7 +81,7 @@ class FlatCapture {
+             if (!this.waiting) {
+                 for (const node of this.nodes) {
+                     node.parts = node.parts.filter(record => record.present)
+-                    for (const record of node.parts) record.input = undefined
++                    for (const record of node.parts) record.input = record.wait = record.visibleWait = undefined
+                 }
+                 this.finished = true
+                 this.completion?.resolve(this.root)
+@@ -90,7 +92,7 @@ class FlatCapture {
+     initialize(node) {
+         const input = this.read(node.source)
+         node.source = undefined
+-        this.follow(input, captured => {
++        node.wait = this.follow(input, captured => {
+             const layout = errors.isPoisonError(captured) ? span(1, captured) : captured
+             const parts = new Map()
+             for (const [p, count] of placementCounts(layout)) if (p)
+@@ -108,7 +110,7 @@ class FlatCapture {
+         for (const record of node.parts) {
+             if (node.depth > 0 && record.state < VALUE_PENDING) {
+                 record.state = VALUE_PENDING
+-                this.follow(resolvePresentPlacement(record.input, work.operationContext, p => p), placement => {
++                record.wait = this.follow(resolvePresentPlacement(record.input, work.operationContext, p => p), placement => {
+                     record.state = VALUE_READY
+                     record.present = placement.present !== false
+                     // A pending version has now selected its terminal value.
+@@ -118,7 +120,7 @@ class FlatCapture {
+                     // The same captured slot can also occur at depth zero.
+                     // Collect its visible cause without replacing repair data.
+                     if (placement.ownFailure instanceof PendingFailure) {
+-                        this.follow(resolveVisiblePlacement(placement, work.operationContext, p => placementValue(p)), error => {
++                        record.visibleWait = this.follow(resolveVisiblePlacement(placement, work.operationContext, p => placementValue(p)), error => {
+                             record.error = error
+                         })
+                         return
+@@ -129,7 +131,7 @@ class FlatCapture {
+                 })
+             } else if (record.state === UNREAD) {
+                 record.state = PRESENCE_PENDING
+-                this.follow(resolvePlacementPresence(record.input, work.operationContext, p => p), placement => {
++                record.wait = this.follow(resolvePlacementPresence(record.input, work.operationContext, p => p), placement => {
+                     record.present = placement.present !== false
+                     if (record.state === PRESENCE_PENDING) {
+                         record.state = PRESENCE_READY
+@@ -149,12 +151,63 @@ class FlatCapture {
+ 
+ function finiteFlatLayout(array, depth, spent, work, read, output) {
+     const capture = new FlatCapture(work, read, output)
+-    return steps.continueGraphTransition(capture.start(array, depth - spent), work.operationContext, root => {
++    const root = capture.start(array, depth - spent)
++    const ready = steps.continueGraphTransition(root, work.operationContext, root => {
+         try { return flatLayout(root, depth, spent) }
+         finally { capture.release() }
+     }, undefined, work)
++    if (!values.isPending(root, work.operationContext)) return { ready }
++    let plan, position, memo
++    const markers = new Set()
++    function prefix(offset) {
++        let layout = span(0)
++        while (!capture.finished) {
++            if (!plan) {
++                plan = flatLayout(capture.root, depth, spent, work.operationContext, markers).layout
++                position = offset + layout.length
++                memo = new Map()
++            }
++            const part = readFlatWord(restrict(plan, position, plan.length), memo)
++            layout = join(layout, part.layout)
++            position += part.consumed
++            if (!part.rebuild) return { layout, markers, wait: part.wait }
++            // A formerly opaque edge exposed new depth-sensitive structure.
++            // Everything before it has already produced a stable output.
++            plan = memo = undefined
++        }
++        return { layout, markers }
++    }
++    return { ready, prefix }
+ }
+ 
++// The word is a shared rope. Memoize completed subwords and resume at the
++// first unfinished term without rescanning earlier or unrelated placements.
++function readFlatWord(word, memo) {
++    if (memo.has(word)) return memo.get(word)
++    let result
++    if (word.left) {
++        const left = readFlatWord(word.left, memo)
++        if (left.consumed < word.left.length) return left
++        const right = readFlatWord(word.right, memo)
++        result = { ...right, layout: join(left.layout, right.layout), consumed: left.consumed + right.consumed }
++    } else if (word.placement?.flatTerm) {
++        const term = word.placement.flatTerm()
++        if (!term.layout) return { ...term, layout: span(0), consumed: 0 }
++        result = { layout: repeatLayout(term.layout, word.length), consumed: word.length }
++    } else result = { layout: word, consumed: word.length }
++    if (result.consumed === word.length) memo.set(word, result)
++    return result
++}
++
++function repeatLayout(part, count) {
++    if (count === 1) return part
++    let result = span(0)
++    for (let n = count; n; n = Math.floor(n / 2)) {
++        if (n % 2) result = join(result, part)
++        if (n > 1) part = join(part, part)
++    }
++    return result
++}
+ 
+ // A back edge has infinite height and always leaves an occurrence at a finite
+ // depth boundary. All other facts follow directly from the captured children.
+@@ -168,15 +221,20 @@ function flatGraphFacts(root) {
+         const fact = { height: Infinity, productive: true }
+         facts.set(node, fact)
+         let height = 0, productive = false
+-        for (const { child } of node.parts) {
+-            if (!child) productive = true
+-            else {
++        for (const part of node.parts ?? []) {
++            if (part.present === false) continue
++            const { child } = part
++            if (!child) {
++                productive = true
++                if (part.present === undefined || part.visibleWait && !part.error) height = Infinity
++                else if (part.error && part.placement) height = Math.max(height, 1)
++            } else {
+                 const next = visit(child)
+                 height = Math.max(height, next.height + 1)
+                 productive ||= next.productive
+             }
+         }
+-        Object.assign(fact, { height, productive })
++        Object.assign(fact, { height: node.parts ? height : Infinity, productive: !node.parts || productive })
+         return fact
+     }
+ }
+@@ -185,7 +243,8 @@ function flatGraphFacts(root) {
+ function prepareUnarySteps(facts) {
+     for (const [node, fact] of facts) {
+         let next, minimum = 1
+-        for (const { child, count } of node.parts) {
++        for (const { child, count, present } of node.parts ?? []) {
++            if (present === false) continue
+             if (node.parts.length > 1 && child && !facts.get(child).productive) {
+                 minimum = Math.max(minimum, facts.get(child).height + 1)
+             } else if (child && count === 1 && !next) next = child
+@@ -198,21 +257,43 @@ function prepareUnarySteps(facts) {
+ // Finite cyclic production is a substitution of captured occurrences. Double
+ // the number of expansions per pass. Once empty exits have disappeared, every
+ // remaining symbol emits at least one slot, so keeping the first K is exact.
+-function flatLayout(root, depth, spent = 0) {
++function flatLayout(root, depth, spent = 0, ctx, markers = new Set()) {
+     const facts = flatGraphFacts(root)
+     let transient = 0
+     for (const fact of facts.values()) {
+-        if (!fact.productive) transient = Math.max(transient, fact.height)
++        if (!fact.productive || ctx && Number.isFinite(fact.height)) transient = Math.max(transient, fact.height)
+     }
+     if (transient) prepareUnarySteps(facts)
+-    const empty = span(0), markers = new Map()
+-    function leaf(part, expand) {
+-        if (part.error && (expand || !part.placement)) {
+-            if (!markers.has(part)) markers.set(part, structuralPlacement(part.error))
+-            return span(1, markers.get(part))
++    const empty = span(0)
++    function order(node) {
++        return node.order ?? span(1, { present: true, placement: { flatTerm: () =>
++            node.order ? { rebuild: true } : { wait: node.wait } } })
++    }
++    function terminal(part, n) {
++        if (part.error && (n || !part.placement)) {
++            const marker = part.marker ??= structuralPlacement(part.error)
++            markers.add(marker)
++            return span(1, marker)
+         }
+         return span(1, part.placement ?? structuralPlacement(part.error))
+     }
++    function leaf(part, n) {
++        if (!ctx || part.present !== undefined && (!n || !part.visibleWait || part.error)) return terminal(part, n)
++        if (!n && part.input) {
++            const retained = {}
++            const wait = resolvePlacementPresence(part.input, ctx, p => { retained.layout = p.present === false ? empty : span(1, p) })
++            return retained.layout ?? span(1, { flatTerm: () => retained.layout ? retained : { wait } })
++        }
++        return span(1, { flatTerm() {
++            if (part.present === false) return { layout: empty }
++            if (part.present === undefined || part.visibleWait && !part.error) return { wait: part.visibleWait ?? part.wait }
++            if (!part.child) return { layout: terminal(part, n) }
++            const height = flatGraphFacts(part.child).get(part.child).height
++            if (Number.isFinite(height) && (n !== Infinity || height <= transient))
++                return flatLayout(part.child, n === Infinity ? height : n - 1, 0, undefined, markers)
++            return { rebuild: true }
++        } })
++    }
+     // Each cached step spans twice as many descents as its predecessor. The
+     // second half must still have enough depth left to discard its empty exits.
+     function step(node, k) {
+@@ -241,8 +322,8 @@ function flatLayout(root, depth, spent = 0) {
+         n = Math.min(fact.height, n)
+         const uses = fact.layouts ??= new Map()
+         if (uses.has(n)) return uses.get(n)
+-        const word = substitute(node.order, part => part.present ?
+-            n && part.child ? initial(part.child, n - 1) : leaf(part, n > 0) : empty, new Map())
++        const word = substitute(order(node), part => part.present !== false ?
++            n && part.child ? initial(part.child, n - 1) : leaf(part, n) : empty, new Map())
+         uses.set(n, word)
+         return word
+     }
+@@ -254,8 +335,8 @@ function flatLayout(root, depth, spent = 0) {
+     let rules = new Map()
+     for (const [node, fact] of facts) {
+         if (!fact.productive) continue
+-        rules.set(node, substitute(node.order, part => !part.present ? empty : !part.child ?
+-            leaf(part, true) : facts.get(part.child).productive ? span(1, part.child) : empty, new Map()))
++        rules.set(node, substitute(order(node), part => part.present === false ? empty : !part.child ?
++            leaf(part, Infinity) : facts.get(part.child).productive ? span(1, part.child) : empty, new Map()))
+     }
+     function substitute(word, replacement, memo) {
+         if (!word.length) return word
+@@ -265,12 +346,8 @@ function flatLayout(root, depth, spent = 0) {
+             const left = substitute(word.left, replacement, memo), right = substitute(word.right, replacement, memo)
+             result = left === word.left && right === word.right ? word : join(left, right)
+         } else {
+-            let part = replacement(word.placement)
+-            result = part === undefined ? word : empty
+-            if (part) for (let n = word.length; n; n = Math.floor(n / 2)) {
+-                if (n % 2) result = join(result, part)
+-                if (n > 1) part = join(part, part)
+-            }
++            const part = replacement(word.placement)
++            result = part === undefined ? word : repeatLayout(part, word.length)
+         }
+         memo.set(word, result)
+         return result

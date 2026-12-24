@@ -1,0 +1,368 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index e60b12d..75f0e6d 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -40,11 +40,11 @@ function overwriteLayout(read, length, { at, first, count, payload }, writes, ct
+ 
+ // A selected edit only consumes surviving ranges and copied occurrences.
+ // In particular an overwritten predecessor can remain open indefinitely.
+-function overwriteSequence(source, { at, first, count, payload }, ctx) {
++function* overwriteSequence(source, { at, first, count, payload }, ctx) {
+     if (!count) return source
+-    const replacement = payload ? fixed(span(count, payload)) : edgeWindow(source, first, first + count, false, ctx)
+-    return concatSequence(concatSequence(takeSequence(source, at, false, ctx), replacement, ctx),
+-        dropSequence(source, at + count, false, ctx), ctx, { extent: sequenceExtent(source) })
++    const replacement = payload ? fixed(span(count, payload)) : yield windowSteps(source, first, first + count, false, ctx)
++    return concatSequence(concatSequence(yield rangeSteps(source, at, false, true, ctx), replacement, ctx),
++        yield rangeSteps(source, at + count, false, false, ctx), ctx, { extent: sequenceExtent(source) })
+ }
+ 
+ function intervalDecision(selection, source, ctx) {
+@@ -188,7 +188,7 @@ function intervalLimits(selection, source) {
+ 
+ // Once the source mapping is fixed, its extent can remain open. The
+ // overwrite owns only the two surviving ends and the replacement.
+-function knownInterval(source, selection, payload, ctx, projectWindow) {
++function* knownInterval(source, selection, payload, ctx, projectWindow) {
+     if (!selection.done || selection.failure || selection.empty) return
+     const [target, start, end] = selection.values
+     if (selection.method === "fill" && start >= 0 && end > start && payload.placement) {
+@@ -196,34 +196,35 @@ function knownInterval(source, selection, payload, ctx, projectWindow) {
+         if (start >= stop) return source
+         const width = projectedCount(size, -start, ctx, 0, stop - start)
+         const middle = growingRange(span(width.maximum, payload.placement), true, width, ctx)
+-        const head = concatSequence(takeSequence(source, start, false, ctx), middle, ctx,
++        const head = concatSequence(yield rangeSteps(source, start, false, true, ctx), middle, ctx,
+             { rightAt: start, extent: projectedCount(size, 0, ctx, 0, stop) })
+-        return concatSequence(head, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
++        return concatSequence(head, yield rangeSteps(source, stop, false, false, ctx), ctx, { rightAt: stop, extent: size })
+     }
+     if (selection.method === "copyWithin" && target >= 0 && start >= 0 && end >= start) {
+         if (end <= source.minimum && end - start <= source.minimum - target)
+-            return overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
++            return yield* overwriteSequence(source, { at: target, first: start, count: end - start }, ctx)
+         // A point or crop can use the moving split before the length settles.
+         // A whole-layout consumer applies the edit once at its selected length.
+         if (!projectWindow) return
+         const size = sequenceExtent(source)
+         const stop = Math.min(size.maximum, end + Math.max(0, target - start))
+-        let middle = edgeWindow(source, start, stop, false, ctx)
++        let middle = yield windowSteps(source, start, stop, false, ctx)
+         if (target < start) {
+             // A leftward copy keeps the last (start - target) slots of the
+             // clipped window, even if the source ends before start.
+-            const kept = takeSequence(edgeWindow(source, target, stop, false, ctx), start - target, true, ctx)
++            const candidates = yield windowSteps(source, target, stop, false, ctx)
++            const kept = yield rangeSteps(candidates, start - target, true, true, ctx)
+             middle = concatSequence(middle, kept, ctx, { extent: projectedCount(size, -target, ctx, 0, stop - target) })
+         } else {
+             // A rightward copy has (target - start) fewer destination slots.
+-            middle = dropSequence(middle, target - start, true, ctx)
++            middle = yield rangeSteps(middle, target - start, true, false, ctx)
+         }
+-        const prefix = concatSequence(takeSequence(source, target, false, ctx), middle, ctx,
++        const prefix = concatSequence(yield rangeSteps(source, target, false, true, ctx), middle, ctx,
+             { rightAt: target, extent: projectedCount(size, 0, ctx, 0, stop) })
+-        const clipped = concatSequence(prefix, dropSequence(source, stop, false, ctx), ctx, { rightAt: stop, extent: size })
++        const clipped = concatSequence(prefix, yield rangeSteps(source, stop, false, false, ctx), ctx, { rightAt: stop, extent: size })
+         // Both sides of a moving split can preserve the same old edge.
+         // Keep that interval proof even while the split itself is undecided.
+-        return finishRange(partitionInterval(source, clipped, selection, payload, ctx))
++        return yield* partitionInterval(source, clipped, selection, payload, ctx)
+     }
+ }
+ 
+@@ -556,7 +557,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
+     function* partitionNow(rear) {
+         const size = sequenceExtent(source), exact = size.minimum === size.maximum
+         if (selection.done && (exact || selection.empty)) return selected()
+-        const known = knownRange()
++        const known = yield* knownRange()
+         if (known) return known
+         const remaining = pendingBounds(selection)
+         const limits = (selection.method === "fill" || !source.node?.fixedPresence) && intervalLimits(selection, source)
+@@ -608,7 +609,7 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
+     }
+     definePartition(sequence, function* (count, back) {
+         if (selection.done && source.minimum === source.maximum) return selected()
+-        const known = knownRange()
++        const known = yield* knownRange()
+         if (known) return known
+         if (!selection.done && back && count <= source.tail.length && source.minimum !== source.maximum)
+             return rearPartition ??= yield* partitionNow(true)
+@@ -619,7 +620,8 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
+     return child => {
+         source = partition = rearPartition = child
+         // A partition issued before retirement can still request refinement.
+-        knownRange = selected = refine = () => child
++        knownRange = function* () { return child }
++        selected = refine = () => child
+     }
+ }
+ 
+@@ -873,12 +875,16 @@ class IntervalSelection extends SelectionQuestions {
+             if (!window) return this.changed()
+             for (const update of dataReaders ?? []) update()
+         }
+-        const knownRange = (projectWindow = true) => mappedRange ??= !source.node && knownInterval(source, this, payload, ctx, projectWindow)
++        const selection = this
++        function* knownRange(projectWindow = true) {
++            if (!mappedRange && !source.node) mappedRange = yield* knownInterval(source, selection, payload, ctx, projectWindow)
++            return mappedRange
++        }
+         const selected = () => {
+             if (chosen) return chosen
+             stopSource?.()
+             if (this.empty) return chosen = source
+-            const known = knownRange(false)
++            const known = finishRange(knownRange(false))
+             if (known) {
+                 chosen = known
+                 if (!checkWrites() && (fill || !effects)) {
+@@ -893,7 +899,7 @@ class IntervalSelection extends SelectionQuestions {
+                 if (safe && (fill || !this.failure)) {
+                     const b = this.bounds(n)
+                     const range = intervalRange(method, n, b.t, b.s, b.E, this.failure ? missingOutputMarker(this.failure, ctx) : payload.placement)
+-                    return overwriteSequence(source, range, ctx)
++                    return finishRange(overwriteSequence(source, range, ctx))
+                 }
+                 // Failed copies need the presence of both possible ranges.
+                 // Capacity loss uses the original layout's marker provenance.
+@@ -978,7 +984,7 @@ class IntervalSelection extends SelectionQuestions {
+                         return continueGraphTransition(inRange(source, from), ctx, inside => inside ? at(from) : at(i))
+                     }
+                 }
+-                if (this.done) return read(knownRange() || selected(), index, back)
++                if (this.done) return read(finishRange(knownRange()) || selected(), index, back)
+             }
+             return this.read(() => {
+                 const answer = select(true)
+@@ -989,7 +995,7 @@ class IntervalSelection extends SelectionQuestions {
+                 }
+             }, readers())
+         }
+-        let seq = knownRange(false)
++        let seq = finishRange(knownRange(false))
+         if (seq && !checkWrites() && (fill || !effects)) {
+             source = seq
+             inputs = captured = undefined
+@@ -1075,7 +1081,6 @@ class IntervalSelection extends SelectionQuestions {
+                 return yield captureWindowSteps(scoped, first, end, back, ctx)
+             }
+         } else if (!seq) seq = selected()
+-        const selection = this
+         if (effects) effects.writes = requiredWrites
+         return seq
+         function requiredWrites(complete) {
+diff --git a/src/array-layout-methods.js b/src/array-layout-methods.js
+index bb9556b..942addf 100644
+--- a/src/array-layout-methods.js
++++ b/src/array-layout-methods.js
+@@ -163,13 +163,15 @@ function applyEndpoint(args, work, finish, reportWrites) {
+     }
+     if (output.maximum <= MAX_ARRAY_LENGTH) return finish(publishSequence(output, ctx, release, borrowed), result)
+     const cause = capacityCause(ctx)
+-    const view = publishSequence(capacitySequence(output, ctx, cause), ctx, release, borrowed)
++    const projected = capacitySequence(output, ctx, cause)
++    const view = publishSequence(projected, ctx, release, borrowed)
+     if (!work.mutation) return finish(view)
+     let lost
+     if (appending) lost = inRange(source, (work.missingOutput ? MAX_COUNT : MAX_ARRAY_LENGTH) - args.length)
+     else if (work.method === "unshift" && args.length)
+         lost = anyPresent([inRange(source, MAX_COUNT - args.length), hasUnmarkedRange(displacedRange(source, args.length, ctx), ctx)], ctx)
+-    else if (work.method === "reverse") lost = hasUnmarkedRange(output, ctx, MAX_ARRAY_LENGTH)
++    else if (work.method === "reverse" && projected !== output && projected.mirror !== source)
++        lost = hasUnmarkedRange(output, ctx, MAX_ARRAY_LENGTH)
+     return finish(view, result, reportCapacityLoss(lost, cause, ctx))
+ }
+ 
+diff --git a/src/array-sequence.js b/src/array-sequence.js
+index c331876..3d450bc 100644
+--- a/src/array-sequence.js
++++ b/src/array-sequence.js
+@@ -1729,6 +1729,14 @@ function capacitySequence(input, ctx, cause) {
+             observe: (_first, end, _work, _inspect, fail) => { if (end > MAX_ARRAY_LENGTH) fail() }
+         },
+         split: () => [takeSequence(input, MAX_ARRAY_LENGTH, false, ctx), projectEdge(output, MAX_ARRAY_LENGTH, false, false, ctx)] }
++    // Reversing a clipped reversal of a clipped sequence puts the original
++    // virtual suffix back at the end. Every such slot is already a marker in
++    // both orientations. These two projections are exact sparse inverses.
++    const reversed = input.reversed && !input.dense && input.mappedInput
++    if (reversed?.capacityInput?.reversed && reversed.capacityInput.mappedInput?.capacityInput) {
++        output.mirror = reversed
++        reversed.mirror = output
++    }
+     deriveSequenceLayout(output, input, undefined, project, ctx)
+     if (hasWindowInputs(input)) output.windowInputs = true
+     if (hasRearCandidates(input)) output.rearSource = input
+diff --git a/test/fixtures/array-history-depth.mjs b/test/fixtures/array-history-depth.mjs
+index 0435176..a9ed212 100644
+--- a/test/fixtures/array-history-depth.mjs
++++ b/test/fixtures/array-history-depth.mjs
+@@ -113,6 +113,7 @@ async function history(method, mode) {
+     }
+     if (cuts) assert.equal(joins, 0, "joined unselected splice layouts at issuance")
+     const first = r.lookupPath(array, [0], ctx)
++    const cropped = method === "copyWithin" && r.export(wrap(call("slice", [0, 1])), [], ctx)
+     const tailReads = cuts && [r.lookupPath(array, [expected.length - 1], ctx),
+         call("at", [-1]), r.lookupPath(wrap(call("toReversed", [])), [0], ctx)]
+     if (tailReads) assert(tailReads.every(value => r.isPending(value, ctx)))
+@@ -124,6 +125,7 @@ async function history(method, mode) {
+         for (const settle of controls) settle()
+     } else for (let i = controls.length - 1; i >= 0; i--) controls[i]()
+     assert.deepEqual(await first, expected[0], method)
++    if (cropped) assert.deepEqual(await cropped, expected.slice(0, 1))
+     if (tailReads) for (const read of tailReads) assert.deepEqual(await read, expected.at(-1), method)
+     assert.deepEqual(await r.export(array, [], ctx), expected, method)
+     if (cuts) assert(maxPointDepth < 16, method + " nested " + maxPointDepth + " point selections")
+@@ -313,15 +315,28 @@ for (const mode of [r.CHAIN_MODE.Sequential, r.CHAIN_MODE.Unordered]) for (const
+     assert.equal(await r.lookupPath(array, [4096], ctx), "present")
+ }
+ const methods = process.argv.slice(3)
+-if (!methods.length || methods.includes("open-reverse")) {
++if (!methods.length || methods.includes("open-reverse")) for (const oversized of [false, true]) {
+     const ctx = { execution: new r.Execution(), errorContext: "reversal behind open concat" }
+     const wrap = value => new r.Chain(value, ctx, r.CHAIN_MODE.Unordered)
+     const gate = Promise.withResolvers(), array = wrap(r.run(wrap(["A", "B"]), [], "concat", [gate.promise], ctx, {}))
+     layouts = 0
+-    for (let i = 0; i < n; i++) r.run(array, [], "reverse", [], ctx, mutation)
++    const turn = i => r.run(array, [], "reverse", [], { ...ctx, errorContext: i }, mutation)
++    const first = turn(0)
++    let last
++    for (let i = 1; i < n; i++) last = turn(i)
+     assert(layouts < 16 * n, "reversal derived layouts=" + layouts)
+-    gate.resolve(["C"])
+-    assert.deepEqual(await r.export(array, [], ctx), n % 2 ? ["C", "B", "A"] : ["A", "B", "C"])
++    gate.resolve(oversized ? new Array(0xffffffff) : ["C"])
++    assert.equal(r.isPoisonError(await first), oversized)
++    assert.equal(r.isPoisonError(await last), false)
++    assert(layouts < 16 * n, "settled reversal derived layouts=" + layouts)
++    if (oversized) {
++        const original = await r.lookupPath(array, [0], ctx)
++        assert.equal(original.errorContext, n % 2 ? ctx.errorContext : 0)
++        r.assignPath(array, [0], "new", ctx)
++        const loss = await turn(n)
++        assert.equal(loss.errorContext, n)
++        assert.equal(await r.lookupPath(array, [0xffffffff + 1], ctx), loss)
++    } else assert.deepEqual(await r.export(array, [], ctx), n % 2 ? ["C", "B", "A"] : ["A", "B", "C"])
+ }
+ if (!methods.length || methods.includes("bounded-rear")) {
+     const ctx = { execution: new r.Execution(), errorContext: "bounded rear candidates" }
+diff --git a/test/fixtures/array-validation-retention.mjs b/test/fixtures/array-validation-retention.mjs
+index 7176fe7..f0c1d26 100644
+--- a/test/fixtures/array-validation-retention.mjs
++++ b/test/fixtures/array-validation-retention.mjs
+@@ -116,7 +116,24 @@ function diagnosticCapture(method, live, before) {
+ }
+ const conditional = ["with", "splice", "toSpliced"].flatMap(method => [false, true].flatMap(live =>
+     [false, true].map(before => diagnosticCapture(method, live, before))))
++
++function failedConcat(keep) {
++    const ctx = { execution: new r.Execution(), errorContext: "failed concat part" }
++    const child = { n: 1 }, pending = Promise.withResolvers(), failed = Promise.withResolvers()
++    const cause = r.validationError("argument", ctx, r.ERROR_KIND.OperationInputFailed)
++    const holder = keep && new r.Chain(child, ctx), source = new r.Chain([], ctx, r.CHAIN_MODE.Complete)
++    const result = r.run(source, [], "concat", [[child], failed.promise, pending.promise], ctx, {})
++    failed.resolve(cause)
++    return { ctx, ref: new WeakRef(child), pending, holder, result, cause }
++}
++const concatenations = [failedConcat(false), failedConcat(true)]
+ for (let turn = 0; turn < 30; turn++) { await new Promise(setImmediate); globalThis.gc() }
++for (const { ctx, ref, pending, holder, result, cause } of concatenations) {
++    assert.equal(Boolean(ref.deref()), Boolean(holder), "failed concat releases successful parts before the last argument")
++    if (holder) assert.equal(await r.lookupPath(holder, ["n"], ctx), 1)
++    pending.resolve([])
++    assert.equal(await result, cause)
++}
+ for (const { ctx, end, result, cause, method, ref, live } of conditional) {
+     assert.equal(Boolean(ref.deref()), live, method)
+     end.resolve(live ? 1 : 0)
+diff --git a/test/safeguards/registry.mjs b/test/safeguards/registry.mjs
+index 7938b9d..a3653b5 100644
+--- a/test/safeguards/registry.mjs
++++ b/test/safeguards/registry.mjs
+@@ -454,8 +454,8 @@ export const SAFEGUARDS = [
+     {
+         id: "placement-delivery-releases-version",
+         guards: "Completed visible placement delivery releases its source version and consumer after handing off the captured value.",
+-        faults: [edit("src/property-versions.js", "} finally { version = onReady = undefined }\n    }, undefined, placementValue)",
+-            "} finally {}\n    }, undefined, placementValue)")],
++        faults: [edit("src/property-versions.js", "} finally { version = onReady = undefined }\n    }, operation, placementValue)",
++            "} finally {}\n    }, operation, placementValue)")],
+         witnesses: ["checks placement-capture-failure-retention at stack limit 1000"],
+     },
+     {
+@@ -524,8 +524,8 @@ export const SAFEGUARDS = [
+     },
+     {
+         id: "array-concat-releases-prepared-parts",
+-        guards: "Concat length validation hands off or discards its prepared parts before exposing its outcome.",
+-        faults: [edit("src/array-methods.js", "            } finally { parts = undefined }", "            } finally {}")],
++        guards: "Failed Complete concat releases prepared parts while an independent argument still owes diagnostics.",
++        faults: [edit("src/array-methods.js", "inputs = receiverExtent = failedWidths = undefined", "receiverExtent = failedWidths = undefined")],
+         witnesses: ["checks array-validation-retention at stack limit 1000"],
+     },
+     {
+@@ -634,7 +634,7 @@ export const SAFEGUARDS = [
+     {
+         id: "sort-releases-impossible-comparator",
+         guards: "A known poison candidate needs no comparator even while the remaining candidate count is pending.",
+-        faults: [edit("src/array-methods.js", "                if (errorUtils.isPoisonError(record.value)) comparator = undefined\n")],
++        faults: [edit("src/array-methods.js", "                if (errorUtils.isPoisonError(record.value) || record.placement && knownSortPoison(record.placement)) comparator = undefined\n")],
+         witnesses: ["checks preparation-output-release at stack limit 1000"],
+     },
+     {
+@@ -757,7 +757,7 @@ export const SAFEGUARDS = [
+     {
+         id: "logical-conversion-releases-array",
+         guards: "Logical conversion releases its consumed Array even when a nested conversion fails.",
+-        faults: [edit("src/language-conversion.js", "finally { resolved = undefined }", "finally {}")],
++        faults: [edit("src/language-conversion.js", "    array = undefined\n    const result = internalSteps.prepareInputs(conversions", "    const result = internalSteps.prepareInputs(conversions")],
+         witnesses: ["checks mutation-failure-retention at stack limit 1000"],
+     },
+     {
+@@ -1352,8 +1352,8 @@ export const SAFEGUARDS = [
+     {
+         id: "flat-preserves-large-depth-residue",
+         guards: "Finite depths beyond exact subtraction preserve cycle residue after preceding edges.",
+-        faults: [edit("src/array-flat.js", "exponent = depth, discount = spent + transient",
+-            "exponent = depth - spent - transient, discount = 0")],
++        faults: [edit("src/array-flat.js", "subtractDepth(bits, depthDigits(transient))",
++            "depthDigits(depthNumber(bits) - transient)")],
+         witnesses: ["preserves sparse cycle depth and source identity", "bounds finite expansion by captured structure and output"],
+     },
+     {
+@@ -1447,7 +1447,8 @@ export const SAFEGUARDS = [
+     {
+         id: "flat-counts-expansion-capacity",
+         guards: "The compact expansion measures the full finite depth before accepting its Array length.",
+-        faults: [edit("src/array-flat.js", "exponent = depth, discount", "exponent = Math.min(depth, 1024), discount")],
++        faults: [edit("src/array-flat.js", "const exponent = subtractDepth(bits, depthDigits(transient))",
++            "const exponent = depthDigits(Math.min(1024, depthNumber(subtractDepth(bits, depthDigits(transient)))))")],
+         witnesses: ["bounds finite expansion by captured structure and output"],
+     },
+     {
+@@ -1505,8 +1506,8 @@ export const SAFEGUARDS = [
+     {
+         id: "pending-cycle-comparison",
+         guards: "A pending same-lineage comparison is not a proved Array cycle.",
+-        faults: [edit("src/array-view.js", "if (languageValues.isPending(equal, operation.operationContext)) {",
+-            "if (!languageValues.isPending(equal, operation.operationContext)) {")],
++        faults: [edit("src/array-ancestry.js", "if (isPending(same, work.operationContext))",
++            "if (!isPending(same, work.operationContext))")],
+         witnesses: ["resolves same-lineage cycle checks"],
+     },
+     {
+@@ -2066,11 +2067,7 @@ export const SAFEGUARDS = [
+     {
+         id: "second-parent-forces-copy",
+         guards: "A value with two incoming placements is copied before a write through either.",
+-        faults: [
+-            edit("src/meta.js", "    visitParentPlacements(value, operationContext, () => ++count < 2)\n",
+-                "    visitParentPlacements(value, operationContext, () => ++count < 3)\n"),
+-            edit("src/meta.js", "    return count > 1\n", "    return count > 2\n"),
+-        ],
++        faults: [edit("src/meta.js", "const allowed = ownsPlacement ? 0 : 1", "const allowed = ownsPlacement ? 1 : 2")],
+         witnesses: [
+             "Array native equivalence matches shared-ancestor copy-on-write",
+         ],

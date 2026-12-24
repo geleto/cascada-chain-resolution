@@ -1,0 +1,12 @@
+diff --git a/src/array-append.js b/src/array-append.js
+index 4732bf5..7c6c4b4 100644
+--- a/src/array-append.js
++++ b/src/array-append.js
+@@ -126,7 +126,6 @@ class OpenAppend extends SelectionQuestions {
+     seal(placement) {
+         this.closed = true
+         this.update(placement)
+-        this.changed()
+     }
+ }
+ 

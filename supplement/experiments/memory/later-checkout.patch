@@ -1,0 +1,19 @@
+diff --git a/src/property-versions.js b/src/property-versions.js
+index 84a7f1cd629d51dc5325875d4e50cdd0da55459b..716577e1e1a551ea5d1e0410908fbd93625e87ed 100644
+--- a/src/property-versions.js
++++ b/src/property-versions.js
+@@ -619,13 +619,7 @@ function continueCapturedPromiseVersion(promise, promiseVersion, operationContex
+         return consume(value, complete)
+     }
+     let result
+-    try {
+-        // A saved capture can be consumed after its exact version has already
+-        // published. Re-entry must restore ready data and parent edges now.
+-        const current = project ? project(promiseVersion) : promiseVersion.value
+-        if (current !== promise && !languageValues.isPending(current, operationContext)) promise = current
+-        result = resume(promise)
+-    }
++    try { result = resume(promise) }
+     catch (failure) { complete(); throw failure }
+     if (!languageValues.isPending(result, operationContext)) { complete(); return result }
+     if (operation) unregister = releaseOnClose(operation, complete)

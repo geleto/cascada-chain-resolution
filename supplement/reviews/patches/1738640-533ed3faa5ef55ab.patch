@@ -1,0 +1,29 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..b2846e9 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -1,4 +1,4 @@
+-import { ArrayView } from "./array-view.js"
++import { ArrayView, isArrayView } from "./array-view.js"
+ import { captureLayout, layoutAt, layoutCause, MAX_ARRAY_LENGTH, MAX_COUNT, restrict, searchRuns, skippedCause, span } from "./array-layout.js"
+ import { captureIdentity, compareIdentities } from "./captured-identity.js"
+ import { combineErrors, isPoisonError } from "./error.js"
+@@ -118,6 +118,9 @@ function search(inputs, work) {
+     // An ordinary Array and a sparse borrowed prefix share a stored-key scan.
+     // When the prefix ends, resume at the first position in the suffix.
+     const physicalEnd = !region ? length : ArrayView.hasSparsePrefix(source, prefix, ctx) ? prefix : 0
++    // A fully occupied physical Array already supplies its numeric key order.
++    const densePhysical = !any && physicalEnd > 0 && !region && !isArrayView(source, ctx) &&
++        ArrayView.storedIndexes(source, ctx) === length
+     let index = 0, end, keys, runs, resumeIndex, searched, keyIndex = 0, remaining = 1, errors, result, deferred, unavailable
+     const transition = (value, next) => continueGraphTransition(value, ctx, next, undefined, work)
+     const maximum = length ?? ArrayView.maximumLength(source, ctx)
+@@ -321,7 +324,7 @@ function search(inputs, work) {
+                         }
+                     }
+                     if (!keys && !runs) {
+-                        if (!any && index >= 0 && index < physicalEnd) {
++                        if (!any && !densePhysical && index >= 0 && index < physicalEnd) {
+                             keys = Array.from(enumerableLanguageKeyCandidates(source, ctx,
+                                 backwards ? 0 : index, backwards ? index + 1 : physicalEnd), Number)
+                             if (backwards) keys.reverse()

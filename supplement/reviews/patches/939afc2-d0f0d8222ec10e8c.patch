@@ -1,0 +1,123 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index 40e5be7..015b93d 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -12,7 +12,7 @@ import { releaseOnClose } from "./operation-lifecycle.js"
+ import { indexRegionPoint, publishRegionCount, releaseBackingCounter } from "./refcounts.js"
+ import { blockedPlacement, completePlacementGate, consumePlacementTransition, getOwnPlacementVersion, installPlacementGate, placementPresent, transferPlacement, copyArrayOverlays } from "./property-versions.js"
+ import { concatSequence, edgeWindow, fixed, guaranteedOldWindow, sequenceExtent, splitSequence, watch } from "./array-sequence.js"
+-import { observeSequenceLayout, retainOperands, retainPublishedOperands } from "./array-sequence-layout.js"
++import { observeSequenceLayout, retainOperands } from "./array-sequence-layout.js"
+ 
+ const hole = Object.freeze({ present: false, value: undefined })
+ 
+@@ -445,7 +445,7 @@ class ArrayRegion extends LayoutRegion {
+ 
+     resumeLayout() {
+         if (this.preservation)
+-            this.preservation.release ??= retainPublishedOperands(this.sequence, this.preservation.operands, this.operationContext, this.producers.backing)
++            this.preservation.release ??= retainOperands(this.preservation.operands, this.operationContext, this.producers.backing)
+         if (this.publication) {
+             const ready = this.publication.attach(this)
+             if (this.pending && ready) this.settlement = ready
+diff --git a/src/array-sequence-layout.js b/src/array-sequence-layout.js
+index 367e5d6..ad43966 100644
+--- a/src/array-sequence-layout.js
++++ b/src/array-sequence-layout.js
+@@ -5,7 +5,6 @@ import { join, MAX_COUNT } from "./array-layout.js"
+ import { retainPlacement } from "./property-versions.js"
+ import { getOrCreateMeta, TYPE } from "./meta.js"
+ import { linkRetentionParent, unlinkRetentionParent } from "./parent-placements.js"
+-import { watchExactWidth } from "./array-width.js"
+ 
+ // A pending selection can acquire its data after a consumer starts using it.
+ // Selecting the same captured input for a second observer adds no new lease.
+@@ -216,57 +215,6 @@ export function retainOperands(root, ctx, parent) {
+     }
+ }
+ 
+-// A crop needs its exact width to finish assembling its layout. Until then
+-// an independent whole publication already protects every possible operand.
+-// Point and range readers continue to use the crop's ordinary projections.
+-export function retainPublishedOperands(sequence, root, ctx, parent) {
+-    let release = retainOperands(root, ctx, parent)
+-    const use = sequence.operands
+-    if (!release || !(use instanceof SelectedLayout) || use.forward !== sequence.layoutSource) return release
+-    const full = use.full ??= { owners: 0 }
+-    full.owners++
+-    return () => {
+-        if (!release) return
+-        const drop = release
+-        release = undefined
+-        if (!--full.owners) {
+-            use.full = undefined
+-            for (const wake of full.waiting ?? []) wake()
+-        }
+-        drop()
+-    }
+-}
+-
+-export function deferCoveredCrop(sequence, full, extent, empty, ctx) {
+-    const held = new SelectedOperands()
+-    let original = { layoutSource: sequence.layoutSource, operands: sequence.operands }
+-    const { promise, resolve } = Promise.withResolvers()
+-    const choice = { pending: promise }
+-    let unwatch
+-    const wake = () => choose(false)
+-    held.activate = () => {
+-        if (!choice.pending) return
+-        if (!full.owners || extent.minimum === extent.maximum) return choose(true)
+-        ;(full.waiting ??= new Set()).add(wake)
+-        let initial = true
+-        unwatch = watchExactWidth(extent, () => choose(initial))
+-        initial = false
+-    }
+-    held.suspend = () => { full?.waiting?.delete(wake); unwatch?.(); unwatch = undefined }
+-    function choose(initial) {
+-        if (!choice.pending) return
+-        held.suspend()
+-        const data = extent.maximum ? original : empty()
+-        original = full = empty = undefined
+-        choice.value = data
+-        choice.pending = undefined
+-        if (initial) held.input = data.operands
+-        else held.select(data.operands, ctx)
+-        resolve()
+-    }
+-    selectSequenceLayout(sequence, held, choice, data => data, ctx)
+-}
+-
+ // A structural signal carries availability only. An active publication or
+ // an independent data reader owns the forward operands needed for assembly.
+ function capture(sequence, ctx) {
+diff --git a/src/array-sequence.js b/src/array-sequence.js
+index 50aa837..2f627fa 100644
+--- a/src/array-sequence.js
++++ b/src/array-sequence.js
+@@ -10,7 +10,7 @@ import { requireMeta } from "./meta.js"
+ import { releaseOnClose } from "./operation-lifecycle.js"
+ import { capturePlacementFromVersion, densePlacement, knownObstruction, ownPlacementVersionEntries, placementFromSelection, placementPresent, resolvePlacementTransition, retainPlacement, structuralFailure } from "./property-versions.js"
+ import { markPromiseHandled } from "./thenable-subscription.js"
+-import { combineOperands, deferCoveredCrop, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, retainPublishedOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
++import { combineOperands, deriveSequenceLayout, layoutOperands, readSequenceLayout, retainOperands, SelectedOperands, selectionReceipt, selectKnownLayout, selectSequenceLayout, shareSelection } from "./array-sequence-layout.js"
+ 
+ const empty = span(0)
+ 
+@@ -1282,7 +1282,7 @@ function publishSequence(sequence, ctx, releaseInputs, borrowed) {
+         let operands = combineOperands(sequence.operands, layoutOperands(sequence.tail))
+         if (borrowed || head.length < sequence.head.length) operands = combineOperands(operands, layoutOperands(sequence.head))
+         const { region, output } = ArrayRegion.open(sequence, prefix, ctx, borrowed, sharedHead)
+-        releaseLayout = retainPublishedOperands(sequence, operands, ctx, region.producers.backing)
++        releaseLayout = retainOperands(operands, ctx, region.producers.backing)
+         if (releaseLayout) {
+             region.preservation = { operands, release: releaseLayout }
+             region.updatePreservationReaders()
+@@ -1333,8 +1333,6 @@ function selectedSequence(operands, extent, choice, select, ctx, blocked = false
+                 if (output.parts || output.split)
+                     next.split = () => splitEdge(splitSequence(output, ctx), count, back, take, ctx)
+             }
+-            if (!take && extent.minimum !== extent.maximum && output.operands.full)
+-                deferCoveredCrop(next, output.operands.full, extent, () => { next.crop = undefined; return fixed(empty) }, ctx)
+         }
+         if (next instanceof PrefixDrop) {
+             const finish = next.finish

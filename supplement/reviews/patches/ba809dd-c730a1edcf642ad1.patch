@@ -1,0 +1,40 @@
+diff --git a/src/array-view.js b/src/array-view.js
+index dc14392..2db26ef 100644
+--- a/src/array-view.js
++++ b/src/array-view.js
+@@ -125,11 +125,16 @@ class ArrayView {
+     // A cursor past the borrowed prefix still needs the tail's versions,
+     // shape and COW protection at their original coordinates.
+     static captureAfterPrefix(owner, first, ctx) {
+-        const range = metadata.requireMeta(owner, ctx).arrayRange
++        const meta = metadata.requireMeta(owner, ctx)
++        const reuse = meta.cursorSuffix?.first === first && meta.cursorSuffix.view.deref()
++        if (reuse) return reuse
++        const range = meta.arrayRange
+         const view = new ArrayView(range.backing, ctx, range.start, range.start)
+         ArrayView.prepareShapeCopy(owner, view, ctx)()
+-        return PlacementConstruction.initializeAndPublish(view, ctx, output =>
++        const result = PlacementConstruction.initializeAndPublish(view, ctx, output =>
+             copyArrayOverlays(owner, output, ctx, first, ArrayView.maximumLength(owner, ctx)))
++        if (meta.readLeaseCount > 1) meta.cursorSuffix = { first, view: new WeakRef(result) }
++        return result
+     }
+ 
+     static borrowPrefix(owner, length, ctx) {
+diff --git a/src/meta.js b/src/meta.js
+index 4216f9b..427e3c3 100644
+--- a/src/meta.js
++++ b/src/meta.js
+@@ -171,8 +171,10 @@ function decrementReadLease(value, operationContext) {
+     if (count < 1) {
+         throw new Error("Read lease underflow")
+     }
+-    if (count === 1) delete meta.readLeaseCount
+-    else meta.readLeaseCount = count - 1
++    if (count === 1) {
++        delete meta.readLeaseCount
++        delete meta.cursorSuffix
++    } else meta.readLeaseCount = count - 1
+     reconsider(value, operationContext)
+ }
+ 

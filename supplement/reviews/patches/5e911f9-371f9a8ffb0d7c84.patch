@@ -1,0 +1,12 @@
+diff --git a/src/array-append.js b/src/array-append.js
+index 7c6c4b4..59cd9e2 100644
+--- a/src/array-append.js
++++ b/src/array-append.js
+@@ -72,7 +72,6 @@ class OpenAppend extends SelectionQuestions {
+                 maximum = this.initial.maximum + Math.min(this.bound, MAX_COUNT - this.initial.maximum)
+             }
+             this.widths.narrow(current.minimum, this.final ? current.maximum : maximum, pending)
+-            this.changed()
+             // Further pushes cannot change a full contribution's contents.
+             // The entry still owns its identity decision through closure.
+             if (this.completion && (this.final || this.minimum === this.maximum)) {

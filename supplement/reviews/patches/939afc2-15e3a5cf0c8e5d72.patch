@@ -1,0 +1,15 @@
+diff --git a/src/array-interval.js b/src/array-interval.js
+index d108443..a1b91f6 100644
+--- a/src/array-interval.js
++++ b/src/array-interval.js
+@@ -506,6 +506,10 @@ function attachIntervalPartition(sequence, source, selection, payload, choice, k
+     }
+     definePartition(sequence, function* () {
+         if (selection.done && source.minimum === source.maximum) return selected()
++        // Diagnostic control: wait for numeric selection before freezing its
++        // crop partition. Production must also preserve intermediate proofs.
++        if (choice.pending) return selectedSequence(sequence.operands, sequenceExtent(source), choice,
++            () => knownRange() ?? selected(), ctx)
+         return partition ??= yield* partitionNow()
+     })
+     sequence.restrictChoice = (_extent, count, back, take) =>

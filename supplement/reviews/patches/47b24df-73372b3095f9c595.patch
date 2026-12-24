@@ -1,0 +1,14 @@
+diff --git a/src/iterate.js b/src/iterate.js
+index 98aa435..0745078 100644
+--- a/src/iterate.js
++++ b/src/iterate.js
+@@ -124,8 +124,7 @@ class ArrayCursor extends OperationOwner {
+             try { return found ? bind() : done } finally { if (protect) protect() }
+         })
+         const result = !release ? step : continueGraphTransition(step, ctx, result => { release(); return result })
+-        this.reading = false
+-        if (this.stopped || this.index === this.length) this.stop()
++        // Trial: the common step completion owns reading/stop.
+         if (this.array && isPending(result, ctx)) this.releaseConsumedPrefix()
+         return result
+     }

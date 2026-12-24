@@ -1,0 +1,66 @@
+diff --git a/src/array-invocation.js b/src/array-invocation.js
+index 83b9043..ab4d0e4 100644
+--- a/src/array-invocation.js
++++ b/src/array-invocation.js
+@@ -1,6 +1,8 @@
+ import { createMutationOutcome } from "./mutations.js"
+ import * as internalSteps from "./internal-step.js"
+ import * as errorUtils from "./error.js"
++import { supplyErrorEvidence } from "./error-evidence.js"
++import { placementPoisoned, observePlacement } from "./property-versions.js"
+ import { isPending } from "./language-values.js"
+ import { advanceEntryIdentity, inheritIdentity, IdentityPublication } from "./captured-identity.js"
+ import { assembleExternalSnapshot } from "./external-snapshot.js"
+@@ -93,6 +95,18 @@ function prepareArrayMethodArguments(methodDefinition, invocationWork) {
+     // A separator needs a second occurrence.
+     if (args.length && argumentIndex !== undefined) {
+         const needed = runArrayStep(invocationWork, () => resolveArrayInRange(argumentIndex, invocationWork, present => present))
++        const inspect = query => {
++            if (!invocationWork.receiver) return
++            const visit = p => {
++                if (placementPoisoned(p)) return query.found()
++                query.wait(observePlacement(p, operationContext, value => {
++                    if (errorUtils.isPoisonError(value) || typeof value === "symbol") query.found()
++                }, query))
++            }
++            query.inspectArrayRange(invocationWork.receiver, 0, Infinity, visit)
++        }
++        inspect.provesRoot = true
++        supplyErrorEvidence(invocationWork.resultEvidence, inspect)
+         if (isPending(needed, operationContext))
+             invocationWork.prepareArgumentFrontier(1, args)
+         return internalSteps.continueGraphTransition(needed, operationContext, present => {
+diff --git a/src/observations.js b/src/observations.js
+index 1265e60..f009832 100644
+--- a/src/observations.js
++++ b/src/observations.js
+@@ -27,7 +27,7 @@ class ErrorQueryWork extends PathOperation {
+         if (kind === COLLECT) this.errors = new Set()
+         else this.receiveEvidence = (inspect, terminal) => {
+             if (inspect === certainPoison) return this.found()
+-            if (terminal && this.deep && !this.inspectedEvidence?.has(inspect)) {
++            if (terminal && (this.deep || inspect.provesRoot) && !this.inspectedEvidence?.has(inspect)) {
+                 ;(this.inspectedEvidence ??= new WeakSet()).add(inspect)
+                 inspect(this)
+             }
+@@ -81,17 +81,17 @@ class ErrorQueryWork extends PathOperation {
+ 
+     // A gated mutation can name ranges that survive every successful write.
+     // Their errors prove this Boolean even if the mutation fails at its scope.
+-    inspectArrayRange(array, first, end) {
++    inspectArrayRange(array, first, end, visit = p => this.visitPlacement(p)) {
+         if (!this.open || first >= end) return
+         const ctx = this.operationContext
+         errorUtils.catchExternalThrow(() => {
+             for (const key of languageProperties.enumerableLanguageKeys(array, ctx, first, end, undefined, true)) {
+-                this.visitPlacement(languageProperties.readLanguagePlacement(array, key, ctx))
++                visit(languageProperties.readLanguagePlacement(array, key, ctx))
+                 if (!this.open) return
+             }
+             for (const range of ArrayView.implicitRanges(array, ctx, first, end)) {
+                 if (range.errors > 0) return this.found()
+-                this.wait(range.region.visit(range, this, p => this.visitPlacement(p), () => this.found()))
++                this.wait(range.region.visit(range, this, visit, () => this.found()))
+                 if (!this.open) return
+             }
+         }, ctx, errorUtils.ERROR_KIND.QueryReflectionFailed, () => this.found())

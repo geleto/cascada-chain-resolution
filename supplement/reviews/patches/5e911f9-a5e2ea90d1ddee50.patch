@@ -1,0 +1,33 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index e5da3f4..5708399 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -298,19 +298,15 @@ function endpointMethod(args, work, finish, reportWrites) {
+ // pop/shift/at hand this element to the caller: reject a registered mutable
+ // identity leaving its context path, then retain what the caller keeps.
+ function retainElement(placement, invocationWork) {
+-    const result = placement && propertyVersions.resolveVisiblePlacement(placement, invocationWork.operationContext,
+-        propertyVersions.placementValue)
+-    return internalSteps.continueGraphTransition(
+-        result,
+-        invocationWork.operationContext,
+-        value => {
+-            if (invocationWork.operationContext.execution._externalIdentities.has(value))
+-                return externalCapabilityEscapeError(invocationWork.operationContext)
+-            return invocationWork.retainOutput(value)
+-        },
+-        undefined,
+-        invocationWork,
+-    )
++    invocationWork.receiveEvidence = (inspect, terminal, queue) => {
++        if (terminal || inspect === certainPoison) supplyErrorEvidence(invocationWork.resultEvidence, inspect, queue)
++    }
++    const consume = value => {
++        if (invocationWork.operationContext.execution._externalIdentities.has(value))
++            return externalCapabilityEscapeError(invocationWork.operationContext)
++        return invocationWork.retainOutput(value)
++    }
++    return placement ? propertyVersions.observePlacement(placement, invocationWork.operationContext, consume, invocationWork) : consume(undefined)
+ }
+ 
+ // Every Array step consumes exact external escapes before its continuation returns

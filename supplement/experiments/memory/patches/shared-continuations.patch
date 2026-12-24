@@ -1,0 +1,129 @@
+--- a/src/internal-step.js
++++ b/src/internal-step.js
+@@ -46,24 +46,19 @@
+     if (errorUtils.isFatalError(value))
+         errorUtils.failExecution(operationContext, value)
+     if (owner && !owner.open) return undefined
+-    const guard = callback => result => {
+-        if (
+-            operationContext.execution.fatalError !== null ||
+-            (owner && !owner.open)
+-        )
+-            return undefined
+-        return run(operationContext, callback, result)
+-    }
+-    // Reception supplies a missing poison source inside the live-work guard,
+-    // before the consumer can publish it or perform its failure effects.
+-    const fulfill = result => onFulfilled(errorUtils.isPoisonError(result)
+-        ? errorUtils.createPoisonError(result, operationContext, result.kind) : result)
+-    return languageValues.thenValue(
+-        value,
+-        guard(fulfill),
+-        guard(onRejected),
+-        operationContext,
+-    )
++    return languageValues.thenValue(value, fulfillGuarded, rejectGuarded, operationContext,
++        { onFulfilled, onRejected, owner, run })
++}
++
++function fulfillGuarded(value, { onFulfilled, owner, run }, operationContext) {
++    if (operationContext.execution.fatalError !== null || (owner && !owner.open)) return undefined
++    return run(operationContext, result => onFulfilled(errorUtils.isPoisonError(result)
++        ? errorUtils.createPoisonError(result, operationContext, result.kind) : result), value)
++}
++
++function rejectGuarded(reason, { onRejected, owner, run }, operationContext) {
++    if (operationContext.execution.fatalError !== null || (owner && !owner.open)) return undefined
++    return run(operationContext, onRejected, reason)
+ }
+ 
+ // Complete required-input collection: poison is data held outside the waits;
+--- a/src/language-values.js
++++ b/src/language-values.js
+@@ -7,35 +7,40 @@
+     return mayBeThenable(value, operationContext) && typeof value.then === "function"
+ }
+ 
+-function thenValue(value, onFulfilled, onRejected, operationContext) {
++function deliverSubscription(result, callback, state, operationContext) {
++    if (operationContext.execution.fatalError !== null) return undefined
++    if (errorUtils.isFatalError(result)) errorUtils.failExecution(operationContext, result)
++    return callback(result, state, operationContext)
++}
++
++function thenValue(value, onFulfilled, onRejected, operationContext, state) {
+     if (errorUtils.isFatalError(value))
+         errorUtils.failExecution(operationContext, value)
+-    if (!mayBeThenable(value, operationContext)) return onFulfilled(value)
++    if (!mayBeThenable(value, operationContext)) return onFulfilled(value, state, operationContext)
+ 
+     const then = errorUtils.catchExternalThrow(
+         () => readCallableThen(value, operationContext),
+         operationContext,
+         errorUtils.ERROR_KIND.ThenAccessFailed,
+     )
+-    if (errorUtils.isPoisonError(then)) return onRejected(then)
+-    if (then === undefined) return onFulfilled(value)
++    if (errorUtils.isPoisonError(then)) return onRejected(then, state, operationContext)
++    if (then === undefined) return onFulfilled(value, state, operationContext)
+ 
+     let continuationStarted = false
+-    const deliver = callback => result => {
+-        // Distinguish a continuation escape from a failure of the then body.
+-        // Readiness is determined only by the returned transition result.
++    function fulfill(result) {
+         continuationStarted = true
+-        if (operationContext.execution.fatalError !== null) return undefined
+-        if (errorUtils.isFatalError(result))
+-            errorUtils.failExecution(operationContext, result)
+-        return callback(result)
++        return deliverSubscription(result, onFulfilled, state, operationContext)
++    }
++    function reject(result) {
++        continuationStarted = true
++        return deliverSubscription(result, onRejected, state, operationContext)
+     }
+     try {
+-        return Reflect.apply(then, value, [deliver(onFulfilled), deliver(onRejected)])
++        return Reflect.apply(then, value, [fulfill, reject])
+     } catch (reason) {
+         if (continuationStarted) throw reason
+         return onRejected(errorUtils.createPoisonError(
+-            reason, operationContext, errorUtils.ERROR_KIND.ThenInvocationFailed))
++            reason, operationContext, errorUtils.ERROR_KIND.ThenInvocationFailed), state, operationContext)
+     } finally {
+         // Delivery uses its own result; saved callback frames need no source.
+         value = undefined
+--- a/test/fixtures/pending-push-work.js
++++ b/test/fixtures/pending-push-work.js
+@@ -35,7 +35,7 @@
+         ['function retainBackingCounter(version, owner, key, operationContext) {', '$&\n    globalThis.__pendingPushCounts().counterMemberships++;'],
+     ]],
+     ['language-values.js', [
+-        ['return Reflect.apply(then, value, [deliver(onFulfilled), deliver(onRejected)])', 'globalThis.__pendingPushCounts().subscriptions++; $&'],
++        ['return Reflect.apply(then, value, [fulfill, reject])', 'globalThis.__pendingPushCounts().subscriptions++; $&'],
+     ]],
+     ['thenable-subscription.js', [
+         ['promise.then(ignore, ignore)', 'globalThis.__pendingPushCounts().handledSubscriptions++; $&'],
+--- a/test/fixtures/pending-copy-work.js
++++ b/test/fixtures/pending-copy-work.js
+@@ -29,7 +29,7 @@
+             'const complete = () => {\n        if (!measuredClosed) { measuredClosed = true; measured.live-- }\n        unregister?.()'],
+     ]],
+     ['language-values.js', [
+-        ['return Reflect.apply(then, value, [deliver(onFulfilled), deliver(onRejected)])',
++        ['return Reflect.apply(then, value, [fulfill, reject])',
+             'globalThis.pendingCopyWorkCounts().subscriptions++; $&'],
+     ]],
+ ])
+--- a/docs/phase5-probes/work-histories.mjs
++++ b/docs/phase5-probes/work-histories.mjs
+@@ -37,7 +37,7 @@
+             'const complete = () => {\n        if (!measuredClosed) { measuredClosed = true; measured.live-- }\n        unregister?.()'],
+     ]],
+     ['language-values.js', [
+-        ['return Reflect.apply(then, value, [deliver(onFulfilled), deliver(onRejected)])',
++        ['return Reflect.apply(then, value, [fulfill, reject])',
+             'globalThis.reviewHistoryCounts().subscriptions++; $&'],
+     ]],
+ ])

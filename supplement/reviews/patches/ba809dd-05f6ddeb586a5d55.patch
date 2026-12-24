@@ -1,0 +1,14 @@
+diff --git a/src/array-methods.js b/src/array-methods.js
+index 57e32e4..441099b 100644
+--- a/src/array-methods.js
++++ b/src/array-methods.js
+@@ -580,7 +580,8 @@ function retainControlArgument(work) {
+ }
+ 
+ function sortArray(args, work, finish, reportWrites) {
+-    if (!work.mutation) return captureSort(args, work, finish, reportWrites)
++    if (!work.mutation) return captureSort(args, work, finish, reportWrites,
++        () => supplyErrorEvidence(work.resultEvidence, certainPoison))
+     const ctx = work.operationContext
+     let certain = false, publishFailure
+     const completed = captureSort(args, work, finish, reportWrites, () => {

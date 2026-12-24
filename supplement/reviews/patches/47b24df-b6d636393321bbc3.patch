@@ -1,0 +1,48 @@
+diff --git a/src/array-region.js b/src/array-region.js
+index 8eab93b..c5b50b4 100644
+--- a/src/array-region.js
++++ b/src/array-region.js
+@@ -79,8 +79,8 @@ class ArrayRegion extends LayoutRegion {
+         const existing = getOwnPlacementVersion(this.producers, index, ctx) ?? this.gates?.get(index)?.version
+         if (existing) return placementPresent(existing) ? existing : undefined
+         const fixed = this.placements ?? this.fixedHead
+-        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : undefined)
+-        if (established && !established.transition && !established.pendingPresence && !established.ownFailure &&
++        const established = delivered ?? (fixed && index < fixed.length ? layoutAt(fixed, index) ?? hole : this.sequence.point(index, false))
++        if (established && !isPending(established, ctx) && !established.transition && !established.pendingPresence && !established.ownFailure &&
+             (!isObjectLike(established.value) || !this.indexed?.size && fixedPayloadError(established) ||
+                 established.layoutChild && !isTraversable(established.value, ctx)))
+             return established.present ? established : undefined
+diff --git a/src/array-sequence.js b/src/array-sequence.js
+index abbea31..7f71f0b 100644
+--- a/src/array-sequence.js
++++ b/src/array-sequence.js
+@@ -46,7 +46,7 @@ function pointSelection(sequence, selectPoint, ctx) {
+             }
+             if (source.selectPoint && source.layoutSource?.signal?.pending) {
+                 const key = back ? -1 - index : index
+-                const waiting = source.waitingPoints?.get(key)
++                const waiting = source.waitingPoints?.get(key) ?? source.answeredPoints?.get(key)?.deref()
+                 if (waiting) { value = waiting; break }
+                 ;(projections ??= []).push({ source, key })
+             }
+@@ -57,6 +57,8 @@ function pointSelection(sequence, selectPoint, ctx) {
+             const next = projections.pop()
+             if (typeof next === "function") value = continueGraphTransition(value, ctx, next)
+             else if (isPending(value, ctx)) sharePoint(next.source, next.key, value, ctx)
++            else if (value && typeof value === "object")
++                (next.source.answeredPoints ??= new Map()).set(next.key, new WeakRef(value))
+         }
+         return value
+     }
+@@ -66,7 +68,9 @@ function pointSelection(sequence, selectPoint, ctx) {
+ function sharePoint(source, key, value, ctx) {
+     const waiting = source.waitingPoints ??= new Map()
+     waiting.set(key, value)
+-    markPromiseHandled(continueGraphTransition(value, ctx, () => {
++    markPromiseHandled(continueGraphTransition(value, ctx, answer => {
++        if (answer && typeof answer === "object")
++            (source.answeredPoints ??= new Map()).set(key, new WeakRef(answer))
+         waiting.delete(key)
+         if (!waiting.size) source.waitingPoints = undefined
+     }), ctx)

@@ -1,0 +1,12 @@
+diff --git a/src/iterate.js b/src/iterate.js
+index be03911..92c433c 100644
+--- a/src/iterate.js
++++ b/src/iterate.js
+@@ -261,7 +261,6 @@ class ArrayCursor extends OperationOwner {
+                 if (!use) metadata = this.project(index, candidate)
+                 let item
+                 try { item = this.item(placement, this.bindingContext, metadata) } finally { use?.release?.() }
+-                if (this.occurrences ? this.occurrences.done() : this.index === this.length) this.releaseSource()
+                 return { ...item, index }
+             }
+             const linear = !use && !candidate

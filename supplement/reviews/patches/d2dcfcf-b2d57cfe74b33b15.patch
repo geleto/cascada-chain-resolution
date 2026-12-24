@@ -1,0 +1,78 @@
+diff --git a/src/array-search.js b/src/array-search.js
+index 70a3577..09b146b 100644
+--- a/src/array-search.js
++++ b/src/array-search.js
+@@ -14,6 +14,8 @@ import { unorderedOccurrences } from "./array-occurrences.js"
+ import { captureOrder, captureSkippedRange } from "./array-sequence.js"
+ import { retainOperands } from "./array-sequence-layout.js"
+ 
++const RETRIED = 2
++
+ // Range and comparison are independent. Request each argument at most once,
+ // and capture any still-possible input before a search suspends.
+ function prepareSearch(work) {
+@@ -108,7 +110,7 @@ function openSearchRange(part, index, backwards, prefix) {
+ function search(inputs, work) {
+     const ctx = work.operationContext, any = work.method === "includes", backwards = work.method === "lastIndexOf"
+     const miss = any ? false : -1
+-    let source = work.receiver, awaiting = false
++    let source = work.receiver, awaiting = false, failedKeyRange
+     let occurrences = any && unorderedOccurrences(source, ctx, () => {
+         if (awaiting) { awaiting = false; scan() }
+     }, inputs.unrestricted)
+@@ -240,8 +242,17 @@ function search(inputs, work) {
+         }
+     }
+ 
++    function listRange(first, stop, sparse = false) {
++        try {
++            return enumerableLanguageKeyCandidates(source, ctx, first, stop, undefined, false, sparse)
++        } catch (error) {
++            failedKeyRange = { first, stop }
++            throw error
++        }
++    }
++
+     function* sparseRuns(first, stop) {
+-        const candidates = enumerableLanguageKeyCandidates(source, ctx, first, stop, undefined, false, true)
++        const candidates = listRange(first, stop, true)
+         for (const key of candidates) {
+             const at = Number(key)
+             if (first < at) yield { first, node: span(at - first) }
+@@ -322,8 +333,8 @@ function search(inputs, work) {
+                     }
+                     if (!keys && !runs) {
+                         if (!any && index >= 0 && index < physicalEnd) {
+-                            keys = Array.from(enumerableLanguageKeyCandidates(source, ctx,
+-                                backwards ? 0 : index, backwards ? index + 1 : physicalEnd), Number)
++                            keys = Array.from(listRange(backwards ? 0 : index,
++                                backwards ? index + 1 : physicalEnd), Number)
+                             if (backwards) keys.reverse()
+                             keyIndex = 0
+                             resumeIndex = !backwards && end !== physicalEnd ? physicalEnd : undefined
+@@ -386,11 +397,24 @@ function search(inputs, work) {
+             exhausted()
+         })
+         if (isPoisonError(failed)) {
++            const range = failedKeyRange
++            failedKeyRange = undefined
+             // Inspection of a possible candidate can fail before its range is
+             // known. Preserve that failure only if the search reaches it.
+-            const required = inspecting === undefined ? transition(inputs.bound(), from => !excludesAll(from)) :
++            const required = inspecting === undefined ? transition(inputs.bound(), from => {
++                if (excludesAll(from)) return false
++                if (range && typeof from === "number" &&
++                    (any ? from >= range.first : backwards ? from < range.stop - 1 : from > range.first)) {
++                    bound = index = from
++                    runs = keys = resumeIndex = undefined
++                    scan()
++                    return RETRIED
++                }
++                return true
++            }) :
+                 eligible(inspecting, inspecting, () => inspecting)
+             markPromiseHandled(transition(required, needed => {
++                if (needed === RETRIED) return
+                 if (!needed) {
+                     if (inspecting === undefined || excludesAll(inputs.bound())) finish(miss)
+                     else scan()

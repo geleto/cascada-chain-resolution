@@ -1,0 +1,28 @@
+diff --git a/src/array-flat-stream.js b/src/array-flat-stream.js
+index c56ca09..feb7271 100644
+--- a/src/array-flat-stream.js
++++ b/src/array-flat-stream.js
+@@ -282,9 +282,7 @@ function flatStream(args, work) {
+         const ancestor = budget === Infinity && findFlatAncestor(activeAncestors(ancestry?.path, record.domain), record.identity, producer)
+         const pending = isPending(ancestor, ctx)
+         if (pending) requireDepth(ancestry, Infinity)
+-        const unread = pending && !record.input ? createLeaseLedger(ctx) : undefined
+         if (record.input) array = undefined
+-        unread?.acquire(array)
+         return pendingDiscovery(ancestor, cycle => {
+             try {
+                 if (cycle) {
+@@ -294,7 +292,7 @@ function flatStream(args, work) {
+                 }
+                 readRecord(record, budget)
+                 return isPoisonError(record.input) ? marker(record.input) : project(record, budget, spent, ancestry)
+-            } finally { unread?.release(); record = array = undefined }
++            } finally { record = array = undefined }
+         })
+     }
+     function readRecord(record, budget) {
+@@ -510,3 +508,4 @@ function captureFlatInput(array, ctx, inspect) {
+ }
+ 
+ export { flatStream }
++
