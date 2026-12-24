@@ -70,6 +70,18 @@ This file, [acceptance](phase5-acceptance.json), and [sensitivity](phase5-sensit
 
 The implemented [Phase 6 registration policy](external-context-ordering.md#registration-membership) supersedes the historical baseline's permanent binding conflicts and duplicate-triggered revocation. Reruns of the current source use [data-limitations.md](data-limitations.md#external-state); retained acceptance and sensitivity records keep their original candidate and policy. [Phase 6 evidence](runtime-evolution-plan.md#implementation-and-verification-evidence) records the subsequent implementation and validation without repinning historical evidence.
 
+### Replaying the Array probes
+
+The [acceptance commands](phase5-acceptance.json) use all 16 scripts in [phase5-probes](phase5-probes/). For the October run, use a detached checkout of `21ea2e3` and its recorded commands and environment. The two [November manifests](audit-report.md#baseline-and-evidence-policy) match the probe files at `ed1e3e1` and `f11db7b`, respectively, allowing for line endings. Matching the probes alone does not reconstruct the full reviewed candidates.
+
+Four probes passed on all three historical kernels but failed when run directly at `68cecf0`. Preserve the historical assertions when comparing a new candidate.
+
+| Probe | What to check on the later kernel |
+| --- | --- |
+| `lifetime-overflow.mjs`, `lifetime-remaps.mjs` | Both expect whole-result failures. They passed with explicit Complete mode. The later default is Scatter. [Loader checks](../test/runtime-loaders.test.js) exercise their unknown-method guard. |
+| `range-selected-retention.mjs` | A refused optional backing write can still publish the logical layout. The [range lifetime fixture](../test/fixtures/array-range-failure-retention.mjs) distinguishes cache refusal, reflection failure and required point writes. |
+| `lifetime-preparation-controls.mjs` | With explicit Complete mode, a failed `fill` start conversion retained the unused payload while its unformatted Error was held. Reproduce with `Symbol()` as the start on ready and synchronous delivery. Native Promise and deferred ordered delivery released it. The [mutation witness](https://github.com/geleto/cascada-chain-resolution/blob/c4c606d2f58a420d5b3c6cec0910ca94e5e57ff6/supplement/fill-release.mjs) reproduces it with `fill!` on `4699554` using [these checkout instructions](https://github.com/geleto/cascada-chain-resolution/blob/c4c606d2f58a420d5b3c6cec0910ca94e5e57ff6/supplement/README.md#start-here). The [rewrite checklist](array-rewrite-plan-claude.md#83-mechanical-migration-checklist) requires an automated `fill!` regression before `array-interval.js` is retired. |
+
 <a id="open-finding-crossed-identity-late-registration"></a>
 
 ## Corrected finding: crossed-identity late registration

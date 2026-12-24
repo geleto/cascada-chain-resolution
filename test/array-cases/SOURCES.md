@@ -2,7 +2,7 @@
 
 Frozen tree `4699554a4582add923812ea3fd562e1e221cd980`. The source catalogue includes 5114 blocks. These are table rows, fenced programs, list items and prose paragraphs, including non-executable constraints. Each has a stable file alias and first line. Use `node test/array-cases/run.mjs --source plan:609` for the exact setup, control, contract and applicable caveat. A line inside a block selects the same case. `--source spec` returns a whole document’s cases. Only the separately recorded public programs are replays.
 
-The links below point at the working tree. The runner retrieves frozen blobs, including examples that have subsequently moved. Each section lists related comparison programs. An asterisk selects an ID prefix. Read the original case for the full proof or opposing example. Keep earlier modes, old recovery-window proposals, D30/D31/D32/D33 targets and the later streaming phase distinct.
+Document and test paths open the working tree. Line numbers, retrospective families and regression routes open the frozen revision. The runner reads the same frozen blobs from local Git history. Each section lists related comparison programs. An asterisk selects an ID prefix. Read the original case for the full proof or opposing example. Keep earlier modes, old recovery-window proposals, D30/D31/D32/D33 targets and the later streaming phase distinct.
 
 Use [the §5.6 ledger](WITNESSES.md) for per-row execution status. These section ranges are navigation only.
 
@@ -44,19 +44,19 @@ Legacy specification. Preserve the named reduction and full outcome. Re-adjudica
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-method-specification.md#L1) | D20/D23 | `share-*`, `plain-*` |
-| [62](../../docs/array-method-specification.md#L62) | §2 | `edge-*`, `reflect-*`, `conversion-*` |
-| [102](../../docs/array-method-specification.md#L102) | §3 | `coord-*`, `probe32-*` |
-| [130](../../docs/array-method-specification.md#L130) | §4 | `loss-*`, `insert-*` |
-| [145](../../docs/array-method-specification.md#L145) | §5 | `remove-*`, `zero-splice-*`, `eq-rear-*` |
-| [177](../../docs/array-method-specification.md#L177) | §6 | `copy-*`, `audit-f2-*` |
-| [227](../../docs/array-method-specification.md#L227) | §7 | `sort-*`, `e8-*` |
-| [261](../../docs/array-method-specification.md#L261) | §8 | `flat-*`, `native-cycle-*`, `self-capture` |
-| [291](../../docs/array-method-specification.md#L291) | §9 | `search-*`, `audit-fg-*`, `separator-*` |
-| [308](../../docs/array-method-specification.md#L308) | §10 | `role-*`, `flagged-hole-*` |
-| [336](../../docs/array-method-specification.md#L336) | §11 | `alias-*`, `release-argument-*`, `handoff-*` |
-| [368](../../docs/array-method-specification.md#L368) | §12 | `audit-f5-*`, `audit-f6-*` |
-| [400](../../docs/array-method-specification.md#L400) | §13 | `eq-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L1) | D20/D23 | `share-*`, `plain-*` |
+| [62](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L62) | §2 | `edge-*`, `reflect-*`, `conversion-*` |
+| [102](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L102) | §3 | `coord-*`, `probe32-*` |
+| [130](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L130) | §4 | `loss-*`, `insert-*` |
+| [145](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L145) | §5 | `remove-*`, `zero-splice-*`, `eq-rear-*` |
+| [177](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L177) | §6 | `copy-*`, `audit-f2-*` |
+| [227](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L227) | §7 | `sort-*`, `e8-*` |
+| [261](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L261) | §8 | `flat-*`, `native-cycle-*`, `self-capture` |
+| [291](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L291) | §9 | `search-*`, `audit-fg-*`, `separator-*` |
+| [308](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L308) | §10 | `role-*`, `flagged-hole-*` |
+| [336](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L336) | §11 | `alias-*`, `release-argument-*`, `handoff-*` |
+| [368](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L368) | §12 | `audit-f5-*`, `audit-f6-*` |
+| [400](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md?plain=1#L400) | §13 | `eq-*` |
 
 ### iterate
 
@@ -64,29 +64,29 @@ Legacy mode, scheduling or issuer assertion. Phase 6 replaces mode entry. Compil
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../iterate-plan.md#L1) | D33 | `sparse-loop`, `view-default`, `save-*` |
-| [106](../../iterate-plan.md#L106) | D11 | `issuer-*` |
-| [128](../../iterate-plan.md#L128) | §2 | `edge-*`, `insert-*`, `held-final-*` |
-| [217](../../iterate-plan.md#L217) | D17 | `zero-splice-*`, `copy-self`, `search-*` |
-| [252](../../iterate-plan.md#L252) | §5 | `probe40-*`, `share-*` |
-| [290](../../iterate-plan.md#L290) | D23 | `plain-*`, `eq-*` |
-| [331](../../iterate-plan.md#L331) | D17 | `search-*` |
-| [350](../../iterate-plan.md#L350) | D30 | `key-*` |
-| [356](../../iterate-plan.md#L356) | D21 | `child-*`, `handoff-*`, `alias-*` |
-| [415](../../iterate-plan.md#L415) | D20 | `share-*`, `insert-*` |
-| [480](../../iterate-plan.md#L480) | D26 | `loss-*`, `role-*`, `skip-*` |
-| [564](../../iterate-plan.md#L564) | D33 | `sparse-loop`, `metadata-close`, `role-*` |
-| [637](../../iterate-plan.md#L637) | D33 | `effect`, `count-only`, `optional-*` |
-| [701](../../iterate-plan.md#L701) | E6 | `rank-*`, `skip-*`, `moving-*` |
-| [763](../../iterate-plan.md#L763) | D33 | `roles`, `ordinal`, `metadata-close` |
-| [795](../../iterate-plan.md#L795) | §5.8 | `release-argument-*`, `alias-*` |
-| [867](../../iterate-plan.md#L867) | D3 | `repair-*`, `child-*` |
-| [877](../../iterate-plan.md#L877) | §6 | `eq-*` |
-| [971](../../iterate-plan.md#L971) | §7.1 | `insert-*`, `sparse-loop`, `save-*` |
-| [1075](../../iterate-plan.md#L1075) | D21 | `sparse-loop`, `metadata-close` |
-| [1089](../../iterate-plan.md#L1089) | D12 | `resize-*`, `deferred-*`, `footer-*` |
-| [1234](../../iterate-plan.md#L1234) | D23 | `copy-self` |
-| [1248](../../iterate-plan.md#L1248) | D33 | `view-default`, `roles` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L1) | D33 | `sparse-loop`, `view-default`, `save-*` |
+| [106](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L106) | D11 | `issuer-*` |
+| [128](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L128) | §2 | `edge-*`, `insert-*`, `held-final-*` |
+| [217](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L217) | D17 | `zero-splice-*`, `copy-self`, `search-*` |
+| [252](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L252) | §5 | `probe40-*`, `share-*` |
+| [290](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L290) | D23 | `plain-*`, `eq-*` |
+| [331](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L331) | D17 | `search-*` |
+| [350](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L350) | D30 | `key-*` |
+| [356](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L356) | D21 | `child-*`, `handoff-*`, `alias-*` |
+| [415](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L415) | D20 | `share-*`, `insert-*` |
+| [480](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L480) | D26 | `loss-*`, `role-*`, `skip-*` |
+| [564](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L564) | D33 | `sparse-loop`, `metadata-close`, `role-*` |
+| [637](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L637) | D33 | `effect`, `count-only`, `optional-*` |
+| [701](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L701) | E6 | `rank-*`, `skip-*`, `moving-*` |
+| [763](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L763) | D33 | `roles`, `ordinal`, `metadata-close` |
+| [795](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L795) | §5.8 | `release-argument-*`, `alias-*` |
+| [867](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L867) | D3 | `repair-*`, `child-*` |
+| [877](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L877) | §6 | `eq-*` |
+| [971](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L971) | §7.1 | `insert-*`, `sparse-loop`, `save-*` |
+| [1075](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L1075) | D21 | `sparse-loop`, `metadata-close` |
+| [1089](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L1089) | D12 | `resize-*`, `deferred-*`, `footer-*` |
+| [1234](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L1234) | D23 | `copy-self` |
+| [1248](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/iterate-plan.md?plain=1#L1248) | D33 | `view-default`, `roles` |
 
 ### poison
 
@@ -94,14 +94,14 @@ Incumbent policy. Compare D26 recovery and D33 traversal separately. Old deliver
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../poison-policy-plan.md#L1) | D33 | `view-default`, `save-*`, `insert-*` |
-| [125](../../poison-policy-plan.md#L125) | D12 | `footer-*`, `resize-*` |
-| [151](../../poison-policy-plan.md#L151) | D11 | `role-*`, `sort-*` |
-| [169](../../poison-policy-plan.md#L169) | D26 | `loss-*`, `split-*`, `repair-*` |
-| [256](../../poison-policy-plan.md#L256) | D21 | `narrow-*`, `role-*` |
-| [270](../../poison-policy-plan.md#L270) | D5 | `getErrors-*`, `hasError-*`, `issuer-*` |
-| [296](../../poison-policy-plan.md#L296) | D3 | `repair-*`, `flagged-hole-*` |
-| [308](../../poison-policy-plan.md#L308) | D11 | `skip-*`, `role-append`, `issuer-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L1) | D33 | `view-default`, `save-*`, `insert-*` |
+| [125](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L125) | D12 | `footer-*`, `resize-*` |
+| [151](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L151) | D11 | `role-*`, `sort-*` |
+| [169](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L169) | D26 | `loss-*`, `split-*`, `repair-*` |
+| [256](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L256) | D21 | `narrow-*`, `role-*` |
+| [270](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L270) | D5 | `getErrors-*`, `hasError-*`, `issuer-*` |
+| [296](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L296) | D3 | `repair-*`, `flagged-hole-*` |
+| [308](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/poison-policy-plan.md?plain=1#L308) | D11 | `skip-*`, `role-append`, `issuer-*` |
 
 ### storage
 
@@ -109,10 +109,10 @@ Representation and retention evidence. Private backing or lifetime checks need t
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-view.md#L1) | D21 | `alias-*`, `role-*`, `known-input` |
-| [52](../../docs/array-view.md#L52) | §5.4 | `probe40-*`, `coord-*` |
-| [68](../../docs/array-view.md#L68) | §5.8 | `release-backing-*`, `copy-*`, `alias-*` |
-| [114](../../docs/array-view.md#L114) | §5.9 | `preparer-*`, `narrow-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-view.md?plain=1#L1) | D21 | `alias-*`, `role-*`, `known-input` |
+| [52](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-view.md?plain=1#L52) | §5.4 | `probe40-*`, `coord-*` |
+| [68](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-view.md?plain=1#L68) | §5.8 | `release-backing-*`, `copy-*`, `alias-*` |
+| [114](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-view.md?plain=1#L114) | §5.9 | `preparer-*`, `narrow-*` |
 
 ### bounds
 
@@ -120,9 +120,9 @@ Work obligation. Compare size series and live consumers, not just the scalar ans
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/work-bounds.md#L1) | §5.7 | `authority-*`, `preparer-*` |
-| [21](../../docs/work-bounds.md#L21) | §5.7 | `audit-fa-*`, `audit-f5-*`, `audit-f6-*` |
-| [57](../../docs/work-bounds.md#L57) | §5.8 | `release-argument-*`, `snapshot-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/work-bounds.md?plain=1#L1) | §5.7 | `authority-*`, `preparer-*` |
+| [21](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/work-bounds.md?plain=1#L21) | §5.7 | `audit-fa-*`, `audit-f5-*`, `audit-f6-*` |
+| [57](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/work-bounds.md?plain=1#L57) | §5.8 | `release-argument-*`, `snapshot-*` |
 
 ### recovery
 
@@ -130,13 +130,13 @@ Revised D5 and recovery obligations. The incumbent lacks structural group and us
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-recovery.md#L1) | D26 | `loss-*`, `role-*`, `marker-proof` |
-| [29](../../docs/array-recovery.md#L29) | D5 | `terminal-*`, `report-demand`, `getErrors-*` |
-| [45](../../docs/array-recovery.md#L45) | D5 | `conversion-*`, `preparer-*` |
-| [69](../../docs/array-recovery.md#L69) | D5 | `typed-selection`, `typed-copy` |
-| [93](../../docs/array-recovery.md#L93) | D5 | `typed-converted`, `conversion-*` |
-| [115](../../docs/array-recovery.md#L115) | D17 | `search-*`, `typed-search` |
-| [134](../../docs/array-recovery.md#L134) | D11 | `issuer-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-recovery.md?plain=1#L1) | D26 | `loss-*`, `role-*`, `marker-proof` |
+| [29](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-recovery.md?plain=1#L29) | D5 | `terminal-*`, `report-demand`, `getErrors-*` |
+| [45](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-recovery.md?plain=1#L45) | D5 | `conversion-*`, `preparer-*` |
+| [69](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-recovery.md?plain=1#L69) | D5 | `typed-selection`, `typed-copy` |
+| [93](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-recovery.md?plain=1#L93) | D5 | `typed-converted`, `conversion-*` |
+| [115](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-recovery.md?plain=1#L115) | D17 | `search-*`, `typed-search` |
+| [134](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-recovery.md?plain=1#L134) | D11 | `issuer-*` |
 
 ### scatter
 
@@ -144,23 +144,23 @@ Unplaced support, split groups or structural roles require D26. Preserve explici
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-scatter.md#L1) | D26 | `split-*`, `footer-ties-*` |
-| [63](../../docs/array-scatter.md#L63) | D26 | `surround-*`, `terminal-*` |
-| [103](../../docs/array-scatter.md#L103) | D26 | `gaps-*`, `tie-*`, `split-*` |
-| [159](../../docs/array-scatter.md#L159) | D26 | `collapse-*`, `empty-gap-*` |
-| [207](../../docs/array-scatter.md#L207) | D26 | `empty-gap-*`, `share-*`, `tie-*` |
-| [254](../../docs/array-scatter.md#L254) | D11 | `flat-*`, `role-*` |
-| [285](../../docs/array-scatter.md#L285) | D23 | `copy-self`, `share-*` |
-| [295](../../docs/array-scatter.md#L295) | D33 | `roles`, `program-six-*` |
-| [342](../../docs/array-scatter.md#L342) | D33 | `zero-field`, `ordinal` |
-| [359](../../docs/array-scatter.md#L359) | D3 | `repair-*`, `gap-collapse` |
-| [391](../../docs/array-scatter.md#L391) | D33 | `ordinal`, `rank-*`, `optional-*` |
-| [444](../../docs/array-scatter.md#L444) | D26 | `gaps-*`, `double-*` |
-| [472](../../docs/array-scatter.md#L472) | §5.7 | `gap-collapse`, `ordinal` |
-| [529](../../docs/array-scatter.md#L529) | §5.7 | `split-*`, `double-*`, `empty-gap-*` |
-| [589](../../docs/array-scatter.md#L589) | §5.7 | `patterned`, `local-causes` |
-| [656](../../docs/array-scatter.md#L656) | D26 | `split-*`, `repair-*`, `gaps-*` |
-| [724](../../docs/array-scatter.md#L724) | D21 | `role-*`, `save-*`, `child-policy` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L1) | D26 | `split-*`, `footer-ties-*` |
+| [63](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L63) | D26 | `surround-*`, `terminal-*` |
+| [103](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L103) | D26 | `gaps-*`, `tie-*`, `split-*` |
+| [159](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L159) | D26 | `collapse-*`, `empty-gap-*` |
+| [207](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L207) | D26 | `empty-gap-*`, `share-*`, `tie-*` |
+| [254](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L254) | D11 | `flat-*`, `role-*` |
+| [285](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L285) | D23 | `copy-self`, `share-*` |
+| [295](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L295) | D33 | `roles`, `program-six-*` |
+| [342](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L342) | D33 | `zero-field`, `ordinal` |
+| [359](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L359) | D3 | `repair-*`, `gap-collapse` |
+| [391](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L391) | D33 | `ordinal`, `rank-*`, `optional-*` |
+| [444](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L444) | D26 | `gaps-*`, `double-*` |
+| [472](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L472) | §5.7 | `gap-collapse`, `ordinal` |
+| [529](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L529) | §5.7 | `split-*`, `double-*`, `empty-gap-*` |
+| [589](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L589) | §5.7 | `patterned`, `local-causes` |
+| [656](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L656) | D26 | `split-*`, `repair-*`, `gaps-*` |
+| [724](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter.md?plain=1#L724) | D21 | `role-*`, `save-*`, `child-policy` |
 
 ### views
 
@@ -168,14 +168,14 @@ D33 policy is not a Chain constructor argument. Saved selection, count and compi
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-iteration-views.md#L1) | D33 | `view-default`, `effect` |
-| [40](../../docs/array-iteration-views.md#L40) | D21 | `save-*`, `view-type`, `view-failure`, `view-identity`, `view-capture`, `child-policy` |
-| [62](../../docs/array-iteration-views.md#L62) | D33 | `roles`, `role-*`, `terminal-*` |
-| [82](../../docs/array-iteration-views.md#L82) | D28 | `count-only`, `zero-field` |
-| [100](../../docs/array-iteration-views.md#L100) | D33 | `optional-*`, `metadata-close` |
-| [118](../../docs/array-iteration-views.md#L118) | D33 | `moving-*`, `held-final-*` |
-| [140](../../docs/array-iteration-views.md#L140) | D33 | `metadata-close`, `ordinal`, `zero-field` |
-| [172](../../docs/array-iteration-views.md#L172) | D33 | `collapse-*`, `program-six-*`, `admission-*`, `later-rank-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L1) | D33 | `view-default`, `effect` |
+| [40](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L40) | D21 | `save-*`, `view-type`, `view-failure`, `view-identity`, `view-capture`, `child-policy` |
+| [62](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L62) | D33 | `roles`, `role-*`, `terminal-*` |
+| [82](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L82) | D28 | `count-only`, `zero-field` |
+| [100](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L100) | D33 | `optional-*`, `metadata-close` |
+| [118](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L118) | D33 | `moving-*`, `held-final-*` |
+| [140](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L140) | D33 | `metadata-close`, `ordinal`, `zero-field` |
+| [172](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-views.md?plain=1#L172) | D33 | `collapse-*`, `program-six-*`, `admission-*`, `later-rank-*` |
 
 ### assignment
 
@@ -183,16 +183,16 @@ D30 replaces growth, D7, the empty D26 alternative and D29. Keep the incumbent o
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-scatter-assignment.md#L1) | D30 | `key-*`, `old-end` |
-| [43](../../docs/array-scatter-assignment.md#L43) | D30 | `signed-copy-*`, `erasure-*`, `typed-copy-root` |
-| [63](../../docs/array-scatter-assignment.md#L63) | D30 | `path-*`, `probe29` |
-| [71](../../docs/array-scatter-assignment.md#L71) | D30 | `bounds-*`, `zero-field` |
-| [114](../../docs/array-scatter-assignment.md#L114) | D30 | `failed-*`, `after-cut-*`, `full-key` |
-| [139](../../docs/array-scatter-assignment.md#L139) | D30 | `failed-*`, `discover-*`, `after-cut-*` |
-| [165](../../docs/array-scatter-assignment.md#L165) | D30 | `key-*`, `key-release`, `empty-rejection`, `known-input` |
-| [193](../../docs/array-scatter-assignment.md#L193) | D30 | `key-*`, `correct-*` |
-| [199](../../docs/array-scatter-assignment.md#L199) | D30 | `payload-*`, `key-release` |
-| [201](../../docs/array-scatter-assignment.md#L201) | D30 | `optional-key-*`, `empty-rejection` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L1) | D30 | `key-*`, `old-end` |
+| [43](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L43) | D30 | `signed-copy-*`, `erasure-*`, `typed-copy-root` |
+| [63](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L63) | D30 | `path-*`, `probe29` |
+| [71](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L71) | D30 | `bounds-*`, `zero-field` |
+| [114](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L114) | D30 | `failed-*`, `after-cut-*`, `full-key` |
+| [139](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L139) | D30 | `failed-*`, `discover-*`, `after-cut-*` |
+| [165](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L165) | D30 | `key-*`, `key-release`, `empty-rejection`, `known-input` |
+| [193](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L193) | D30 | `key-*`, `correct-*` |
+| [199](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L199) | D30 | `payload-*`, `key-release` |
+| [201](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-scatter-assignment.md?plain=1#L201) | D30 | `optional-key-*`, `empty-rejection` |
 
 ### methods
 
@@ -200,11 +200,11 @@ D31 entries do not exist. Check through the new API in Phase 6. Old signatures a
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-method-additions.md#L1) | D31 | `new-*`, `extra-*` |
-| [35](../../docs/array-method-additions.md#L35) | D31 | `new-grow*`, `new-trim*`, `additional-*` |
-| [57](../../docs/array-method-additions.md#L57) | D31 | `new-setAt!`, `new-deleteAt!`, `new-hasOwnAt`, `new-lengthAtLeast`, `new-lastOffsetOf` |
-| [79](../../docs/array-method-additions.md#L79) | D31 | `new-sliceCount`, `new-fillCount!`, `new-copyWithinCount!`, `eq-batch*` |
-| [115](../../docs/array-method-additions.md#L115) | D31 | `additional-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-additions.md?plain=1#L1) | D31 | `new-*`, `extra-*` |
+| [35](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-additions.md?plain=1#L35) | D31 | `new-grow*`, `new-trim*`, `additional-*` |
+| [57](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-additions.md?plain=1#L57) | D31 | `new-setAt!`, `new-deleteAt!`, `new-hasOwnAt`, `new-lengthAtLeast`, `new-lastOffsetOf` |
+| [79](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-additions.md?plain=1#L79) | D31 | `new-sliceCount`, `new-fillCount!`, `new-copyWithinCount!`, `eq-batch*` |
+| [115](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-additions.md?plain=1#L115) | D31 | `additional-*` |
 
 ### typed
 
@@ -212,21 +212,21 @@ Trusted use, domain and permission have no incumbent public entry. Keep ordinary
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-typed-thenables.md#L1) | D32 | `typed-uses-*` |
-| [33](../../docs/array-typed-thenables.md#L33) | D32 | `typed-convert-*`, `typed-compile` |
-| [73](../../docs/array-typed-thenables.md#L73) | D32 | `typed-convert-*`, `typed-shape` |
-| [106](../../docs/array-typed-thenables.md#L106) | D32 | `typed-operator`, `typed-handoff` |
-| [146](../../docs/array-typed-thenables.md#L146) | D32 | `typed-selection`, `typed-permission`, `typed-handoff`, `handoff-*` |
-| [187](../../docs/array-typed-thenables.md#L187) | D32 | `typed-copy`, `typed-selection`, `typed-boolean`, `typed-permission` |
-| [233](../../docs/array-typed-thenables.md#L233) | D32 | `typed-shape`, `typed-control`, `typed-delete` |
-| [322](../../docs/array-typed-thenables.md#L322) | D32 | `typed-twice-*`, `typed-converted` |
-| [359](../../docs/array-typed-thenables.md#L359) | D32 | `typed-converted`, `conversion-*` |
-| [389](../../docs/array-typed-thenables.md#L389) | D32 | `typed-nested`, `typed-authority`, `host-*` |
-| [427](../../docs/array-typed-thenables.md#L427) | D32 | `typed-search`, `typed-moving` |
-| [454](../../docs/array-typed-thenables.md#L454) | D32 | `typed-length`, `footer-*` |
-| [470](../../docs/array-typed-thenables.md#L470) | D32 | `typed-shape`, `typed-boolean`, `typed-moving`, `typed-copy-root`, `typed-control` |
-| [483](../../docs/array-typed-thenables.md#L483) | D32 | `typed-uses-*`, `typed-twice-*`, `typed-retirement` |
-| [534](../../docs/array-typed-thenables.md#L534) | D32 | `typed-compile`, `typed-operator` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L1) | D32 | `typed-uses-*` |
+| [33](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L33) | D32 | `typed-convert-*`, `typed-compile` |
+| [73](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L73) | D32 | `typed-convert-*`, `typed-shape` |
+| [106](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L106) | D32 | `typed-operator`, `typed-handoff` |
+| [146](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L146) | D32 | `typed-selection`, `typed-permission`, `typed-handoff`, `handoff-*` |
+| [187](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L187) | D32 | `typed-copy`, `typed-selection`, `typed-boolean`, `typed-permission` |
+| [233](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L233) | D32 | `typed-shape`, `typed-control`, `typed-delete` |
+| [322](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L322) | D32 | `typed-twice-*`, `typed-converted` |
+| [359](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L359) | D32 | `typed-converted`, `conversion-*` |
+| [389](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L389) | D32 | `typed-nested`, `typed-authority`, `host-*` |
+| [427](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L427) | D32 | `typed-search`, `typed-moving` |
+| [454](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L454) | D32 | `typed-length`, `footer-*` |
+| [470](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L470) | D32 | `typed-shape`, `typed-boolean`, `typed-moving`, `typed-copy-root`, `typed-control` |
+| [483](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L483) | D32 | `typed-uses-*`, `typed-twice-*`, `typed-retirement` |
+| [534](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-typed-thenables.md?plain=1#L534) | D32 | `typed-compile`, `typed-operator` |
 
 ### integration
 
@@ -234,9 +234,9 @@ The current kernel and sibling compiler do not yet share the proposed managed fi
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/integration.md#L1) | D33 | `view-default`, `count-only`, `effect`, `ordinal` |
-| [45](../../docs/integration.md#L45) | D32 | `typed-compile`, `typed-handoff` |
-| [61](../../docs/integration.md#L61) | D21 | `handoff-*`, `alias-*`, `snapshot-*`, `authority-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/integration.md?plain=1#L1) | D33 | `view-default`, `count-only`, `effect`, `ordinal` |
+| [45](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/integration.md?plain=1#L45) | D32 | `typed-compile`, `typed-handoff` |
+| [61](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/integration.md?plain=1#L61) | D21 | `handoff-*`, `alias-*`, `snapshot-*`, `authority-*` |
 
 ### data
 
@@ -244,11 +244,11 @@ Boundary contract. Use the existing kernel admission, attribution, ownership and
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/data-limitations.md#L1) | D21 | `handoff-*`, `snapshot-*`, `alias-*` |
-| [87](../../docs/data-limitations.md#L87) | D5 | `preparer-*`, `getErrors-*` |
-| [176](../../docs/data-limitations.md#L176) | D21 | `share-*`, `handoff-*` |
-| [341](../../docs/data-limitations.md#L341) | D23 | `plain-*`, `extra-*`, `role-*` |
-| [377](../../docs/data-limitations.md#L377) | §5.9 | `host-*`, `authority-*`, `snapshot-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/data-limitations.md?plain=1#L1) | D21 | `handoff-*`, `snapshot-*`, `alias-*` |
+| [87](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/data-limitations.md?plain=1#L87) | D5 | `preparer-*`, `getErrors-*` |
+| [176](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/data-limitations.md?plain=1#L176) | D21 | `share-*`, `handoff-*` |
+| [341](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/data-limitations.md?plain=1#L341) | D23 | `plain-*`, `extra-*`, `role-*` |
+| [377](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/data-limitations.md?plain=1#L377) | §5.9 | `host-*`, `authority-*`, `snapshot-*` |
 
 ### entry
 
@@ -256,7 +256,7 @@ Entry authority, capture and release depend on real kernel work, beyond pure lay
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/enter.md#L1) | D11 | `issuer-*`, `authority-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/enter.md?plain=1#L1) | D11 | `issuer-*`, `authority-*` |
 
 ### plan
 
@@ -264,91 +264,91 @@ Design or verification constraint. Retain the stated proof, opposing input and c
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-rewrite-plan-claude.md#L1) | §2 | `edge-*` |
-| [134](../../docs/array-rewrite-plan-claude.md#L134) | §5.1 | `share-*`, `child-*` |
-| [169](../../docs/array-rewrite-plan-claude.md#L169) | §5.2 | `share-*`, `fixed-*`, `split-*` |
-| [232](../../docs/array-rewrite-plan-claude.md#L232) | D12 | `feedback-*` |
-| [236](../../docs/array-rewrite-plan-claude.md#L236) | §5.2 | `share-*`, `split-*` |
-| [256](../../docs/array-rewrite-plan-claude.md#L256) | D32 | `typed-shape`, `typed-converted` |
-| [280](../../docs/array-rewrite-plan-claude.md#L280) | §5.2 | `insert-*`, `share-*` |
-| [351](../../docs/array-rewrite-plan-claude.md#L351) | §5.3 | `flagged-hole-*`, `role-*` |
-| [387](../../docs/array-rewrite-plan-claude.md#L387) | §5.4 | `coord-*`, `coordinate-order-*` |
-| [415](../../docs/array-rewrite-plan-claude.md#L415) | §5.5 | `edge-*`, `rank-*` |
-| [467](../../docs/array-rewrite-plan-claude.md#L467) | §5.6 | `copy-*`, `erasure-*` |
-| [500](../../docs/array-rewrite-plan-claude.md#L500) | D17 | `edge-*`, `clip-*`, `probe40-*` |
-| [506](../../docs/array-rewrite-plan-claude.md#L506) | D32 | `typed-boolean`, `typed-shape` |
-| [508](../../docs/array-rewrite-plan-claude.md#L508) | §5.6 | `sort-*`, `erasure-*` |
-| [514](../../docs/array-rewrite-plan-claude.md#L514) | D26 | `gaps-*`, `collapse-*` |
-| [516](../../docs/array-rewrite-plan-claude.md#L516) | §5.6 | `erasure-*`, `copy-*` |
-| [520](../../docs/array-rewrite-plan-claude.md#L520) | E5 | `reflect-*`, `flagged-hole-*` |
-| [522](../../docs/array-rewrite-plan-claude.md#L522) | D26 | `insert-*`, `repair-*`, `search-ranks-*` |
-| [527](../../docs/array-rewrite-plan-claude.md#L527) | D33 | `release-zero-*`, `release-reject-*` |
-| [528](../../docs/array-rewrite-plan-claude.md#L528) | D3 | `child-*` |
-| [529](../../docs/array-rewrite-plan-claude.md#L529) | D33 | `terminal-*`, `roles` |
-| [530](../../docs/array-rewrite-plan-claude.md#L530) | D26 | `surround-*`, `footer-ties-*`, `double-*` |
-| [537](../../docs/array-rewrite-plan-claude.md#L537) | D26 | `empty-gap-*`, `gaps-*`, `tie-*` |
-| [544](../../docs/array-rewrite-plan-claude.md#L544) | D33 | `marker-proof`, `roles`, `view-capture` |
-| [545](../../docs/array-rewrite-plan-claude.md#L545) | D26 | `collapse-*`, `empty-gap-*`, `new-growTo!` |
-| [552](../../docs/array-rewrite-plan-claude.md#L552) | D26 | `patterned`, `local-causes`, `gap-collapse` |
-| [555](../../docs/array-rewrite-plan-claude.md#L555) | D33 | `ordinal`, `zero-field` |
-| [560](../../docs/array-rewrite-plan-claude.md#L560) | D26 | `split-*`, `double-*`, `gaps-*` |
-| [563](../../docs/array-rewrite-plan-claude.md#L563) | D26 | `fixed-*`, `split-*`, `surround-*` |
-| [573](../../docs/array-rewrite-plan-claude.md#L573) | D26 | `gaps-*`, `empty-gap-*`, `double-*` |
-| [580](../../docs/array-rewrite-plan-claude.md#L580) | D26 | `loss-*`, `split-*`, `gaps-*` |
-| [583](../../docs/array-rewrite-plan-claude.md#L583) | D11 | `flat-*`, `patterned` |
-| [586](../../docs/array-rewrite-plan-claude.md#L586) | D33 | `role-*`, `program-six-*`, `count-only` |
-| [593](../../docs/array-rewrite-plan-claude.md#L593) | D17 | `loss-*`, `clip-*`, `presence-*`, `probe32-*` |
-| [601](../../docs/array-rewrite-plan-claude.md#L601) | D12 | `footer-*`, `exports-*`, `independent-*`, `service-*`, `started-*`, `scope-*`, `late-call` |
-| [609](../../docs/array-rewrite-plan-claude.md#L609) | §5.4 | `coord-signed-*`, `coord-many-*` |
-| [611](../../docs/array-rewrite-plan-claude.md#L611) | D11/D12 | `flat-*`, `native-cycle-*`, `self-capture` |
-| [617](../../docs/array-rewrite-plan-claude.md#L617) | D17 | `independent-*`, `zero-splice-*`, `sort-*` |
-| [623](../../docs/array-rewrite-plan-claude.md#L623) | D30 | `failed-*`, `key-*`, `bounds-*`, `full-key`, `empty-rejection`, `after-cut-*` |
-| [624](../../docs/array-rewrite-plan-claude.md#L624) | D25 | `delete-length-*`, `nested-length-*`, `length-edit-*` |
-| [626](../../docs/array-rewrite-plan-claude.md#L626) | D30 | `failed-*`, `key-*`, `correct-*`, `optional-key-*` |
-| [635](../../docs/array-rewrite-plan-claude.md#L635) | D17 | `zero-splice-*`, `search-*` |
-| [637](../../docs/array-rewrite-plan-claude.md#L637) | D32 | `typed-search`, `typed-shape`, `typed-copy-root` |
-| [640](../../docs/array-rewrite-plan-claude.md#L640) | D30 | `failed-*`, `presence-*`, `path-*` |
-| [645](../../docs/array-rewrite-plan-claude.md#L645) | D11 | `flat-*`, `separator-*`, `issuer-*`, `remove-*` |
-| [650](../../docs/array-rewrite-plan-claude.md#L650) | D12 | `resize-*`, `deferred-*`, `splice!-*`, `toSpliced-*` |
-| [656](../../docs/array-rewrite-plan-claude.md#L656) | D26 | `gap-collapse`, `patterned` |
-| [660](../../docs/array-rewrite-plan-claude.md#L660) | D12 | `retired-capacity`, `late-call`, `flat-*`, `gap-collapse` |
-| [666](../../docs/array-rewrite-plan-claude.md#L666) | §5.6 | `erasure-*`, `sort-*`, `program-six-*`, `plain-*` |
-| [674](../../docs/array-rewrite-plan-claude.md#L674) | §5.7 | `audit-f5-*`, `audit-f6-*`, `patterned` |
-| [713](../../docs/array-rewrite-plan-claude.md#L713) | §5.8 | `release-argument-*`, `release-backing-*` |
-| [738](../../docs/array-rewrite-plan-claude.md#L738) | §5.9 | `handoff-*`, `narrow-*`, `share-*`, `child-*`, `authority-*`, `destination-*` |
-| [776](../../docs/array-rewrite-plan-claude.md#L776) | §5.10 | `ordinal`, `skip-*`, `effect` |
-| [784](../../docs/array-rewrite-plan-claude.md#L784) | §5.11 | `eq-*` |
-| [811](../../docs/array-rewrite-plan-claude.md#L811) | §5.12 | `share-*`, `audit-*` |
-| [876](../../docs/array-rewrite-plan-claude.md#L876) | §5.13 | `audit-*` |
-| [895](../../docs/array-rewrite-plan-claude.md#L895) | §5.14 | `probe29`, `probe40-*`, `e8-*`, `rank-*` |
-| [911](../../docs/array-rewrite-plan-claude.md#L911) | §5.15 | `share-*`, `alias-*`, `narrow-*` |
-| [948](../../docs/array-rewrite-plan-claude.md#L948) | §5.16 | `edge-*`, `search-*`, `optional-*` |
-| [1016](../../docs/array-rewrite-plan-claude.md#L1016) | §5.17 | `view-default`, `view-capture`, `child-policy` |
-| [1068](../../docs/array-rewrite-plan-claude.md#L1068) | D30 | `key-*` |
-| [1082](../../docs/array-rewrite-plan-claude.md#L1082) | D31 | `new-*` |
-| [1090](../../docs/array-rewrite-plan-claude.md#L1090) | D26 | `tie-*`, `gaps-*`, `loss-*` |
-| [1131](../../docs/array-rewrite-plan-claude.md#L1131) | D3 | `child-*`, `repair-*`, `roles` |
-| [1186](../../docs/array-rewrite-plan-claude.md#L1186) | D21 | `role-*`, `save-*`, `child-policy` |
-| [1244](../../docs/array-rewrite-plan-claude.md#L1244) | §6 | `eq-*`, `typed-uses-*` |
-| [1252](../../docs/array-rewrite-plan-claude.md#L1252) | D21 | `capture-slot-*` |
-| [1253](../../docs/array-rewrite-plan-claude.md#L1253) | D32 | `typed-uses-*`, `handoff-*` |
-| [1254](../../docs/array-rewrite-plan-claude.md#L1254) | D3 | `child-*`, `repair-*` |
-| [1255](../../docs/array-rewrite-plan-claude.md#L1255) | D17 | `narrow-*` |
-| [1256](../../docs/array-rewrite-plan-claude.md#L1256) | D21 | `alias-*`, `destination-*` |
-| [1257](../../docs/array-rewrite-plan-claude.md#L1257) | D26 | `empty-gap-*`, `gap-collapse` |
-| [1258](../../docs/array-rewrite-plan-claude.md#L1258) | D12 | `feedback-*`, `service-*`, `started-*`, `scope-*`, `footer-*` |
-| [1259](../../docs/array-rewrite-plan-claude.md#L1259) | D21 | `snapshot-*` |
-| [1260](../../docs/array-rewrite-plan-claude.md#L1260) | §5.9 | `authority-*` |
-| [1261](../../docs/array-rewrite-plan-claude.md#L1261) | E8 | `descriptor-*`, `e8-*` |
-| [1262](../../docs/array-rewrite-plan-claude.md#L1262) | §5.8 | `release-argument-*`, `release-backing-*` |
-| [1264](../../docs/array-rewrite-plan-claude.md#L1264) | §6 | `eq-*`, `typed-uses-*` |
-| [1302](../../docs/array-rewrite-plan-claude.md#L1302) | §6.routes | `eq-*`, `typed-uses-*`, `rel-*` |
-| [1322](../../docs/array-rewrite-plan-claude.md#L1322) | §6 | `eq-*`, `program-six-*` |
-| [1401](../../docs/array-rewrite-plan-claude.md#L1401) | §7.1 | `edge-*`, `program-six-*`, `share-*`, `two-engines`, `correlated-*`, `copy-*` |
-| [1481](../../docs/array-rewrite-plan-claude.md#L1481) | §8 | `audit-*` |
-| [1583](../../docs/array-rewrite-plan-claude.md#L1583) | §9 | `edge-*`, `effect` |
-| [1618](../../docs/array-rewrite-plan-claude.md#L1618) | §10 | `probe40-*`, `coord-*` |
-| [1692](../../docs/array-rewrite-plan-claude.md#L1692) | §11 | `edge-*`, `program-six-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1) | §2 | `edge-*` |
+| [134](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L134) | §5.1 | `share-*`, `child-*` |
+| [169](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L169) | §5.2 | `share-*`, `fixed-*`, `split-*` |
+| [232](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L232) | D12 | `feedback-*` |
+| [236](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L236) | §5.2 | `share-*`, `split-*` |
+| [256](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L256) | D32 | `typed-shape`, `typed-converted` |
+| [280](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L280) | §5.2 | `insert-*`, `share-*` |
+| [351](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L351) | §5.3 | `flagged-hole-*`, `role-*` |
+| [387](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L387) | §5.4 | `coord-*`, `coordinate-order-*` |
+| [415](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L415) | §5.5 | `edge-*`, `rank-*` |
+| [467](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L467) | §5.6 | `copy-*`, `erasure-*` |
+| [500](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L500) | D17 | `edge-*`, `clip-*`, `probe40-*` |
+| [506](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L506) | D32 | `typed-boolean`, `typed-shape` |
+| [508](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L508) | §5.6 | `sort-*`, `erasure-*` |
+| [514](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L514) | D26 | `gaps-*`, `collapse-*` |
+| [516](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L516) | §5.6 | `erasure-*`, `copy-*` |
+| [520](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L520) | E5 | `reflect-*`, `flagged-hole-*` |
+| [522](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L522) | D26 | `insert-*`, `repair-*`, `search-ranks-*` |
+| [527](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L527) | D33 | `release-zero-*`, `release-reject-*` |
+| [528](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L528) | D3 | `child-*` |
+| [529](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L529) | D33 | `terminal-*`, `roles` |
+| [530](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L530) | D26 | `surround-*`, `footer-ties-*`, `double-*` |
+| [537](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L537) | D26 | `empty-gap-*`, `gaps-*`, `tie-*` |
+| [544](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L544) | D33 | `marker-proof`, `roles`, `view-capture` |
+| [545](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L545) | D26 | `collapse-*`, `empty-gap-*`, `new-growTo!` |
+| [552](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L552) | D26 | `patterned`, `local-causes`, `gap-collapse` |
+| [555](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L555) | D33 | `ordinal`, `zero-field` |
+| [560](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L560) | D26 | `split-*`, `double-*`, `gaps-*` |
+| [563](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L563) | D26 | `fixed-*`, `split-*`, `surround-*` |
+| [573](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L573) | D26 | `gaps-*`, `empty-gap-*`, `double-*` |
+| [580](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L580) | D26 | `loss-*`, `split-*`, `gaps-*` |
+| [583](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L583) | D11 | `flat-*`, `patterned` |
+| [586](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L586) | D33 | `role-*`, `program-six-*`, `count-only` |
+| [593](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L593) | D17 | `loss-*`, `clip-*`, `presence-*`, `probe32-*` |
+| [601](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L601) | D12 | `footer-*`, `exports-*`, `independent-*`, `service-*`, `started-*`, `scope-*`, `late-call` |
+| [609](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L609) | §5.4 | `coord-signed-*`, `coord-many-*` |
+| [611](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L611) | D11/D12 | `flat-*`, `native-cycle-*`, `self-capture` |
+| [617](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L617) | D17 | `independent-*`, `zero-splice-*`, `sort-*` |
+| [623](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L623) | D30 | `failed-*`, `key-*`, `bounds-*`, `full-key`, `empty-rejection`, `after-cut-*` |
+| [624](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L624) | D25 | `delete-length-*`, `nested-length-*`, `length-edit-*` |
+| [626](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L626) | D30 | `failed-*`, `key-*`, `correct-*`, `optional-key-*` |
+| [635](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L635) | D17 | `zero-splice-*`, `search-*` |
+| [637](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L637) | D32 | `typed-search`, `typed-shape`, `typed-copy-root` |
+| [640](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L640) | D30 | `failed-*`, `presence-*`, `path-*` |
+| [645](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L645) | D11 | `flat-*`, `separator-*`, `issuer-*`, `remove-*` |
+| [650](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L650) | D12 | `resize-*`, `deferred-*`, `splice!-*`, `toSpliced-*` |
+| [656](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L656) | D26 | `gap-collapse`, `patterned` |
+| [660](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L660) | D12 | `retired-capacity`, `late-call`, `flat-*`, `gap-collapse` |
+| [666](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L666) | §5.6 | `erasure-*`, `sort-*`, `program-six-*`, `plain-*` |
+| [674](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L674) | §5.7 | `audit-f5-*`, `audit-f6-*`, `patterned` |
+| [713](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L713) | §5.8 | `release-argument-*`, `release-backing-*` |
+| [738](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L738) | §5.9 | `handoff-*`, `narrow-*`, `share-*`, `child-*`, `authority-*`, `destination-*` |
+| [776](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L776) | §5.10 | `ordinal`, `skip-*`, `effect` |
+| [784](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L784) | §5.11 | `eq-*` |
+| [811](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L811) | §5.12 | `share-*`, `audit-*` |
+| [876](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L876) | §5.13 | `audit-*` |
+| [895](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L895) | §5.14 | `probe29`, `probe40-*`, `e8-*`, `rank-*` |
+| [911](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L911) | §5.15 | `share-*`, `alias-*`, `narrow-*` |
+| [948](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L948) | §5.16 | `edge-*`, `search-*`, `optional-*` |
+| [1016](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1016) | §5.17 | `view-default`, `view-capture`, `child-policy` |
+| [1068](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1068) | D30 | `key-*` |
+| [1082](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1082) | D31 | `new-*` |
+| [1090](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1090) | D26 | `tie-*`, `gaps-*`, `loss-*` |
+| [1131](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1131) | D3 | `child-*`, `repair-*`, `roles` |
+| [1186](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1186) | D21 | `role-*`, `save-*`, `child-policy` |
+| [1244](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1244) | §6 | `eq-*`, `typed-uses-*` |
+| [1252](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1252) | D21 | `capture-slot-*` |
+| [1253](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1253) | D32 | `typed-uses-*`, `handoff-*` |
+| [1254](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1254) | D3 | `child-*`, `repair-*` |
+| [1255](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1255) | D17 | `narrow-*` |
+| [1256](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1256) | D21 | `alias-*`, `destination-*` |
+| [1257](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1257) | D26 | `empty-gap-*`, `gap-collapse` |
+| [1258](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1258) | D12 | `feedback-*`, `service-*`, `started-*`, `scope-*`, `footer-*` |
+| [1259](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1259) | D21 | `snapshot-*` |
+| [1260](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1260) | §5.9 | `authority-*` |
+| [1261](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1261) | E8 | `descriptor-*`, `e8-*` |
+| [1262](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1262) | §5.8 | `release-argument-*`, `release-backing-*` |
+| [1264](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1264) | §6 | `eq-*`, `typed-uses-*` |
+| [1302](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1302) | §6.routes | `eq-*`, `typed-uses-*`, `rel-*` |
+| [1322](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1322) | §6 | `eq-*`, `program-six-*` |
+| [1401](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1401) | §7.1 | `edge-*`, `program-six-*`, `share-*`, `two-engines`, `correlated-*`, `copy-*` |
+| [1481](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1481) | §8 | `audit-*` |
+| [1583](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1583) | §9 | `edge-*`, `effect` |
+| [1618](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1618) | §10 | `probe40-*`, `coord-*` |
+| [1692](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-plan-claude.md?plain=1#L1692) | §11 | `edge-*`, `program-six-*` |
 
 ### interaction
 
@@ -356,7 +356,7 @@ Historical audit. Retain its named caller, opposition and reproducer at the repo
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-interaction-audit.md#L1) | §6 | `audit-*`, `eq-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-interaction-audit.md?plain=1#L1) | §6 | `audit-*`, `eq-*` |
 
 ### structural
 
@@ -364,7 +364,7 @@ Historical structural experiment. The named source revisions and work instrument
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-structural-rewrite.md#L1) | §5.7 | `audit-*`, `edge-*`, `rank-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-structural-rewrite.md?plain=1#L1) | §5.7 | `audit-*`, `edge-*`, `rank-*` |
 
 ### follow
 
@@ -372,7 +372,7 @@ Historical bound and release evidence. Keep its original scale and lifetime cont
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-structural-follow-up.md#L1) | §5.8 | `release-backing-*`, `audit-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-structural-follow-up.md?plain=1#L1) | §5.8 | `release-backing-*`, `audit-*` |
 
 ### handoff
 
@@ -380,7 +380,7 @@ Historical ownership experiment. Reproduction requires the original revision and
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-structural-follow-up-handoff.md#L1) | §5.8 | `release-backing-*`, `alias-*`, `audit-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-structural-follow-up-handoff.md?plain=1#L1) | §5.8 | `release-backing-*`, `alias-*`, `audit-*` |
 
 ### retrospective
 
@@ -388,7 +388,7 @@ Historical comparison. Use the original report, regression route and named count
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-iteration-retrospective.md#L1) | §8.1 | `audit-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L1) | §8.1 | `audit-*` |
 
 ### simplify
 
@@ -396,7 +396,7 @@ Historical simplification decisions. Retain the stated failure or cost separatel
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../simplifications.md#L1) | §5.15 | `share-*`, `audit-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/simplifications.md?plain=1#L1) | §5.15 | `share-*`, `audit-*` |
 
 ### streaming
 
@@ -404,7 +404,7 @@ Later streaming phase. Current delivery owes a completed Error. Preserve capture
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/streaming-compound-error-causes-plan.md#L1) | D5 | `report-demand`, `terminal-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/streaming-compound-error-causes-plan.md?plain=1#L1) | D5 | `report-demand`, `terminal-*` |
 
 ### repair
 
@@ -412,7 +412,7 @@ Legacy repair and publication controls. D3 structural repair is shallow and does
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../repair-simplification-plan.md#L1) | D3 | `child-*`, `repair-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/repair-simplification-plan.md?plain=1#L1) | D3 | `child-*`, `repair-*` |
 
 ### history
 
@@ -420,7 +420,7 @@ Historical revision control. Never use a superseded alternative as an expected p
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../docs/array-rewrite-history.md#L1) | §8.1 | `local-causes`, `patterned`, `moving-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-rewrite-history.md?plain=1#L1) | §8.1 | `local-causes`, `patterned`, `moving-*` |
 
 ### guardrails
 
@@ -428,7 +428,7 @@ Shared boundary rule or development constraint. No independent Array opcode.
 
 | First line | Contract | Related cases |
 | ---: | --- | --- |
-| [1](../../AGENTS.md#L1) | §5.1 | `authority-*`, `handoff-*`, `alias-*` |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/AGENTS.md?plain=1#L1) | §5.1 | `authority-*`, `handoff-*`, `alias-*` |
 
 ## Retrospective
 
@@ -436,84 +436,84 @@ Each numbered row is itself a historical case. Its first link contains the failu
 
 | Family | Regression route | Retained check | Original evidence |
 | ---: | --- | --- | --- |
-| [1](../../docs/array-iteration-retrospective.md#L277) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Route every new kind of observation and mutation through that same captured gate. Check both the blocked and disjoint sibling. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
-| [2](../../docs/array-iteration-retrospective.md#L278) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Test every write, repair and replacement against the same predecessor transition. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
-| [3](../../docs/array-iteration-retrospective.md#L279) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | One table of producer effects can drive the public entry contract and its boundary tests. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
-| [4](../../docs/array-iteration-retrospective.md#L280) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Run one missing position, a run of them and an open earlier prefix against the same reference sequence. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
-| [5](../../docs/array-iteration-retrospective.md#L281) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Exercise direct and deferred handoff once per public extraction or transfer boundary. | `../test/array-argument-demand.test.js` |
-| [6](../../docs/array-iteration-retrospective.md#L282) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | Make `at`, lookup, item binding and Error queries project the same selected placement. Test the distinct results each is entitled to observe. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
-| [7](../../docs/array-iteration-retrospective.md#L283) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Exercise the same transfer through reversal, repeated copy, structural deletion and repair. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [8](../../docs/array-iteration-retrospective.md#L284) | [Interval mapping and argument demand](../../docs/array-iteration-retrospective.md#L260) | Derive write occurrence, status, and consequent identity from the same source mapping. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
-| [9](../../docs/array-iteration-retrospective.md#L285) | [Interval mapping and argument demand](../../docs/array-iteration-retrospective.md#L260) | Keep one independently enumerated small-integer model of all interval formulas. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
-| [10](../../docs/array-iteration-retrospective.md#L286) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | Require early export, later export, length, sparse presence and sorting to describe one captured region. | `../test/array-structural-work.test.js` |
-| [11](../../docs/array-iteration-retrospective.md#L287) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Every backing representation must refine the same visibility interval under every shrinking edit. | `array-interaction-audit.md` |
-| [12](../../docs/array-iteration-retrospective.md#L288) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Compare root and child alias identity through later writes on an independent owner, across every storage route. | `../test/fixtures/array-sequence-lifetimes.mjs` |
-| [13](../../docs/array-iteration-retrospective.md#L289) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Pass only the producer's published placement and failure scope across a composition boundary. | `../test/array-partial-splice.test.js` |
-| [14](../../docs/array-iteration-retrospective.md#L290) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Use the same partition to decide comparator demand and to build the permutation. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
-| [15](../../docs/array-iteration-retrospective.md#L291) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Use one occurrence-admission rule for finite and infinite depth, in every mode. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
-| [16](../../docs/array-iteration-retrospective.md#L292) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Test capture, comparator demand and exact-cause collection as one preparation rule. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
-| [17](../../docs/array-iteration-retrospective.md#L293) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Give every mutator an explicit successor and direct-result obligation, including the zero-write case. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
-| [18](../../docs/array-iteration-retrospective.md#L294) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Keep generation and deduplication at the causal operation. Check identity along with messages. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
-| [19](../../docs/array-iteration-retrospective.md#L295) | [Capacity and width](../../docs/array-iteration-retrospective.md#L265) | Use the same clipping and cause rules across movement, handoff, deletion and repair. | `../test/array-capacity-layout.test.js` |
-| [20](../../docs/array-iteration-retrospective.md#L296) | [Capacity and width](../../docs/array-iteration-retrospective.md#L265) | Apply the agreed simple fallback at entry to full consumption and exercise it at reduced and real limits. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
-| [21](../../docs/array-iteration-retrospective.md#L297) | [Capacity and width](../../docs/array-iteration-retrospective.md#L265) | Share one address decision between point reads, writes, deletes, metadata and exact repair. | `../test/array-capacity-layout.test.js` |
-| [22](../../docs/array-iteration-retrospective.md#L298) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Retain native small-depth and independent capped-arithmetic checks for this genuinely specialized algorithm. | `../simplifications.md#finite-depth-array-flattening--2026-11-10` |
-| [23](../../docs/array-iteration-retrospective.md#L299) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Interleave two cursors with different windows, closing and restarting pulls independently. | `../test/array-iteration.test.js` |
-| [24](../../docs/array-iteration-retrospective.md#L300) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Require every host access to use the same failure boundary before and after suspension. | `../test/array-iteration.test.js` |
-| [25](../../docs/array-iteration-retrospective.md#L301) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Make iterative descent and completion a construction rule for every history edge. Exercise activation, propagation and release in both directions. | `../test/fixtures/array-history-depth.mjs` |
-| [26](../../docs/array-iteration-retrospective.md#L307) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Model the cursor with a finalized prefix, eligible window, outstanding pull and terminal obligation. Keep it separate for each cursor. | `../test/array-iteration.test.js` |
-| [27](../../docs/array-iteration-retrospective.md#L308) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Feed the same obstruction proof to skip credits, search, metadata and status. Keep its point-specific cause available. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
-| [28](../../docs/array-iteration-retrospective.md#L309) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Preserve both controls when entering nested issuers and when a missing marker consumes credit. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
-| [29](../../docs/array-iteration-retrospective.md#L310) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Derive candidate existence, rank bounds and exact rank as separate questions on the same occurrence. | `../test/array-partial-splice.test.js` |
-| [30](../../docs/array-iteration-retrospective.md#L311) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Check the same version before and after subscribing an unrelated observer or revealing one more input. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
-| [31](../../docs/array-iteration-retrospective.md#L312) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | Make every observer consume the current range proof and future refinements identically. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
-| [32](../../docs/array-iteration-retrospective.md#L313) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | Reevaluate one cut and argument-demand decision whenever either control or source extent narrows. | `../test/array-argument-demand.test.js` |
-| [33](../../docs/array-iteration-retrospective.md#L314) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | Have `at`, lookup and range readers consume a common membership fact, retaining their different argument semantics. | `../test/array-argument-demand.test.js` |
-| [34](../../docs/array-iteration-retrospective.md#L315) | [Interval mapping and argument demand](../../docs/array-iteration-retrospective.md#L260) | Derive search eligibility from the captured range with both directions, holes, early matches and failures. | `../test/array-argument-demand.test.js` |
-| [35](../../docs/array-iteration-retrospective.md#L316) | [Interval mapping and argument demand](../../docs/array-iteration-retrospective.md#L260) | One per-method demand function should drive initial preparation and wake-up. Keep the required provisional protection for queued mutation inputs. | `../test/array-argument-demand.test.js` |
-| [36](../../docs/array-iteration-retrospective.md#L317) | [Interval mapping and argument demand](../../docs/array-iteration-retrospective.md#L260) | Use the language's own numeric conversion and attribution, with a control that still requires conversion. | `../test/array-argument-demand.test.js` |
-| [37](../../docs/array-iteration-retrospective.md#L318) | [Interval mapping and argument demand](../../docs/array-iteration-retrospective.md#L260) | Exhaustively compare the small signed domains, including failure and never-settling controls. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
-| [38](../../docs/array-iteration-retrospective.md#L319) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Represent Boolean certainty once per capture and project it through queries, receipt into a new Chain and repair where authorized. | `../test/array-argument-demand.test.js` |
-| [39](../../docs/array-iteration-retrospective.md#L320) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | One validity transition should serve all whole-scope methods and retain each method's true demand boundary. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
-| [40](../../docs/array-iteration-retrospective.md#L321) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Derive status and ordering from the same selected scope and prove both sides at the boundary. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
-| [41](../../docs/array-iteration-retrospective.md#L322) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Keep an independent parent-index and same-turn observation whenever a retired version re-enters. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [42](../../docs/array-iteration-retrospective.md#L323) | [Capacity and width](../../docs/array-iteration-retrospective.md#L265) | Exact and threshold readers subscribe to their captured producer and may complete at different updates. | `../test/fixtures/array-pending-history.mjs` |
-| [43](../../docs/array-iteration-retrospective.md#L329) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Give each occurrence one producer for its exact rank and its eligibility bounds. Count work for existing as well as fresh readers. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
-| [44](../../docs/array-iteration-retrospective.md#L330) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Propagate the consumed coordinate through each mapping once and retain only the portion still depending on it. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
-| [45](../../docs/array-iteration-retrospective.md#L331) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Test reverse twice, reads from either end and reversal interleaved with a real edit. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [46](../../docs/array-iteration-retrospective.md#L332) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Exercise the same shared occurrence under overwrite, retirement and re-entry with a historical reader. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [47](../../docs/array-iteration-retrospective.md#L333) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Give a determined fixed range the same representation-independent reuse rule when contents remain pending. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [48](../../docs/array-iteration-retrospective.md#L334) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Compare one final export and many justified historical outputs, charging output size separately. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [49](../../docs/array-iteration-retrospective.md#L335) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Use sparse and repeated spans at small and huge sizes, with interior flags, managed children and pending data. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [50](../../docs/array-iteration-retrospective.md#L336) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Count physical visits separately from logical occurrences and include both same- and different-mask aliases. | `../test/array-structural-work.test.js` |
-| [51](../../docs/array-iteration-retrospective.md#L337) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Compare expanded and batched sequences of skipped positions, their visible write indices, terminal Errors and repair. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
-| [52](../../docs/array-iteration-retrospective.md#L338) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Test work against occupied positions and the string really produced, including smaller sparse fixtures. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
-| [53](../../docs/array-iteration-retrospective.md#L339) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Keep logical write identity and required host descriptor reads in the reference, so either physical route has the same behavior. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
-| [54](../../docs/array-iteration-retrospective.md#L340) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Check topology after every edit and instrument spurious parent publication separately from actual moves. | `array-interaction-audit.md` |
-| [55](../../docs/array-iteration-retrospective.md#L341) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Cost the logical reads and writes of each backing as well as materialized native slots. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
-| [56](../../docs/array-iteration-retrospective.md#L342) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Derive one-to-one occurrence mappings from edits and check the counterexample with deliberate duplication. | `array-memory-implementation-handoff.md` |
-| [57](../../docs/array-iteration-retrospective.md#L343) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | Use the same decision for selected ranges wherever two complementary projections of a cut are consumed. | `array-memory-implementation-handoff.md` |
-| [58](../../docs/array-iteration-retrospective.md#L344) | [Capacity and width](../../docs/array-iteration-retrospective.md#L265) | Keep historical threshold and exact readers as independent controls. This fix concerns length propagation. | `../test/fixtures/array-pending-history.mjs` |
-| [59](../../docs/array-iteration-retrospective.md#L345) | [Capacity and width](../../docs/array-iteration-retrospective.md#L265) | Repeat one cause, alternate two, then overwrite one occurrence and compare old and new captures. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
-| [60](../../docs/array-iteration-retrospective.md#L346) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Bound work on a fixed graph independently of N histories, and check a paired live-cycle and dead-cycle case. | `array-interaction-audit.md` |
-| [61](../../docs/array-iteration-retrospective.md#L347) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Keep the fast path tied to the existing producer and ordinary release rules. | `array-memory-implementation-handoff.md` |
-| [62](../../docs/array-iteration-retrospective.md#L348) | [Method-specific sort, flat and conversion rules](../../docs/array-iteration-retrospective.md#L264) | Charge actual graph inspection, required occurrence processing and observable output separately. | `../simplifications.md#finite-depth-array-flattening--2026-11-10` |
-| [63](../../docs/array-iteration-retrospective.md#L354) | [Cursors, searches and open issuers](../../docs/array-iteration-retrospective.md#L261) | Use operation-owner release for observation work, and separate the issued pull from the now-closed cursor. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
-| [64](../../docs/array-iteration-retrospective.md#L355) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Pair each forced-GC assertion with a live snapshot or pending pull that must still recover its old child. | `array-memory-implementation-handoff.md` |
-| [65](../../docs/array-iteration-retrospective.md#L356) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Keep gate completion authoritative for releasing its temporary writer, subscriptions and owner reference. | `array-memory-implementation-handoff.md` |
-| [66](../../docs/array-iteration-retrospective.md#L357) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Apply the same placement classification at admission and late delivery. Test a held child and a repairable flag beside the scalar. | `array-memory-implementation-handoff.md` |
-| [67](../../docs/array-iteration-retrospective.md#L358) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Make a numeric dependency incapable of retaining a child or an unrelated consumer context. | `../test/fixtures/array-sequence-lifetimes.mjs` |
-| [68](../../docs/array-iteration-retrospective.md#L359) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | Derive ownership of possible contents directly from the same selection used for publication. | `array-interaction-audit.md` |
-| [69](../../docs/array-iteration-retrospective.md#L360) | [Splice cut, point, extent and retained ranges](../../docs/array-iteration-retrospective.md#L258) | One producer-set calculation for each retained point, checked under independent owner mutation and GC. | `../test/fixtures/array-sequence-lifetimes.mjs` |
-| [70](../../docs/array-iteration-retrospective.md#L361) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Make discarding successful output an explicit transition independent of collecting all required causes. | `../test/fixtures/array-sequence-lifetimes.mjs` |
-| [71](../../docs/array-iteration-retrospective.md#L362) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Give every lifetime test an explicit last possible observer and a later write through another owner. | `array-memory-implementation-handoff.md` |
-| [72](../../docs/array-iteration-retrospective.md#L363) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Use reachability from real roots as an independent model and check both directions for every new retention edge. | `array-interaction-audit.md` |
-| [73](../../docs/array-iteration-retrospective.md#L364) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Apply a source-free continuation boundary where closures escape. Retain the unformatted Error in the GC control. | `array-interaction-audit.md` |
-| [74](../../docs/array-iteration-retrospective.md#L365) | [Ownership, release and re-entry](../../docs/array-iteration-retrospective.md#L263) | Repeat last-use controls across each shape observer, with another reader held indefinitely. | `../test/fixtures/array-pending-history.mjs` |
-| [75](../../docs/array-iteration-retrospective.md#L366) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Compare the slice inside and outside the new length, with independent snapshots and both settlement orders. | `../test/array-length.test.js` |
-| [76](../../docs/array-iteration-retrospective.md#L367) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Drive source demand and private construction from the same selection. A throwing retained slot and a throwing excluded slot are opposite controls. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
-| [77](../../docs/array-iteration-retrospective.md#L368) | [Scope, placement publication, failure evidence and result handoff](../../docs/array-iteration-retrospective.md#L259) | Verify the published value, write identity, scope and repair with an accepting and a refusing cache. | `data-limitations.md#logical-arrays` |
-| [78](../../docs/array-iteration-retrospective.md#L369) | [Iterative history traversal and backing ranges](../../docs/array-iteration-retrospective.md#L262) | Give each captured selection one completion and test two observers re-entering in the same transition. |  |
+| [1](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L277) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Route every new kind of observation and mutation through that same captured gate. Check both the blocked and disjoint sibling. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
+| [2](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L278) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Test every write, repair and replacement against the same predecessor transition. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
+| [3](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L279) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | One table of producer effects can drive the public entry contract and its boundary tests. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
+| [4](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L280) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Run one missing position, a run of them and an open earlier prefix against the same reference sequence. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
+| [5](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L281) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Exercise direct and deferred handoff once per public extraction or transfer boundary. | `../test/array-argument-demand.test.js` |
+| [6](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L282) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | Make `at`, lookup, item binding and Error queries project the same selected placement. Test the distinct results each is entitled to observe. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
+| [7](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L283) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Exercise the same transfer through reversal, repeated copy, structural deletion and repair. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [8](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L284) | [Interval mapping and argument demand](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L260) | Derive write occurrence, status, and consequent identity from the same source mapping. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
+| [9](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L285) | [Interval mapping and argument demand](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L260) | Keep one independently enumerated small-integer model of all interval formulas. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
+| [10](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L286) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | Require early export, later export, length, sparse presence and sorting to describe one captured region. | `../test/array-structural-work.test.js` |
+| [11](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L287) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Every backing representation must refine the same visibility interval under every shrinking edit. | `array-interaction-audit.md` |
+| [12](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L288) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Compare root and child alias identity through later writes on an independent owner, across every storage route. | `../test/fixtures/array-sequence-lifetimes.mjs` |
+| [13](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L289) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Pass only the producer's published placement and failure scope across a composition boundary. | `../test/array-partial-splice.test.js` |
+| [14](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L290) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Use the same partition to decide comparator demand and to build the permutation. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
+| [15](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L291) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Use one occurrence-admission rule for finite and infinite depth, in every mode. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
+| [16](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L292) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Test capture, comparator demand and exact-cause collection as one preparation rule. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
+| [17](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L293) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Give every mutator an explicit successor and direct-result obligation, including the zero-write case. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
+| [18](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L294) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Keep generation and deduplication at the causal operation. Check identity along with messages. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
+| [19](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L295) | [Capacity and width](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L265) | Use the same clipping and cause rules across movement, handoff, deletion and repair. | `../test/array-capacity-layout.test.js` |
+| [20](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L296) | [Capacity and width](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L265) | Apply the agreed simple fallback at entry to full consumption and exercise it at reduced and real limits. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
+| [21](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L297) | [Capacity and width](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L265) | Share one address decision between point reads, writes, deletes, metadata and exact repair. | `../test/array-capacity-layout.test.js` |
+| [22](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L298) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Retain native small-depth and independent capped-arithmetic checks for this genuinely specialized algorithm. | `../simplifications.md#finite-depth-array-flattening--2026-11-10` |
+| [23](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L299) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Interleave two cursors with different windows, closing and restarting pulls independently. | `../test/array-iteration.test.js` |
+| [24](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L300) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Require every host access to use the same failure boundary before and after suspension. | `../test/array-iteration.test.js` |
+| [25](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L301) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Make iterative descent and completion a construction rule for every history edge. Exercise activation, propagation and release in both directions. | `../test/fixtures/array-history-depth.mjs` |
+| [26](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L307) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Model the cursor with a finalized prefix, eligible window, outstanding pull and terminal obligation. Keep it separate for each cursor. | `../test/array-iteration.test.js` |
+| [27](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L308) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Feed the same obstruction proof to skip credits, search, metadata and status. Keep its point-specific cause available. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
+| [28](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L309) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Preserve both controls when entering nested issuers and when a missing marker consumes credit. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
+| [29](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L310) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Derive candidate existence, rank bounds and exact rank as separate questions on the same occurrence. | `../test/array-partial-splice.test.js` |
+| [30](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L311) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Check the same version before and after subscribing an unrelated observer or revealing one more input. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
+| [31](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L312) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | Make every observer consume the current range proof and future refinements identically. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
+| [32](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L313) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | Reevaluate one cut and argument-demand decision whenever either control or source extent narrows. | `../test/array-argument-demand.test.js` |
+| [33](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L314) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | Have `at`, lookup and range readers consume a common membership fact, retaining their different argument semantics. | `../test/array-argument-demand.test.js` |
+| [34](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L315) | [Interval mapping and argument demand](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L260) | Derive search eligibility from the captured range with both directions, holes, early matches and failures. | `../test/array-argument-demand.test.js` |
+| [35](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L316) | [Interval mapping and argument demand](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L260) | One per-method demand function should drive initial preparation and wake-up. Keep the required provisional protection for queued mutation inputs. | `../test/array-argument-demand.test.js` |
+| [36](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L317) | [Interval mapping and argument demand](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L260) | Use the language's own numeric conversion and attribution, with a control that still requires conversion. | `../test/array-argument-demand.test.js` |
+| [37](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L318) | [Interval mapping and argument demand](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L260) | Exhaustively compare the small signed domains, including failure and never-settling controls. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
+| [38](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L319) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Represent Boolean certainty once per capture and project it through queries, receipt into a new Chain and repair where authorized. | `../test/array-argument-demand.test.js` |
+| [39](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L320) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | One validity transition should serve all whole-scope methods and retain each method's true demand boundary. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
+| [40](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L321) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Derive status and ordering from the same selected scope and prove both sides at the boundary. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
+| [41](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L322) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Keep an independent parent-index and same-turn observation whenever a retired version re-enters. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [42](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L323) | [Capacity and width](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L265) | Exact and threshold readers subscribe to their captured producer and may complete at different updates. | `../test/fixtures/array-pending-history.mjs` |
+| [43](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L329) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Give each occurrence one producer for its exact rank and its eligibility bounds. Count work for existing as well as fresh readers. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
+| [44](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L330) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Propagate the consumed coordinate through each mapping once and retain only the portion still depending on it. | `iterate-sequential-equivalence-review.md#independent-review-of-held-pending-histories-2026-11-25` |
+| [45](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L331) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Test reverse twice, reads from either end and reversal interleaved with a real edit. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [46](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L332) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Exercise the same shared occurrence under overwrite, retirement and re-entry with a historical reader. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [47](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L333) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Give a determined fixed range the same representation-independent reuse rule when contents remain pending. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [48](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L334) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Compare one final export and many justified historical outputs, charging output size separately. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [49](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L335) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Use sparse and repeated spans at small and huge sizes, with interior flags, managed children and pending data. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [50](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L336) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Count physical visits separately from logical occurrences and include both same- and different-mask aliases. | `../test/array-structural-work.test.js` |
+| [51](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L337) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Compare expanded and batched sequences of skipped positions, their visible write indices, terminal Errors and repair. | `iterate-sequential-equivalence-review.md#kernel-follow-up` |
+| [52](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L338) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Test work against occupied positions and the string really produced, including smaller sparse fixtures. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
+| [53](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L339) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Keep logical write identity and required host descriptor reads in the reference, so either physical route has the same behavior. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
+| [54](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L340) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Check topology after every edit and instrument spurious parent publication separately from actual moves. | `array-interaction-audit.md` |
+| [55](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L341) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Cost the logical reads and writes of each backing as well as materialized native slots. | `array-interaction-audit.md#independent-review-of-the-november-27-working-copy` |
+| [56](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L342) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Derive one-to-one occurrence mappings from edits and check the counterexample with deliberate duplication. | `array-memory-implementation-handoff.md` |
+| [57](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L343) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | Use the same decision for selected ranges wherever two complementary projections of a cut are consumed. | `array-memory-implementation-handoff.md` |
+| [58](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L344) | [Capacity and width](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L265) | Keep historical threshold and exact readers as independent controls. This fix concerns length propagation. | `../test/fixtures/array-pending-history.mjs` |
+| [59](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L345) | [Capacity and width](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L265) | Repeat one cause, alternate two, then overwrite one occurrence and compare old and new captures. | `iterate-sequential-equivalence-review.md#kernel-verification-after-the-reporting-decision` |
+| [60](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L346) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Bound work on a fixed graph independently of N histories, and check a paired live-cycle and dead-cycle case. | `array-interaction-audit.md` |
+| [61](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L347) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Keep the fast path tied to the existing producer and ordinary release rules. | `array-memory-implementation-handoff.md` |
+| [62](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L348) | [Method-specific sort, flat and conversion rules](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L264) | Charge actual graph inspection, required occurrence processing and observable output separately. | `../simplifications.md#finite-depth-array-flattening--2026-11-10` |
+| [63](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L354) | [Cursors, searches and open issuers](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L261) | Use operation-owner release for observation work, and separate the issued pull from the now-closed cursor. | `iterate-sequential-equivalence-review.md#independent-review-of-the-november-25-working-tree` |
+| [64](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L355) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Pair each forced-GC assertion with a live snapshot or pending pull that must still recover its old child. | `array-memory-implementation-handoff.md` |
+| [65](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L356) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Keep gate completion authoritative for releasing its temporary writer, subscriptions and owner reference. | `array-memory-implementation-handoff.md` |
+| [66](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L357) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Apply the same placement classification at admission and late delivery. Test a held child and a repairable flag beside the scalar. | `array-memory-implementation-handoff.md` |
+| [67](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L358) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Make a numeric dependency incapable of retaining a child or an unrelated consumer context. | `../test/fixtures/array-sequence-lifetimes.mjs` |
+| [68](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L359) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | Derive ownership of possible contents directly from the same selection used for publication. | `array-interaction-audit.md` |
+| [69](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L360) | [Splice cut, point, extent and retained ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L258) | One producer-set calculation for each retained point, checked under independent owner mutation and GC. | `../test/fixtures/array-sequence-lifetimes.mjs` |
+| [70](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L361) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Make discarding successful output an explicit transition independent of collecting all required causes. | `../test/fixtures/array-sequence-lifetimes.mjs` |
+| [71](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L362) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Give every lifetime test an explicit last possible observer and a later write through another owner. | `array-memory-implementation-handoff.md` |
+| [72](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L363) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Use reachability from real roots as an independent model and check both directions for every new retention edge. | `array-interaction-audit.md` |
+| [73](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L364) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Apply a source-free continuation boundary where closures escape. Retain the unformatted Error in the GC control. | `array-interaction-audit.md` |
+| [74](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L365) | [Ownership, release and re-entry](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L263) | Repeat last-use controls across each shape observer, with another reader held indefinitely. | `../test/fixtures/array-pending-history.mjs` |
+| [75](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L366) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Compare the slice inside and outside the new length, with independent snapshots and both settlement orders. | `../test/array-length.test.js` |
+| [76](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L367) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Drive source demand and private construction from the same selection. A throwing retained slot and a throwing excluded slot are opposite controls. | `../simplifications.md#claude-review-follow-up-2026-11-24` |
+| [77](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L368) | [Scope, placement publication, failure evidence and result handoff](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L259) | Verify the published value, write identity, scope and repair with an accepting and a refusing cache. | `data-limitations.md#logical-arrays` |
+| [78](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L369) | [Iterative history traversal and backing ranges](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-iteration-retrospective.md?plain=1#L262) | Give each captured selection one completion and test two observers re-entering in the same transition. |  |
 
 ## Archived audits
 

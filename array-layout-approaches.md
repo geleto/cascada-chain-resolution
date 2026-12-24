@@ -613,7 +613,7 @@ Blocks support deferred selection and sharing across multiple spans, including f
 The storage documents describe the selected design and its comparison baseline:
 
 - **Selected — [Variant B: persistent sequence](docs/remap-structure-variant-B.md):** a balanced tree with count measures, exclusive-node reuse, and path copying where captures share nodes.
-- **Baseline — [Variant A: ordered flat sequence](docs/remap-structure-variant-A.md):** one output-order array with front/back boundary columns and shared settlement.
+- **[Variant A, ordered flat sequence](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/remap-structure-variant-A.md)** serves as the comparison baseline. It uses one output-order array with front and back boundary columns and shared settlement.
 
 Implement and validate Variant B. Local structural sharing and relative counts motivate the selection; measure complete storage and runtime costs to refine its implementation. The comparison below records the tradeoffs without keeping the production variant undecided or requiring a parallel Variant A implementation.
 

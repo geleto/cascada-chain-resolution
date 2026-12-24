@@ -415,6 +415,33 @@ Instrumentation must also compose. With the tracer inherited by children, ten in
 
 The preparation writer list and `receiveValue`/`prepareInput`/method-result callers were re-enumerated from source, including initialization, assignment, raw control-input normalization, native invocation and entry completion. No production registry or additional prepared-state flag is needed.
 
+### Late back-reference regression
+
+A fresh wrapper can contain an already prepared child whose pending property later resolves to that wrapper. The former validation pass copied the child, then followed the wrapper back to the pending copy on each delivery. A finite input could create an unbounded chain of copies. Waiting for the copy to finish validation would block the very publication it needed.
+
+Run this example as an ES module from the repository root.
+
+```js
+import * as r from "./src/index.js"
+import assert from "node:assert/strict"
+
+const ctx = { execution: new r.Execution(), errorContext: "late back-reference" }
+const pending = Promise.withResolvers()
+const child = { p: pending.promise }
+const source = new r.Chain(r.import(child, ctx), ctx)
+const wrapper = { child }
+const result = new r.Chain(r.importMethodResult(wrapper, ctx), ctx)
+pending.resolve(wrapper)
+
+const copy = await r.export(result, [], ctx)
+assert.equal(copy.child.p.child.p, copy.child.p)
+assert.equal(r.lookupPath(source, ["p"], ctx), wrapper)
+assert.equal(child.p, pending.promise)
+assert.equal(ctx.execution.fatalError, null)
+```
+
+The [progress fixture](../test/fixtures/preparation-back-references.mjs) checks ordinary import, method results and host calls with source, result and cached-wrapper references. Run it with instrumentation to bound preparation and again with `--plain` to check termination independently. Preserve the existing producer and placement versions while still checking fresh inputs and the direct result boundary. The [original investigation](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/phase4-design-history.md#investigation-outcome-repeated-validation-through-a-late-back-reference-2026-10-17) records the failing delivery orders.
+
 ## New findings and evaluated corrections
 
 Running the existing **131-case completed-work fixture at 50 frames fails 46 cases in both production and the previous complete candidate**. These are pre-existing shared-mechanism gaps, not 46 distinct Phase 4 regressions. Heap paths with prebuilt causes show runtime ownership, rather than only permitted native-cause retention. A separate ready lookup retains its former holder while its pending equivalent releases it.
@@ -668,7 +695,7 @@ Evidence: `C:\Users\Gele\AppData\Local\Temp\cascada-placement-capture-20261019`,
 
 **Verdict: no new Phase 4 defect found.** This review checked the current production tree, including the retained placement-capture simplification and common-source compound diagnostics. It made no production changes. The separate first-admission/policy/poison-attribution investigation remains open; the passing results here do not close it or the broader deterministic-reporting audit.
 
-The review followed the [whole-surface ledger](phase4-design-history.md#whole-surface-review-protocol-and-checkpoint-2026-10-18) in both directions: callers of preparation and canonical capture, and every writer of the preparation-complete fact. The writer inventory remains `initializePlacements`, internal holders and the Array backing retention index. Reviewed paths include common reception and late delivery; fixed/absent/pending/recovery versions; path copies, Array remaps/views and retirement; managed observation/mutation receiver assembly and finalization; external direct/fresh/prepared result checks and weak receiver membership; export and both snapshot routes; publication fallback, Error collection, operation closure and fatal resumption. Prepared-reference preservation does not replace receiver validation, consuming export or ready-only snapshot checks. No second validation subscription, identity mechanism or cleanup owner is needed.
+Using the [review method](#review-method) and [surface inventory](#surface-and-obligations), the review traced callers of preparation and canonical capture back to every writer of the preparation-complete fact. The writer inventory remains `initializePlacements`, internal holders and the Array backing retention index. Reviewed paths include common reception and late delivery; fixed/absent/pending/recovery versions; path copies, Array remaps/views and retirement; managed observation/mutation receiver assembly and finalization; external direct/fresh/prepared result checks and weak receiver membership; export and both snapshot routes; publication fallback, Error collection, operation closure and fatal resumption. Prepared-reference preservation does not replace receiver validation, consuming export or ready-only snapshot checks. No second validation subscription, identity mechanism or cleanup owner is needed.
 
 | Executed check on the current sources | Result |
 | --- | --- |
@@ -747,7 +774,7 @@ The user authorized trying all five proposals from the architecture review, reta
 | Localize structural preparation failures | **Not retained.** Placement-local and container-local prototypes fixed the simple healthy-sibling timing witness, but did not preserve storage authority and complete Error collection. The detailed failure below remains an open design problem. |
 | Use ordinary classification for observation-only property reception | **Reverted after independent review.** Removing `externalRoot` removed one category discrepancy but introduced timing-dependent native calls, hidden-property visibility and Error kinds after ordinary property reception. Restore opaque native roots while preserving existing admissions; the broader explicit-import/method-result admission problem remains open. See [review corrections](#independent-review-corrections-2026-10-20). |
 | Adopt native working receivers through ordinary preparation | **Not retained.** The prototype bypassed native Promise safety despite a logical Error overlay. Keep the existing non-consuming receiver finalizer; it validates native storage before adoption. |
-| Separate the current specification from investigations | **Retained.** The [current Phase 4 section](runtime-evolution-plan.md#phase-4-resolve-copy-identity-and-deduplicate-exports) now states behavior, authorities, completion points and open obligations. Superseded proposals and migration instructions moved to [design history](phase4-design-history.md), with incoming links redirected. Removed stale validation-copy and strong-binding descriptions from the external-ordering document. |
+| Separate the current specification from investigations | **Retained.** The [current Phase 4 section](runtime-evolution-plan.md#phase-4-resolve-copy-identity-and-deduplicate-exports) now states behavior, authorities, completion points and open obligations. Superseded proposals and migration instructions moved to the [archived design history](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/phase4-design-history.md), with incoming links redirected. Removed stale validation-copy and strong-binding descriptions from the external-ordering document. |
 
 At this stage the trial removed state and branches without adding a graph walk, copy, subscription, release rule or caller argument. The classification change also prepared previously opaque record/Array contents. Independent review later showed that this changed subsequent native access, so that trial was reverted; the other retained changes remain independent of it.
 

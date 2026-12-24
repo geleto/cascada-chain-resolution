@@ -460,6 +460,9 @@ const reportLinks = {
     "c4dcffc:180": "Repeat F3, F5 and F6 on round two. Preserve the F2 and F4 successes against their prior failures."
 }
 
+const frozenLine = (path, line) =>
+    `https://github.com/geleto/cascada-chain-resolution/blob/${revision}/${path}?plain=1#L${line}`
+
 export function sourceMarkdown(harvested) {
     const { docs, rows, routes, tests, archive: historical } = harvested
     const out = ["# Source and witness index", "",
@@ -467,7 +470,7 @@ export function sourceMarkdown(harvested) {
         literal("node test/array-cases/run.mjs --source plan:609") +
         " for the exact setup, control, contract and applicable caveat. A line inside a block selects the same case. " +
         literal("--source spec") + " returns a whole document’s cases. Only the separately recorded public programs are replays.",
-        "", "The links below point at the working tree. The runner retrieves frozen blobs, including examples that have subsequently moved. Each section lists related comparison programs. An asterisk selects an ID prefix. Read the original case for the full proof or opposing example. Keep earlier modes, old recovery-window proposals, D30/D31/D32/D33 targets and the later streaming phase distinct.",
+        "", "Document and test paths open the working tree. Line numbers, retrospective families and regression routes open the frozen revision. The runner reads the same frozen blobs from local Git history. Each section lists related comparison programs. An asterisk selects an ID prefix. Read the original case for the full proof or opposing example. Keep earlier modes, old recovery-window proposals, D30/D31/D32/D33 targets and the later streaming phase distinct.",
         "", "Use [the §5.6 ledger](WITNESSES.md) for per-row execution status. These section ranges are navigation only.",
         "", "## Documents", "", "| Alias | Source | Lines | Blocks | Blob |", "| --- | --- | ---: | ---: | --- |"]
     for (const d of docs) out.push("| " + literal(d.name) + " | [" + d.path + "](../../" + d.path + ") | " +
@@ -478,17 +481,17 @@ export function sourceMarkdown(harvested) {
         out.push("### " + d.name, "", reasons[d.name], "",
             "| First line | Contract | Related cases |", "| ---: | --- | --- |")
         for (const [start, clause, patterns] of list)
-            out.push("| [" + start + "](../../" + d.path + "#L" + start + ") | " + clause + " | " +
+            out.push("| [" + start + "](" + frozenLine(d.path, start) + ") | " + clause + " | " +
                 patterns.split(",").map(literal).join(", ") + " |")
         out.push("")
     }
     out.push("## Retrospective", "",
         "Each numbered row is itself a historical case. Its first link contains the failure, observation and repair. The second link names the regression route. The retained check comes from that row’s own regression advice. Preserve the linked witness, its measurements and control. No small replay is implied.",
         "", "| Family | Regression route | Retained check | Original evidence |", "| ---: | --- | --- | --- |")
-    const path = "../../" + documents.retrospective
+    const path = documents.retrospective
     for (const { id, line, route, reason, links } of routes)
-        out.push("| [" + id + "](" + path + "#L" + line + ") | [" + flatText(route.name) + "](" + path + "#L" +
-            route.line + ") | " + flatText(reason.replaceAll("\\|", "|")) + " | " + links.map(literal).join(", ") + " |")
+        out.push("| [" + id + "](" + frozenLine(path, line) + ") | [" + flatText(route.name) + "](" +
+            frozenLine(path, route.line) + ") | " + flatText(reason.replaceAll("\\|", "|")) + " | " + links.map(literal).join(", ") + " |")
     out.push("", "## Archived audits", "",
         "The [file index](evidence/audits.tsv) accounts for all " + historical.cases.length +
         " files at " + literal(archive) + ". Use " + literal("git archive --format=tar -o audits.tar " + archive) +

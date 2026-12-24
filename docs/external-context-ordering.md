@@ -2,7 +2,7 @@
 
 **Phase 6 status:** complete and independently reviewed. Registration retains the first valid binding. Metadata queries and repair use ordered version trees; actual native work retains hierarchical reservations. Finished observations release their reservations at last use. Computed canonical metadata selection and failure-preserving repair share the common path cursor.
 
-The developer-facing contract is [data-limitations.md](data-limitations.md). The native reservation foundation comes from [Phase 9F-A](first-principles-conformance-plan.md#phase-9f-a-scope-coordination-and-managed-rollback). Phase 6 adds metadata publication and selection without a second native dependency representation.
+The developer-facing contract is [data-limitations.md](data-limitations.md). The [coordination and rollback checks](#coordination-and-managed-rollback) cover the native reservation foundation from Phase 9F-A. Phase 6 adds metadata publication and selection without a second native dependency representation.
 
 ## Model
 
@@ -218,3 +218,11 @@ Observation-only native property results use common declaration/default import a
 ## Verification boundary
 
 Phase 9F-A verifies the conflict table, fixed-location discovery below external nodes, source-staticness, nested/mixed entry views, complete metadata Error unions, exact-path repair, and owner-isolated guards together. Preserve existing admission atomicity, context/regular-Chain import-order behavior, immutable outputs, action-specific errors, supported Proxy behavior, and public fatal-result ownership. Do not claim that a smaller helper proves an end-to-end simplification; delete superseded gate indexes, single-owner cursors, and binding gates only as their behaviors pass through the common replacement.
+
+### Coordination and managed rollback
+
+Use the [scope recovery cases](../test/scope-recovery.test.js) and [external path cases](../test/external-paths.test.js) to exercise these obligations together. The [original Phase 9F-A checklist](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/first-principles-conformance-plan.md?plain=1#L2490-L2597) records the historical cases. Apply the current [registration rules](#registration-membership) and [scope transitions](error-handling.md#scope-transitions) to their outcomes.
+
+- Capture conflicting predecessors at issuance, including when a managed gate delays native selection. Hold a child mutation, issue an ancestor entry, then issue another child operation. The first child must be able to finish without the later entry. Exercise both entry views, unrelated siblings and nested work that survives callback closure. Check that long write queues have linear dependency counts and that a held sibling retains no completed history.
+- Protect each managed mutation’s baseline at its ordered turn through required publication. Include prior effects and preserve aliases, cycles, holes, present `undefined`, older captures and the original pending versions. Exercise private, shared, leased and imported receivers. Fail selection, validation and final publication separately. Repair must expose the baseline of the failed command, including earlier successful commands in the same entry. Native host effects cannot be rolled back.
+- Distinguish a failed mutation from a committed mutation with an independent Error result. Check receiver publication, direct result, Error membership and last use separately. Replacing an unneeded pending value must not await its settlement. Failed repair preserves the old recovery state. After successful repair, a failed call uses the repaired baseline and cannot revive the cleared Error.

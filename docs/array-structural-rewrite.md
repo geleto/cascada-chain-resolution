@@ -99,7 +99,7 @@ All 15 deliberately introduced runtime faults reached a failing public witness. 
 
 ## Reproduction
 
-Use Node 24.14.1 and the locked dependencies. The two comparisons below read an isolated checkout of the plan commit. Supplying the pilot checkout to the same width probe reproduces its count-three result.
+Use Node 24.14.1 and the locked dependencies. The two comparisons below read an isolated checkout of the plan commit. For the optional count-three comparison, check out `c8dd246b` from the [public archive history](https://github.com/geleto/cascada-chain-resolution/blob/c4c606d2f58a420d5b3c6cec0910ca94e5e57ff6/supplement/README.md#source-revisions) and supply that checkout to the same width probe.
 
 ```powershell
 git worktree add --detach ../cascada-structural-baseline 33d7fa8
@@ -116,11 +116,10 @@ node --unhandled-rejections=strict test/experiments/array-layout-technical-probe
 
 The ordinary suite includes the public reference and faulty-model controls. The standalone history fixtures print the work for each phase after checking the answers. To challenge the public lookup instrumentation, run the pending-history fixture separately with `--mute-lookup=trailing` and `--mute-lookup=indexed`. Each intentionally fails its corresponding route assertion.
 
-For the baseline storage comparison, restore the measuring script into the isolated worktree and run it there. The original history fixture at the plan commit already measures both failing lookup shapes. The pilot supplies the excluded-child fixture, which can also run against that worktree's original source.
+For the baseline storage comparison, restore the measuring script into the isolated worktree and run it there. The original history fixture at the plan commit already measures both failing lookup shapes. The public commit `45d3c01` contains the exact excluded-child fixture from pilot `c8dd246b` (blob `49edb4378abdf94f1851d0f2eca3805a1e5afc46`). Both scripts can run against the original baseline source.
 
 ```powershell
-git -C ../cascada-structural-baseline restore --source=45d3c01 --worktree -- test/experiments/array-splice-work.mjs
-git -C ../cascada-structural-baseline restore --source=c8dd246b --worktree -- test/fixtures/array-excluded-point.mjs
+git -C ../cascada-structural-baseline restore --source=45d3c01 --worktree -- test/experiments/array-splice-work.mjs test/fixtures/array-excluded-point.mjs
 node --unhandled-rejections=strict ../cascada-structural-baseline/test/experiments/array-splice-work.mjs
 node --expose-gc --unhandled-rejections=strict ../cascada-structural-baseline/test/fixtures/array-pending-history.mjs --check-lookup-bound
 node --expose-gc --unhandled-rejections=strict ../cascada-structural-baseline/test/fixtures/array-excluded-point.mjs

@@ -35,7 +35,7 @@ Read the following paths relative to the repository root.
 
 Follow relevant obligations into `iterate-plan.md`, `docs/integration.md`, `docs/error-handling.md`, `poison-policy-plan.md`, `repair-simplification-plan.md`, source and tests. Use `docs/array-rewrite-history.md` to check prior alternatives and superseded assumptions.
 
-Keep Scatter central. Follow a decision through the shared Array engine, kernel, compiler and callers wherever they would have to live with it. Cover `ordered`, `prefix` and `complete` where they share recovery, capture, expansion, traversal and repair. Use the retired `docs/array-uncertainty-window.md` only for historical comparisons.
+Keep Scatter central. Follow a decision through the shared Array engine, kernel, compiler and callers wherever they would have to live with it. Cover `ordered`, `prefix` and `complete` where they share recovery, capture, expansion, traversal and repair. Use the [retired window proposal](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-uncertainty-window.md) only for historical comparisons.
 
 Distinguish current kernel behavior, the intended rewrite, and proposals for later work. Give approved choices their strongest reasonable interpretation. Reopen one when a new witness, a missed cost or a materially better alternative justifies it.
 

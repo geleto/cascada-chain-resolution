@@ -2,7 +2,7 @@
 
 ## Purpose
 
-This is the selected persistent-sequence design for the [queryable block layout](../array-layout-approaches.md). The [flat-sequence variant](remap-structure-variant-A.md) remains a comparison baseline. Both follow [iterate-plan.md](../iterate-plan.md).
+This is the selected persistent-sequence design for the [queryable block layout](../array-layout-approaches.md). The [archived flat-sequence variant](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/remap-structure-variant-A.md) remains a comparison baseline. Both follow [iterate-plan.md](../iterate-plan.md).
 
 Methods generate mappings from captured source versions to a destination. The structure composes those mappings and answers which destination positions and contents are determined. Reads, searches, copies, Error queries, and iteration use the same facts. Structural availability does not override the [mode contract](../poison-policy-plan.md): ordinary access in every mode observes any earlier whole-scope blocker. Complete mode treats additional structural failures as whole-Array failures. Internal tree queries may prepare facts without publishing them through a pending gate.
 

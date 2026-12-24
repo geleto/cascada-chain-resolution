@@ -67,7 +67,7 @@ The [status tests](../test/status-repair.test.js),
 [placement regressions](../test/placement-version-boundaries.test.js) cover own
 versus child status, repeated flags, pending data, no-op identity, record order,
 discarded native work and released data with unformatted diagnostics retained.
-Verification is recorded in [the D01 manifest](audit-d01-verification.json).
+Verification is recorded in [the D01 manifest](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/audit-d01-verification.json).
 Stream, Scatter and their positional policies remain in the separate future plans.
 
 ### D02 - Context import already registers the compiler's external resource tree
@@ -189,17 +189,24 @@ real writes, and both focused model checks and the complete pair product pass.
 
 ## Baseline and evidence policy
 
+The two manifests are historical records. Read their exact contents with
+`git show 4699554:docs/audit-verification.json` and
+`git show 4699554:docs/audit-d01-verification.json`. The digests below identify
+the input lists inside the records. A baseline checkout alone cannot recreate
+all recorded inputs. The independent Flat investigation also lists eight
+temporary probes by hash. Keep these distinctions when comparing a later run.
+
 - Original baseline: clean `b4de642b672e4c1e10ca4589bb8d0b26344160ba`,
   **6,189 passing**. Environment: Windows/PowerShell, Node `v24.14.1`, npm
   `11.11.0`, Mocha `11.3.0`.
-- The original [verification manifest](audit-verification.json) records 299
+- The original [verification manifest](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/audit-verification.json) records 299
   execution inputs, commands, settings, results and qualifications. Its digest
   is `e13a13c39008865c1bfe373ed058d6d0577f6db2a37337f47c3b360e5afba5a3`.
 - D04 starts from clean `ed1e3e1f9b91976ec62f75879f3edd07a28a445f`; its verified
   `observations.js` SHA-256 is
   `d778bf42f28479c7510bacd266e2985d08ab7354d1a53ea090c7da4b27b81276`.
 - D01 starts from clean `d91f1bd825620c25238c2c901497ea6e03d7faa4`.
-  Its [manifest](audit-d01-verification.json) records 301 execution inputs with
+  Its [manifest](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/audit-d01-verification.json) records 301 execution inputs with
   digest `ed381368378e95ef735c41347aafe7d91559a42bc6427cd5032244e293816c6b`.
   D02/D03 added tests and documentation; production hashes still match D01.
 - Older Phase 4/5 records remain evidence for their named candidates. They are
@@ -404,7 +411,7 @@ to the revisions above. Historical/future documents are not current contracts.
 
 | Follow-up addition | Responsibility / evidence |
 | --- | --- |
-| [docs/audit-d01-verification.json](audit-d01-verification.json) | C15 / D01 evidence integration |
+| [docs/audit-d01-verification.json](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/audit-d01-verification.json) | C15 / D01 evidence integration |
 | [test/array-range-preparation.test.js](../test/array-range-preparation.test.js) | C05, C06, C12 / conditional range preparation and independent completion oracle |
 | [test/query-frontier-work.test.js](../test/query-frontier-work.test.js) | C02, C08 / D04 query completion |
 | [test/fixtures/query-frontier-work.mjs](../test/fixtures/query-frontier-work.mjs) | C02, C08 / D04 bounded retention and controls |
@@ -430,7 +437,7 @@ to the revisions above. Historical/future documents are not current contracts.
 | [docs/array-method-specification.md](array-method-specification.md) | C15 / documentation/configuration |
 | [docs/array-view.md](array-view.md) | C15 / documentation/configuration |
 | [docs/audit-report.md](audit-report.md) | C15 / documentation/configuration |
-| [docs/audit-verification.json](audit-verification.json) | C15 / generated evidence integration |
+| [docs/audit-verification.json](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/audit-verification.json) | C15 / generated evidence integration |
 | [docs/counters-implementation.md](counters-implementation.md) | C15 / documentation/configuration |
 | [docs/coverage-tree.md](coverage-tree.md) | C15 / documentation/configuration |
 | [docs/cycles-as-data.md](cycles-as-data.md) | C15 / documentation/configuration |
@@ -440,15 +447,15 @@ to the revisions above. Historical/future documents are not current contracts.
 | [docs/error-handling.md](error-handling.md) | C15 / documentation/configuration |
 | [docs/external-context-ordering.md](external-context-ordering.md) | C15 / documentation/configuration |
 | [docs/feature-review-prompt.md](feature-review-prompt.md) | C15 / documentation/configuration |
-| [docs/first-principles-conformance-plan.md](first-principles-conformance-plan.md) | C15 / documentation/configuration |
+| [docs/first-principles-conformance-plan.md](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/first-principles-conformance-plan.md) | C15 / documentation/configuration |
 | [docs/import-processing.md](import-processing.md) | C15 / documentation/configuration |
 | [docs/integration.md](integration.md) | C15 / documentation/configuration |
 | [docs/managed-and-external-state.md](managed-and-external-state.md) | C15 / documentation/configuration |
 | [docs/managed-invocation.md](managed-invocation.md) | C15 / documentation/configuration |
 | [docs/mutation-and-observation.md](mutation-and-observation.md) | C15 / documentation/configuration |
-| [docs/new-readme.md](new-readme.md) | C15 / documentation/configuration |
+| [docs/new-readme.md](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/new-readme.md) | C15 / documentation/configuration |
 | [docs/outbound-export.md](outbound-export.md) | C15 / documentation/configuration |
-| [docs/phase4-design-history.md](phase4-design-history.md) | C15 / documentation/configuration |
+| [docs/phase4-design-history.md](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/phase4-design-history.md) | C15 / documentation/configuration |
 | [docs/phase4-review.md](phase4-review.md) | C15 / documentation/configuration |
 | [docs/phase5-acceptance.json](phase5-acceptance.json) | C15 / documentation/configuration |
 | [docs/phase5-probes/coordinator-probe.mjs](phase5-probes/coordinator-probe.mjs) | C15 / tests and tooling |
@@ -477,7 +484,7 @@ to the revisions above. Historical/future documents are not current contracts.
 | [docs/prompts/phase2-review-guide.md](prompts/phase2-review-guide.md) | C15 / documentation/configuration |
 | [docs/prompts/phase5-rerun.md](prompts/phase5-rerun.md) | C15 / documentation/configuration |
 | [docs/prompts/project-audit.md](prompts/project-audit.md) | C15 / documentation/configuration |
-| [docs/remap-structure-variant-A.md](remap-structure-variant-A.md) | C15 / documentation/configuration |
+| [docs/remap-structure-variant-A.md](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/remap-structure-variant-A.md) | C15 / documentation/configuration |
 | [docs/remap-structure-variant-B.md](remap-structure-variant-B.md) | C15 / documentation/configuration |
 | [docs/run.md](run.md) | C15 / documentation/configuration |
 | [docs/runtime-evolution-plan.md](runtime-evolution-plan.md) | C15 / documentation/configuration |
