@@ -38,9 +38,13 @@ For a proposed simplification, name the decision, the existing gate, version, cu
 
 ### A checked handoff
 
+This calibration uses the incumbent’s observation calls and construction modes. For the [rewrite audit](array-rewrite-plan-claude.md#prompt-7-class-driven-audit-repeatable-review-only), [rederive the claims](array-rewrite-plan-claude.md#reviewing-existing-tests). Under D24 the two calls below fail the authority check. Test that separately. Exercise pull survival and capture isolation with a valid producer, and derive admission and timing from [the captured view](array-iteration-views.md).
+
 Start with a four-item prefix whose first child has tag `old`. On its open concat, issue a Complete `fill("X", 4, E)` or `copyWithin(4, E)`, where `E` is a failed bound. Receive the direct result into another Chain, issue one pull with `windowEnd: 1`, close the cursor, clear the holders and change the other owner's tag to `later`. During the hold, closure and the other write complete. The step waits. An empty tail makes the edit empty and the pull delivers the old child. One extra item makes the bound relevant and the pull rejects with that same `E`. [Public handoff regression](../test/array-range-preparation.test.js)
 
 The 48 cases cross both methods, three receiving modes, two tail outcomes and four delivery forms. Three independent faults made the step arrive before tail selection, returned `later` through the saved pull, or turned the owed item into `done`. Each tripped a different assertion. These are shared calibration cases for the reviewers. [Executable faults](../test/safeguards/registry.mjs)
+
+For the candidate, use the same prefix and capture `prefix.concat(K) | complete` with K held. Issue the same bounded pull, close, clear holders and write `later` through the other owner. [The issued pull survives close](integration.md#public-surface) and waits for admission. Supplying `[]` must deliver the child tagged `old`. Ordinary rejection of the **part** makes a D11 marker and the pull rejects with its cause. Supplying `[badE]` instead gives an accounted-for payload, so [Complete admits](array-iteration-views.md#first-loss-and-admission) and the pull still delivers the old child. Test the interval methods separately on a fresh owner with mutation authority, including relevant and irrelevant bounds.
 
 ## Probe priorities within a whole-surface audit
 

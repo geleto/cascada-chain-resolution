@@ -2,7 +2,7 @@
 
 Use [the line index](SITES.md) for the exact files, private import bindings, callers, field reads and instrumentation strings at `4699554`. The table below gives the reason to port each family and the condition for retiring its old dependency. Paths are under `test/` unless marked otherwise. The numbers are **freeze** lines. This inventory marks future cutovers. Phase 0 leaves the assertions and production sources intact.
 
-Keep the public part of every test. Where one file checks both visible behavior and storage, migrate only the observation of storage. An instrumentation-only replacement must first demonstrate a positive signal on a small control, preserve the original bound and fail if disabled. A successful output alone cannot prove work, ordering of release or retirement.
+For migration apply [the plan’s test review rules](../../docs/array-rewrite-plan-claude.md#reviewing-existing-tests) to each claim. A public result can encode an old rule or an incidental choice. Keep applicable checks, rewrite changed cases and remove obsolete or redundant ones. Review public and private claims separately even when they share a fixture. The tables identify evidence at risk. They do not require preserving an implementation, exact counter, test title or file.
 
 ## Named white-box readers
 
@@ -23,7 +23,7 @@ Keep the public part of every test. Where one file checks both visible behavior 
 
 ## Instrumentation and negative controls
 
-Fixture names in this table are under `fixtures/` unless another path is given. Each is a **keep specialized** reader of the listed observable work. Replace source hooks as their producers move. The last condition in each row is what permits deletion of the old hook. Re-run work at original sizes in Phase 5 and public and loader checks in Phase 6, except where an earlier experiment needs that measurement.
+Fixture names in this table are under `fixtures/` unless another path is given. For each surviving work or lifetime obligation, move the probe to the owner of the actual work. Demonstrate a positive signal on a small control, show that muting it fails the intended check and verify the bound at the original scale. Separate an obsolete count of internal objects from the work or retention it measured. Run component checks in Phase 5 and public and loader checks in Phase 6, or earlier when their experiment or retirement requires it.
 
 | Instrumented producer → reader | Preserve and measure before removing the old anchor |
 | --- | --- |
@@ -55,9 +55,9 @@ The live Phase 0 scripts themselves use the incumbent mode, capture, cursor, mis
 
 ### Historical safeguard corrections
 
-[INVARIANTS](INVARIANTS.md) preserves the pinned guard order with both corrections from `a5cc176` marked inline. The current registry repairs `array-concat-releases-prepared-parts` by matching the full assignment including `receiverOrder` and omitting only the release of `inputs`. For `resumed-writer-releases-own-capture` the former second title matched no test. The Promise length assignment witness detects the fault. The correction removes the stale title, preserving the assertion and the injected edit. Both clean controls passed and both injected faults were detected. Repeat the two focused checks before migrating their last callers. Keep the two [progress witnesses](../array-proof-progress.test.js) with their new faults as well. Before deleting any file, map each affected guard to a surviving witness or an equally discriminating port. Run its clean and injected controls. A wildcard link or a future port by itself cannot justify deletion.
+[INVARIANTS](INVARIANTS.md) preserves the pinned guard order with both corrections from `a5cc176` marked inline. The current registry repairs `array-concat-releases-prepared-parts` by matching the full assignment including `receiverOrder` and omitting only the release of `inputs`. For `resumed-writer-releases-own-capture` the former second title matched no test. The Promise length assignment witness detects the fault. The correction removes the stale title, preserving the assertion and the injected edit. Both clean controls passed and both injected faults were detected. Repeat the two focused checks before migrating their last callers. Keep the two [progress witnesses](../array-proof-progress.test.js) with their new faults as well. Before removing a dependency, identify the affected guards. For each surviving invariant run a clean control and an injection that the replacement witness actually detects. Record which obsolete guards can go and why. A wildcard link or planned port does not prove a surviving invariant.
 
-Four first-match edits now identify one source location each. All 344 older injections still produce exactly the same edited source as at `a5cc176`. Before moving a hook, check the matched statement as well as running the corresponding witness.
+Four first-match edits now identify one source location each. At the Phase 0 comparison all 344 older injections produced the same edited source as at `a5cc176`. Before moving a hook, check the matched statement as well as running the corresponding witness.
 
 | Guard | Matched statement at the freeze |
 | --- | --- |
