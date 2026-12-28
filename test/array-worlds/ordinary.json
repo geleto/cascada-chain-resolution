@@ -1,0 +1,4121 @@
+{
+  "revision": "4699554a4582add923812ea3fd562e1e221cd980",
+  "total": {
+    "programs": 1246,
+    "runs": 11214,
+    "worlds": 2607714,
+    "checkpoints": 40158,
+    "proposals": 179292,
+    "subscriptionProposals": 27,
+    "membershipProposals": 2766,
+    "openDeadlines": 31689,
+    "paths": 29892,
+    "deliveriesCompared": 53175,
+    "newFieldChecks": 87825,
+    "feedback": {
+      "answer": 48,
+      "manual rescue": 150,
+      "ungraded": 0
+    },
+    "inspectionTraces": 108,
+    "callbackTraces": 117,
+    "recordedFields": {
+      "question": 188817,
+      "feedback": 198,
+      "reader": 28791,
+      "extra receipt": 1356,
+      "pull after early binding": 72,
+      "field after early binding": 201,
+      "retired skip": 270,
+      "subscription": 126,
+      "inspection": 222
+    },
+    "questions": {
+      "required now": 371400,
+      "incorrect now": 96804,
+      "correct now, allowed to wait": 7452
+    },
+    "effects": {
+      "required now": 106434,
+      "incorrect now": 13716
+    },
+    "comparisons": {
+      "same": 353850,
+      "late": 44259,
+      "changed": 29961,
+      "wait": 96633,
+      "early": 5346,
+      "old only": 1356,
+      "unobserved": 3480,
+      "unissued": 11643,
+      "retired skip": 264,
+      "allowed delay": 7455
+    },
+    "runtime": {
+      "same": 353838,
+      "late": 44163,
+      "changed": 29961,
+      "wait": 96633,
+      "early": 5346,
+      "unobserved": 3480,
+      "unissued": 11643,
+      "ungraded delay": 96,
+      "allowed delay": 7455,
+      "ungraded agreement": 12
+    },
+    "sampled": {
+      "questions": 108,
+      "effects": 4419
+    },
+    "counterexamples": 0,
+    "differingPrograms": 830,
+    "routes": {
+      "groups": 178,
+      "programs": 374,
+      "programRuns": 3366,
+      "routeGroups": 1602,
+      "checkpoints": 3564,
+      "reception": 12957,
+      "readerPaths": 9964,
+      "partial": 9
+    },
+    "declarationRevisions": 42,
+    "unrun": 0
+  },
+  "comparisonsDigest": "ae8626683bec360778d6badde98a4770533259910ae90362b18f60b4701272c8",
+  "overrides": [
+    [
+      "save-empty",
+      "Stream",
+      "direct",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-empty",
+      "Stream",
+      "move",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-empty",
+      "Stream",
+      "select",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-pair",
+      "Stream",
+      "direct",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-pair",
+      "Stream",
+      "move",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-pair",
+      "Stream",
+      "select",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-failure",
+      "Stream",
+      "direct",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-failure",
+      "Stream",
+      "move",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-failure",
+      "Stream",
+      "select",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-never",
+      "Stream",
+      "direct",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-never",
+      "Stream",
+      "move",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "save-never",
+      "Stream",
+      "select",
+      "issue",
+      "sibling",
+      "selection"
+    ],
+    [
+      "far-splice-bad",
+      "Scatter",
+      "direct",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Scatter",
+      "move",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Scatter",
+      "select",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Stream",
+      "direct",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Stream",
+      "move",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Stream",
+      "select",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Complete",
+      "direct",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Complete",
+      "move",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "far-splice-bad",
+      "Complete",
+      "select",
+      "K",
+      "n",
+      "compression"
+    ],
+    [
+      "flat-child-held",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-child-held",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-child-held",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-two-held",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-two-held",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-two-held",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-hidden-held",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-hidden-held",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-hidden-held",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-leaf-held",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-leaf-held",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-leaf-held",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-holes-held",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-holes-held",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "flat-holes-held",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "fixed indexed positions"
+    ],
+    [
+      "singleton-backedge",
+      "Stream",
+      "direct",
+      "K",
+      "all",
+      "cycles"
+    ],
+    [
+      "singleton-backedge",
+      "Stream",
+      "move",
+      "K",
+      "all",
+      "cycles"
+    ],
+    [
+      "singleton-backedge",
+      "Stream",
+      "select",
+      "K",
+      "all",
+      "cycles"
+    ],
+    [
+      "singleton-backedge",
+      "Complete",
+      "direct",
+      "K",
+      "all",
+      "cycles"
+    ],
+    [
+      "singleton-backedge",
+      "Complete",
+      "move",
+      "K",
+      "all",
+      "cycles"
+    ],
+    [
+      "singleton-backedge",
+      "Complete",
+      "select",
+      "K",
+      "all",
+      "cycles"
+    ]
+  ],
+  "differences": {
+    "reflected": {
+      "clause": "§2, §5.4, D11",
+      "witness": "edge-held",
+      "control": "edge-reject",
+      "phase": 3,
+      "decision": "A retained footer proves the same point through reversal. At rejection the marker belongs to the failed part.",
+      "contrast": {
+        "at": "K / mutated / writes"
+      },
+      "ids": [
+        "edge-held",
+        "edge-never",
+        "edge-reject"
+      ],
+      "counts": {
+        "late": 576,
+        "changed": 18
+      },
+      "examples": {
+        "late": {
+          "id": "edge-held",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "back",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "changed": {
+          "id": "edge-reject",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "K",
+          "question": "neighbor",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": 7,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "omission": {
+      "clause": "D26, §5.17",
+      "witness": "insert-Scatter-reject",
+      "control": "insert-Scatter-front",
+      "phase": 3,
+      "decision": "An ordinary failed start omits the insertion, with one occurrence at its feasible gaps. Success can insert. The removed result has separate duties.",
+      "contrast": {
+        "at": "K / nine"
+      },
+      "ids": [
+        "audit-payload-K",
+        "audit-payload-P",
+        "conditional-rear-cut-failed",
+        "conditional-rear-cut-one",
+        "conditional-rear-cut-two",
+        "conditional-rear-cut-zero",
+        "conditional-rear-push-failed",
+        "conditional-rear-push-one",
+        "conditional-rear-push-two",
+        "conditional-rear-push-zero",
+        "double-J",
+        "double-K",
+        "double-bad-fail",
+        "double-bad-never",
+        "double-bad-ok",
+        "fixed-1",
+        "fixed-2",
+        "footer-ties-failure",
+        "footer-ties-left",
+        "footer-ties-right",
+        "insert-Complete-front",
+        "insert-Complete-rear",
+        "insert-Complete-reject",
+        "insert-Scatter-front",
+        "insert-Scatter-rear",
+        "insert-Scatter-reject",
+        "insert-Stream-front",
+        "insert-Stream-rear",
+        "insert-Stream-reject",
+        "later-rank-one",
+        "later-rank-reject",
+        "later-rank-zero",
+        "loss-insert",
+        "moving-delete-0-0-J",
+        "moving-delete-0-0-K",
+        "moving-delete-0-1-J",
+        "moving-delete-0-1-K",
+        "moving-delete-2-0-J",
+        "moving-delete-2-0-K",
+        "moving-delete-2-1-J",
+        "moving-delete-2-1-K",
+        "moving-set-0-0-J",
+        "moving-set-0-0-K",
+        "moving-set-0-1-J",
+        "moving-set-0-1-K",
+        "moving-set-2-0-J",
+        "moving-set-2-0-K",
+        "moving-set-2-1-J",
+        "moving-set-2-1-K",
+        "surround-1-ok",
+        "surround-1-ordinary",
+        "surround-1-reject",
+        "surround-2-ok",
+        "surround-2-ordinary",
+        "surround-2-reject"
+      ],
+      "counts": {
+        "early": 1911,
+        "late": 1176,
+        "changed": 1281
+      },
+      "examples": {
+        "early": {
+          "id": "insert-Scatter-reject",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "nine",
+          "old": true,
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": 0
+                },
+                "answer": true
+              },
+              {
+                "controls": {
+                  "K": {
+                    "$": "symbol",
+                    "name": "invalid"
+                  }
+                },
+                "answer": {
+                  "kind": "ScalarConversionFailed",
+                  "source": "removed"
+                }
+              }
+            ],
+            "basis": "D19, an eligible guaranteed occurrence"
+          }
+        },
+        "late": {
+          "id": "insert-Scatter-reject",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "issue",
+          "question": "eight",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": true,
+            "timing": "required now",
+            "clause": "D19, an eligible guaranteed occurrence"
+          }
+        },
+        "changed": {
+          "id": "insert-Scatter-reject",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "nine",
+          "old": true,
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D19, an eligible guaranteed occurrence"
+          }
+        }
+      }
+    },
+    "growth": {
+      "clause": "D30, D23",
+      "witness": "key-set-end",
+      "control": "key-set-first",
+      "phase": 3,
+      "decision": "A bounded write uses the issued length. A miss records a rejection. A correction cannot consume a later append.",
+      "contrast": {
+        "at": "K / a.has"
+      },
+      "ids": [
+        "after-cut-end-0",
+        "after-cut-end-1",
+        "after-cut-end-4",
+        "after-cut-fail-0",
+        "after-cut-fail-1",
+        "after-cut-fail-4",
+        "after-cut-hit-0",
+        "after-cut-hit-1",
+        "after-cut-hit-4",
+        "assigned-after-delete-held0",
+        "assigned-after-delete-held2",
+        "assigned-after-delete-never",
+        "assigned-after-delete-reject",
+        "bounds-drain",
+        "bounds-repair",
+        "bounds-resize",
+        "bounds-zero",
+        "correct-hit-0",
+        "correct-hit-2",
+        "correct-oldEnd-0",
+        "correct-oldEnd-2",
+        "correct-reject-0",
+        "correct-reject-2",
+        "discover-fail",
+        "discover-one",
+        "discover-zero",
+        "failed-delete-empty",
+        "failed-delete-sparse",
+        "failed-set-empty",
+        "failed-set-sparse",
+        "failed-sparse-delete",
+        "far-delete-bad",
+        "far-delete-hold",
+        "far-grow-bad",
+        "far-grow-hold",
+        "far-set-bad",
+        "far-set-hold",
+        "fill-after-delete",
+        "fill-after-set",
+        "held-final-delete-0",
+        "held-final-delete-1",
+        "held-final-set-0",
+        "held-final-set-1",
+        "key-delete-end",
+        "key-delete-failure",
+        "key-delete-far",
+        "key-delete-first",
+        "key-delete-invalid",
+        "key-delete-second",
+        "key-delete-syncError",
+        "key-set-end",
+        "key-set-failure",
+        "key-set-far",
+        "key-set-first",
+        "key-set-invalid",
+        "key-set-second",
+        "key-set-sync",
+        "key-set-syncError",
+        "moving-delete-0-0-J",
+        "moving-delete-0-0-K",
+        "moving-delete-0-1-J",
+        "moving-delete-0-1-K",
+        "moving-delete-2-0-J",
+        "moving-delete-2-0-K",
+        "moving-delete-2-1-J",
+        "moving-delete-2-1-K",
+        "moving-set-0-0-J",
+        "moving-set-0-0-K",
+        "moving-set-0-1-J",
+        "moving-set-0-1-K",
+        "moving-set-2-0-J",
+        "moving-set-2-0-K",
+        "moving-set-2-1-J",
+        "moving-set-2-1-K",
+        "optional-key-failure",
+        "optional-key-one",
+        "optional-key-zero",
+        "payload-covered-discarded",
+        "payload-covered-oldFirst",
+        "payload-covered-payloadFirst",
+        "payload-hit-discarded",
+        "payload-hit-oldFirst",
+        "payload-hit-payloadFirst",
+        "payload-miss-discarded",
+        "payload-miss-oldFirst",
+        "payload-miss-payloadFirst",
+        "payload-two-errors"
+      ],
+      "counts": {
+        "early": 516,
+        "late": 5967,
+        "changed": 3825
+      },
+      "examples": {
+        "early": {
+          "id": "moving-set-0-0-J",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "J",
+          "question": "a.n",
+          "old": 2,
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": 0,
+                  "J": 0
+                },
+                "answer": 2
+              },
+              {
+                "controls": {
+                  "K": {
+                    "$": "symbol",
+                    "name": "invalid"
+                  },
+                  "J": 0
+                },
+                "answer": 1
+              }
+            ],
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "late": {
+          "id": "key-set-end",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "n",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 3,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "changed": {
+          "id": "key-set-end",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "n",
+          "old": 4,
+          "target": {
+            "value": 3,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "credit": {
+      "clause": "E6, D33, §5.17",
+      "witness": "fixed-1",
+      "control": "fixed-2",
+      "phase": 3,
+      "decision": "Release surviving occurrences in the grant. Keep rank, presence, source and payload independently. A later exit still orders effects.",
+      "contrast": {
+        "at": "drained / r.0.value"
+      },
+      "ids": [
+        "fixed-1",
+        "fixed-2",
+        "grant-back",
+        "grant-fail",
+        "grant-front",
+        "held-final-delete-0",
+        "held-final-delete-1",
+        "held-final-set-0",
+        "held-final-set-1",
+        "moving-delete-0-0-J",
+        "moving-delete-0-0-K",
+        "moving-delete-0-1-J",
+        "moving-delete-0-1-K",
+        "moving-delete-2-0-J",
+        "moving-delete-2-0-K",
+        "moving-delete-2-1-J",
+        "moving-delete-2-1-K",
+        "moving-set-0-0-J",
+        "moving-set-0-0-K",
+        "moving-set-0-1-J",
+        "moving-set-0-1-K",
+        "moving-set-2-0-J",
+        "moving-set-2-0-K",
+        "moving-set-2-1-J",
+        "moving-set-2-1-K",
+        "optional-fail",
+        "optional-key-failure",
+        "optional-key-one",
+        "optional-key-zero",
+        "optional-one",
+        "optional-zero",
+        "presence-one",
+        "presence-reject",
+        "presence-zero",
+        "skip-hold"
+      ],
+      "counts": {
+        "early": 441,
+        "old only": 492,
+        "late": 657,
+        "unissued": 4194,
+        "changed": 459,
+        "retired skip": 12
+      },
+      "examples": {
+        "early": {
+          "id": "fixed-1",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.3",
+          "old": "bound",
+          "target": {
+            "timing": "incorrect now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit",
+            "obligation": "no fixed slot, survivor or next report established in credit"
+          }
+        },
+        "old only": {
+          "id": "fixed-1",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.3.index",
+          "old": 3,
+          "target": {
+            "timing": "retired or no requested delivery"
+          }
+        },
+        "late": {
+          "id": "fixed-1",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.2.index",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "timing": "required now",
+            "clause": "D33, independent captured field",
+            "value": 3
+          }
+        },
+        "unissued": {
+          "id": "fixed-1",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "K",
+          "question": "r.1",
+          "old": {
+            "$": "unissued"
+          },
+          "target": {
+            "value": "done",
+            "timing": "required now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+          }
+        },
+        "changed": {
+          "id": "fixed-1",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.2.value",
+          "old": 9,
+          "target": {
+            "timing": "required now",
+            "clause": "D33, independent captured field",
+            "value": "X"
+          }
+        },
+        "retired skip": {
+          "id": "skip-hold",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "r.skip.1",
+          "old": 1,
+          "target": {
+            "timing": "retired or no requested delivery"
+          }
+        }
+      }
+    },
+    "rank": {
+      "clause": "§5.17 step.index, D33",
+      "witness": "issuer-hit",
+      "control": "issuer-miss",
+      "phase": 6,
+      "decision": "The earlier Stream and Complete readers omit this step field. Each delivered binding now has a zero-based logical rank, independent of sealing and the payload.",
+      "contrast": {
+        "at": "K / r.0.length"
+      },
+      "ids": [
+        "admission-1-one",
+        "admission-1-reject",
+        "admission-1-zero",
+        "admission-2-one",
+        "admission-2-zero",
+        "body-shift",
+        "correct-hit-0",
+        "correct-hit-2",
+        "correct-oldEnd-0",
+        "correct-oldEnd-2",
+        "fixed-payload",
+        "flat-child-held",
+        "flat-child-one",
+        "flat-child-zero",
+        "flat-deep-held",
+        "flat-deep-one",
+        "flat-deep-zero",
+        "flat-hidden-held",
+        "flat-hidden-one",
+        "flat-hidden-zero",
+        "flat-holes-held",
+        "flat-holes-one",
+        "flat-holes-zero",
+        "flat-leaf-held",
+        "flat-leaf-zero",
+        "flat-two-held",
+        "flat-two-one",
+        "flat-two-zero",
+        "grant-back",
+        "grant-front",
+        "held-final-delete-0",
+        "held-final-delete-1",
+        "held-final-set-0",
+        "held-final-set-1",
+        "issuer-hit",
+        "issuer-miss",
+        "key-delete-canonical",
+        "key-delete-end",
+        "key-delete-far",
+        "key-delete-first",
+        "key-delete-second",
+        "key-delete-sync",
+        "key-set-canonical",
+        "key-set-end",
+        "key-set-far",
+        "key-set-first",
+        "key-set-second",
+        "key-set-sync",
+        "loss-delete",
+        "loss-insert",
+        "metadata-close",
+        "moving-delete-0-0-J",
+        "moving-delete-0-0-K",
+        "moving-delete-0-1-J",
+        "moving-delete-0-1-K",
+        "moving-delete-2-0-J",
+        "moving-delete-2-0-K",
+        "moving-delete-2-1-J",
+        "moving-delete-2-1-K",
+        "moving-set-0-0-J",
+        "moving-set-0-0-K",
+        "moving-set-0-1-J",
+        "moving-set-0-1-K",
+        "moving-set-2-0-J",
+        "moving-set-2-0-K",
+        "moving-set-2-1-J",
+        "moving-set-2-1-K",
+        "optional-fail",
+        "optional-key-failure",
+        "optional-key-one",
+        "optional-key-zero",
+        "optional-one",
+        "optional-zero",
+        "presence-one",
+        "presence-reject",
+        "presence-zero",
+        "program-six-held",
+        "program-six-lost-failed",
+        "program-six-lost-healthy",
+        "program-six-lost-never",
+        "program-six-payload-failed",
+        "program-six-payload-healthy",
+        "program-six-payload-never",
+        "program-six-reject",
+        "rank-1",
+        "rank-2",
+        "release-one-2-concat",
+        "release-one-2-flat",
+        "release-one-3-concat",
+        "release-one-3-flat",
+        "release-reject-3-concat",
+        "release-reject-3-flat",
+        "release-zero-2-concat",
+        "release-zero-2-flat",
+        "release-zero-3-concat",
+        "release-zero-3-flat",
+        "role-append",
+        "role-missing",
+        "role-payload",
+        "role-slot",
+        "save-empty",
+        "save-failure",
+        "save-never",
+        "save-pair",
+        "sparse-loop",
+        "surround-1-ok",
+        "surround-1-ordinary",
+        "surround-1-reject",
+        "surround-2-ok",
+        "surround-2-ordinary",
+        "surround-2-reject",
+        "terminal-gap",
+        "terminal-input"
+      ],
+      "counts": {
+        "changed": 4749
+      },
+      "examples": {
+        "changed": {
+          "id": "issuer-hit",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.0.index",
+          "old": {
+            "$": "undefined"
+          },
+          "target": {
+            "timing": "required now",
+            "clause": "D33, independent captured field",
+            "value": 0
+          }
+        }
+      }
+    },
+    "selection": {
+      "clause": "D33, D23",
+      "witness": "save-empty",
+      "control": "save-empty",
+      "phase": 3,
+      "decision": "Changing the selected policy creates a logical identity. Re-selecting it or retaining a child preserves that identity.",
+      "contrast": {
+        "at": "issue / sibling",
+        "witnessMode": "Stream"
+      },
+      "ids": [
+        "save-empty",
+        "save-failure",
+        "save-never",
+        "save-pair"
+      ],
+      "counts": {
+        "changed": 120,
+        "late": 144
+      },
+      "examples": {
+        "changed": {
+          "id": "save-empty",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "sibling",
+          "old": true,
+          "target": {
+            "value": false,
+            "timing": "required now",
+            "clause": "D23, prescribed write or nonwriting selection"
+          }
+        },
+        "late": {
+          "id": "save-empty",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "reselect",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": true,
+            "timing": "required now",
+            "clause": "D23, prescribed write or nonwriting selection"
+          }
+        }
+      }
+    },
+    "expansion": {
+      "clause": "D11, D9, D33",
+      "witness": "program-six-reject",
+      "control": "program-six-held",
+      "phase": 3,
+      "decision": "An unavailable expanded part can become an indexed marker with its own structural role. A retained payload has no such role.",
+      "contrast": {
+        "at": "K.issue / old.has"
+      },
+      "ids": [
+        "admission-1-one",
+        "admission-1-reject",
+        "admission-1-zero",
+        "admission-2-one",
+        "admission-2-reject",
+        "admission-2-zero",
+        "narrow-bad",
+        "narrow-known",
+        "one-tail-bounded-never",
+        "one-tail-bounded-ok",
+        "one-tail-bounded-reject",
+        "one-tail-host-never",
+        "one-tail-host-ok",
+        "one-tail-host-reject",
+        "program-six-held",
+        "program-six-lost-failed",
+        "program-six-lost-healthy",
+        "program-six-lost-never",
+        "program-six-reject",
+        "reflect-marker-reverse!",
+        "reflect-marker-toReversed",
+        "release-one-2-concat",
+        "release-one-2-flat",
+        "release-one-3-concat",
+        "release-one-3-flat",
+        "release-reject-2-concat",
+        "release-reject-2-flat",
+        "release-reject-3-concat",
+        "release-reject-3-flat",
+        "release-zero-2-concat",
+        "release-zero-2-flat",
+        "release-zero-3-concat",
+        "release-zero-3-flat",
+        "save-empty",
+        "save-failure",
+        "save-never",
+        "save-pair",
+        "skip-advance",
+        "skip-hold",
+        "terminal-input"
+      ],
+      "counts": {
+        "late": 1992,
+        "changed": 756,
+        "early": 234
+      },
+      "examples": {
+        "late": {
+          "id": "program-six-reject",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "tail",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 6,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "changed": {
+          "id": "program-six-reject",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "K",
+          "question": "tail",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": 6,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "early": {
+          "id": "program-six-lost-healthy",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "issue",
+          "question": "exact",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "P": 0
+                },
+                "answer": {
+                  "error": "E",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:E"
+                }
+              },
+              {
+                "controls": {
+                  "P": [
+                    {
+                      "error": "F"
+                    }
+                  ]
+                },
+                "answer": {
+                  "causes": [
+                    {
+                      "error": "E",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:E"
+                    },
+                    {
+                      "error": "F",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:F"
+                    }
+                  ]
+                }
+              }
+            ],
+            "basis": "D9/D10, retained evidence or proved obstruction"
+          }
+        }
+      }
+    },
+    "refusal": {
+      "clause": "D33, D11, §5.17",
+      "witness": "release-reject-2-concat",
+      "control": "release-reject-3-concat",
+      "phase": 3,
+      "decision": "Admission consumes structural loss. A prefix terminal collects omitted causes on demand. A marker-free cut can start independently.",
+      "contrast": {
+        "at": "K / r.0"
+      },
+      "ids": [
+        "admission-1-one",
+        "admission-1-reject",
+        "admission-1-zero",
+        "admission-2-one",
+        "admission-2-reject",
+        "admission-2-zero",
+        "program-six-held",
+        "program-six-lost-failed",
+        "program-six-lost-healthy",
+        "program-six-lost-never",
+        "program-six-reject",
+        "release-one-3-concat",
+        "release-one-3-flat",
+        "release-reject-2-concat",
+        "release-reject-2-flat",
+        "release-reject-3-concat",
+        "release-reject-3-flat",
+        "release-zero-3-concat",
+        "release-zero-3-flat",
+        "save-empty",
+        "save-failure",
+        "save-never",
+        "save-pair",
+        "terminal-gap",
+        "terminal-input"
+      ],
+      "counts": {
+        "early": 90,
+        "old only": 546,
+        "late": 213,
+        "unissued": 2631,
+        "changed": 1188,
+        "retired skip": 60
+      },
+      "examples": {
+        "early": {
+          "id": "save-empty",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "three.0",
+          "old": "bound",
+          "target": {
+            "timing": "incorrect now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit",
+            "obligation": "admission differs across live completions"
+          }
+        },
+        "old only": {
+          "id": "release-reject-2-concat",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "r.0.index",
+          "old": {
+            "$": "undefined"
+          },
+          "target": {
+            "timing": "retired or no requested delivery"
+          }
+        },
+        "late": {
+          "id": "save-empty",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "four.1",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": "bound",
+            "timing": "required now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+          }
+        },
+        "unissued": {
+          "id": "save-empty",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "four.1.value",
+          "old": {
+            "$": "unissued"
+          },
+          "target": {
+            "timing": "required now",
+            "clause": "D33, independent captured field",
+            "value": "T"
+          }
+        },
+        "changed": {
+          "id": "release-reject-2-concat",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "r.0",
+          "old": "bound",
+          "target": {
+            "timing": "required now",
+            "clause": "D33, structural admission or established cut",
+            "value": {
+              "rejected": {
+                "error": "E",
+                "kind": "OperationInputFailed",
+                "source": "leaf:E"
+              }
+            }
+          }
+        },
+        "retired skip": {
+          "id": "save-failure",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "two.skip.1",
+          "old": 1,
+          "target": {
+            "timing": "retired or no requested delivery"
+          }
+        }
+      }
+    },
+    "status": {
+      "clause": "E5, D9, D33",
+      "witness": "capture-slot-marker",
+      "control": "capture-slot-value",
+      "phase": 6,
+      "decision": "Visible lookup, retained placement and structural duty are independent. Repair a reached flag without visiting unrelated baselines.",
+      "contrast": {
+        "at": "issue / before.errors"
+      },
+      "ids": [
+        "capture-slot-marker",
+        "one-flag-dense-bounded-never",
+        "one-flag-dense-bounded-ok",
+        "one-flag-dense-bounded-reject",
+        "one-flag-dense-host-never",
+        "one-flag-dense-host-ok",
+        "one-flag-dense-host-reject",
+        "one-flag-sparse-bounded-never",
+        "one-flag-sparse-bounded-ok",
+        "one-flag-sparse-bounded-reject",
+        "one-flag-sparse-host-never",
+        "one-flag-sparse-host-ok",
+        "one-flag-sparse-host-reject",
+        "role-append",
+        "role-missing"
+      ],
+      "counts": {
+        "changed": 345,
+        "late": 612
+      },
+      "examples": {
+        "changed": {
+          "id": "capture-slot-marker",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "before.errors",
+          "old": {
+            "error": "F",
+            "kind": "OperationInputFailed",
+            "source": "leaf:F"
+          },
+          "target": {
+            "value": {
+              "causes": [
+                {
+                  "error": "E",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:E"
+                },
+                {
+                  "error": "F",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:F"
+                }
+              ]
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D9/D10, retained evidence or proved obstruction"
+          }
+        },
+        "late": {
+          "id": "one-flag-sparse-host-ok",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "bad",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": false,
+            "timing": "required now",
+            "clause": "D9/D10, retained evidence or proved obstruction"
+          }
+        }
+      }
+    },
+    "ordered": {
+      "clause": "D33, D28, D13",
+      "witness": "role-missing",
+      "control": "role-payload",
+      "phase": 3,
+      "decision": "The selected list counts indexed Errors and synthetic reports separately. No old skip or end rejection substitutes for a binding.",
+      "contrast": {
+        "at": "issue / before"
+      },
+      "ids": [
+        "correct-hit-0",
+        "correct-hit-2",
+        "correct-oldEnd-0",
+        "correct-oldEnd-2",
+        "correct-reject-0",
+        "correct-reject-2",
+        "key-delete-end",
+        "key-delete-failure",
+        "key-delete-far",
+        "key-delete-first",
+        "key-delete-invalid",
+        "key-delete-second",
+        "key-delete-syncError",
+        "key-set-end",
+        "key-set-failure",
+        "key-set-far",
+        "key-set-first",
+        "key-set-invalid",
+        "key-set-second",
+        "key-set-sync",
+        "key-set-syncError",
+        "loss-all",
+        "loss-both",
+        "loss-delete",
+        "loss-insert",
+        "role-append",
+        "role-missing",
+        "skip-advance",
+        "surround-1-ok",
+        "surround-1-ordinary",
+        "surround-1-reject",
+        "surround-2-ok",
+        "surround-2-ordinary",
+        "surround-2-reject"
+      ],
+      "counts": {
+        "unissued": 4335,
+        "changed": 1023,
+        "retired skip": 108,
+        "early": 54,
+        "late": 180,
+        "old only": 306
+      },
+      "examples": {
+        "unissued": {
+          "id": "role-missing",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.3",
+          "old": {
+            "$": "unissued"
+          },
+          "target": {
+            "value": "done",
+            "timing": "required now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+          }
+        },
+        "changed": {
+          "id": "role-missing",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.2",
+          "old": {
+            "rejected": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            }
+          },
+          "target": {
+            "value": "bound",
+            "timing": "required now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+          }
+        },
+        "retired skip": {
+          "id": "role-missing",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.skip.1",
+          "old": 1,
+          "target": {
+            "timing": "retired or no requested delivery"
+          }
+        },
+        "early": {
+          "id": "skip-advance",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.0.value",
+          "old": "T",
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "P": {
+                    "error": "E"
+                  }
+                },
+                "answer": {
+                  "error": "E",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:E"
+                }
+              },
+              {
+                "controls": {
+                  "P": {
+                    "error": "other-P"
+                  }
+                },
+                "answer": {
+                  "error": "other-P",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:other-P"
+                }
+              }
+            ]
+          }
+        },
+        "late": {
+          "id": "skip-advance",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.0",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": "bound",
+            "timing": "required now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+          }
+        },
+        "old only": {
+          "id": "key-set-far",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "K",
+          "question": "r.4.index",
+          "old": {
+            "$": "undefined"
+          },
+          "target": {
+            "timing": "retired or no requested delivery"
+          }
+        }
+      }
+    },
+    "acknowledgement": {
+      "clause": "D20, D30",
+      "witness": "key-set-syncError",
+      "control": "key-set-sync",
+      "phase": 6,
+      "decision": "Assignment and deletion acknowledge issuance with undefined. The failed placement, status or rejection is observed separately.",
+      "contrast": {
+        "at": "issue / a.errors"
+      },
+      "ids": [
+        "child-clean-clean-J",
+        "child-clean-clean-P",
+        "child-clean-flag-J",
+        "child-clean-flag-P",
+        "child-damage-clean-J",
+        "child-damage-clean-P",
+        "child-damage-flag-J",
+        "child-damage-flag-P",
+        "child-leaf-clean-J",
+        "child-leaf-clean-P",
+        "child-leaf-flag-J",
+        "child-leaf-flag-P",
+        "child-nested-clean-J",
+        "child-nested-clean-P",
+        "child-nested-flag-J",
+        "child-nested-flag-P",
+        "child-record-clean-J",
+        "child-record-clean-P",
+        "child-record-flag-J",
+        "child-record-flag-P",
+        "child-reject-clean-J",
+        "child-reject-clean-P",
+        "child-reject-flag-J",
+        "child-reject-flag-P",
+        "child-scalar-clean-J",
+        "child-scalar-clean-P",
+        "child-scalar-flag-J",
+        "child-scalar-flag-P",
+        "cut-gap-failed",
+        "cut-gap-one",
+        "cut-gap-two",
+        "cut-gap-zero",
+        "delete-length-empty-key",
+        "delete-length-empty-literal",
+        "delete-length-present-key",
+        "delete-length-present-literal",
+        "empty-gap-late",
+        "empty-gap-lost",
+        "empty-gap-same",
+        "failed-cover-ordinary",
+        "fill-after-delete",
+        "fill-after-set",
+        "gap-insert-failed",
+        "gap-insert-one",
+        "gap-insert-two",
+        "gap-insert-zero",
+        "gap-transfer-reset",
+        "key-delete-syncError",
+        "key-set-syncError",
+        "path-broken",
+        "path-flagged-hole",
+        "path-in-range",
+        "probe29",
+        "program-six-lost-failed",
+        "program-six-lost-healthy",
+        "program-six-lost-never",
+        "program-six-reject",
+        "rear-order-1",
+        "rear-order-2",
+        "remap-gap",
+        "replace-gap-leading",
+        "replace-gap-trailing",
+        "resize-support-failed",
+        "resize-support-one",
+        "resize-support-two",
+        "resize-support-zero",
+        "role-missing",
+        "sort-gap-sort!-numeric-tail",
+        "sort-gap-sort!-throw-tail",
+        "sort-gap-toSorted-numeric-tail",
+        "sort-gap-toSorted-throw-tail",
+        "terminal-gap",
+        "zero-evidence-one",
+        "zero-evidence-other",
+        "zero-evidence-same",
+        "zero-evidence-zero"
+      ],
+      "counts": {
+        "changed": 2094
+      },
+      "examples": {
+        "changed": {
+          "id": "key-set-syncError",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "edit",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "undefined"
+            },
+            "timing": "required now",
+            "clause": "D20/D25/D30, acknowledgment or captured bounds"
+          }
+        }
+      }
+    },
+    "selected": {
+      "clause": "D11, §5.4, D33",
+      "witness": "independent-reject",
+      "control": "independent-zero",
+      "phase": 4,
+      "decision": "The formerly blocking part failure is local to the selected positions. Keep the independent prefix, suffix and their own outstanding dependencies.",
+      "contrast": {
+        "at": "issue / front",
+        "controlAt": "issue / held"
+      },
+      "ids": [
+        "coord-tighter-fail-J",
+        "coord-tighter-fail-K",
+        "coordinate-order-J",
+        "coordinate-order-J-extra",
+        "coordinate-order-J-reject",
+        "coordinate-order-K",
+        "coordinate-order-K-extra",
+        "coordinate-order-K-reject",
+        "empty-projection-concat-fail",
+        "empty-projection-concat-never",
+        "empty-projection-concat-ok",
+        "empty-projection-with-fail",
+        "empty-projection-with-never",
+        "empty-projection-with-ok",
+        "independent-one",
+        "independent-reject",
+        "independent-zero",
+        "optional-fail",
+        "optional-one",
+        "optional-zero"
+      ],
+      "counts": {
+        "late": 1956,
+        "changed": 420,
+        "early": 63
+      },
+      "examples": {
+        "late": {
+          "id": "independent-reject",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "front",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 0,
+            "timing": "required now",
+            "clause": "§5.9, selected predecessor at issuance"
+          }
+        },
+        "changed": {
+          "id": "independent-reject",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "cut",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "cut"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "early": {
+          "id": "independent-reject",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "held",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": {
+                    "error": "E"
+                  },
+                  "P": 0
+                },
+                "answer": 0
+              },
+              {
+                "controls": {
+                  "K": {
+                    "error": "E"
+                  },
+                  "P": 7
+                },
+                "answer": 7
+              }
+            ],
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "closed": {
+      "clause": "D33, §5.17",
+      "witness": "metadata-close",
+      "control": "metadata-close",
+      "phase": 3,
+      "decision": "Closing retains requests and saved fields on the captured version. A position visited later by the owner cannot change that receipt.",
+      "contrast": {
+        "at": "order / s.byRank",
+        "witnessMode": "Stream"
+      },
+      "ids": [
+        "metadata-close"
+      ],
+      "counts": {
+        "changed": 12
+      },
+      "examples": {
+        "changed": {
+          "id": "metadata-close",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "order",
+          "question": "s.byRank",
+          "old": [
+            [
+              0,
+              "s.0"
+            ]
+          ],
+          "target": {
+            "value": [],
+            "timing": "required now",
+            "clause": "D33, independent captured field"
+          }
+        }
+      }
+    },
+    "cuts": {
+      "clause": "D17, §5.4, §5.9",
+      "witness": "probe32-bounded--3",
+      "control": "probe32-bounded-1",
+      "phase": 4,
+      "decision": "Keep the earlier selection, issued handle and retained end independent of length. Use bounded membership and the actual cut for each removal and later point.",
+      "contrast": {
+        "at": "issue / removed / writes"
+      },
+      "ids": [
+        "audit-f3-0-false",
+        "audit-f3-0-true",
+        "audit-f3-3-false",
+        "audit-f3-3-true",
+        "metadata-close",
+        "probe32-bounded--3",
+        "probe32-bounded-1",
+        "probe32-host--3",
+        "probe32-host-1"
+      ],
+      "counts": {
+        "late": 288
+      },
+      "examples": {
+        "late": {
+          "id": "probe32-bounded--3",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "part",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "part"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "supplier": {
+      "clause": "D9, D10, D30, §5.17",
+      "witness": "failed-slice-members-held",
+      "control": "failed-slice-members-ready",
+      "phase": 4,
+      "decision": "A damaged cell collects the independent member evidence of all possible suppliers. Its Boolean can be certain before its exact diagnostic. Overwriting one damaged slot does not restore its neighbors.",
+      "contrast": {
+        "at": "issue / cause"
+      },
+      "ids": [
+        "failed-cover-full",
+        "failed-cover-old",
+        "failed-cover-ordinary",
+        "failed-slice-members-held",
+        "failed-slice-members-ready",
+        "payload-failed-discarded",
+        "payload-failed-oldFirst",
+        "payload-failed-payloadFirst",
+        "supplier-new-ok",
+        "supplier-new-other",
+        "supplier-new-same",
+        "supplier-old-ok",
+        "supplier-old-other",
+        "supplier-old-same",
+        "supplier-unused"
+      ],
+      "counts": {
+        "late": 444,
+        "changed": 624,
+        "early": 216
+      },
+      "examples": {
+        "late": {
+          "id": "payload-failed-oldFirst",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "point",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 7,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.9, selected predecessor at issuance"
+          }
+        },
+        "changed": {
+          "id": "failed-slice-members-held",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "P",
+          "question": "first",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "causes": [
+                {
+                  "error": "E",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:E"
+                },
+                {
+                  "error": "F",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:F"
+                },
+                {
+                  "error": "G",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:G"
+                }
+              ]
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.9, selected predecessor at issuance"
+          }
+        },
+        "early": {
+          "id": "failed-slice-members-held",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "first",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "P": 0
+                },
+                "answer": {
+                  "causes": [
+                    {
+                      "error": "E",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:E"
+                    },
+                    {
+                      "error": "F",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:F"
+                    }
+                  ]
+                }
+              },
+              {
+                "controls": {
+                  "P": {
+                    "error": "other-P"
+                  }
+                },
+                "answer": {
+                  "causes": [
+                    {
+                      "error": "E",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:E"
+                    },
+                    {
+                      "error": "F",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:F"
+                    },
+                    {
+                      "error": "other-P",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:other-P"
+                    }
+                  ]
+                }
+              }
+            ],
+            "basis": "§5.9, selected predecessor at issuance"
+          }
+        }
+      }
+    },
+    "signed": {
+      "clause": "D30, D9",
+      "witness": "signed-copy-far",
+      "control": "signed-copy-dense",
+      "phase": 4,
+      "decision": "A missed signed replacement returns a dense copy carrying a rejection. Ordinary failures damage only eligible cells.",
+      "contrast": {
+        "at": "issue / first"
+      },
+      "ids": [
+        "signed-copy-empty",
+        "signed-copy-failed",
+        "signed-copy-far",
+        "signed-copy-single",
+        "signed-copy-sparse"
+      ],
+      "counts": {
+        "changed": 927,
+        "early": 36
+      },
+      "examples": {
+        "changed": {
+          "id": "signed-copy-far",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "b",
+          "old": {
+            "error": "Array index is out of range",
+            "kind": "InvalidArrayOperation",
+            "source": "b"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "b"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "early": {
+          "id": "signed-copy-empty",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "old.errors",
+          "old": {
+            "error": "Array index is out of range",
+            "kind": "InvalidArrayOperation",
+            "source": "b"
+          },
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": 0,
+                  "P": 0
+                },
+                "answer": {
+                  "kind": "PropertyValidation",
+                  "source": "b"
+                }
+              },
+              {
+                "controls": {
+                  "K": {
+                    "$": "symbol",
+                    "name": "invalid"
+                  },
+                  "P": 0
+                },
+                "answer": {
+                  "kind": "ScalarConversionFailed",
+                  "source": "b"
+                }
+              }
+            ],
+            "basis": "D9/D10, retained evidence or proved obstruction"
+          }
+        }
+      }
+    },
+    "partition": {
+      "clause": "D26, D17, §5.17",
+      "witness": "gap-transfer-one",
+      "control": "gap-transfer-none",
+      "phase": 4,
+      "decision": "Cells and gaps use independent cuts, including both ties and zero-cell projections. Successful splice transfers evidence. A failed cut retains it locally.",
+      "contrast": {
+        "at": "issue / batch"
+      },
+      "ids": [
+        "collapse-ordinary",
+        "collapse-valid",
+        "collapse-zero",
+        "cut-gap-failed",
+        "cut-gap-one",
+        "cut-gap-two",
+        "cut-gap-zero",
+        "empty-gap-late",
+        "empty-gap-lost",
+        "empty-gap-same",
+        "gap-insert-failed",
+        "gap-insert-one",
+        "gap-insert-two",
+        "gap-insert-zero",
+        "gap-transfer-end",
+        "gap-transfer-infinite",
+        "gap-transfer-none",
+        "gap-transfer-one",
+        "gap-transfer-reset",
+        "gap-transfer-two",
+        "gaps-again",
+        "gaps-all",
+        "gaps-direct",
+        "gaps-front",
+        "gaps-joined",
+        "gaps-middle",
+        "gaps-rear",
+        "gaps-zero",
+        "length-edit-fail",
+        "length-edit-one",
+        "length-edit-zero",
+        "rear-order-1",
+        "rear-order-2",
+        "remap-gap",
+        "repeat-cut--1-bad",
+        "repeat-cut--1-ok",
+        "repeat-cut-1-bad",
+        "repeat-cut-1-ok",
+        "replace-gap-leading",
+        "replace-gap-trailing",
+        "resize-support-failed",
+        "resize-support-one",
+        "resize-support-two",
+        "resize-support-zero",
+        "split-late",
+        "split-lost",
+        "split-same",
+        "terminal-gap",
+        "tie--1",
+        "tie-1",
+        "zero-evidence-one",
+        "zero-evidence-other",
+        "zero-evidence-same",
+        "zero-evidence-zero"
+      ],
+      "counts": {
+        "late": 600,
+        "changed": 6393,
+        "early": 990
+      },
+      "examples": {
+        "late": {
+          "id": "length-edit-zero",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "empty",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "empty"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "changed": {
+          "id": "gap-transfer-one",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "receiver",
+          "old": null,
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D9/D10, retained evidence or proved obstruction"
+          }
+        },
+        "early": {
+          "id": "split-same",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "rear.data",
+          "old": [
+            "X"
+          ],
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": 0
+                },
+                "answer": [
+                  "X"
+                ]
+              },
+              {
+                "controls": {
+                  "K": {
+                    "$": "symbol",
+                    "name": "invalid"
+                  }
+                },
+                "answer": [
+                  7
+                ]
+              }
+            ],
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "bracket": {
+      "clause": "D25, D20",
+      "witness": "nested-length-key",
+      "control": "nested-length-literal",
+      "phase": 6,
+      "decision": "Only the static final spelling resizes. Computed deletion and assignment use ordinary failed-index recovery.",
+      "contrast": {
+        "at": "J / n"
+      },
+      "ids": [
+        "delete-length-empty-key",
+        "delete-length-present-key",
+        "nested-length-key"
+      ],
+      "counts": {
+        "changed": 135
+      },
+      "examples": {
+        "changed": {
+          "id": "nested-length-key",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "J",
+          "question": "n",
+          "old": 1,
+          "target": {
+            "value": 2,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "prefix": {
+      "clause": "D30, §5.9",
+      "witness": "path-broken",
+      "control": "path-in-range",
+      "phase": 6,
+      "decision": "A broken out-of-range prefix records the attempt. A failed in-range path can flag a hole. Neither grows the Array.",
+      "contrast": {
+        "at": "issue / old.n"
+      },
+      "ids": [
+        "path-broken",
+        "path-out",
+        "probe29"
+      ],
+      "counts": {
+        "changed": 342
+      },
+      "examples": {
+        "changed": {
+          "id": "path-broken",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "old.n",
+          "old": 2,
+          "target": {
+            "value": 0,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "compression": {
+      "clause": "§5.17, D9, D26",
+      "witness": "far-splice-bad",
+      "control": "far-splice-hold",
+      "phase": 4,
+      "decision": "Only a jointly removable candidate run compresses to one marker. A smaller removal allowance marks candidates individually.",
+      "contrast": {
+        "at": "K / bad"
+      },
+      "ids": [
+        "audit-flat-write-0-0-0",
+        "audit-flat-write-0-0-1",
+        "audit-flat-write-0-1-0",
+        "audit-flat-write-0-1-1",
+        "audit-flat-write-1-0-0",
+        "audit-flat-write-1-0-1",
+        "audit-flat-write-1-1-0",
+        "audit-flat-write-1-1-1",
+        "bounded-deletion-fail",
+        "bounded-deletion-never",
+        "bounded-deletion-ok",
+        "far-splice-bad",
+        "far-splice-hold",
+        "loss-all",
+        "loss-both",
+        "loss-delete",
+        "probe40-none",
+        "probe40-pop!",
+        "probe40-shift!"
+      ],
+      "counts": {
+        "late": 798,
+        "changed": 369
+      },
+      "examples": {
+        "late": {
+          "id": "far-splice-bad",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "batch",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "batch"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "changed": {
+          "id": "far-splice-bad",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "n",
+          "old": 2,
+          "target": {
+            "value": 1,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "count": {
+      "clause": "§5.6, D9, D10",
+      "witness": "erasure-two-first",
+      "control": "erasure-one-first",
+      "phase": 4,
+      "decision": "Compare possible obstructing positions separately from exact attributed leaves, a point, gaps and receiver rejections.",
+      "contrast": {
+        "at": "issue / b.has"
+      },
+      "ids": [
+        "correlated-child-fail",
+        "correlated-good-fail",
+        "correlated-pair-end",
+        "correlated-pair-fail",
+        "correlated-pair-front",
+        "erasure-alias-first",
+        "erasure-alias-reject",
+        "erasure-alias-second",
+        "erasure-child-first",
+        "erasure-child-reject",
+        "erasure-child-second",
+        "erasure-healthy-first",
+        "erasure-healthy-reject",
+        "erasure-healthy-second",
+        "erasure-one-first",
+        "erasure-one-reject",
+        "erasure-one-second",
+        "erasure-two-first",
+        "erasure-two-reject",
+        "erasure-two-second",
+        "retain-one-fail",
+        "retain-one-never",
+        "retain-one-ok"
+      ],
+      "counts": {
+        "late": 810,
+        "changed": 366
+      },
+      "examples": {
+        "late": {
+          "id": "erasure-two-first",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "b",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "b"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "changed": {
+          "id": "erasure-two-reject",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "b",
+          "old": {
+            "error": "G",
+            "kind": "OperationInputFailed",
+            "source": "leaf:G"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "b"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "fixed": {
+      "clause": "D17, D21, D33",
+      "witness": "copy-equal-fail",
+      "control": "copy-equal-small",
+      "phase": 4,
+      "decision": "A fixed destination can be established before its value. Read overlap from the predecessor. Equal data cannot hide a prescribed failing write.",
+      "contrast": {
+        "at": "K / point"
+      },
+      "ids": [
+        "audit-f2-2-P",
+        "audit-f2-3-P",
+        "copy-equal-fail",
+        "copy-equal-large",
+        "copy-equal-small",
+        "copy-moving-fail",
+        "copy-moving-large",
+        "copy-moving-small",
+        "copy-one-fail",
+        "copy-one-large",
+        "copy-one-small",
+        "copy-pair-fail",
+        "copy-pair-large",
+        "copy-pair-small",
+        "copy-sparse-fail",
+        "copy-sparse-large",
+        "copy-sparse-small",
+        "presence-one",
+        "presence-reject",
+        "presence-zero"
+      ],
+      "counts": {
+        "late": 576,
+        "changed": 141
+      },
+      "examples": {
+        "late": {
+          "id": "copy-equal-fail",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "a.n",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 2,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "changed": {
+          "id": "copy-equal-fail",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "a.n",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": 2,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "sorting": {
+      "clause": "D6, D7, D26",
+      "witness": "sort-gap-sort!-numeric-span",
+      "control": "sort-gap-sort!-throw-span",
+      "phase": 4,
+      "decision": "A sorting write redistributes gap support and owes its comparisons. Required failure blocks the whole sort. A comparison-free permutation ignores the comparator.",
+      "contrast": {
+        "at": "issue / cause"
+      },
+      "ids": [
+        "sort-gap-sort!-numeric-span",
+        "sort-gap-sort!-numeric-tail",
+        "sort-gap-sort!-throw-span",
+        "sort-gap-sort!-throw-tail",
+        "sort-gap-toSorted-numeric-span",
+        "sort-gap-toSorted-numeric-tail",
+        "sort-gap-toSorted-throw-span",
+        "sort-gap-toSorted-throw-tail",
+        "sort-held-sort!"
+      ],
+      "counts": {
+        "late": 72,
+        "changed": 726,
+        "old only": 12,
+        "unissued": 120
+      },
+      "examples": {
+        "late": {
+          "id": "sort-held-sort!",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "repair",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "undefined"
+            },
+            "timing": "required now",
+            "clause": "D20/D25/D30, acknowledgment or captured bounds",
+            "coverage": "sample only"
+          }
+        },
+        "changed": {
+          "id": "sort-gap-sort!-numeric-span",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "cause",
+          "old": null,
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D9/D10, retained evidence or proved obstruction"
+          }
+        },
+        "old only": {
+          "id": "sort-gap-sort!-numeric-span",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "host.2",
+          "old": [
+            "lost",
+            1
+          ],
+          "target": {
+            "timing": "suppressed action"
+          }
+        },
+        "unissued": {
+          "id": "sort-gap-sort!-numeric-span",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "issue",
+          "question": "host.1",
+          "old": {
+            "$": "unissued"
+          },
+          "target": {
+            "value": [
+              1,
+              2
+            ],
+            "timing": "required now",
+            "clause": "D6/D7, comparison demand or whole-result failure"
+          }
+        }
+      }
+    },
+    "scalar": {
+      "clause": "D9, D11, §5.2",
+      "witness": "remove-rejected-pop!",
+      "control": "remove-ok-pop!",
+      "phase": 4,
+      "decision": "A removed Error or failed part is distinct from failure of the receiver. Preserve the earlier capture and complete each scalar separately.",
+      "contrast": {
+        "at": "K / item"
+      },
+      "ids": [
+        "remove-ok-pop!",
+        "remove-ok-shift!",
+        "remove-rejected-pop!",
+        "remove-rejected-shift!"
+      ],
+      "counts": {
+        "late": 144,
+        "changed": 42
+      },
+      "examples": {
+        "late": {
+          "id": "remove-rejected-pop!",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "s",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "s"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "changed": {
+          "id": "remove-rejected-pop!",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "s",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "s"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "conversion": {
+      "clause": "D32, D5, D17",
+      "witness": "conversion-held-repeated",
+      "control": "conversion-valid-string",
+      "phase": 4,
+      "decision": "An implicitly joined control has one use. Preserve attribution, relevance and the ordinary failed-start duty independently of cause deduplication.",
+      "contrast": {
+        "at": "K / a.errors"
+      },
+      "ids": [
+        "conversion-held-repeated",
+        "conversion-held-string",
+        "conversion-held-unconvertible",
+        "conversion-invalid-repeated",
+        "conversion-invalid-string",
+        "conversion-invalid-unconvertible",
+        "conversion-ready-repeated",
+        "conversion-ready-string",
+        "conversion-ready-unconvertible",
+        "conversion-sync-repeated",
+        "conversion-sync-string",
+        "conversion-sync-unconvertible",
+        "conversion-valid-repeated",
+        "conversion-valid-string",
+        "conversion-valid-unconvertible"
+      ],
+      "counts": {
+        "changed": 900,
+        "early": 288,
+        "late": 72
+      },
+      "examples": {
+        "changed": {
+          "id": "conversion-held-repeated",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "a.n",
+          "old": 3,
+          "target": {
+            "value": 2,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "early": {
+          "id": "conversion-held-repeated",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "a.errors",
+          "old": null,
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": 0
+                },
+                "answer": {
+                  "error": "E",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:E"
+                }
+              },
+              {
+                "controls": {
+                  "K": {
+                    "$": "symbol",
+                    "name": "invalid"
+                  }
+                },
+                "answer": {
+                  "causes": [
+                    {
+                      "error": "E",
+                      "kind": "OperationInputFailed",
+                      "source": "leaf:E"
+                    },
+                    {
+                      "kind": "ScalarConversionFailed",
+                      "source": "implicit"
+                    }
+                  ]
+                }
+              }
+            ],
+            "basis": "D9/D10, retained evidence or proved obstruction"
+          }
+        },
+        "late": {
+          "id": "conversion-held-repeated",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "a.n",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 2,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "search": {
+      "clause": "D18, D19, D26",
+      "witness": "search-failure",
+      "control": "search-success",
+      "phase": 4,
+      "decision": "A known eligible match can finish includes. Untyped failures obstruct an otherwise unproved miss. Ordered search owes the first obstruction.",
+      "contrast": {
+        "at": "P / miss"
+      },
+      "ids": [
+        "eq-includes-held-0",
+        "eq-includes-held-1",
+        "eq-includes-leaf-0",
+        "eq-includes-leaf-1",
+        "eq-includes-length-0",
+        "eq-includes-length-1",
+        "eq-includes-prefix-bounded-never-0",
+        "eq-includes-prefix-bounded-never-1",
+        "eq-includes-prefix-bounded-ok-0",
+        "eq-includes-prefix-bounded-ok-1",
+        "eq-includes-prefix-bounded-reject-0",
+        "eq-includes-prefix-bounded-reject-1",
+        "eq-includes-prefix-host-never-0",
+        "eq-includes-prefix-host-never-1",
+        "eq-includes-prefix-host-ok-0",
+        "eq-includes-prefix-host-ok-1",
+        "eq-includes-prefix-host-reject-0",
+        "eq-includes-prefix-host-reject-1",
+        "eq-includes-record-0",
+        "eq-includes-record-1",
+        "insertion-search-failed",
+        "insertion-search-one",
+        "insertion-search-two",
+        "insertion-search-zero",
+        "rank-1",
+        "rank-2",
+        "search-failure",
+        "search-ranks-bad",
+        "search-ranks-invalid",
+        "search-ranks-true"
+      ],
+      "counts": {
+        "changed": 222,
+        "late": 756
+      },
+      "examples": {
+        "changed": {
+          "id": "search-failure",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "P",
+          "question": "index",
+          "old": 1,
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D19, an eligible guaranteed occurrence"
+          }
+        },
+        "late": {
+          "id": "eq-includes-length-0",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "part",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "part"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "authority": {
+      "clause": "D24",
+      "witness": "plain-push",
+      "control": "mutating-includes",
+      "phase": 6,
+      "decision": "A missing bang leaves the owner alone. An extra bang fails at mutation scope. Both diagnostics precede control conversion.",
+      "contrast": {
+        "at": "issue / result"
+      },
+      "ids": [
+        "audit-flat-fill-0-0-0",
+        "audit-flat-fill-0-0-1",
+        "audit-flat-fill-0-1-0",
+        "audit-flat-fill-0-1-1",
+        "audit-flat-fill-1-0-0",
+        "audit-flat-fill-1-0-1",
+        "audit-flat-fill-1-1-0",
+        "audit-flat-fill-1-1-1",
+        "mutating-includes",
+        "plain-copyWithin",
+        "plain-fill",
+        "plain-pop",
+        "plain-push",
+        "plain-reverse",
+        "plain-shift",
+        "plain-sort",
+        "plain-splice",
+        "plain-unshift"
+      ],
+      "counts": {
+        "changed": 1440,
+        "late": 324
+      },
+      "examples": {
+        "changed": {
+          "id": "plain-push",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "result",
+          "old": {
+            "$": "managed"
+          },
+          "target": {
+            "value": {
+              "kind": "MutationCalledAsObservation",
+              "source": "result"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D24, known method mode before conversion"
+          }
+        },
+        "late": {
+          "id": "plain-sort",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "result",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "kind": "MutationCalledAsObservation",
+              "source": "result"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D24, known method mode before conversion"
+          }
+        }
+      }
+    },
+    "routing": {
+      "clause": "§6 routes, D33",
+      "witness": "eq-rear-length-0",
+      "control": "eq-rear-clean-0",
+      "phase": 6,
+      "decision": "Transport a captured use transparently under the stated preconditions. Preserve visible status, selected neighbors and independent control prerequisites.",
+      "contrast": {
+        "at": "issue / length"
+      },
+      "ids": [
+        "eq-batch00-length-0",
+        "eq-batch00-length-1",
+        "eq-batch01-length-0",
+        "eq-batch01-length-1",
+        "eq-batch12-length-0",
+        "eq-batch12-length-1",
+        "eq-computed-control",
+        "eq-computed-length-0",
+        "eq-computed-length-1",
+        "eq-dense-length-0",
+        "eq-dense-length-1",
+        "eq-last-held-0",
+        "eq-last-held-1",
+        "eq-last-length-0",
+        "eq-last-length-1",
+        "eq-point-2-length-0",
+        "eq-point-2-length-1",
+        "eq-point0-length-0",
+        "eq-point0-length-1",
+        "eq-point1-length-0",
+        "eq-point1-length-1",
+        "eq-rear-length-0",
+        "eq-rear-length-1",
+        "eq-rear-length-2",
+        "eq-rear-prefix-bounded-never-0",
+        "eq-rear-prefix-bounded-never-1",
+        "eq-rear-prefix-bounded-never-2",
+        "eq-rear-prefix-bounded-ok-0",
+        "eq-rear-prefix-bounded-ok-1",
+        "eq-rear-prefix-bounded-ok-2",
+        "eq-rear-prefix-bounded-reject-0",
+        "eq-rear-prefix-bounded-reject-1",
+        "eq-rear-prefix-bounded-reject-2",
+        "eq-rear-prefix-host-never-0",
+        "eq-rear-prefix-host-never-1",
+        "eq-rear-prefix-host-never-2",
+        "eq-rear-prefix-host-ok-0",
+        "eq-rear-prefix-host-ok-1",
+        "eq-rear-prefix-host-ok-2",
+        "eq-rear-prefix-host-reject-0",
+        "eq-rear-prefix-host-reject-1",
+        "eq-rear-prefix-host-reject-2",
+        "eq-replace-length-0",
+        "eq-replace-length-1",
+        "eq-suffix-length-0",
+        "eq-suffix-length-1"
+      ],
+      "counts": {
+        "late": 1704,
+        "changed": 93
+      },
+      "examples": {
+        "late": {
+          "id": "eq-rear-length-0",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "part",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "part"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "changed": {
+          "id": "eq-last-held-0",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "out",
+          "old": -1,
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "D19, an eligible guaranteed occurrence"
+          }
+        }
+      }
+    },
+    "clipping": {
+      "clause": "D9, D17, §5.4",
+      "witness": "clip-reject",
+      "control": "clip-zero",
+      "phase": 4,
+      "decision": "A failed cut on [1] marks the candidate cell. The appended 9 remains outside it. Both the rear of the full cut and the front of the reversed suffix give 9 even on rejection.",
+      "contrast": {
+        "at": "K / conditional"
+      },
+      "ids": [
+        "clip-one",
+        "clip-reject",
+        "clip-zero"
+      ],
+      "counts": {
+        "late": 144,
+        "changed": 24
+      },
+      "examples": {
+        "late": {
+          "id": "clip-reject",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "cut",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "cut"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "changed": {
+          "id": "clip-reject",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "cut",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "cut"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "repair": {
+      "clause": "D3, D23, §5.9",
+      "witness": "child-damage-clean-P",
+      "control": "child-clean-clean-P",
+      "phase": 6,
+      "decision": "Repair restores status and stores fitting groups on the selected owner. Identity follows actual writes. A later sibling can be independent.",
+      "contrast": {
+        "at": "P / same"
+      },
+      "ids": [
+        "child-clean-clean-J",
+        "child-clean-clean-P",
+        "child-clean-flag-J",
+        "child-clean-flag-P",
+        "child-damage-clean-J",
+        "child-damage-clean-P",
+        "child-damage-flag-J",
+        "child-damage-flag-P",
+        "child-leaf-clean-J",
+        "child-leaf-clean-P",
+        "child-leaf-flag-J",
+        "child-leaf-flag-P",
+        "child-nested-clean-J",
+        "child-nested-clean-P",
+        "child-nested-flag-J",
+        "child-nested-flag-P",
+        "child-record-clean-J",
+        "child-record-clean-P",
+        "child-record-flag-J",
+        "child-record-flag-P",
+        "child-reject-clean-J",
+        "child-reject-clean-P",
+        "child-reject-flag-J",
+        "child-reject-flag-P",
+        "child-scalar-clean-J",
+        "child-scalar-clean-P",
+        "child-scalar-flag-J",
+        "child-scalar-flag-P",
+        "repair-late",
+        "repair-lost",
+        "repair-same"
+      ],
+      "counts": {
+        "early": 459,
+        "late": 36,
+        "changed": 465
+      },
+      "examples": {
+        "early": {
+          "id": "child-damage-clean-P",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "same",
+          "old": true,
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "P": 0,
+                  "J": 0
+                },
+                "answer": true
+              },
+              {
+                "controls": {
+                  "P": {
+                    "from": "child",
+                    "path": []
+                  },
+                  "J": 0
+                },
+                "answer": false
+              }
+            ],
+            "basis": "D23, prescribed write or nonwriting selection"
+          }
+        },
+        "late": {
+          "id": "repair-same",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "repair",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "undefined"
+            },
+            "timing": "required now",
+            "clause": "D20/D25/D30, acknowledgment or captured bounds"
+          }
+        },
+        "changed": {
+          "id": "child-damage-clean-P",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "P",
+          "question": "same",
+          "old": true,
+          "target": {
+            "value": false,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D23, prescribed write or nonwriting selection"
+          }
+        }
+      }
+    },
+    "depth": {
+      "clause": "D11, D17, §5.17",
+      "witness": "flat-child-held",
+      "control": "flat-empty-held",
+      "phase": 4,
+      "decision": "Use the actual depth expansion or the failed-depth skeleton. A certain scalar survives. Empty and irrelevant controls need no conversion.",
+      "contrast": {
+        "at": "issue / b.has"
+      },
+      "ids": [
+        "flat-child-fail",
+        "flat-child-held",
+        "flat-cycle-native",
+        "flat-cycle-singleton",
+        "flat-deep-fail",
+        "flat-deep-held",
+        "flat-hidden-fail",
+        "flat-hidden-held",
+        "flat-holes-fail",
+        "flat-holes-held",
+        "flat-leaf-fail",
+        "flat-leaf-held",
+        "flat-leaf-one",
+        "flat-two-fail",
+        "flat-two-held"
+      ],
+      "counts": {
+        "unissued": 363,
+        "changed": 234,
+        "retired skip": 84,
+        "late": 123
+      },
+      "examples": {
+        "unissued": {
+          "id": "flat-child-held",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.1",
+          "old": {
+            "$": "unissued"
+          },
+          "target": {
+            "value": "done",
+            "timing": "required now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+          }
+        },
+        "changed": {
+          "id": "flat-child-fail",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "drained",
+          "question": "r.0",
+          "old": {
+            "rejected": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            }
+          },
+          "target": {
+            "value": "bound",
+            "timing": "required now",
+            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+          }
+        },
+        "retired skip": {
+          "id": "flat-child-fail",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "r.skip.1",
+          "old": 1,
+          "target": {
+            "timing": "retired or no requested delivery"
+          }
+        },
+        "late": {
+          "id": "flat-child-held",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "b.n",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 1,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "thresholds": {
+      "clause": "§5.4, §8.2",
+      "witness": "width-fall-raw-K",
+      "control": "width-rise-raw-J",
+      "phase": 5,
+      "decision": "Re-evaluate the exact threshold after each width change. Compare pending and fresh questions on the same captured version.",
+      "contrast": {
+        "at": "P / lower"
+      },
+      "ids": [
+        "width-fall-fill-J",
+        "width-fall-fill-K",
+        "width-fall-raw-J",
+        "width-fall-raw-K",
+        "width-rise-fill-J",
+        "width-rise-fill-K",
+        "width-rise-raw-J",
+        "width-rise-raw-K"
+      ],
+      "counts": {
+        "late": 888
+      },
+      "examples": {
+        "late": {
+          "id": "width-fall-raw-K",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "left",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "left"
+            },
+            "timing": "required now",
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "publication": {
+      "clause": "D21, D23, D26, §5.5",
+      "witness": "share-one-hold",
+      "control": "share-none-hold",
+      "phase": 3,
+      "decision": "A prescribed length write separates identity immediately. The insertion can still be omitted. An irrelevant start holds neither the no-item batch nor its projection.",
+      "contrast": {
+        "at": "issue / batch"
+      },
+      "ids": [
+        "share-one-fail",
+        "share-one-hold"
+      ],
+      "counts": {
+        "early": 48,
+        "late": 12,
+        "changed": 18
+      },
+      "examples": {
+        "early": {
+          "id": "share-one-hold",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "a.n",
+          "old": 3,
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": 0
+                },
+                "answer": 3
+              },
+              {
+                "controls": {
+                  "K": {
+                    "$": "symbol",
+                    "name": "invalid"
+                  }
+                },
+                "answer": 2
+              }
+            ],
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "late": {
+          "id": "share-one-hold",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "same",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": false,
+            "timing": "required now",
+            "clause": "D23, prescribed write or nonwriting selection"
+          }
+        },
+        "changed": {
+          "id": "share-one-fail",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "a.n",
+          "old": 3,
+          "target": {
+            "value": 2,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "coordinates": {
+      "clause": "§5.4, §5.16",
+      "witness": "coord-signed-allBad-1-J",
+      "control": "coord-many-unreachable-0-J",
+      "phase": 5,
+      "decision": "Check the source and length separately. A multi-clamp precision concession applies only when widening loses the proof.",
+      "contrast": {
+        "at": "K / bad"
+      },
+      "ids": [
+        "coord-group-distinct-0-J",
+        "coord-group-distinct-0-K",
+        "coord-group-distinct-1-J",
+        "coord-group-distinct-1-K",
+        "coord-group-distinct-2-J",
+        "coord-group-distinct-2-K",
+        "coord-group-distinct-3-J",
+        "coord-group-distinct-3-K",
+        "coord-group-distinct-4-J",
+        "coord-group-distinct-4-K",
+        "coord-inner-distinct-0-J",
+        "coord-inner-distinct-0-K",
+        "coord-inner-distinct-1-J",
+        "coord-inner-distinct-1-K",
+        "coord-inner-distinct-2-J",
+        "coord-inner-distinct-2-K",
+        "coord-inner-distinct-3-J",
+        "coord-inner-distinct-3-K",
+        "coord-inner-distinct-4-J",
+        "coord-inner-distinct-4-K",
+        "coord-loss-distinct-1-J",
+        "coord-loss-distinct-1-K",
+        "coord-loss-distinct-2-J",
+        "coord-loss-distinct-2-K",
+        "coord-loss-distinct-3-J",
+        "coord-loss-distinct-3-K",
+        "coord-loss-distinct-4-J",
+        "coord-loss-distinct-4-K",
+        "coord-loss-frontBad-1-J",
+        "coord-loss-frontBad-1-K",
+        "coord-loss-frontBad-2-J",
+        "coord-loss-frontBad-2-K",
+        "coord-loss-frontBad-3-J",
+        "coord-loss-frontBad-3-K",
+        "coord-loss-frontBad-4-J",
+        "coord-loss-frontBad-4-K",
+        "coord-many-distinct-0-J",
+        "coord-many-distinct-0-K",
+        "coord-many-distinct-1-J",
+        "coord-many-distinct-1-K",
+        "coord-many-distinct-10-J",
+        "coord-many-distinct-10-K",
+        "coord-many-distinct-11-J",
+        "coord-many-distinct-11-K",
+        "coord-many-distinct-12-J",
+        "coord-many-distinct-12-K",
+        "coord-many-distinct-13-J",
+        "coord-many-distinct-13-K",
+        "coord-many-distinct-14-J",
+        "coord-many-distinct-14-K",
+        "coord-many-distinct-15-J",
+        "coord-many-distinct-15-K",
+        "coord-many-distinct-16-J",
+        "coord-many-distinct-16-K",
+        "coord-many-distinct-17-J",
+        "coord-many-distinct-17-K",
+        "coord-many-distinct-18-J",
+        "coord-many-distinct-18-K",
+        "coord-many-distinct-19-J",
+        "coord-many-distinct-19-K",
+        "coord-many-distinct-2-J",
+        "coord-many-distinct-2-K",
+        "coord-many-distinct-20-J",
+        "coord-many-distinct-20-K",
+        "coord-many-distinct-21-J",
+        "coord-many-distinct-21-K",
+        "coord-many-distinct-22-J",
+        "coord-many-distinct-22-K",
+        "coord-many-distinct-23-J",
+        "coord-many-distinct-23-K",
+        "coord-many-distinct-24-J",
+        "coord-many-distinct-24-K",
+        "coord-many-distinct-25-J",
+        "coord-many-distinct-25-K",
+        "coord-many-distinct-26-J",
+        "coord-many-distinct-26-K",
+        "coord-many-distinct-27-J",
+        "coord-many-distinct-27-K",
+        "coord-many-distinct-28-J",
+        "coord-many-distinct-28-K",
+        "coord-many-distinct-29-J",
+        "coord-many-distinct-29-K",
+        "coord-many-distinct-3-J",
+        "coord-many-distinct-3-K",
+        "coord-many-distinct-30-J",
+        "coord-many-distinct-30-K",
+        "coord-many-distinct-31-J",
+        "coord-many-distinct-31-K",
+        "coord-many-distinct-32-J",
+        "coord-many-distinct-32-K",
+        "coord-many-distinct-33-J",
+        "coord-many-distinct-33-K",
+        "coord-many-distinct-34-J",
+        "coord-many-distinct-34-K",
+        "coord-many-distinct-35-J",
+        "coord-many-distinct-35-K",
+        "coord-many-distinct-36-J",
+        "coord-many-distinct-36-K",
+        "coord-many-distinct-37-J",
+        "coord-many-distinct-37-K",
+        "coord-many-distinct-38-J",
+        "coord-many-distinct-38-K",
+        "coord-many-distinct-39-J",
+        "coord-many-distinct-39-K",
+        "coord-many-distinct-4-J",
+        "coord-many-distinct-4-K",
+        "coord-many-distinct-40-J",
+        "coord-many-distinct-40-K",
+        "coord-many-distinct-5-J",
+        "coord-many-distinct-5-K",
+        "coord-many-distinct-6-J",
+        "coord-many-distinct-6-K",
+        "coord-many-distinct-7-J",
+        "coord-many-distinct-7-K",
+        "coord-many-distinct-8-J",
+        "coord-many-distinct-8-K",
+        "coord-many-distinct-9-J",
+        "coord-many-distinct-9-K",
+        "coord-many-unreachable-0-J",
+        "coord-many-unreachable-0-K",
+        "coord-many-unreachable-1-J",
+        "coord-many-unreachable-1-K",
+        "coord-many-unreachable-10-J",
+        "coord-many-unreachable-10-K",
+        "coord-many-unreachable-11-J",
+        "coord-many-unreachable-11-K",
+        "coord-many-unreachable-12-J",
+        "coord-many-unreachable-12-K",
+        "coord-many-unreachable-13-J",
+        "coord-many-unreachable-13-K",
+        "coord-many-unreachable-14-J",
+        "coord-many-unreachable-14-K",
+        "coord-many-unreachable-15-J",
+        "coord-many-unreachable-15-K",
+        "coord-many-unreachable-16-J",
+        "coord-many-unreachable-16-K",
+        "coord-many-unreachable-17-J",
+        "coord-many-unreachable-17-K",
+        "coord-many-unreachable-18-J",
+        "coord-many-unreachable-18-K",
+        "coord-many-unreachable-19-J",
+        "coord-many-unreachable-19-K",
+        "coord-many-unreachable-2-J",
+        "coord-many-unreachable-2-K",
+        "coord-many-unreachable-20-J",
+        "coord-many-unreachable-20-K",
+        "coord-many-unreachable-21-J",
+        "coord-many-unreachable-21-K",
+        "coord-many-unreachable-22-J",
+        "coord-many-unreachable-22-K",
+        "coord-many-unreachable-23-J",
+        "coord-many-unreachable-23-K",
+        "coord-many-unreachable-24-J",
+        "coord-many-unreachable-24-K",
+        "coord-many-unreachable-25-J",
+        "coord-many-unreachable-25-K",
+        "coord-many-unreachable-26-J",
+        "coord-many-unreachable-26-K",
+        "coord-many-unreachable-27-J",
+        "coord-many-unreachable-27-K",
+        "coord-many-unreachable-28-J",
+        "coord-many-unreachable-28-K",
+        "coord-many-unreachable-29-J",
+        "coord-many-unreachable-29-K",
+        "coord-many-unreachable-3-J",
+        "coord-many-unreachable-3-K",
+        "coord-many-unreachable-30-J",
+        "coord-many-unreachable-30-K",
+        "coord-many-unreachable-31-J",
+        "coord-many-unreachable-31-K",
+        "coord-many-unreachable-32-J",
+        "coord-many-unreachable-32-K",
+        "coord-many-unreachable-33-J",
+        "coord-many-unreachable-33-K",
+        "coord-many-unreachable-34-J",
+        "coord-many-unreachable-34-K",
+        "coord-many-unreachable-35-J",
+        "coord-many-unreachable-35-K",
+        "coord-many-unreachable-36-J",
+        "coord-many-unreachable-36-K",
+        "coord-many-unreachable-37-J",
+        "coord-many-unreachable-37-K",
+        "coord-many-unreachable-38-J",
+        "coord-many-unreachable-38-K",
+        "coord-many-unreachable-39-J",
+        "coord-many-unreachable-39-K",
+        "coord-many-unreachable-4-J",
+        "coord-many-unreachable-4-K",
+        "coord-many-unreachable-40-J",
+        "coord-many-unreachable-40-K",
+        "coord-many-unreachable-5-J",
+        "coord-many-unreachable-5-K",
+        "coord-many-unreachable-6-J",
+        "coord-many-unreachable-6-K",
+        "coord-many-unreachable-7-J",
+        "coord-many-unreachable-7-K",
+        "coord-many-unreachable-8-J",
+        "coord-many-unreachable-8-K",
+        "coord-many-unreachable-9-J",
+        "coord-many-unreachable-9-K",
+        "coord-outer-distinct-0-J",
+        "coord-outer-distinct-0-K",
+        "coord-outer-distinct-1-J",
+        "coord-outer-distinct-1-K",
+        "coord-outer-distinct-2-J",
+        "coord-outer-distinct-2-K",
+        "coord-outer-distinct-3-J",
+        "coord-outer-distinct-3-K",
+        "coord-outer-distinct-4-J",
+        "coord-outer-distinct-4-K",
+        "coord-signed-allBad-1-J",
+        "coord-signed-allBad-1-K",
+        "coord-signed-allBad-2-J",
+        "coord-signed-allBad-2-K",
+        "coord-signed-allBad-3-J",
+        "coord-signed-allBad-3-K",
+        "coord-signed-allBad-4-J",
+        "coord-signed-allBad-4-K",
+        "coord-signed-distinct-1-J",
+        "coord-signed-distinct-1-K",
+        "coord-signed-distinct-2-J",
+        "coord-signed-distinct-2-K",
+        "coord-signed-distinct-3-J",
+        "coord-signed-distinct-3-K",
+        "coord-signed-distinct-4-J",
+        "coord-signed-distinct-4-K",
+        "coord-tighter-long-J",
+        "coord-tighter-long-K",
+        "coord-tighter-short-J",
+        "coord-tighter-short-K"
+      ],
+      "counts": {
+        "late": 20931
+      },
+      "examples": {
+        "late": {
+          "id": "coord-signed-allBad-1-J",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "bad",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": true,
+            "timing": "required now",
+            "clause": "D9/D10, retained evidence or proved obstruction"
+          }
+        }
+      }
+    },
+    "mixed": {
+      "clause": "D9, D19, D26",
+      "witness": "audit-fh-K",
+      "control": "audit-fh-P",
+      "phase": 4,
+      "decision": "A failed start leaves a regional result with an omitted insertion and marked deletion candidates. A search from 4 must account for the occupied terminal gap even when no indexed cell matches.",
+      "contrast": {
+        "at": "P / hit"
+      },
+      "ids": [
+        "audit-fh-K",
+        "audit-fh-P"
+      ],
+      "counts": {
+        "late": 18,
+        "changed": 15
+      },
+      "examples": {
+        "late": {
+          "id": "audit-fh-K",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "K",
+          "question": "hit",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "D19, an eligible guaranteed occurrence"
+          }
+        },
+        "changed": {
+          "id": "audit-fh-K",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "P",
+          "question": "hit",
+          "old": false,
+          "target": {
+            "value": {
+              "error": "E",
+              "kind": "OperationInputFailed",
+              "source": "leaf:E"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D19, an eligible guaranteed occurrence"
+          }
+        }
+      }
+    },
+    "issuance": {
+      "clause": "D17, D23, §5.2, §5.7",
+      "witness": "audit-f5-2",
+      "control": "audit-f5-8",
+      "phase": 4,
+      "decision": "Issue the copy, batch or returned receiver before all positions settle. Reversals preserve the captured ends and each appended suffix has its own known rear even while an earlier width is pending.",
+      "contrast": {
+        "at": "issue / r0",
+        "controlAt": "issue / b.n"
+      },
+      "ids": [
+        "audit-f4-false",
+        "audit-f4-true",
+        "audit-f5-2",
+        "audit-f5-8",
+        "audit-f6-2",
+        "audit-f6-8",
+        "audit-fa-2",
+        "audit-fa-8",
+        "audit-fg-false",
+        "audit-fg-true",
+        "audit-revisit"
+      ],
+      "counts": {
+        "late": 798
+      },
+      "examples": {
+        "late": {
+          "id": "audit-f5-2",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "r0",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "r0.receiver"
+            },
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "destinations": {
+      "clause": "§5.9, D23",
+      "witness": "destination-repair-failed",
+      "control": "destination-repair-zero",
+      "phase": 6,
+      "decision": "Select the held destination first. The exact receiver, its predecessor, repair and sibling access can finish at different times.",
+      "contrast": {
+        "at": "K / count"
+      },
+      "ids": [
+        "destination-absent-failed",
+        "destination-absent-one",
+        "destination-absent-zero",
+        "destination-distinct-failed",
+        "destination-distinct-one",
+        "destination-distinct-zero",
+        "destination-repair-failed",
+        "destination-repair-one",
+        "destination-repair-zero",
+        "destination-write-failed",
+        "destination-write-one",
+        "destination-write-zero"
+      ],
+      "counts": {
+        "late": 990,
+        "changed": 159
+      },
+      "examples": {
+        "late": {
+          "id": "destination-repair-failed",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "a.has",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": false,
+            "timing": "required now",
+            "clause": "D9/D10, retained evidence or proved obstruction"
+          }
+        },
+        "changed": {
+          "id": "destination-repair-failed",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "a",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "a"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "covering": {
+      "clause": "D9, D17, §5.6",
+      "witness": "fill-rear-fail",
+      "control": "fill-rear-zero",
+      "phase": 4,
+      "decision": "The slice or expansion retains a regional failure. Fill replaces the covered cells with 0. An independent append and an in-bounds point survive. Recheck rear selection after the later write.",
+      "contrast": {
+        "at": "K / fill / writes"
+      },
+      "ids": [
+        "fill-rear-fail",
+        "fill-rear-never",
+        "fill-rear-ok",
+        "fill-rear-zero",
+        "priority-fill-fail",
+        "priority-fill-never",
+        "priority-fill-ok"
+      ],
+      "counts": {
+        "late": 252,
+        "changed": 30
+      },
+      "examples": {
+        "late": {
+          "id": "fill-rear-fail",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "rear",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 0,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "changed": {
+          "id": "fill-rear-fail",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "b",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "b"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "cycles": {
+      "clause": "D21, D33",
+      "witness": "singleton-backedge",
+      "control": "singleton-backedge",
+      "phase": 4,
+      "decision": "A policy change copies the root identity. A native cycle still points at the old import. Explicit self-insertion reads the earlier version.",
+      "contrast": {
+        "at": "K / all",
+        "witnessMode": "Stream"
+      },
+      "ids": [
+        "singleton-backedge"
+      ],
+      "counts": {
+        "changed": 6,
+        "late": 6
+      },
+      "examples": {
+        "changed": {
+          "id": "singleton-backedge",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "K",
+          "question": "all",
+          "old": {
+            "a": [
+              [
+                {
+                  "reference": 2
+                }
+              ],
+              7
+            ],
+            "old": {
+              "reference": 2
+            },
+            "f": [
+              {
+                "reference": 2
+              }
+            ],
+            "b": [
+              []
+            ]
+          },
+          "target": {
+            "value": {
+              "a": [
+                [
+                  {
+                    "reference": 2
+                  }
+                ],
+                7
+              ],
+              "old": [
+                {
+                  "reference": 2
+                }
+              ],
+              "f": [
+                {
+                  "reference": 2
+                }
+              ],
+              "b": [
+                []
+              ]
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.6, point, span, copy-survival or erasure"
+          }
+        },
+        "late": {
+          "id": "singleton-backedge",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "f",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "f"
+            },
+            "timing": "required now",
+            "clause": "D11, classified part or known boundary",
+            "coverage": "sample only"
+          }
+        }
+      }
+    }
+  }
+}

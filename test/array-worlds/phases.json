@@ -1,0 +1,887 @@
+{
+  "revision": "4699554a4582add923812ea3fd562e1e221cd980",
+  "digest": "96611a6bc235a9fa6c702bca8b5b527562ba1311c4e684d663bab47ec78da9b7",
+  "all": {
+    "ids": 1853,
+    "byKind": {
+      "ordinary": 1246,
+      "isolated": 156,
+      "future": 325,
+      "boundary": 78,
+      "release": 48
+    },
+    "noChecks": [
+      "additional-growth",
+      "additional-merge",
+      "additional-noop",
+      "additional-clamp",
+      "additional-threshold",
+      "additional-rear",
+      "additional-presence",
+      "additional-miss",
+      "additional-conditional",
+      "additional-clip",
+      "additional-negative",
+      "additional-overlap",
+      "additional-loss",
+      "additional-extension",
+      "additional-empty",
+      "additional-limit",
+      "additional-fraction",
+      "typed-copy",
+      "typed-selection",
+      "typed-permission",
+      "typed-retirement",
+      "typed-converted",
+      "typed-nested",
+      "typed-authority",
+      "typed-handoff",
+      "typed-length",
+      "typed-shape",
+      "typed-delete",
+      "typed-moving",
+      "typed-boolean",
+      "typed-control",
+      "typed-copy-root",
+      "typed-operator",
+      "typed-search",
+      "typed-compile",
+      "old-end",
+      "full-key",
+      "key-release",
+      "empty-rejection",
+      "zero-field",
+      "view-type",
+      "view-failure",
+      "view-identity",
+      "view-default",
+      "view-capture",
+      "child-policy",
+      "roles",
+      "count-only",
+      "report-demand",
+      "ordinal",
+      "fixed",
+      "effect",
+      "marker-proof",
+      "local-causes",
+      "patterned",
+      "gap-collapse",
+      "two-engines",
+      "retired-capacity",
+      "late-call",
+      "loop-pacing",
+      "shared-gc",
+      "rel-gaps-rearMiss-0",
+      "rel-gaps-rearMiss-1",
+      "rel-gaps-frontMiss-0",
+      "rel-gaps-frontMiss-1",
+      "rel-gaps-safeReplace-0",
+      "rel-gaps-safeReplace-1",
+      "rel-gaps-denseGaps-0",
+      "rel-gaps-denseGaps-1",
+      "rel-gaps-suffixGap-0",
+      "rel-gaps-suffixGap-1",
+      "rel-gaps-remove0_0-0",
+      "rel-gaps-remove0_0-1",
+      "rel-gaps-remove0_0-2",
+      "rel-gaps-remove0_1-0",
+      "rel-gaps-remove0_1-1",
+      "rel-gaps-remove0_1-2",
+      "rel-gaps-remove0_2-0",
+      "rel-gaps-remove0_2-1",
+      "rel-gaps-remove0_2-2",
+      "rel-gaps-remove1_1-0",
+      "rel-gaps-remove1_1-1",
+      "rel-gaps-remove1_1-2",
+      "rel-gaps-remove-1_1-0",
+      "rel-gaps-remove-1_1-1",
+      "rel-gaps-remove-2_1-0",
+      "rel-gaps-remove-2_1-1",
+      "rel-gaps-remove-1_2-0",
+      "rel-gaps-remove-1_2-1",
+      "rel-gaps-zero0-0",
+      "rel-gaps-zero0-1",
+      "rel-gaps-zero0-2",
+      "rel-gaps-zero1-0",
+      "rel-gaps-zero1-1",
+      "rel-gaps-zero1-2",
+      "rel-gaps-zero-1-0",
+      "rel-gaps-zero-1-1",
+      "rel-gaps-retain0-0",
+      "rel-gaps-retain0-1",
+      "rel-gaps-retain1-0",
+      "rel-gaps-retain1-1",
+      "rel-with-exclusion"
+    ],
+    "modeled": 16173,
+    "questionVisits": 8778200,
+    "distinctQuestions": 732458,
+    "effects": 49023,
+    "comparisons": 213441,
+    "openDeadlines": 31689,
+    "commandLists": 325,
+    "probeRecipes": 213,
+    "firstLive": {
+      "3": 273,
+      "6": 1580
+    },
+    "missingL0": []
+  },
+  "inMap": 533,
+  "controlLinks": {
+    "ordinary": 4068,
+    "isolated": 1182,
+    "classified": {
+      "ordinary": {
+        "contrast": 3063,
+        "matching overlap": 302,
+        "invariant": 646,
+        "no common question": 57
+      },
+      "isolated": {
+        "invariant": 284,
+        "matching overlap": 60,
+        "contrast": 838
+      }
+    },
+    "insertionContrasts": 2
+  },
+  "outsideMap": {
+    "ids": 1320,
+    "byKind": {
+      "ordinary": 964,
+      "isolated": 113,
+      "future": 243
+    },
+    "noChecks": [
+      "additional-growth",
+      "additional-merge",
+      "additional-noop",
+      "additional-clamp",
+      "additional-threshold",
+      "additional-rear",
+      "additional-presence",
+      "additional-miss",
+      "additional-conditional",
+      "additional-clip",
+      "additional-negative",
+      "additional-overlap",
+      "additional-loss",
+      "additional-extension",
+      "additional-empty",
+      "additional-limit",
+      "additional-fraction",
+      "typed-moving",
+      "typed-boolean",
+      "typed-control",
+      "typed-operator",
+      "typed-compile",
+      "old-end",
+      "full-key",
+      "view-default",
+      "local-causes",
+      "patterned",
+      "loop-pacing",
+      "rel-gaps-rearMiss-0",
+      "rel-gaps-rearMiss-1",
+      "rel-gaps-frontMiss-0",
+      "rel-gaps-frontMiss-1",
+      "rel-gaps-safeReplace-0",
+      "rel-gaps-safeReplace-1",
+      "rel-gaps-denseGaps-0",
+      "rel-gaps-denseGaps-1",
+      "rel-gaps-suffixGap-0",
+      "rel-gaps-suffixGap-1",
+      "rel-gaps-remove0_0-0",
+      "rel-gaps-remove0_0-1",
+      "rel-gaps-remove0_0-2",
+      "rel-gaps-remove0_1-0",
+      "rel-gaps-remove0_1-1",
+      "rel-gaps-remove0_1-2",
+      "rel-gaps-remove0_2-0",
+      "rel-gaps-remove0_2-1",
+      "rel-gaps-remove0_2-2",
+      "rel-gaps-remove1_1-0",
+      "rel-gaps-remove1_1-1",
+      "rel-gaps-remove1_1-2",
+      "rel-gaps-remove-1_1-0",
+      "rel-gaps-remove-1_1-1",
+      "rel-gaps-remove-2_1-0",
+      "rel-gaps-remove-2_1-1",
+      "rel-gaps-remove-1_2-0",
+      "rel-gaps-remove-1_2-1",
+      "rel-gaps-zero0-0",
+      "rel-gaps-zero0-1",
+      "rel-gaps-zero0-2",
+      "rel-gaps-zero1-0",
+      "rel-gaps-zero1-1",
+      "rel-gaps-zero1-2",
+      "rel-gaps-zero-1-0",
+      "rel-gaps-zero-1-1",
+      "rel-gaps-retain0-0",
+      "rel-gaps-retain0-1",
+      "rel-gaps-retain1-0",
+      "rel-gaps-retain1-1",
+      "rel-with-exclusion"
+    ],
+    "modeled": 12762,
+    "questionVisits": 829905,
+    "distinctQuestions": 438426,
+    "effects": 24660,
+    "comparisons": 153690,
+    "openDeadlines": 24618,
+    "commandLists": 0,
+    "probeRecipes": 5,
+    "firstLive": {
+      "6": 1320
+    },
+    "missingL0": []
+  },
+  "gate": {
+    "ids": 250,
+    "byKind": {
+      "ordinary": 126,
+      "isolated": 9,
+      "future": 51,
+      "release": 48,
+      "boundary": 16
+    },
+    "noChecks": [
+      "typed-copy",
+      "typed-selection",
+      "typed-permission",
+      "typed-retirement",
+      "typed-converted",
+      "typed-nested",
+      "typed-authority",
+      "typed-handoff",
+      "typed-length",
+      "typed-shape",
+      "typed-delete",
+      "typed-copy-root",
+      "typed-search",
+      "key-release",
+      "zero-field",
+      "roles",
+      "count-only",
+      "report-demand",
+      "ordinal",
+      "fixed",
+      "effect",
+      "marker-proof",
+      "gap-collapse",
+      "two-engines",
+      "retired-capacity",
+      "shared-gc"
+    ],
+    "modeled": 1546,
+    "questionVisits": 7872902,
+    "distinctQuestions": 219539,
+    "effects": 11439,
+    "comparisons": 30462,
+    "openDeadlines": 3897,
+    "commandLists": 135,
+    "probeRecipes": 115,
+    "firstLive": {
+      "3": 250
+    },
+    "missingL0": []
+  },
+  "future": {
+    "ids": 325,
+    "noChecks": 102,
+    "stated": 6410,
+    "compared": 20514,
+    "trials": 3429,
+    "questions": 51337,
+    "controls": 9692,
+    "differences": 0,
+    "refinements": 846,
+    "refinedCheckpoints": 2613,
+    "refinedQuestions": 11886
+  },
+  "sections": {
+    "boundaries": [
+      {
+        "group": "capture",
+        "ids": 10,
+        "byKind": {
+          "ordinary": 8,
+          "future": 2
+        },
+        "noChecks": [
+          "view-capture",
+          "view-identity"
+        ],
+        "modeled": 78,
+        "questionVisits": 9261,
+        "distinctQuestions": 4671,
+        "effects": 846,
+        "comparisons": 1563,
+        "openDeadlines": 0,
+        "commandLists": 8,
+        "probeRecipes": 2,
+        "firstLive": {
+          "3": 4,
+          "6": 6
+        },
+        "missingL0": []
+      },
+      {
+        "group": "transfer",
+        "ids": 77,
+        "byKind": {
+          "future": 38,
+          "boundary": 24,
+          "ordinary": 15
+        },
+        "noChecks": [
+          "typed-selection",
+          "typed-permission",
+          "typed-copy",
+          "typed-retirement",
+          "typed-converted"
+        ],
+        "modeled": 291,
+        "questionVisits": 9105,
+        "distinctQuestions": 9105,
+        "effects": 702,
+        "comparisons": 3302,
+        "openDeadlines": 81,
+        "commandLists": 15,
+        "probeRecipes": 62,
+        "firstLive": {
+          "3": 38,
+          "6": 39
+        },
+        "missingL0": []
+      },
+      {
+        "group": "repair",
+        "ids": 39,
+        "byKind": {
+          "ordinary": 38,
+          "future": 1
+        },
+        "noChecks": [
+          "child-policy"
+        ],
+        "modeled": 345,
+        "questionVisits": 16476,
+        "distinctQuestions": 16476,
+        "effects": 5085,
+        "comparisons": 6273,
+        "openDeadlines": 1593,
+        "commandLists": 38,
+        "probeRecipes": 1,
+        "firstLive": {
+          "6": 39
+        },
+        "missingL0": []
+      },
+      {
+        "group": "narrow",
+        "ids": 5,
+        "byKind": {
+          "ordinary": 5
+        },
+        "noChecks": [],
+        "modeled": 45,
+        "questionVisits": 1446,
+        "distinctQuestions": 1446,
+        "effects": 72,
+        "comparisons": 621,
+        "openDeadlines": 225,
+        "commandLists": 5,
+        "probeRecipes": 0,
+        "firstLive": {
+          "3": 3,
+          "6": 2
+        },
+        "missingL0": []
+      },
+      {
+        "group": "aliases",
+        "ids": 16,
+        "byKind": {
+          "boundary": 2,
+          "ordinary": 13,
+          "future": 1
+        },
+        "noChecks": [
+          "retired-capacity"
+        ],
+        "modeled": 122,
+        "questionVisits": 6257,
+        "distinctQuestions": 6257,
+        "effects": 990,
+        "comparisons": 2523,
+        "openDeadlines": 486,
+        "commandLists": 13,
+        "probeRecipes": 3,
+        "firstLive": {
+          "3": 3,
+          "6": 13
+        },
+        "missingL0": []
+      },
+      {
+        "group": "deep",
+        "ids": 5,
+        "byKind": {
+          "ordinary": 3,
+          "future": 2
+        },
+        "noChecks": [
+          "empty-rejection",
+          "gap-collapse"
+        ],
+        "modeled": 33,
+        "questionVisits": 2787,
+        "distinctQuestions": 2787,
+        "effects": 324,
+        "comparisons": 1026,
+        "openDeadlines": 108,
+        "commandLists": 3,
+        "probeRecipes": 2,
+        "firstLive": {
+          "3": 4,
+          "6": 1
+        },
+        "missingL0": []
+      },
+      {
+        "group": "capacity",
+        "ids": 45,
+        "byKind": {
+          "isolated": 43,
+          "future": 2
+        },
+        "noChecks": [
+          "late-call",
+          "retired-capacity"
+        ],
+        "modeled": 393,
+        "questionVisits": 13257,
+        "distinctQuestions": 13257,
+        "effects": 3960,
+        "comparisons": 4446,
+        "openDeadlines": 0,
+        "commandLists": 43,
+        "probeRecipes": 2,
+        "firstLive": {
+          "3": 11,
+          "6": 34
+        },
+        "missingL0": []
+      },
+      {
+        "group": "snapshot",
+        "ids": 2,
+        "byKind": {
+          "boundary": 2
+        },
+        "noChecks": [],
+        "modeled": 2,
+        "questionVisits": 2,
+        "distinctQuestions": 2,
+        "effects": 0,
+        "comparisons": 2,
+        "openDeadlines": 0,
+        "commandLists": 0,
+        "probeRecipes": 2,
+        "firstLive": {
+          "6": 2
+        },
+        "missingL0": []
+      },
+      {
+        "group": "authority",
+        "ids": 7,
+        "byKind": {
+          "boundary": 6,
+          "future": 1
+        },
+        "noChecks": [
+          "typed-authority"
+        ],
+        "modeled": 9,
+        "questionVisits": 196,
+        "distinctQuestions": 196,
+        "effects": 0,
+        "comparisons": 28,
+        "openDeadlines": 0,
+        "commandLists": 0,
+        "probeRecipes": 7,
+        "firstLive": {
+          "3": 7
+        },
+        "missingL0": []
+      },
+      {
+        "group": "actions",
+        "ids": 80,
+        "byKind": {
+          "ordinary": 33,
+          "boundary": 44,
+          "future": 3
+        },
+        "noChecks": [
+          "report-demand",
+          "view-type",
+          "view-failure"
+        ],
+        "modeled": 350,
+        "questionVisits": 11873,
+        "distinctQuestions": 10973,
+        "effects": 1449,
+        "comparisons": 3910,
+        "openDeadlines": 402,
+        "commandLists": 33,
+        "probeRecipes": 47,
+        "firstLive": {
+          "3": 18,
+          "6": 62
+        },
+        "missingL0": []
+      },
+      {
+        "group": "release",
+        "ids": 49,
+        "byKind": {
+          "release": 48,
+          "future": 1
+        },
+        "noChecks": [
+          "shared-gc"
+        ],
+        "modeled": 51,
+        "questionVisits": 429,
+        "distinctQuestions": 429,
+        "effects": 0,
+        "comparisons": 312,
+        "openDeadlines": 0,
+        "commandLists": 0,
+        "probeRecipes": 49,
+        "firstLive": {
+          "3": 49
+        },
+        "missingL0": []
+      }
+    ],
+    "gate": [
+      {
+        "group": 1,
+        "ids": 3,
+        "byKind": {
+          "ordinary": 3
+        },
+        "noChecks": [],
+        "modeled": 27,
+        "questionVisits": 960,
+        "distinctQuestions": 960,
+        "effects": 72,
+        "comparisons": 423,
+        "openDeadlines": 189,
+        "commandLists": 3,
+        "probeRecipes": 0,
+        "firstLive": {
+          "3": 3
+        },
+        "missingL0": []
+      },
+      {
+        "group": 2,
+        "ids": 101,
+        "byKind": {
+          "ordinary": 70,
+          "future": 31
+        },
+        "noChecks": [
+          "key-release",
+          "fixed",
+          "typed-shape",
+          "typed-converted",
+          "typed-copy-root",
+          "typed-delete"
+        ],
+        "modeled": 837,
+        "questionVisits": 236968,
+        "distinctQuestions": 133342,
+        "effects": 6561,
+        "comparisons": 19455,
+        "openDeadlines": 2313,
+        "commandLists": 70,
+        "probeRecipes": 31,
+        "firstLive": {
+          "3": 101
+        },
+        "missingL0": []
+      },
+      {
+        "group": 3,
+        "ids": 30,
+        "byKind": {
+          "ordinary": 23,
+          "future": 7
+        },
+        "noChecks": [
+          "marker-proof",
+          "zero-field",
+          "roles",
+          "count-only",
+          "report-demand",
+          "ordinal",
+          "effect"
+        ],
+        "modeled": 228,
+        "questionVisits": 7614651,
+        "distinctQuestions": 65706,
+        "effects": 2574,
+        "comparisons": 5379,
+        "openDeadlines": 981,
+        "commandLists": 23,
+        "probeRecipes": 7,
+        "firstLive": {
+          "3": 30
+        },
+        "missingL0": []
+      },
+      {
+        "group": 4,
+        "ids": 20,
+        "byKind": {
+          "ordinary": 19,
+          "future": 1
+        },
+        "noChecks": [
+          "gap-collapse"
+        ],
+        "modeled": 174,
+        "questionVisits": 11796,
+        "distinctQuestions": 11004,
+        "effects": 1188,
+        "comparisons": 3078,
+        "openDeadlines": 342,
+        "commandLists": 19,
+        "probeRecipes": 1,
+        "firstLive": {
+          "3": 20
+        },
+        "missingL0": []
+      },
+      {
+        "group": 5,
+        "ids": 50,
+        "byKind": {
+          "release": 48,
+          "future": 2
+        },
+        "noChecks": [
+          "typed-nested",
+          "shared-gc"
+        ],
+        "modeled": 54,
+        "questionVisits": 783,
+        "distinctQuestions": 783,
+        "effects": 0,
+        "comparisons": 312,
+        "openDeadlines": 0,
+        "commandLists": 0,
+        "probeRecipes": 50,
+        "firstLive": {
+          "3": 50
+        },
+        "missingL0": []
+      },
+      {
+        "group": 6,
+        "ids": 35,
+        "byKind": {
+          "boundary": 16,
+          "ordinary": 11,
+          "future": 8
+        },
+        "noChecks": [
+          "two-engines",
+          "typed-handoff",
+          "typed-permission",
+          "typed-selection",
+          "typed-copy",
+          "typed-retirement",
+          "typed-authority",
+          "typed-search"
+        ],
+        "modeled": 139,
+        "questionVisits": 3943,
+        "distinctQuestions": 3943,
+        "effects": 576,
+        "comparisons": 825,
+        "openDeadlines": 72,
+        "commandLists": 11,
+        "probeRecipes": 24,
+        "firstLive": {
+          "3": 35
+        },
+        "missingL0": []
+      },
+      {
+        "group": 7,
+        "ids": 11,
+        "byKind": {
+          "isolated": 9,
+          "future": 2
+        },
+        "noChecks": [
+          "retired-capacity",
+          "typed-length"
+        ],
+        "modeled": 87,
+        "questionVisits": 3801,
+        "distinctQuestions": 3801,
+        "effects": 468,
+        "comparisons": 990,
+        "openDeadlines": 0,
+        "commandLists": 9,
+        "probeRecipes": 2,
+        "firstLive": {
+          "3": 11
+        },
+        "missingL0": []
+      }
+    ],
+    "acceptance": [
+      {
+        "group": 1,
+        "ids": 5,
+        "byKind": {
+          "ordinary": 5
+        },
+        "noChecks": [],
+        "modeled": 45,
+        "questionVisits": 1446,
+        "distinctQuestions": 1446,
+        "effects": 72,
+        "comparisons": 621,
+        "openDeadlines": 225,
+        "commandLists": 5,
+        "probeRecipes": 0,
+        "firstLive": {
+          "3": 3,
+          "6": 2
+        },
+        "missingL0": []
+      },
+      {
+        "group": 2,
+        "ids": 16,
+        "byKind": {
+          "ordinary": 16
+        },
+        "noChecks": [],
+        "modeled": 144,
+        "questionVisits": 6828,
+        "distinctQuestions": 6828,
+        "effects": 540,
+        "comparisons": 3366,
+        "openDeadlines": 0,
+        "commandLists": 16,
+        "probeRecipes": 0,
+        "firstLive": {
+          "6": 16
+        },
+        "missingL0": []
+      },
+      {
+        "group": 3,
+        "ids": 46,
+        "byKind": {
+          "ordinary": 46
+        },
+        "noChecks": [],
+        "modeled": 414,
+        "questionVisits": 17403,
+        "distinctQuestions": 17403,
+        "effects": 864,
+        "comparisons": 6777,
+        "openDeadlines": 648,
+        "commandLists": 46,
+        "probeRecipes": 0,
+        "firstLive": {
+          "6": 46
+        },
+        "missingL0": []
+      },
+      {
+        "group": 4,
+        "ids": 9,
+        "byKind": {
+          "ordinary": 9
+        },
+        "noChecks": [],
+        "modeled": 81,
+        "questionVisits": 5184,
+        "distinctQuestions": 5184,
+        "effects": 243,
+        "comparisons": 2349,
+        "openDeadlines": 162,
+        "commandLists": 9,
+        "probeRecipes": 0,
+        "firstLive": {
+          "3": 9
+        },
+        "missingL0": []
+      },
+      {
+        "group": 5,
+        "ids": 38,
+        "byKind": {
+          "ordinary": 2,
+          "boundary": 34,
+          "future": 2
+        },
+        "noChecks": [
+          "two-engines",
+          "shared-gc"
+        ],
+        "modeled": 58,
+        "questionVisits": 4035,
+        "distinctQuestions": 3135,
+        "effects": 108,
+        "comparisons": 995,
+        "openDeadlines": 6,
+        "commandLists": 2,
+        "probeRecipes": 36,
+        "firstLive": {
+          "3": 6,
+          "6": 32
+        },
+        "missingL0": []
+      },
+      {
+        "group": 6,
+        "ids": 11,
+        "byKind": {
+          "ordinary": 10,
+          "future": 1
+        },
+        "noChecks": [
+          "roles"
+        ],
+        "modeled": 93,
+        "questionVisits": 7521252,
+        "distinctQuestions": 31776,
+        "effects": 1251,
+        "comparisons": 1818,
+        "openDeadlines": 441,
+        "commandLists": 10,
+        "probeRecipes": 1,
+        "firstLive": {
+          "3": 11
+        },
+        "missingL0": []
+      }
+    ]
+  }
+}

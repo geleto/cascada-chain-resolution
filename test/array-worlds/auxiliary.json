@@ -1,0 +1,391 @@
+{
+  "revision": "4699554a4582add923812ea3fd562e1e221cd980",
+  "original": "12d6ef46926fe7c8d61454c6a71da090fa8515a6",
+  "sibling": "6c1524d94250b892ece8b63a2c861bc201ba4471",
+  "totals": {
+    "healthy": 135,
+    "physical": 51,
+    "historical": 18,
+    "expressions": 80,
+    "loops": 56,
+    "controls": 16
+  },
+  "differences": {
+    "gate": {
+      "clause": "D23, D33, §5.2",
+      "witness": "append/producer/Complete/4",
+      "control": "append/producer/Scatter/4",
+      "phase": "4–6",
+      "decision": "Known identity and an appended tail do not depend on resolving the preceding length. Admission affects traversal only.",
+      "ids": [
+        "point/producer/Complete/4",
+        "point/producer/Complete/8",
+        "point/producer/Complete/16",
+        "slice/producer/Complete/4",
+        "slice/producer/Complete/8",
+        "slice/producer/Complete/16",
+        "overwrite/producer/Complete/4",
+        "overwrite/producer/Complete/8",
+        "overwrite/producer/Complete/16",
+        "append/producer/Complete/4",
+        "append/producer/Complete/8",
+        "append/producer/Complete/16",
+        "dense/producer/Complete/4",
+        "dense/producer/Complete/8",
+        "dense/producer/Complete/16"
+      ],
+      "example": {
+        "id": "append/producer/Complete/4",
+        "observed": {
+          "pending": [
+            "ack",
+            "value",
+            "length"
+          ],
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "prescribedWrites": [
+            "index",
+            "length"
+          ]
+        },
+        "target": {
+          "pending": [
+            "ack",
+            "value",
+            "length"
+          ],
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "prescribedWrites": [
+            "index",
+            "length"
+          ]
+        }
+      }
+    },
+    "history": {
+      "clause": "§5.6, D17",
+      "witness": "probe40-none/Complete",
+      "control": "probe40-shift/Unordered",
+      "phase": "4–6",
+      "decision": "The next impossible index is absent immediately, including after count failure. The preceding position can vary.",
+      "ids": [
+        "probe40-none/Complete",
+        "probe40-shift/Complete",
+        "probe40-pop/Complete"
+      ],
+      "example": {
+        "id": "probe40-none/Complete",
+        "observed": {
+          "key": 4,
+          "issue": "pending",
+          "held": "pending",
+          "final": "undefined"
+        },
+        "target": {
+          "key": 4,
+          "issue": "undefined",
+          "held": "undefined",
+          "final": "undefined"
+        }
+      }
+    },
+    "broken": {
+      "clause": "D20, D30, §5.9",
+      "witness": "probe29-path/Unordered",
+      "control": "probe29-ready/Unordered",
+      "phase": 6,
+      "decision": "A failed prefix cannot grow the Array. Point repair leaves the receiver rejection in place. Compare exact repair of an in-range flagged hole.",
+      "ids": [
+        "probe29-path/Complete",
+        "probe29-path/Sequential",
+        "probe29-path/Unordered"
+      ],
+      "example": {
+        "id": "probe29-path/Unordered",
+        "observed": {
+          "issue": [
+            {
+              "kind": "NullLookup",
+              "at": "probe29"
+            },
+            4,
+            true,
+            {
+              "kind": "NullLookup",
+              "at": "probe29"
+            },
+            "undefined",
+            false,
+            [
+              1,
+              {
+                "$": "hole"
+              },
+              {
+                "$": "hole"
+              },
+              {
+                "$": "hole"
+              }
+            ]
+          ],
+          "key": 3,
+          "old": {
+            "kind": "NullLookup",
+            "at": "probe29"
+          },
+          "length": 4,
+          "present": false,
+          "healthy": true
+        },
+        "target": {
+          "key": 3,
+          "issue": [
+            "undefined",
+            1,
+            true,
+            {
+              "kind": "PropertyValidation",
+              "at": "probe29"
+            },
+            "undefined",
+            true,
+            {
+              "kind": "PropertyValidation",
+              "at": "probe29"
+            }
+          ],
+          "old": {
+            "kind": "PropertyValidation",
+            "at": "probe29"
+          },
+          "length": 1,
+          "present": false,
+          "healthy": false
+        }
+      }
+    },
+    "bound": {
+      "clause": "D30, §5.9",
+      "witness": "overwrite/producer/Scatter/4",
+      "control": "overwrite/payload/Scatter/4",
+      "phase": "4–6",
+      "decision": "A nonempty input permits the hit. When the prefix can be empty, point zero can be absent, even with 9 ready.",
+      "ids": [
+        "overwrite/producer/Stream/4",
+        "overwrite/producer/Stream/8",
+        "overwrite/producer/Stream/16",
+        "overwrite/producer/Scatter/4",
+        "overwrite/producer/Scatter/8",
+        "overwrite/producer/Scatter/16"
+      ],
+      "example": {
+        "id": "overwrite/producer/Scatter/4",
+        "observed": {
+          "pending": [
+            "length"
+          ],
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "prescribedWrites": [
+            "index"
+          ]
+        },
+        "target": {
+          "pending": [
+            "value",
+            "length"
+          ],
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "prescribedWrites": [
+            "index"
+          ]
+        }
+      }
+    },
+    "filters": {
+      "clause": "D32 trusted filters",
+      "witness": "script-int-string-ready",
+      "control": "script-int-override-ready",
+      "phase": "compiler 8–9",
+      "decision": "Bind the intrinsic before generic rejection. Validate literal defaults at compile time. Apply exact extraction, safe integer checks and ordinary primitive conversion.",
+      "ids": [
+        "script-int-string-ready",
+        "script-int-string-held",
+        "script-int-fraction-ready",
+        "script-int-fraction-held",
+        "script-int-parse-ready",
+        "script-int-parse-held",
+        "script-int-variable-ready",
+        "script-int-variable-held",
+        "script-int-reject-ready",
+        "script-int-reject-held",
+        "script-number-ready",
+        "script-number-held",
+        "script-string-ready",
+        "script-string-held",
+        "template-int-string-ready",
+        "template-int-string-held",
+        "template-int-fraction-ready",
+        "template-int-fraction-held",
+        "template-int-parse-ready",
+        "template-int-parse-held",
+        "template-int-variable-ready",
+        "template-int-variable-held",
+        "template-int-reject-ready",
+        "template-int-reject-held",
+        "template-number-ready",
+        "template-number-held",
+        "template-string-ready",
+        "template-string-held"
+      ],
+      "example": {
+        "id": "script-int-string-ready",
+        "observed": {
+          "before": {
+            "answer": 23,
+            "calls": 0
+          },
+          "answer": 23,
+          "calls": []
+        },
+        "target": {
+          "before": {
+            "answer": 1,
+            "calls": 0
+          },
+          "answer": 1,
+          "calls": []
+        }
+      }
+    },
+    "errors": {
+      "clause": "Error kinds and D32 overrides",
+      "witness": "script-int-override-reject-held",
+      "control": "script-int-override-held",
+      "phase": "compiler 8–9",
+      "decision": "An ordinary override retains call and failure behavior. Attribute rejection, invocation and iterator failures at their respective boundaries.",
+      "ids": [
+        "script-int-override-reject-ready",
+        "script-int-override-reject-held",
+        "script-propagation-ready",
+        "script-propagation-held",
+        "script-complete-reject-ready",
+        "script-complete-reject-held",
+        "script-loop-for-throw",
+        "script-loop-for-generator-throw",
+        "script-loop-each-throw",
+        "script-loop-each-generator-throw",
+        "script-loop-1-throw",
+        "script-loop-1-generator-throw",
+        "script-loop-2-throw",
+        "script-loop-2-generator-throw",
+        "template-int-override-reject-ready",
+        "template-int-override-reject-held",
+        "template-propagation-ready",
+        "template-propagation-held",
+        "template-complete-reject-ready",
+        "template-complete-reject-held",
+        "template-loop-for-throw",
+        "template-loop-for-generator-throw",
+        "template-loop-each-throw",
+        "template-loop-each-generator-throw",
+        "template-loop-1-throw",
+        "template-loop-1-generator-throw",
+        "template-loop-2-throw",
+        "template-loop-2-generator-throw"
+      ],
+      "example": {
+        "id": "script-int-override-reject-held",
+        "observed": {
+          "before": {
+            "answer": {
+              "$": "pending"
+            },
+            "calls": 0
+          },
+          "answer": {
+            "failed": "ContextValueRejected"
+          },
+          "calls": []
+        },
+        "target": {
+          "before": {
+            "answer": {
+              "$": "pending"
+            },
+            "calls": 0
+          },
+          "answer": {
+            "failed": "ContextValueFailed"
+          },
+          "calls": []
+        }
+      }
+    }
+  },
+  "digest": "0e8c0937501219f17bbbd9e36643cad22d865e4cacd20d323c6bcc1634c75cd8"
+}

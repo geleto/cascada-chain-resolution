@@ -1,0 +1,128 @@
+{
+  "revision": "4699554a4582add923812ea3fd562e1e221cd980",
+  "launch": "036764fd3bee860261230be0ca8acc9e97e231fc",
+  "files": 294,
+  "sites": 7407,
+  "occurrences": {
+    "CHAIN_MODE": 821,
+    "InvalidArrayLength": 63,
+    "InvalidArrayOperation": 48,
+    "appendMissingOutput": 62,
+    "assignPath": 1683,
+    "bindingMode": 1,
+    "capturePath": 112,
+    "deletePath": 281,
+    "enter": 645,
+    "onSkip": 18,
+    "poisonPath": 39,
+    "repairPath": 338,
+    "run": 981,
+    "test": 2315
+  },
+  "literalsAndExpressions": {
+    "dynamic": 667,
+    "mutation": 229,
+    "observation": 84,
+    "observerWithScope": 1
+  },
+  "arrayFiles": 40,
+  "arrayDeclarations": 623,
+  "arrayFixtures": 25,
+  "addresses": 789,
+  "decisions": {
+    "choice": 23,
+    "computed": 73,
+    "existing": 15,
+    "extent": 94,
+    "generated": 82,
+    "negative": 8,
+    "receiver": 437,
+    "setup": 57
+  },
+  "deletions": 96,
+  "deletionPaths": {
+    "expression": 52,
+    "index": 34,
+    "length": 10
+  },
+  "deletionDecisions": {
+    "expression": 52,
+    "index": 32,
+    "length": 10,
+    "prefix": 2
+  },
+  "groups": {
+    "cursor": 19,
+    "demand": 4,
+    "depth": 10,
+    "edit": 14,
+    "entry": 205,
+    "generated": 24,
+    "host": 30,
+    "identity": 13,
+    "kernel": 100,
+    "limits": 18,
+    "membership": 7,
+    "modes": 141,
+    "native": 1,
+    "order": 1,
+    "points": 142,
+    "policy": 75,
+    "status": 5,
+    "storage": 32,
+    "widths": 7,
+    "work": 77
+  },
+  "historical": 344,
+  "refinedAt68cecf0": [
+    121,
+    179,
+    288,
+    315
+  ],
+  "added": 2,
+  "guardGroups": {
+    "cursor": 9,
+    "demand": 20,
+    "depth": 14,
+    "edit": 51,
+    "entry": 35,
+    "generated": 1,
+    "host": 92,
+    "identity": 28,
+    "kernel": 11,
+    "limits": 5,
+    "membership": 10,
+    "order": 3,
+    "points": 11,
+    "status": 31,
+    "storage": 78,
+    "widths": 21,
+    "work": 147
+  },
+  "programDigest": "c66501236a6f9a44ca898ceaa776fe8cd2e8e83a439665cc875a6bc74b3e58f6",
+  "guardDigest": "c3623a7e991dc0dffe728ee6b09a9f51de1d492926d9ec8eff78805e7f793eb9",
+  "ruleDigest": "15b3b95608d2222cce628c8ecc68935c6abf1b48c52ae7a52372940957f5f717",
+  "examples": {
+    "records": 187,
+    "keys": [
+      558,
+      558,
+      558
+    ],
+    "clipped": [
+      1116,
+      1116,
+      1116
+    ],
+    "handoff": {
+      "pulls": 36,
+      "modes": 132
+    },
+    "generated": {
+      "checks": 2304,
+      "resizes": 73,
+      "misses": 84
+    }
+  }
+}

@@ -6,6 +6,8 @@
 
 Receiver preparation and argument export complete their entire required poison frontier before invocation. A direct method poison, throw or rejection fails the selected mutation scope with `InvocationFailed`; a returned or fulfilled ordinary native Error is healthy data. Importing an independent successful result graph is a separate boundary: its `ImportReflectionFailed` outcome does not discard valid receiver mutation. The direct host-result continuation makes this decision before result import. A prototype accessor safely detected before invocation returns `InvalidManagedReceiver`. Operation resources close through the common idempotent owner transition after final call completion; a component finishing preparation does not close sibling collection.
 
+[Typed inputs](array-typed-thenables.md#host-methods) preserve the same host contract. Failure of a required argument, direct or nested, suppresses the call and blocks a mutation scope even if another use is skippable. A retry encounters that blocker until repair. A still-dependent captured operand can fail through [late Array overflow](data-limitations.md#array-capacity). Check proof before invocation. A call already started finishes once.
+
 Developer-facing restrictions are centralized in [`data-limitations.md`](data-limitations.md). This document describes the common invocation boundary for managed records and managed class instances.
 
 ## Principle
@@ -75,6 +77,8 @@ A managed mutation preserves its selected scope before invocation. Arbitrary Jav
 Complete receiver copying is an accepted graph-sized work/allocation cost for both native managed modes. Preparation finishes receiver and argument collection before method selection. The shared assembler creates independent invocation storage only after successful selection. It preserves permitted opaque external leaves exactly. Controlled mutations and entry retain their narrower COW/view mechanisms; they do not acquire this native-call copying cost.
 
 Successful mutation publishes fresh identities for the receiver copies, including apparently untouched descendants. An already-prepared reference newly linked during the call keeps its captured identity, just as in ordinary assignment; returning that stored reference preserves the same identity. This does not exempt linked data from receiver finalization. A later native call copies those linked nodes as part of its own receiver and gives the copies fresh identities. See [managed identity](data-limitations.md#managed-identity).
+
+At [Array cutover](integration.md#array-modes), a receiver-derived Array retains its selected view when moved, saved or returned. For example, `this.saved = this.items` retains a prefix selection, while `this.items = []` creates an ordered Array. Returning or saving a detached Array argument as fresh data starts ordered. Preserve repeated aliases within the adopted graph. A previously prepared reference retains its own view and identity. Ordinary Cascada argument passing preserves the managed version directly. [Capture and extraction](array-rewrite-plan-claude.md#capture-and-extraction)
 
 The private receiver is invocation working state. Never mutate the retained baseline in place merely because it has no other public owner. Copying or preparation failure leaves the baseline unchanged and requires no failed-receiver reconstruction. Baseline retention continues through required publication, independently of completed source capture.
 

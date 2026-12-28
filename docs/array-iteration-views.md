@@ -1,6 +1,6 @@
 # Lazy Array iteration views
 
-**D33, plan v121, 18 December 2026.** The [Array rewrite](array-rewrite-plan-claude.md#517-scatter-recovery-and-iteration-views) uses [Scatter recovery](array-scatter.md) for every logical Array. An edit, a repair and a structural copy each have one meaning. An iteration view selects which items a loop receives and when it can start. Current Chain modes remain the [incumbent kernel API](integration.md#array-modes) until cutover.
+**D33, plan v121, 18 December 2026.** [Delivery clarified 27 December](#fixed-slots-and-moving-occurrences). The [Array rewrite](array-rewrite-plan-claude.md#517-scatter-recovery-and-iteration-views) uses [Scatter recovery](array-scatter.md) for every logical Array. An edit, a repair and a structural copy each have one meaning. An iteration view selects which items a loop receives and when it can start. Current Chain modes remain the [incumbent kernel API](integration.md#array-modes) until cutover.
 
 > [!IMPORTANT]
 > **A binding can arrive before its Error payload.** In this rewrite keep every cause the item owes and deliver its completed diagnostic. [Streaming compound Errors](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) will allow earlier inspection of confirmed children. Both phases use the same [report membership and independent deadlines](array-recovery.md#error-delivery-across-phases).
@@ -117,7 +117,23 @@ With K held, the saved slice can still contain a loss marker on ordinary rejecti
 
 ### Fixed slots and moving occurrences
 
-**A fixed length alone does not establish which occurrence goes at each index.** A pending key can cover the entire Array. For `ordered` and admitted `complete`, consider the outcomes in which the edit leaves a given slot untouched. If different predecessor occurrences can occupy it, keep their survival and rank bounds. The pending edit alone cannot fix their order.
+**Fixed indexed slots.** Offer each established slot in credit as soon as the view permits. Its occupant, presence and status can still vary. For `ordered` and admitted `complete`, a slot is fixed when every live alternative has that indexed position and none of its possible occupants can occur at a different index in another alternative. Test movement on the entire selection, including positions outside credit. A write to a slot and a choice between different sources for the slot use the same test. A single indexed item at rank 0 with no other items always qualifies. Index 0, length 1 and both `last` fields are then known.
+
+- For `g = [1].slice(0,K)`, `g.fill!(undefined)`, `g.concat(['Z']).slice(0,1)`, K = 0 gives `['Z']` and K = 1 gives `[undefined]`. The binding can release K. Replacing Z with a hole keeps the binding and makes presence depend on K.
+- For `['A','C'].slice(I,I+1)` with I constrained to 0 or 1, the result’s only item can bind while the choice of A or C waits. Replacing A with a flagged hole or installing C through a prior assignment preserves that deadline.
+- For `[P,Q]` with two credits, offer both positions while their payloads are pending. With an ordinary host depth K, `[[7],3].flat(K)` gives `[[7],3]`, `[7,3]` or a structural Error followed by 3. In `ordered` offer both positions. The first value waits, 3 is available. The possible loss stops `prefix` at the first item and gates `complete` admission. In `[[[7]],3].flat(K)` the [two-level depth allowance](array-scatter.md#flattening-and-depth) still applies. An unbounded ordered reader can take 3 with its rank pending.
+
+**Moving occurrences.** In `ordered` and admitted `complete`, offer every guaranteed occurrence as soon as all its possible logical ranks fit the grant. This applies at any position and with any number of other items still pending. Match occurrences independently, even when they have equal payloads. Deliver once per occurrence on successive pulls. Rank, value, presence and other fields settle independently. Keep the next [synthetic report](array-scatter.md#ordinal-delivery) separate from indexed bindings.
+
+For example, in `[].concat(K, ['C','D'], J)` let K and J be ordinary host inputs of unknown width. An unbounded `ordered` reader must offer C and D with their values ready even though neither a forward nor a reverse index is known. C already has `last = false` because D follows it. D has `first = false` because C precedes it. Both conclusions hold for `loop` and `loop.source`. A short grant can exclude both. A possible earlier structural loss can stop `prefix` and a possible loss anywhere gates `complete`.
+
+**Other unissued slots.** If no indexed binding is available, apply the same fixed-slot test to the unissued indexed cells in each alternative. An eligible report can go before, between or after these bindings. Cross out prior deliveries and certified skips, keeping cells outside credit in the test. An established slot in those lists can bind even if both its value and original rank vary. Use original ranks for credit and keep all metadata on the captured traversal. Offer each binding established by this shared rule. A count alone imposes no search for a pairing.
+
+- For `['A','B','C'].slice(I,I+2)` with I constrained to 0 or 1, the outcomes are `[A,B]` and `[B,C]`. With two credits, deliver B now with its rank pending. The next pull gets A at rank 0 or C at rank 1. Its presence and the length are known. With one credit B can fall outside the grant. A prefix reader can bind position 0 immediately.
+- For `[A,B,C,D,E]` or `[C,D,E,F,G]` and five credits, C, D and E are all available immediately. Deliver them in any order. That leaves `[A,B]` or `[F,G]`. Both slots can bind, A or F with original rank 0 or 3 and B or G with rank 1 or 4. With only four credits, offer C and D. E can fall outside credit. After C and D, the unissued lists are `[A,B,E]` or `[E,F,G]`. B or F can bind while E waits for wider credit or a known rank.
+- For `['A','B','C'].splice!(I,1)` with I constrained to 0, 1 or 2, the receiver can be `[B,C]`, `[A,C]` or `[A,B]`. Length 2 cannot pick two bindings that preserve every possible survivor. Each pair of outcomes shares a different occurrence. Two bindings cannot give each of those three occurrences a consistent binding across its pair. As soon as one deletion is ruled out, the corresponding survivor is guaranteed. With two credits offer it, then bind the remainder. A prefix reader can start by position.
+
+**Pending edits.** A pending key can cover the entire Array. For `ordered` and admitted `complete`, consider the outcomes in which the edit leaves a given slot untouched. If different predecessors can move through it, keep their survival and rank bounds. The pending edit alone cannot fix their order.
 
 On `["A","B"]`, issue `a[J] = 1` or `delete a[J]` with J held. Every outcome that leaves slot 0 untouched keeps A there. All three views can deliver slot 0 with one credit. Its occupant, presence or status can still depend on J. Bind the captured output slot once when membership, admission and credit permit. Preserve its pending selection through close or a later overwrite. Never expose a replaceable old occupant. The same rule applies to fixed destinations under `fill!` and `copyWithin!`. A possible surviving loss still gates Complete and can stop a prefix.
 
@@ -131,9 +147,9 @@ The [guaranteed insertion](array-typed-thenables.md#required-progress) gives two
 
 | First fact learned | Required progress before the other input settles |
 | --- | --- |
-| J = 0 | With one credit bind slot 0 immediately. Deletion gives a hole (`undefined`, `present = false`). Assignment gives 1 (`present = true`). The other value still depends on I. |
+| J = 0 | With one credit bind slot 0 immediately. Deletion gives a hole (`undefined`, `present = false`). Assignment gives 1 (`present = true`). With two credits bind both slots. The value in slot 1 still depends on I. |
 | J = 2 | Both A and X survive. With `[0,1)` either could fall outside the grant. With `[0,2)` deliver both on successive pulls with their values ready and their ranks pending. Deletion misses. Assignment adds one [D30 rejection](array-scatter-assignment.md#iteration) at logical rank 2, outside both grants. |
-| I settles first | The two positions now have fixed correspondence. Bind slot 0 with one credit while J still selects its occupant or presence. Settling J must never issue that slot again. |
+| I settles first | The two positions now have fixed correspondence. Bind slot 0 with one credit or both slots with two while J still selects their occupants or presence. Settling J must never issue that slot again. |
 
 `prefix` binds successive positions. With one credit, bind slot 0 immediately on captures both before and after the final edit. Every outcome establishes that position without an earlier or tied loss. Its payload can wait. Copies, effects and exit follow logical order in every view.
 

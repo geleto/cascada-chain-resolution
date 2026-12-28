@@ -1,0 +1,400 @@
+{
+  "revision": "4699554a4582add923812ea3fd562e1e221cd980",
+  "totals": {
+    "boundaries": 78,
+    "release": 48,
+    "checks": 1813,
+    "controls": 280,
+    "outstanding": {
+      "3": 86,
+      "6": 40
+    },
+    "comparisons": {
+      "same": 981,
+      "late": 92,
+      "wait": 136,
+      "separate probe": 457,
+      "changed": 103,
+      "uncommitted": 16,
+      "retained in sample": 26,
+      "early": 2
+    },
+    "recordedFields": {
+      "input": 194,
+      "comparison": 1332,
+      "physical": 19,
+      "sensitivity control": 1,
+      "reaction": 30
+    },
+    "differingOrUncommitted": 60
+  },
+  "digest": "635c2c4f835a9723061f06584c6aa01eb148df9394f1aaf171427cd34d41055f",
+  "differences": {
+    "origins": {
+      "clause": "D5, D32, agreement on a failed use",
+      "witness": "origins-Scatter-repeat-0",
+      "control": "origins-Scatter-A-0",
+      "phase": 3,
+      "decision": "Certain failure suffices for hasError. Forward the same representative now. Retain the selector for distinct representatives.",
+      "ids": [
+        "origins-Complete-A-0",
+        "origins-Complete-A-1",
+        "origins-Complete-B-0",
+        "origins-Complete-B-1",
+        "origins-Complete-repeat-0",
+        "origins-Complete-repeat-1",
+        "origins-Scatter-A-0",
+        "origins-Scatter-A-1",
+        "origins-Scatter-B-0",
+        "origins-Scatter-B-1",
+        "origins-Scatter-repeat-0",
+        "origins-Scatter-repeat-1",
+        "origins-Stream-A-0",
+        "origins-Stream-A-1",
+        "origins-Stream-B-0",
+        "origins-Stream-B-1",
+        "origins-Stream-repeat-0",
+        "origins-Stream-repeat-1"
+      ],
+      "counts": {
+        "late": 24,
+        "changed": 6
+      },
+      "examples": {
+        "late": {
+          "id": "origins-Scatter-repeat-0",
+          "point": {
+            "when": "issue",
+            "question": "early",
+            "timing": "required now",
+            "value": true,
+            "clause": "D9/D10, retained evidence or proved obstruction"
+          },
+          "seen": "pending",
+          "comparison": "late",
+          "reason": "origins"
+        },
+        "changed": {
+          "id": "origins-Scatter-repeat-0",
+          "point": {
+            "when": "issue",
+            "question": "pending",
+            "timing": "required now",
+            "value": false,
+            "clause": "D5, agreed captured use including original failure contributions"
+          },
+          "seen": true,
+          "comparison": "changed",
+          "reason": "origins"
+        }
+      }
+    },
+    "markers": {
+      "clause": "D11, D33, all indexed items",
+      "witness": "markers-0",
+      "control": "markers-1",
+      "phase": 6,
+      "decision": "Supply one body per ordered position. The old skip batch retires. Complete selection on the marker source owes all structural leaves.",
+      "ids": [
+        "markers-0",
+        "markers-1"
+      ],
+      "counts": {
+        "changed": 4
+      },
+      "examples": {
+        "changed": {
+          "id": "markers-0",
+          "point": {
+            "when": "issue",
+            "question": "skipped",
+            "timing": "required now",
+            "value": 0,
+            "clause": "D33, structural admission or established cut"
+          },
+          "seen": 32,
+          "comparison": "changed",
+          "reason": "markers"
+        }
+      }
+    },
+    "release": {
+      "clause": "§5.8, Gate A group 5",
+      "witness": "release-argument-Complete-replace-unused-ok",
+      "control": "release-argument-Complete-replace-saved-ok",
+      "phase": 3,
+      "decision": "Commit the correction independently of K. No collection conclusion follows from an uncommitted replacement.",
+      "ids": [
+        "release-argument-Complete-overwrite-saved-ok",
+        "release-argument-Complete-overwrite-saved-reject",
+        "release-argument-Complete-overwrite-unused-ok",
+        "release-argument-Complete-overwrite-unused-reject",
+        "release-argument-Complete-replace-saved-ok",
+        "release-argument-Complete-replace-saved-reject",
+        "release-argument-Complete-replace-unused-ok",
+        "release-argument-Complete-replace-unused-reject",
+        "release-backing-Complete-overwrite-saved-ok",
+        "release-backing-Complete-overwrite-saved-reject",
+        "release-backing-Complete-overwrite-unused-ok",
+        "release-backing-Complete-overwrite-unused-reject",
+        "release-backing-Complete-replace-saved-ok",
+        "release-backing-Complete-replace-saved-reject",
+        "release-backing-Complete-replace-unused-ok",
+        "release-backing-Complete-replace-unused-reject"
+      ],
+      "counts": {
+        "changed": 36,
+        "uncommitted": 16
+      },
+      "examples": {
+        "changed": {
+          "id": "release-argument-Complete-replace-unused-ok",
+          "point": {
+            "when": "issue",
+            "question": "ready",
+            "timing": "required now",
+            "value": true,
+            "clause": "§5.6, point, span, copy-survival or erasure"
+          },
+          "seen": false,
+          "comparison": "changed",
+          "reason": "release"
+        },
+        "uncommitted": {
+          "id": "release-argument-Complete-replace-unused-ok",
+          "point": {
+            "when": "drained",
+            "question": "live",
+            "timing": "required now",
+            "value": false,
+            "clause": "§5.9, selected predecessor at issuance"
+          },
+          "seen": true,
+          "comparison": "uncommitted",
+          "reason": "release"
+        }
+      }
+    },
+    "backing": {
+      "clause": "§5.8, Gate A group 5",
+      "witness": "release-backing-Scatter-overwrite-unused-ok",
+      "control": "release-backing-Scatter-overwrite-saved-ok",
+      "phase": 3,
+      "decision": "The same logical last use applies. Measure the physical masked backing separately. A surviving reference is a retention observation, not proof of a permanent leak.",
+      "ids": [
+        "release-backing-Complete-overwrite-saved-reject",
+        "release-backing-Complete-overwrite-unused-reject",
+        "release-backing-Scatter-overwrite-saved-ok",
+        "release-backing-Scatter-overwrite-saved-reject",
+        "release-backing-Scatter-overwrite-unused-ok",
+        "release-backing-Scatter-overwrite-unused-reject",
+        "release-backing-Stream-overwrite-saved-ok",
+        "release-backing-Stream-overwrite-saved-reject",
+        "release-backing-Stream-overwrite-unused-ok",
+        "release-backing-Stream-overwrite-unused-reject"
+      ],
+      "counts": {
+        "retained in sample": 14
+      },
+      "examples": {
+        "retained in sample": {
+          "id": "release-backing-Scatter-overwrite-unused-ok",
+          "point": {
+            "when": "drained",
+            "question": "live",
+            "timing": "required now",
+            "value": false,
+            "clause": "§5.9, selected predecessor at issuance"
+          },
+          "seen": true,
+          "comparison": "retained in sample",
+          "reason": "backing"
+        }
+      }
+    },
+    "live": {
+      "clause": "§5.8, Gate A group 5",
+      "witness": "release-argument-Scatter-overwrite-unused-ok",
+      "control": "release-argument-Scatter-overwrite-saved-ok",
+      "phase": 3,
+      "decision": "The argument loses its last use when corrected without another capture. Measure collection while both outputs remain active.",
+      "ids": [
+        "release-argument-Scatter-overwrite-saved-ok",
+        "release-argument-Scatter-overwrite-saved-reject",
+        "release-argument-Scatter-overwrite-unused-ok",
+        "release-argument-Scatter-overwrite-unused-reject",
+        "release-argument-Stream-overwrite-saved-ok",
+        "release-argument-Stream-overwrite-saved-reject",
+        "release-argument-Stream-overwrite-unused-ok",
+        "release-argument-Stream-overwrite-unused-reject"
+      ],
+      "counts": {
+        "retained in sample": 12
+      },
+      "examples": {
+        "retained in sample": {
+          "id": "release-argument-Scatter-overwrite-unused-ok",
+          "point": {
+            "when": "drained",
+            "question": "live",
+            "timing": "required now",
+            "value": false,
+            "clause": "§5.9, selected predecessor at issuance"
+          },
+          "seen": true,
+          "comparison": "retained in sample",
+          "reason": "live"
+        }
+      }
+    },
+    "alias": {
+      "clause": "D21, §5.6 held prefix",
+      "witness": "alias-during",
+      "control": "alias-after",
+      "phase": 3,
+      "decision": "Select the established rear child immediately. Re-entry and independent mutation keep their own probes.",
+      "ids": [
+        "alias-after",
+        "alias-during"
+      ],
+      "counts": {
+        "changed": 2
+      },
+      "examples": {
+        "changed": {
+          "id": "alias-during",
+          "point": {
+            "when": "issue",
+            "question": "pendingChild",
+            "timing": "required now",
+            "value": false,
+            "clause": "§5.9, selected predecessor at issuance"
+          },
+          "seen": true,
+          "comparison": "changed",
+          "reason": "alias"
+        }
+      }
+    },
+    "issuer": {
+      "clause": "D11, D14, D33, open producer",
+      "witness": "issuer-Complete-append-first-payload",
+      "control": "issuer-Complete-append-seal",
+      "phase": 6,
+      "decision": "Bound ordinary points independently of admission. A producer able to emit loss can block Complete traversal until expenditure or seal.",
+      "ids": [
+        "issuer-Complete-append-first-payload",
+        "issuer-Complete-append-first-seal",
+        "issuer-Complete-missing-first-payload",
+        "issuer-Complete-missing-first-seal",
+        "issuer-Complete-nested-missing-seal",
+        "issuer-Complete-possible-seal"
+      ],
+      "counts": {
+        "late": 26
+      },
+      "examples": {
+        "late": {
+          "id": "issuer-Complete-append-first-payload",
+          "point": {
+            "when": "issue",
+            "question": "first",
+            "timing": "required now",
+            "value": "A",
+            "clause": "§5.9, selected predecessor at issuance"
+          },
+          "seen": "pending",
+          "comparison": "late",
+          "reason": "issuer"
+        }
+      }
+    },
+    "loss": {
+      "clause": "D11, D33, missing position",
+      "witness": "issuer-Complete-nested-missing-seal",
+      "control": "issuer-Complete-nested-append-seal",
+      "phase": 6,
+      "decision": "The indexed marker spends one position. Complete can refuse without failing indexed reads, the outer holder or a later append.",
+      "ids": [
+        "issuer-Complete-append-first-payload",
+        "issuer-Complete-append-first-seal",
+        "issuer-Complete-missing-first-payload",
+        "issuer-Complete-missing-first-seal",
+        "issuer-Complete-nested-missing-seal"
+      ],
+      "counts": {
+        "late": 42,
+        "changed": 55,
+        "early": 2
+      },
+      "examples": {
+        "late": {
+          "id": "issuer-Complete-nested-missing-seal",
+          "point": {
+            "when": "spent",
+            "question": "first",
+            "timing": "required now",
+            "value": "A",
+            "clause": "§5.9, selected predecessor at issuance"
+          },
+          "seen": "pending",
+          "comparison": "late",
+          "reason": "loss"
+        },
+        "changed": {
+          "id": "issuer-Complete-nested-missing-seal",
+          "point": {
+            "when": "spent",
+            "question": "missing",
+            "timing": "required now",
+            "value": 2,
+            "clause": "§5.2, captured bounds or established endpoint"
+          },
+          "seen": {
+            "kind": "OperationInputFailed",
+            "at": "E",
+            "causes": [
+              [
+                "E",
+                "E"
+              ]
+            ]
+          },
+          "comparison": "changed",
+          "reason": "loss"
+        },
+        "early": {
+          "id": "issuer-Complete-append-first-seal",
+          "point": {
+            "when": "between",
+            "question": "one",
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": "{ outer: { kind: 1, value: 'B' }, inner: { kind: 2, value: Failure { error: [Leaf], domain: 0, skip: false, origins: [Array] } } }",
+                "answer": "'B'"
+              },
+              {
+                "controls": "{ outer: { kind: 1, value: Failure { error: [Leaf], domain: 0, skip: false, origins: [Array] } }, inner: { kind: 2, value: Failure { error: [Leaf], domain: 0, skip: false, origins: [Array] } } }",
+                "answer": "{ kind: 'OperationInputFailed', at: 'F' }"
+              }
+            ]
+          },
+          "seen": {
+            "kind": "OperationInputFailed",
+            "at": "E",
+            "causes": [
+              [
+                "E",
+                "E"
+              ]
+            ]
+          },
+          "comparison": "early",
+          "reason": "loss"
+        }
+      }
+    }
+  }
+}

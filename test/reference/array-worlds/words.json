@@ -1,0 +1,25 @@
+{
+  "counts": [
+    105,
+    3675,
+    128625
+  ],
+  "programs": 132405,
+  "worlds": 2383290,
+  "writes": 1826703,
+  "actions": 24852,
+  "bodies": 5656042,
+  "refusals": 513128,
+  "phaseVisits": 147763980,
+  "checkpoints": 3707340,
+  "timings": {
+    "required now": 28452078,
+    "incorrect now": 5110029,
+    "correct now, allowed to wait": 15801
+  },
+  "sampleOnly": 4271811,
+  "permissions": {
+    "optionalArguments": 15786,
+    "optionalCopy": 15
+  }
+}

@@ -2,7 +2,9 @@
 
 This document defines the observable contract of Cascada Kernel. Implementation details live in [`import-processing.md`](import-processing.md), [`counters-implementation.md`](counters-implementation.md), and [`work-bounds.md`](work-bounds.md).
 
-`ContextChain(initialValue, operationContext, mutationAccessTree = undefined, mode = CHAIN_MODE.Scatter)` accepts a compiler-owned tree of static access prefixes and `{}` endpoints. Omission means no requests; `{}` requests only the root. The kernel preserves the input and filters named original placements into context-local registered external scope records, including requested nested native scopes, pruning non-external endpoints without searching managed subtrees. The compiler contract is defined in [integration.md](integration.md#compiler-construction-of-the-mutation-access-tree).
+`ContextChain(initialValue, operationContext, mutationAccessTree = undefined)` accepts a compiler-owned tree of static access prefixes and `{}` endpoints. Omission means no requests; `{}` requests only the root. The kernel preserves the input and filters named original placements into context-local registered external scope records, including requested nested native scopes, pruning non-external endpoints without searching managed subtrees. The compiler contract is defined in [integration.md](integration.md#compiler-construction-of-the-mutation-access-tree).
+
+Logical Arrays use the [rewrite contract](data-limitations.md#logical-arrays). See the [live API and compiler transition](integration.md#array-modes) for the incumbent signatures.
 
 The accepted hierarchical external design orders conflicting ancestor/descendant scopes while siblings overlap. Mixed entry remains valid, while managed bang scopes exclude canonical registered mutable external locations. Inert aliases elsewhere do not forbid controlled managed writes; native managed receiver preparation still rejects registered mutable identities. Native-suffix entry captures its enclosing static scope without consuming the suffix; contained commands perform validation. These contracts are defined in [external-context-ordering.md](external-context-ordering.md). Mutable resource selection and entry use static source paths; actual operations retain their source-staticness facts independently of the constructor tree. Dynamic managed and observation-only external paths remain supported.
 
@@ -86,12 +88,13 @@ pending initial root establishes that Promise version and registers its resolver
 initialization operation context in the continuation closure; later operations
 reuse the captured version rather than becoming its source.
 
-Successful assignment and deletion change the `Chain` and return `undefined`.
-A ready failed mutation returns the Error it publishes. Values are
+Assignment and deletion acknowledge issuance with `undefined` on every recoverable path. Observe causal failure through publication. Values are
 observed through `lookupPath`, `export`, `hasError`, `getErrors`, and the
 restricted standard-method [`run`](run.md) operation.
 
 ## Program order
+
+The only Array exception to all-ready execution is [actual output overflow](data-limitations.md#array-capacity). Preserve earlier deliveries, started actions and committed independent sibling writes. Apply a current proof before the next dependent effect. Keep each issued version's outstanding dependency through capture, even inside another owner.
 
 Operations on one `Chain` are issued sequentially without awaiting between
 calls. Each operation:
@@ -322,14 +325,13 @@ When a required intermediate is:
     continues from the state captured by its Promise version; or
 - traversable, traversal continues.
 
-A mutation installs a produced path-access Error at the broken intermediate
-and stops. Observations return the Error.
+An ordinary mutation installs a new path failure at its first broken intermediate unless a reached broader scope or the bounded Array rule below owns it. Repair preserves failed selection. An observation returns its Error.
 
 The final target has operation-specific behavior:
 
 | Target state | Assignment | Deletion | Lookup | Export | `hasError` | `getErrors` |
 | --- | --- | --- | --- | --- | --- | --- |
-| Missing | Create it | No-op | `undefined` | `undefined` | `false` | `null` |
+| Missing | Create it within the permitted extent | No-op | `undefined` | `undefined` | `false` | `null` |
 | Primitive, `null`, or healthy native Error | Replace it | Delete it | Return it | Return it | `false` | `null` |
 | Poison | Replace it | Delete it | Return it | Return it | `true` | `error` |
 | Tracked | Replace it | Delete it | Return it | Copy, one Error, or combined Errors | Query branch | Query branch |
@@ -339,11 +341,11 @@ the root with `null`.
 
 Deleting an array index removes the own property and preserves array length.
 
-Array index creation publishes its length growth together with the placement, including when the created value is poison or pending data. A failed prefix remains at its first failed placement; repair restores its absent baseline as a hole without undoing growth. An explicitly broader scope, intrinsic length write, or remapping still owns the complete Array transition and baseline. Logical length remains authoritative when physical storage cannot represent a committed placement; see [managed structural effects](error-handling.md#managed-structural-effects).
+A logical Array uses [bounded assignment](array-scatter-assignment.md). `a.length = 6` followed by `a[5] = x` fills a hole. Appending uses `a!.push(x)`. A definite indexed miss records a rejection on the reached Array. A broken prefix beyond the end never creates a slot. In range it can flag a hole. An ordinary failed final assignment key gives present Error cells at possible destinations and a rejection when it could miss. These are separate writes for identity purposes even if the same leaf was already reported. A skipped mutation adds one rejection alone. Rejections stay through receiver edits, including a drain. They reach whole queries, native export and terminal loop reporting. Only shallow Array repair, successful static zero or replacement clears them. A fresh data selection omits the source's rejections. [Scope and structural effects](error-handling.md#managed-structural-effects)
 
 ## Property writes
 
-A missing target key is created as an own enumerable, writable, configurable
+A missing eligible target key is created as an own enumerable, writable, configurable
 data property. This applies to `__proto__`, so the inherited legacy setter is
 never invoked and the object's prototype is unchanged.
 
@@ -561,19 +563,11 @@ The runtime consequences are deliberately small:
 
 ### `assignPath(chain, path, value, operationContext, mutationScopeDepth = path.length)`
 
-Assigns or replaces the target. It consumes a possible Promise first and creates
-a fresh Promise version only when the returned resolver transition remains pending. A
-ready custom outcome is assigned directly. It then performs copy-on-write or representation materialization where
-required, and updates existing refcounts. Success returns `undefined`; a ready
-failed transition publishes and returns its Error. A suspended call still
-returns `undefined`; any later failure is published only in the graph.
+Use the issued target and payload. Consume synchronous delivery directly and publish a Promise version only for remaining pending work. Preserve COW, validation and index maintenance. A ready failure and a deferred failure both publish at their causal boundary. Return `undefined` on issuance, including recoverable failure. Ordinary Error assignment stores data.
 
 ### `deletePath(chain, path, operationContext, mutationScopeDepth = path.length)`
 
-Deletes the target or replaces the root with `null` for an empty path. Missing
-targets are no-ops. It updates existing refcounts. Success returns `undefined`;
-a ready failed transition publishes and returns its Error. A suspended call
-still returns `undefined`; any later failure is published only in the graph.
+Delete the target or replace the root with `null` for an empty path. Preserve missing-target no-ops, index maintenance and the same `undefined` acknowledgement. Static `delete a.length` and `delete a["length"]` publish `PropertyValidation` even on an empty logical Array. Computed deletion uses the index rule. Records retain ordinary deletion.
 
 ### `lookupPath(chain, path, operationContext)`
 
@@ -582,6 +576,8 @@ Extracts the value captured at the path under the immediate-handoff contract abo
 ### `lookupPathForExpression(chain, path, operationContext)`
 
 Define `ExpressionValue` as `string | number | boolean | bigint`. Reuse ordinary path observation and return `ExpressionValue | PoisonedValue | Promise<ExpressionValue>`. Accept String, Number, Boolean, and BigInt primitives. Preserve an existing Error and convert it at the outward expression boundary; otherwise null, undefined, a Symbol, or a non-primitive produces `InvalidExpressionValue` at this operation without coercion, deep export, descendant inspection, or source mutation. An absent final placement therefore produces InvalidExpressionValue; ordinary lookupPath still returns undefined. Pending failure rejects directly with an ordinary Error without creating a PoisonedValue, and ready failure returns its non-Error PoisonedValue container. Required processing precedes final settlement. The compiler selects this API for all graph results entering primitive expressions. BigInt stays exact. Cascada owns expression implementation and operator semantics. This is the only Chain operation returning a ready PoisonedValue.
+
+Forward the [captured use](array-typed-thenables.md#native-promise-handoff) with the exact delivery, including the selected original failures, successful domain and permission. A trusted filter receives failed input before generic propagation. A checked literal can supply a default before exact collection. A later validation failure after success is ordinary. Keep graph and expression failure transport separate.
 
 ### `run(chain, path, method, args, operationContext, { mutationScopeDepth, repair })`
 
@@ -594,15 +590,17 @@ normal mutation path; observation preserves the receiver. See
 `repair` is an exact Boolean. `true` requires a mutation scope and performs
 repair-and-call on the selected retained managed scope or external boundary.
 
-Every managed mutation, including controlled writes, preserves its selected scope before writing. Success publishes working state; failure discards it and publishes ordinary scope poison with the baseline retained in placement metadata. Required publication failure also rolls back; independent result failure does not. Entry and command sequences are not rollback units. Higher-level guard/recover owns sequence rollback.
+Apply [scope transitions](error-handling.md#scope-transitions). Discard failed private writes, publish prescribed Array recovery and any required outer failure atomically. An independent result failure preserves a successful mutation. On a veto publish one Array rejection and fail the direct method result. On required failed preparation of a host mutation block that scope. A method result left unused requires explicit `!` in Cascada. Entry and command sequences retain their independent effects.
 
 ### `repairPath(chain, path, operationContext)`
 
-Clear the selected managed placement's scope poison to expose its pre-operation value/version, and repairable own poison in a covered external subtree without native rollback. Use ordinary managed ordering and versioned external metadata without a host reservation of repair's own. Successful repair returns undefined without invoking a native method. Healthy or absent managed targets need no managed change; ordinary Error data without a retained baseline returns that same Error and blocks repair-and-call. Strict-ancestor own poison remains a selection blocker. A rejected context import has no recovery baseline; repair preserves its ordinary Error and cannot create authority. Restoring a managed baseline does not erase independent earlier failures or ordinary Error data within it. Repair-and-call clears first and starts a new managed baseline from the repaired state.
+Preflight selection, authority and required publication. Failure preserves status and returns the causal Error. On success clear selected own status and apply [shallow repair](error-handling.md#repair-ordering) to the captured baseline, possibly pending. Return `undefined` at ordered commitment even when ordinary Error data remains. Such data can still block repair-and-call. On Arrays clear rejections and store only first-gap groups that fit, preserving indexed failures and residual evidence. Clear canonical external own poison under ordinary metadata ordering without native access. Preserve descendants and older captures. A rejected context import grants no authority.
 
 Registered external scopes may be nested. Resolve native selection through static source provenance and the deepest relevant tree node, not a first-boundary-only rule. Canonical metadata queries and repair also accept computed keys. Repair creates no registration, identity transfer, or native rollback. See [scope transitions](error-handling.md#scope-transitions).
 
 ### `export(chain, path, operationContext)`
+
+Collect all owed Errors, including unplaced and rejected contributions on every retained logical Array. Do not invoke a host consumer on failed export. A rejection alone supplies a terminal item on a full loop and never refuses Complete. A structural group already at the terminal gap shares that item in `ordered`. The [view](array-iteration-views.md) controls traversal and `loopLength()` only.
 
 Returns host-ready data for the branch captured at its issue position.
 

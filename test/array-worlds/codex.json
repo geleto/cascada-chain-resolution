@@ -1,0 +1,539 @@
+{
+  "questions": 33369,
+  "comparisons": 196236,
+  "basis": {
+    "recorded": 173328,
+    "asserted pending": 7509,
+    "normalized": 7767,
+    "historical expectation": 7227,
+    "from boolean": 405
+  },
+  "baseAssertions": 144,
+  "spliceTargets": 9,
+  "spliceReceipts": 27,
+  "totals": {
+    "new deadline": 14295,
+    "same": 170181,
+    "value": 6132,
+    "wait": 5574,
+    "too early": 54
+  },
+  "groups": {
+    "edge/same call/held/has/D11/D12/new deadline": {
+      "count": 3510,
+      "example": "architecture:1"
+    },
+    "edge/same call/held/get/D11/D12/new deadline": {
+      "count": 3888,
+      "example": "architecture:1"
+    },
+    "edge/same call/delivered/has/D11/D12/same": {
+      "count": 2868,
+      "example": "architecture:1"
+    },
+    "edge/same call/delivered/get/D11/D12/same": {
+      "count": 2592,
+      "example": "architecture:1"
+    },
+    "edge/same call/old duty/must be true/D11/D12/same": {
+      "count": 3888,
+      "example": "architecture:1"
+    },
+    "edge/D24 valid owner/held/has/D11/D12/new deadline": {
+      "count": 1206,
+      "example": "architecture:5"
+    },
+    "edge/D24 valid owner/held/get/D11/D12/new deadline": {
+      "count": 1296,
+      "example": "architecture:5"
+    },
+    "edge/D24 valid owner/delivered/has/D11/D12/same": {
+      "count": 960,
+      "example": "architecture:5"
+    },
+    "edge/D24 valid owner/delivered/get/D11/D12/same": {
+      "count": 864,
+      "example": "architecture:5"
+    },
+    "edge/as written/held/has/D24/new deadline": {
+      "count": 1206,
+      "example": "architecture:5"
+    },
+    "edge/as written/held/get/D24/new deadline": {
+      "count": 1296,
+      "example": "architecture:5"
+    },
+    "edge/as written/delivered/has/D24/value": {
+      "count": 672,
+      "example": "architecture:5"
+    },
+    "edge/as written/delivered/get/D24/value": {
+      "count": 1296,
+      "example": "architecture:5"
+    },
+    "edge/D24 valid owner/old duty/must be true/D11/D12/same": {
+      "count": 1296,
+      "example": "architecture:5"
+    },
+    "edge/same call/delivered/has/D11/D12/value": {
+      "count": 1020,
+      "example": "architecture:65"
+    },
+    "edge/same call/delivered/get/D11/D12/value": {
+      "count": 1296,
+      "example": "architecture:65"
+    },
+    "edge/D24 valid owner/delivered/has/D11/D12/value": {
+      "count": 336,
+      "example": "architecture:69"
+    },
+    "edge/D24 valid owner/delivered/get/D11/D12/value": {
+      "count": 432,
+      "example": "architecture:69"
+    },
+    "edge/as written/delivered/has/D24/same": {
+      "count": 624,
+      "example": "architecture:69"
+    },
+    "edge/same call/held/has/D11/D12/same": {
+      "count": 378,
+      "example": "architecture:97"
+    },
+    "edge/D24 valid owner/held/has/D11/D12/same": {
+      "count": 90,
+      "example": "architecture:112"
+    },
+    "edge/as written/held/has/D24/same": {
+      "count": 90,
+      "example": "architecture:112"
+    },
+    "consumer/same call/held/has/D11/D12/new deadline": {
+      "count": 420,
+      "example": "architecture:5185"
+    },
+    "consumer/same call/held/get/D11/D12/new deadline": {
+      "count": 510,
+      "example": "architecture:5185"
+    },
+    "consumer/same call/delivered/has/D11/D12/same": {
+      "count": 387,
+      "example": "architecture:5185"
+    },
+    "consumer/same call/delivered/get/D11/D12/same": {
+      "count": 255,
+      "example": "architecture:5185"
+    },
+    "consumer/same call/ready/has/D11/D12/same": {
+      "count": 510,
+      "example": "architecture:5185"
+    },
+    "consumer/same call/old duty/must be true/D11/D12/same": {
+      "count": 510,
+      "example": "architecture:5185"
+    },
+    "consumer/D24 valid owner/held/has/D11/D12/new deadline": {
+      "count": 18,
+      "example": "architecture:5190"
+    },
+    "consumer/D24 valid owner/held/get/D11/D12/new deadline": {
+      "count": 48,
+      "example": "architecture:5190"
+    },
+    "consumer/D24 valid owner/delivered/has/D11/D12/same": {
+      "count": 39,
+      "example": "architecture:5190"
+    },
+    "consumer/D24 valid owner/delivered/get/D11/D12/same": {
+      "count": 24,
+      "example": "architecture:5190"
+    },
+    "consumer/as written/held/has/D24/new deadline": {
+      "count": 18,
+      "example": "architecture:5190"
+    },
+    "consumer/as written/held/get/D24/new deadline": {
+      "count": 48,
+      "example": "architecture:5190"
+    },
+    "consumer/as written/delivered/has/D24/value": {
+      "count": 9,
+      "example": "architecture:5190"
+    },
+    "consumer/as written/delivered/get/D24/value": {
+      "count": 48,
+      "example": "architecture:5190"
+    },
+    "consumer/D24 valid owner/ready/has/D11/D12/same": {
+      "count": 48,
+      "example": "architecture:5190"
+    },
+    "consumer/as written/ready/has/D24/value": {
+      "count": 18,
+      "example": "architecture:5190"
+    },
+    "consumer/D24 valid owner/old duty/must be true/D11/D12/same": {
+      "count": 48,
+      "example": "architecture:5190"
+    },
+    "consumer/same call/delivered/has/D11/D12/value": {
+      "count": 123,
+      "example": "architecture:5197"
+    },
+    "consumer/same call/delivered/get/D11/D12/value": {
+      "count": 255,
+      "example": "architecture:5197"
+    },
+    "consumer/D24 valid owner/delivered/has/D11/D12/value": {
+      "count": 9,
+      "example": "architecture:5202"
+    },
+    "consumer/D24 valid owner/delivered/get/D11/D12/value": {
+      "count": 24,
+      "example": "architecture:5202"
+    },
+    "consumer/as written/delivered/has/D24/same": {
+      "count": 39,
+      "example": "architecture:5202"
+    },
+    "consumer/same call/held/has/D11/D12/same": {
+      "count": 90,
+      "example": "architecture:5233"
+    },
+    "consumer/D24 valid owner/held/has/D11/D12/same": {
+      "count": 30,
+      "example": "architecture:5238"
+    },
+    "consumer/as written/held/has/D24/same": {
+      "count": 30,
+      "example": "architecture:5238"
+    },
+    "consumer/as written/ready/has/D24/same": {
+      "count": 30,
+      "example": "architecture:5238"
+    },
+    "consumer/same call/held/has/D18/new deadline": {
+      "count": 18,
+      "example": "architecture:5290"
+    },
+    "consumer/same call/held/get/D18/new deadline": {
+      "count": 18,
+      "example": "architecture:5290"
+    },
+    "consumer/same call/delivered/has/D18/value": {
+      "count": 9,
+      "example": "architecture:5290"
+    },
+    "consumer/same call/delivered/get/D18/value": {
+      "count": 18,
+      "example": "architecture:5290"
+    },
+    "consumer/same call/ready/has/D18/value": {
+      "count": 18,
+      "example": "architecture:5290"
+    },
+    "consumer/same call/old duty/must be true/D18/value": {
+      "count": 18,
+      "example": "architecture:5290"
+    },
+    "consumer/same call/delivered/has/D18/same": {
+      "count": 9,
+      "example": "architecture:5302"
+    },
+    "with/same call/old duty/must be true/§5.6/same": {
+      "count": 96,
+      "example": "architecture:5761"
+    },
+    "with/same call/held/has/§5.6/same": {
+      "count": 24,
+      "example": "architecture:5761"
+    },
+    "with/same call/first delivery/has/§5.6/same": {
+      "count": 48,
+      "example": "architecture:5761"
+    },
+    "with/same call/first duty/must be true/§5.6/same": {
+      "count": 72,
+      "example": "architecture:5761"
+    },
+    "with/same call/delivered/has/§5.6/same": {
+      "count": 96,
+      "example": "architecture:5761"
+    },
+    "with/same call/delivered/get/§5.6/same": {
+      "count": 96,
+      "example": "architecture:5761"
+    },
+    "with/same call/held/has/§5.6/wait": {
+      "count": 48,
+      "example": "architecture:5769"
+    },
+    "with/same call/first delivery/has/§5.6/wait": {
+      "count": 33,
+      "example": "architecture:5769"
+    },
+    "with/same call/held/has/§5.6/new deadline": {
+      "count": 24,
+      "example": "architecture:5777"
+    },
+    "with/same call/first delivery/has/§5.6/new deadline": {
+      "count": 15,
+      "example": "architecture:5779"
+    },
+    "splice/same call/held/old.has/D26/same": {
+      "count": 27,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/old.has/D26/same": {
+      "count": 27,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/old.export/D26/same": {
+      "count": 27,
+      "example": "architecture:5857"
+    },
+    "splice/same call/held/receiver.has/D26/wait": {
+      "count": 18,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/receiver.has/D26/same": {
+      "count": 24,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/receiver.export/D26/same": {
+      "count": 24,
+      "example": "architecture:5857"
+    },
+    "splice/same call/held/direct.has/D26/wait": {
+      "count": 27,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/direct.has/D26/same": {
+      "count": 27,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/direct.export/D26/same": {
+      "count": 27,
+      "example": "architecture:5857"
+    },
+    "splice/same call/held/successor.has/D26/wait": {
+      "count": 18,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/successor.has/D26/same": {
+      "count": 24,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/successor.export/D26/same": {
+      "count": 24,
+      "example": "architecture:5857"
+    },
+    "splice/same call/held/receiver.length/D26/wait": {
+      "count": 9,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/receiver.length/D26/same": {
+      "count": 18,
+      "example": "architecture:5857"
+    },
+    "splice/same call/held/successor.length/D26/wait": {
+      "count": 9,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/successor.length/D26/same": {
+      "count": 18,
+      "example": "architecture:5857"
+    },
+    "splice/same call/delivered/receiver.length/D26/value": {
+      "count": 9,
+      "example": "architecture:5859"
+    },
+    "splice/same call/delivered/successor.length/D26/value": {
+      "count": 9,
+      "example": "architecture:5859"
+    },
+    "splice/same call/held/receiver.length/D26/too early": {
+      "count": 18,
+      "example": "architecture:5866"
+    },
+    "splice/same call/held/successor.length/D26/too early": {
+      "count": 18,
+      "example": "architecture:5866"
+    },
+    "splice/same call/held/receiver.has/D26/too early": {
+      "count": 9,
+      "example": "architecture:5875"
+    },
+    "splice/same call/held/successor.has/D26/too early": {
+      "count": 9,
+      "example": "architecture:5875"
+    },
+    "splice/same call/delivered/receiver.has/D26/value": {
+      "count": 3,
+      "example": "architecture:5877"
+    },
+    "splice/same call/delivered/receiver.export/D26/value": {
+      "count": 3,
+      "example": "architecture:5877"
+    },
+    "splice/same call/delivered/successor.has/D26/value": {
+      "count": 3,
+      "example": "architecture:5877"
+    },
+    "splice/same call/delivered/successor.export/D26/value": {
+      "count": 3,
+      "example": "architecture:5877"
+    },
+    "sparse/D24 valid owner/held/has/D11/D12/new deadline": {
+      "count": 117,
+      "example": "sparse:1"
+    },
+    "sparse/D24 valid owner/held/get/D11/D12/new deadline": {
+      "count": 135,
+      "example": "sparse:1"
+    },
+    "sparse/D24 valid owner/delivered/has/D11/D12/same": {
+      "count": 114,
+      "example": "sparse:1"
+    },
+    "sparse/D24 valid owner/delivered/get/D11/D12/same": {
+      "count": 90,
+      "example": "sparse:1"
+    },
+    "sparse/as written/held/has/D24/new deadline": {
+      "count": 117,
+      "example": "sparse:1"
+    },
+    "sparse/as written/held/get/D24/new deadline": {
+      "count": 135,
+      "example": "sparse:1"
+    },
+    "sparse/as written/delivered/has/D24/value": {
+      "count": 42,
+      "example": "sparse:1"
+    },
+    "sparse/as written/delivered/get/D24/value": {
+      "count": 135,
+      "example": "sparse:1"
+    },
+    "sparse/D24 valid owner/ready/has/D11/D12/same": {
+      "count": 135,
+      "example": "sparse:1"
+    },
+    "sparse/as written/ready/has/D24/value": {
+      "count": 63,
+      "example": "sparse:1"
+    },
+    "sparse/D24 valid owner/ready/get/D11/D12/same": {
+      "count": 135,
+      "example": "sparse:1"
+    },
+    "sparse/as written/ready/get/D24/value": {
+      "count": 135,
+      "example": "sparse:1"
+    },
+    "sparse/D24 valid owner/old duty/must be true/D11/D12/same": {
+      "count": 135,
+      "example": "sparse:1"
+    },
+    "sparse/D24 valid owner/delivered/has/D11/D12/value": {
+      "count": 21,
+      "example": "sparse:3"
+    },
+    "sparse/D24 valid owner/delivered/get/D11/D12/value": {
+      "count": 45,
+      "example": "sparse:3"
+    },
+    "sparse/as written/delivered/has/D24/same": {
+      "count": 93,
+      "example": "sparse:3"
+    },
+    "sparse/as written/ready/has/D24/same": {
+      "count": 72,
+      "example": "sparse:7"
+    },
+    "sparse/D24 valid owner/held/has/D11/D12/same": {
+      "count": 18,
+      "example": "sparse:112"
+    },
+    "sparse/as written/held/has/D24/same": {
+      "count": 18,
+      "example": "sparse:112"
+    },
+    "sparse/same call/held/has/D11/D12/new deadline": {
+      "count": 117,
+      "example": "sparse:136"
+    },
+    "sparse/same call/held/get/D11/D12/new deadline": {
+      "count": 135,
+      "example": "sparse:136"
+    },
+    "sparse/same call/delivered/has/D11/D12/same": {
+      "count": 120,
+      "example": "sparse:136"
+    },
+    "sparse/same call/delivered/get/D11/D12/same": {
+      "count": 90,
+      "example": "sparse:136"
+    },
+    "sparse/same call/ready/has/D11/D12/same": {
+      "count": 135,
+      "example": "sparse:136"
+    },
+    "sparse/same call/ready/get/D11/D12/same": {
+      "count": 135,
+      "example": "sparse:136"
+    },
+    "sparse/same call/old duty/must be true/D11/D12/same": {
+      "count": 135,
+      "example": "sparse:136"
+    },
+    "sparse/same call/delivered/has/D11/D12/value": {
+      "count": 15,
+      "example": "sparse:138"
+    },
+    "sparse/same call/delivered/get/D11/D12/value": {
+      "count": 45,
+      "example": "sparse:138"
+    },
+    "sparse/same call/held/has/D11/D12/same": {
+      "count": 18,
+      "example": "sparse:247"
+    },
+    "point/same call/held/slot/§5.4/same": {
+      "count": 16344,
+      "example": "selection:1"
+    },
+    "point/same call/sample 0/slot/§5.3/same": {
+      "count": 21756,
+      "example": "selection:1"
+    },
+    "point/same call/sample 1/slot/§5.3/same": {
+      "count": 21756,
+      "example": "selection:1"
+    },
+    "point/same call/sample 2/slot/§5.3/same": {
+      "count": 21756,
+      "example": "selection:1"
+    },
+    "point/same call/sample 3/slot/§5.3/same": {
+      "count": 21756,
+      "example": "selection:1"
+    },
+    "point/same call/sample 4/slot/§5.3/same": {
+      "count": 21756,
+      "example": "selection:1"
+    },
+    "point/same call/sample 5/slot/§5.3/same": {
+      "count": 21756,
+      "example": "selection:1"
+    },
+    "point/same call/held/slot/§5.4/wait": {
+      "count": 5412,
+      "example": "selection:4"
+    },
+    "erase/same call/held/certain/§5.6/same": {
+      "count": 5460,
+      "example": "selection:21757"
+    }
+  }
+}

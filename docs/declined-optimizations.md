@@ -1,12 +1,12 @@
 # Declined optimizations and coarse rules
 
-This log records every answer the runtime gives up, and every coarser rule it adopts, because the exact answer would cost more implementation or work than its rare use justifies, so that each can be reconsidered later. The rules that decide what belongs here, and the audit that checks the plans against them, are in [the Array rewrite plan](array-rewrite-plan-claude.md), §5.16, "Early answers and implementation cost". The plan’s implementation brief records the decisions used at cutover.
+Record early answers forgone and coarser rules adopted to reduce implementation cost or work. Apply the [contract tradeoff rule](../AGENTS.md#design-method) and, for Arrays, [§5.16 of the rewrite plan](array-rewrite-plan-claude.md#516-early-answers-and-implementation-cost). Keep each decision here so it can be revisited after the rewrite.
 
 - **A row** gives the rule, what callers lose with its smallest program, what the implementation saves, when to reconsider it, and its status.
-- **Status.** Only an approved row overrides another rule, in the plans and in the oracle; a proposed row is a question for you and overrides nothing. Approval comes from you, or from an existing contract the row names. AGENTS.md lets the documented rules define which inputs are independent ("Availability and failure share one contract"), so an approved row is where such a rule joins the contract.
+- **Status.** Only an approved row changes obligations. Cite the existing contract, the user decision or the [standing authorization](../AGENTS.md#design-method) and its rationale. Under that authorization, adopt a clear simplification with at most a minor impact directly. If the impact is material or uncertain, mark the row proposed and consult the user. A proposal changes nothing.
 - **What belongs elsewhere.** [Common recovery](array-recovery.md) and [D33](array-iteration-views.md) define the meaning of repair, handoff and loop admission. The [history](array-rewrite-history.md#one-recovery-model-in-plan-v117) preserves the retired window approximations.
-- **Who adds rows:** a contract change proposed for its cost (plan §5.16, rule 5), plan phase 2's list of conservative cases, for each one it accepts, and the plan audit.
-- **After the rewrite.** Plan Prompt 1 step 4 links this file from [data-limitations.md](data-limitations.md), so its approved rows stay part of the contract once the plan is retired.
+- **When adopting a rule**, update the active contracts, oracle and tests together. Preserve previous measurements as observations of the version measured.
+- **After the rewrite.** The [data contract](data-limitations.md#logical-arrays) links here so approved rules remain visible.
 
 Every row concerns Arrays today. The log was a table in plan §5.16 from v56 to v57 and became this file in v58, on 9 December.
 

@@ -1,0 +1,1441 @@
+{
+  "revision": "4699554a4582add923812ea3fd562e1e221cd980",
+  "total": {
+    "programs": 156,
+    "l0": 1404,
+    "variants": {
+      "completed": 1031,
+      "out of old child matrix": 252,
+      "stopped": 7,
+      "unrun after stop": 114
+    },
+    "checkpoints": 3502,
+    "proposals": 9513,
+    "reduced": 9,
+    "feedback": {
+      "held copy supplied pending reference": 9,
+      "copy available": 18
+    },
+    "questions": {
+      "required now": 24639,
+      "incorrect now": 2331
+    },
+    "comparisons": {
+      "same": 18234,
+      "changed": 2939,
+      "late": 1416,
+      "wait": 2127,
+      "unissued": 192,
+      "early": 24,
+      "old only": 6
+    },
+    "recordedFields": {
+      "question": 9619,
+      "subscription": 234,
+      "extra receipt": 6
+    },
+    "callbackTraces": 234,
+    "differingOrStoppedPrograms": 83
+  },
+  "digest": "d869ad9027d84be623ebafb85c471c94473dbe5cd607e5e8560ac5251c925c12",
+  "stopped": [
+    {
+      "variant": "flat-92680-ready-error/Complete/direct",
+      "status": 134,
+      "diagnostic": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r"
+    },
+    {
+      "variant": "flat-92681-ready-value/Stream/direct",
+      "status": 134,
+      "diagnostic": "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\r"
+    },
+    {
+      "variant": "flat-100000-ready-value/Stream/direct",
+      "status": 134,
+      "diagnostic": "FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory\r"
+    },
+    {
+      "variant": "flat-1000000-ready-value/Complete/direct",
+      "status": 134,
+      "diagnostic": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r"
+    },
+    {
+      "variant": "flat-2147483646-ready-value/Complete/direct",
+      "status": 134,
+      "diagnostic": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r"
+    },
+    {
+      "variant": "flat-2147483647-ready-value/Complete/direct",
+      "status": 134,
+      "diagnostic": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r"
+    },
+    {
+      "variant": "flat-1e+300-ready-value/Complete/direct",
+      "status": 134,
+      "diagnostic": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r"
+    }
+  ],
+  "unrun": {
+    "flat-92680-ready-value": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92680-ready-error": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ],
+      "unrun after stop": [
+        "Stream/direct",
+        "Scatter/direct"
+      ]
+    },
+    "flat-92680-sync-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92680-sync-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92680-held-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92680-held-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92681-ready-value": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ],
+      "unrun after stop": [
+        "Scatter/direct"
+      ]
+    },
+    "flat-92681-ready-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92681-sync-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92681-sync-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92681-held-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-92681-held-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-100000-ready-value": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ],
+      "unrun after stop": [
+        "Scatter/direct"
+      ]
+    },
+    "flat-100000-ready-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-100000-sync-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-100000-sync-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-100000-held-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-100000-held-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1000000-ready-value": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ],
+      "unrun after stop": [
+        "Stream/direct",
+        "Scatter/direct"
+      ]
+    },
+    "flat-1000000-ready-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1000000-sync-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1000000-sync-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1000000-held-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1000000-held-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483646-ready-value": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ],
+      "unrun after stop": [
+        "Stream/direct",
+        "Scatter/direct"
+      ]
+    },
+    "flat-2147483646-ready-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483646-sync-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483646-sync-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483646-held-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483646-held-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483647-ready-value": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ],
+      "unrun after stop": [
+        "Stream/direct",
+        "Scatter/direct"
+      ]
+    },
+    "flat-2147483647-ready-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483647-sync-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483647-sync-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483647-held-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-2147483647-held-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1e+300-ready-value": {
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ],
+      "unrun after stop": [
+        "Stream/direct",
+        "Scatter/direct"
+      ]
+    },
+    "flat-1e+300-ready-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1e+300-sync-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1e+300-sync-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1e+300-held-value": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    },
+    "flat-1e+300-held-error": {
+      "unrun after stop": [
+        "Complete/direct",
+        "Stream/direct",
+        "Scatter/direct"
+      ],
+      "out of old child matrix": [
+        "Complete/move",
+        "Complete/select",
+        "Stream/move",
+        "Stream/select",
+        "Scatter/move",
+        "Scatter/select"
+      ]
+    }
+  },
+  "differences": {
+    "depth": {
+      "clause": "D11, D12, §5.6 finite cyclic expansion",
+      "witness": "flat-2-held-error",
+      "control": "flat-2-held-value",
+      "phase": "4, then 6",
+      "decision": "Count every retained marker or scalar. Do not lose the root on membership loss.",
+      "ids": [
+        "flat-100000-ready-value",
+        "flat-2-held-error",
+        "flat-2-held-value",
+        "flat-2-ready-error",
+        "flat-2-sync-error",
+        "flat-53-held-error",
+        "flat-53-held-value",
+        "flat-53-ready-error",
+        "flat-53-sync-error",
+        "flat-92681-ready-value",
+        "native-cycle-limited-1"
+      ],
+      "counts": {
+        "changed": 74,
+        "late": 30
+      },
+      "examples": {
+        "changed": {
+          "id": "flat-2-held-error",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "P",
+          "question": "flat",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D11, classified part or known boundary"
+          }
+        },
+        "late": {
+          "id": "flat-2-held-error",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "flat",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D11, classified part or known boundary"
+          }
+        }
+      }
+    },
+    "resource": {
+      "clause": "§5.6, E10, cyclic flat",
+      "witness": "flat-92680-ready-error",
+      "control": "flat-53-ready-error",
+      "phase": "4, then 5",
+      "decision": "A stopped process supplies no observation. Count explicitly at the model limit or by bounded arithmetic.",
+      "ids": [
+        "flat-100000-ready-value",
+        "flat-1000000-ready-value",
+        "flat-1e+300-ready-value",
+        "flat-2147483646-ready-value",
+        "flat-2147483647-ready-value",
+        "flat-92680-ready-error",
+        "flat-92681-ready-value"
+      ],
+      "counts": {
+        "stopped": 7
+      },
+      "examples": {
+        "stopped": {
+          "id": "flat-92680-ready-error",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "count",
+          "old": {
+            "status": 134,
+            "diagnostic": "FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory\r"
+          },
+          "target": {
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "value": 4294930222
+          }
+        }
+      }
+    },
+    "independent": {
+      "clause": "D9, D12, §5.6 distinct export uses",
+      "witness": "independent-full-never",
+      "control": "independent-room-never",
+      "phase": "6",
+      "decision": "A cut loses its private P duty on proof. A separate use still participates in exact collection.",
+      "ids": [
+        "exports-full-K",
+        "exports-full-P",
+        "exports-room-K",
+        "exports-room-P",
+        "independent-full-never",
+        "independent-full-reject",
+        "independent-room-never",
+        "independent-room-reject"
+      ],
+      "counts": {
+        "late": 144,
+        "changed": 117
+      },
+      "examples": {
+        "late": {
+          "id": "independent-full-never",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "joined",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        },
+        "changed": {
+          "id": "independent-full-never",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "joined",
+          "old": {
+            "error": "Invalid Array length",
+            "kind": "InvalidArrayLength",
+            "source": "joined"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        }
+      }
+    },
+    "selected": {
+      "clause": "D12, §5.6 committed footer",
+      "witness": "footer-held-full",
+      "control": "footer-ready-full",
+      "phase": "3 group 7, then 6",
+      "decision": "A held prefix cannot block the footer. Preserve earlier receipts. Fresh demands see any proved overflow.",
+      "ids": [
+        "footer-held-full",
+        "footer-held-room",
+        "footer-ready-full",
+        "footer-sync-full"
+      ],
+      "counts": {
+        "late": 96,
+        "changed": 495
+      },
+      "examples": {
+        "late": {
+          "id": "footer-held-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "joined",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        },
+        "changed": {
+          "id": "footer-held-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "joined",
+          "old": {
+            "error": "Invalid Array length",
+            "kind": "InvalidArrayLength",
+            "source": "joined"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        }
+      }
+    },
+    "write": {
+      "clause": "D25, D30, §5.6 maximum address",
+      "witness": "write-room-4294967294",
+      "control": "write-room-4294967293",
+      "phase": "4, then 6",
+      "decision": "A canonical miss rejects without growing. An invalid key at M marks each candidate. Length is already known.",
+      "ids": [
+        "write-full-4294967294",
+        "write-full-4294967295",
+        "write-room-4294967293",
+        "write-room-4294967294"
+      ],
+      "counts": {
+        "late": 72,
+        "changed": 27
+      },
+      "examples": {
+        "late": {
+          "id": "write-room-4294967294",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "n",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": 4294967294,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "changed": {
+          "id": "write-room-4294967294",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "n",
+          "old": 4294967295,
+          "target": {
+            "value": 4294967294,
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "resize": {
+      "clause": "D12, §5.6 full push",
+      "witness": "resize-full",
+      "control": "resize-room",
+      "phase": "4, then 6",
+      "decision": "The empty push writes length. The next can publish status. Clear it to recover the pre-push baseline.",
+      "ids": [
+        "resize-full"
+      ],
+      "counts": {
+        "changed": 30
+      },
+      "examples": {
+        "changed": {
+          "id": "resize-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "push",
+          "old": {
+            "error": "Invalid Array length",
+            "kind": "InvalidArrayLength",
+            "source": "push"
+          },
+          "target": {
+            "value": {
+              "kind": "ArrayCapacityExceeded",
+              "source": "push"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        }
+      }
+    },
+    "splice": {
+      "clause": "D12, §5.6 independent splice results",
+      "witness": "splice!-held-reject-full",
+      "control": "splice!-held-remove-full",
+      "phase": "4, then 6",
+      "decision": "Apply count recovery at its original cut. Overflow adds C to each owed E. Repair before proof never clears a later C.",
+      "ids": [
+        "splice!-held-add-full",
+        "splice!-held-add-room",
+        "splice!-held-reject-full",
+        "splice!-held-reject-room",
+        "splice!-held-remove-full",
+        "splice!-held-remove-room",
+        "splice!-ready-add-full",
+        "splice!-ready-reject-full",
+        "splice!-ready-reject-room",
+        "splice!-sync-add-full",
+        "splice!-sync-reject-full",
+        "splice!-sync-reject-room"
+      ],
+      "counts": {
+        "late": 36,
+        "changed": 804
+      },
+      "examples": {
+        "late": {
+          "id": "splice!-held-reject-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "repair",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "undefined"
+            },
+            "timing": "required now",
+            "clause": "D20/D25/D30, acknowledgment or captured bounds"
+          }
+        },
+        "changed": {
+          "id": "splice!-held-reject-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "batch",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "value": {
+              "causes": [
+                {
+                  "error": "E",
+                  "kind": "OperationInputFailed",
+                  "source": "leaf:E"
+                },
+                {
+                  "kind": "ArrayCapacityExceeded",
+                  "source": "batch"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "copy": {
+      "clause": "D12, §5.6 copy versus mutation",
+      "witness": "toSpliced-held-reject-full",
+      "control": "toSpliced-held-reject-room",
+      "phase": "4, then 6",
+      "decision": "Only the copy can fail. The issued handle precedes a held count, and its own diagnostic includes required controls.",
+      "ids": [
+        "toSpliced-held-add-full",
+        "toSpliced-held-add-room",
+        "toSpliced-held-reject-full",
+        "toSpliced-held-reject-room",
+        "toSpliced-held-remove-full",
+        "toSpliced-held-remove-room",
+        "toSpliced-ready-add-full",
+        "toSpliced-ready-reject-full",
+        "toSpliced-ready-reject-room",
+        "toSpliced-sync-add-full",
+        "toSpliced-sync-reject-full",
+        "toSpliced-sync-reject-room"
+      ],
+      "counts": {
+        "late": 36,
+        "changed": 384
+      },
+      "examples": {
+        "late": {
+          "id": "toSpliced-held-reject-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "batch",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        },
+        "changed": {
+          "id": "toSpliced-held-reject-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "batch",
+          "old": {
+            "error": "E",
+            "kind": "OperationInputFailed",
+            "source": "leaf:E"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        }
+      }
+    },
+    "deferred": {
+      "clause": "D12, D23, §5.6 provisional writes",
+      "witness": "deferred-point-full",
+      "control": "deferred-reset-full",
+      "phase": "4, then 6",
+      "decision": "Preserve the delivered x, independent reset and earlier placement. Drop the dependent point and distinguish a stored value.",
+      "ids": [
+        "deferred-point-full",
+        "deferred-point-room",
+        "deferred-repair-full",
+        "deferred-repair-room",
+        "deferred-reset-full",
+        "deferred-reset-room"
+      ],
+      "counts": {
+        "late": 324,
+        "changed": 348
+      },
+      "examples": {
+        "late": {
+          "id": "deferred-point-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "edge",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": "x",
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        },
+        "changed": {
+          "id": "deferred-point-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "edge",
+          "old": {
+            "error": "Invalid Array length",
+            "kind": "InvalidArrayLength",
+            "source": "push"
+          },
+          "target": {
+            "value": "x",
+            "timing": "required now",
+            "clause": "§5.2, captured bounds or established endpoint"
+          }
+        }
+      }
+    },
+    "cycle": {
+      "clause": "D12, §5.6 native cycles",
+      "witness": "native-cycle-two-1e+300",
+      "control": "native-cycle-one-1e+300",
+      "phase": "4, then 6",
+      "decision": "The finite branching cycle crosses M. Report at the producer even if no cells are requested.",
+      "ids": [
+        "native-cycle-two-1e+300"
+      ],
+      "counts": {
+        "changed": 36
+      },
+      "examples": {
+        "changed": {
+          "id": "native-cycle-two-1e+300",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "flat",
+          "old": {
+            "error": "Invalid Array length",
+            "kind": "InvalidArrayLength",
+            "source": "flat"
+          },
+          "target": {
+            "value": {
+              "kind": "ArrayCapacityExceeded",
+              "source": "flat"
+            },
+            "timing": "required now",
+            "clause": "D11, classified part or known boundary"
+          }
+        }
+      }
+    },
+    "feedback": {
+      "clause": "D12, §5.2 feedback through a fixed selection",
+      "witness": "feedback-absent",
+      "control": "feedback-overflow",
+      "phase": "3 group 7, then 6",
+      "decision": "Use local shape to prove fit through the cycle. Keep the outside input. An already committed export stands.",
+      "ids": [
+        "feedback-absent",
+        "feedback-empty",
+        "feedback-overflow"
+      ],
+      "counts": {
+        "late": 330,
+        "changed": 42
+      },
+      "examples": {
+        "late": {
+          "id": "feedback-absent",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "x",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        },
+        "changed": {
+          "id": "feedback-overflow",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "P",
+          "question": "count",
+          "old": 4294967296,
+          "target": {
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "value": {
+              "kind": "ArrayCapacityExceeded",
+              "source": "x"
+            }
+          }
+        }
+      }
+    },
+    "service": {
+      "clause": "D12, §6 queued and started calls",
+      "witness": "service-full-K",
+      "control": "started-full-P",
+      "phase": "6",
+      "decision": "Start the ready first call once. A queued call that lost its producer cannot start, including when a later argument might fit.",
+      "ids": [
+        "service-full-K",
+        "service-full-P",
+        "service-room-K",
+        "service-room-P",
+        "started-full-K",
+        "started-full-P",
+        "started-room-K",
+        "started-room-P"
+      ],
+      "counts": {
+        "late": 288,
+        "changed": 288,
+        "unissued": 192,
+        "early": 24,
+        "old only": 6
+      },
+      "examples": {
+        "late": {
+          "id": "service-full-K",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "r",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        },
+        "changed": {
+          "id": "service-full-K",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "host.count",
+          "old": 0,
+          "target": {
+            "value": 1,
+            "timing": "required now",
+            "clause": "§5.9, ordered host actions and D12 commitment"
+          }
+        },
+        "unissued": {
+          "id": "service-full-K",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "host.1",
+          "old": {
+            "$": "unissued"
+          },
+          "target": {
+            "value": [
+              "T"
+            ],
+            "timing": "required now",
+            "clause": "§5.9, ordered host actions and D12 commitment"
+          }
+        },
+        "early": {
+          "id": "service-full-K",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "one",
+          "old": {
+            "error": "Invalid Array length",
+            "kind": "InvalidArrayLength",
+            "source": "r"
+          },
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "P": 1
+                },
+                "answer": 1
+              },
+              {
+                "controls": {
+                  "P": 9
+                },
+                "answer": 9
+              }
+            ]
+          }
+        },
+        "old only": {
+          "id": "started-full-K",
+          "mode": "Stream",
+          "route": "direct",
+          "when": "P",
+          "question": "host.2",
+          "old": [
+            "T"
+          ],
+          "target": {
+            "timing": "suppressed action"
+          }
+        }
+      }
+    },
+    "scope": {
+      "clause": "D12, §5.6 explicit broad authority",
+      "witness": "scope-full-0-held",
+      "control": "scope-full-0-sync",
+      "phase": "6",
+      "decision": "Only proof before the sibling commit blocks it. Repair affected scopes separately. The narrow control affects the child alone.",
+      "ids": [
+        "scope-full-0-held",
+        "scope-full-0-ready",
+        "scope-full-0-sync",
+        "scope-full-1-held",
+        "scope-full-1-ready",
+        "scope-full-1-sync",
+        "scope-room-0-held",
+        "scope-room-1-held"
+      ],
+      "counts": {
+        "late": 60,
+        "changed": 294
+      },
+      "examples": {
+        "late": {
+          "id": "scope-full-0-held",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "x",
+          "old": {
+            "$": "pending"
+          },
+          "target": {
+            "value": {
+              "$": "managed"
+            },
+            "timing": "required now",
+            "clause": "D12, no hypothetical capacity barrier"
+          }
+        },
+        "changed": {
+          "id": "scope-full-0-held",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "K",
+          "question": "sibling",
+          "old": {
+            "error": "Invalid Array length",
+            "kind": "InvalidArrayLength",
+            "source": "write"
+          },
+          "target": {
+            "value": 7,
+            "timing": "required now",
+            "clause": "§5.9, selected predecessor at issuance"
+          }
+        }
+      }
+    }
+  }
+}

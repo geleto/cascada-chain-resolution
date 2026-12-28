@@ -130,6 +130,24 @@ export async function runAll(programs) {
 
 const contribution = v => !!v && typeof v === "object" && (Object.hasOwn(v, "error") || !!v.kind)
 
+// A partial description may match more than one contribution or pull.
+// Reassign an earlier match when a later, more specific observation needs
+// that occurrence. Follow each occupied match at most once per search.
+function matchDistinct(items, candidates, accepts) {
+    const matched = new Map()
+    function place(item, seen) {
+        for (const [i, candidate] of candidates.entries()) {
+            if (seen.has(i) || !accepts(item, candidate)) continue
+            seen.add(i)
+            if (matched.has(i) && !place(matched.get(i), seen)) continue
+            matched.set(i, item)
+            return true
+        }
+        return false
+    }
+    return items.every(item => place(item, new Set()))
+}
+
 // An Error expectation can name a single contribution or exact membership.
 // Extra diagnostic fields are observable but only constrained when declared.
 // Native lists retain order, cardinality, holes and aliases.
@@ -138,14 +156,7 @@ export function agrees(expected, observed) {
         return Object.entries(expected).every(([k, v]) => isDeepStrictEqual(v, observed?.[k]))
     if (!Array.isArray(expected)) return isDeepStrictEqual(expected, observed)
     if (expected.length && expected.every(contribution) && !Array.isArray(observed)) {
-        const left = observed?.causes?.slice()
-        if (left?.length !== expected.length) return false
-        for (const leaf of expected) {
-            const i = left.findIndex(item => agrees(leaf, item))
-            if (i < 0) return false
-            left.splice(i, 1)
-        }
-        return true
+        return observed?.causes?.length === expected.length && matchDistinct(expected, observed.causes, agrees)
     }
     return Array.isArray(observed) && expected.length === observed.length &&
         expected.every((v, i) => agrees(v, observed[i]))
@@ -172,9 +183,14 @@ function bindings(state, name) {
     return result.sort((a, b) => a.pull - b.pull)
 }
 
-function readerVerdict(plan, state, items) {
+export function readerVerdict(plan, state, items = bindings(state, plan.name)) {
     const { name, minimum, candidates, first, end, pulls, policy, refusal } = plan
     const initial = state[name + ".0"]
+    // Closing before a pending step arrives can leave a provably empty
+    // retained copy even though the reader itself never exhausted.
+    if (plan.at === "order" && !items.length && !minimum && !refusal && !plan.exhausted &&
+        isDeepStrictEqual(state[name + ".byRank"], []) && isDeepStrictEqual(state[name + ".logical"], []))
+        return "match"
     if (initial === undefined) return "unissued"
     if (refusal) return !items.length && agrees(refusal, initial.rejected) ? "match" : "different"
     if (!items.length && !minimum) {
@@ -184,26 +200,22 @@ function readerVerdict(plan, state, items) {
     }
     if (items.length > pulls || items.length > candidates.length) return "different"
     const ranks = new Set()
-    const remaining = candidates.slice()
     for (const [i, { pull, rank, value, metadata }] of items.entries()) {
         if (pull !== i || value === undefined || rank === undefined) return "unissued"
+        if (metadata !== undefined && rank !== metadata && !(pending(rank) && pending(metadata))) return "different"
         if (!pending(rank)) {
             if (!Number.isInteger(rank) || rank < first || rank >= end || ranks.has(rank)) return "different"
-            if (Number.isInteger(metadata) && rank !== metadata) return "different"
             if (policy === "prefix" && rank !== i) return "different"
             ranks.add(rank)
         }
-        // Fixed slots are distinguished by rank. Moving occurrences in
-        // these probes have distinct public values until their ranks settle.
-        const match = remaining.findIndex(candidate => {
-            if (candidate.moving && !pending(rank)) return false
-            const possible = candidate.ranks
-            if (possible && (possible.length > 1 ? !pending(rank) : possible[0] !== rank)) return false
-            return agrees(candidate.value, value)
-        })
-        if (match < 0) return "different"
-        remaining.splice(match, 1)
     }
+    const matches = matchDistinct(items, candidates, ({ rank, value }, candidate) => {
+        if (candidate.moving && !pending(rank)) return false
+        const possible = candidate.ranks
+        if (possible && (possible.length > 1 ? !pending(rank) : possible[0] !== rank)) return false
+        return agrees(candidate.value, value)
+    })
+    if (!matches) return "different"
     if (items.length < minimum)
         return pending(state[name + "." + items.length]) ? "pending" : "different"
     if (plan.exhausted) {
@@ -213,6 +225,11 @@ function readerVerdict(plan, state, items) {
     }
     if (plan.at === "order") {
         const ordered = items.toSorted((a, b) => a.rank - b.rank)
+        // A partial receipt can give only the ranks and logical copy.
+        // When the runner also supplies the order, it must agree.
+        const byRank = state[name + ".byRank"]
+        if (byRank !== undefined && !isDeepStrictEqual(byRank,
+            ordered.map(({ rank, pull }) => [rank, name + "." + pull]))) return "different"
         if (!isDeepStrictEqual(ordered.map(item => item.value), state[name + ".logical"])) return "different"
     }
     return "match"
