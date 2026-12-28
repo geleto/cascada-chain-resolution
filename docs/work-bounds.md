@@ -20,11 +20,27 @@ Root placements and temporary leases preserve received values. Ownership derives
 
 ## Array ranges
 
+This section describes the [incumbent](integration.md#array-modes) range implementation. It can store a run of holes as one gap. In the rewrite, [structural gaps](array-scatter.md#scatter-selection-and-movement) sit between indexed positions and can carry evidence even on an empty Array.
+
 `slice` converts each consumed bound once and captures the normalized range. Candidate enumeration can stream a short interval or filter stored keys for a broad sparse interval. It merges the selected physical keys with logical versions and status in numeric order. A slice of a million-slot Array with two stored indexes can preserve the intervening holes as a single gap. Only selected element descriptors are needed.
 
 Pending length sequences have independent revision counters. A growth outcome invalidates only retained sequences containing that contribution; a private fork's completion causes no scan of an unchanged original. Repeated questions reuse current bounds until a relevant outcome changes. Fork construction and subscription attachment or removal visit their own captured frontier. Counter registrations end with the last Array or reader use, and retain no passive sequence or Array through a completed or unrelated source.
 
 ## Controlled Array work
+
+Apply the [common work limits](../AGENTS.md#work-bounds) to both implementations. Preserve the workloads below across migration. Compare each route with its own [expected behavior](array-engine-decisions.md#existing-tests-and-public-migration) until cutover.
+
+### Logical Array rewrite
+
+- Bound work by consumed inputs, necessary unfinished dependencies and requested output. Account for history visits, notifications, allocations and retained references separately. A threshold, a point, one cursor grant and a full export ask for different amounts of work. See [exact counts and composition](array-method-specification.md#12-work-and-release-bounds).
+- Preserve compressed ranges across captures. Release excluded data and spent dependencies while unrelated inputs are still pending. Measure [structural evidence](array-scatter.md#work-and-release-cases) separately from indexed cells and from the diagnostics actually requested.
+- Only traversal and its count consult the [selected view](array-iteration-views.md#capture-and-composition). Selecting `complete` adds no whole-Array validation wait to an ordinary push or slice. A genuine access or publication prerequisite can still hold that operation.
+- Apply the [single native capacity limit](data-limitations.md#array-capacity) to each actual output before clipping. Possible overflow adds no wait. Preserve delivered answers and outstanding producer dependencies through collapse. Use the [migration cases](array-engine-decisions.md#oversize-and-fixture-inventory-at-the-frozen-revision) for comparisons with the old virtual positions.
+- Check [ordinary settled calls](array-rewrite-plan-claude.md#healthy-path-checks) separately from held inputs. Charge temporary work too. Healthy settled Arrays with discharged producers need no allocations for gap evidence, failure-only view state or capacity dependencies.
+
+### Incumbent workloads and expectations
+
+The following observations describe [live Chain modes](integration.md#array-modes), their pending layouts and their oversized tail markers. Keep the original fixtures for unmigrated routes.
 
 Include a pending middle deletion followed by pending pushes, overlapping copies of pending payloads, alternating pushes and reversals, and a chain of concatenations with separately pending operands. Count copied producers, shape notifications and retained reader callbacks across increasing history depths. Hold an unrelated input pending through collection. Count a closed cursor with an unfinished pull separately from a completed search or pull.
 
@@ -40,7 +56,7 @@ A pending splice start selects the prefix and suffix together. Issuance captures
 
 An unresolved splice start or count can determine the length or removed range without needing the inserted values. Once a `splice(1, pendingCount)` in Stream or Scatter and subsequent `push(child)` publish their receiver changes, clearing both holders releases the child while the count is pending. The push length still settles. This also holds for the length of a slice whose boundary can cross into the inserted tail. A historical read selecting that child or a snapshot of a derived range keeps its own data and copy-on-write protection. Each open `concat` operand follows the same rule when other operands are pending.
 
-In Complete mode a possible whole-receiver failure can keep the push queued. It retains its captured argument until it can commit or the earlier failure rules it out. A later root assignment can acknowledge issuance immediately, while a read after that assignment waits for ordered publication. With a successful count of one on `["A","B"]`, the push returns two, a snapshot taken before replacement contains `["A", child]`, and a read after replacement sees the assigned value. Once the mutation and any actual snapshots release the child, the numeric result can remain held independently. [Whole-Array publication](array-method-specification.md#1-one-operation-separate-outcomes)
+In Complete mode a possible whole-receiver failure can keep the push queued. It retains its captured argument until it can commit or the earlier failure rules it out. A later root assignment can acknowledge issuance immediately, while a read after that assignment waits for ordered publication. With a successful count of one on `["A","B"]`, the push returns two, a snapshot taken before replacement contains `["A", child]`, and a read after replacement sees the assigned value. Once the mutation and any actual snapshots release the child, the numeric result can remain held independently. [Incumbent lifetime cases](../test/fixtures/array-sequence-lifetimes.mjs)
 
 A pending splice can narrow its data capture as each control arrives. A start of 1 excludes index 0 from the removed result while the delete count is pending. A delete count of zero releases all candidates for that result. A range that includes a movable insertion protects the inserted child's captured value even after the source Array retires. For a concatenation, drop any operand or part of an operand proved outside a retained slice. Its width can still affect the slice's coordinates and the position of earlier capacity loss. [Splice and concat lifetime cases](../test/fixtures/array-sequence-lifetimes.mjs)
 
@@ -64,7 +80,7 @@ Consumers discover detached data through their ordinary logical path. The fenced
 
 A controlled method publishes its logical mapping at the command's ordered turn. It can share an eligible range or assemble a determined result directly in private storage. Initialize the new logical relationships and active counters before exposing the corresponding placements. Live point writes keep their ordinary placement transitions. The command's prescribed writes determine identity even when the resulting values compare equal. [Array publication and bookkeeping](run.md#mutation-bookkeeping)
 
-For `[A,B,C]!.splice(1,1)`, success publishes `[A,C]` and returns `[B]`. If a required source inspection fails the whole mutation, repair exposes `[A,B,C]`. No intermediate shift or deletion can escape. A regional outcome in Stream or Scatter publishes the positions permitted by its own dependency rules. [Failure and publication](array-method-specification.md#1-one-operation-separate-outcomes)
+For `[A,B,C]!.splice(1,1)`, success publishes `[A,C]` and returns `[B]`. If a required source inspection fails the whole mutation, repair exposes `[A,B,C]`. No intermediate shift or deletion can escape. On the [incumbent routes](integration.md#array-modes), a regional outcome in Stream or Scatter publishes the positions permitted by its own dependency rules. For the rewrite use [per-output failure and publication](array-method-specification.md#1-one-operation-separate-outcomes).
 
 ## Managed calls
 

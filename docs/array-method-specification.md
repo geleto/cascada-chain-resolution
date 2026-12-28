@@ -1,14 +1,27 @@
-# Logical Array methods
+# Functional specification for logical Array methods
 
-This is the rewrite contract. The [incumbent at 4699554](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md) still uses Chain modes, observational mutator copies and oversized tail projection. Consult [integration](integration.md#array-modes) for that live API until the matching routes switch. Preserve historical observations for comparison.
+This is the **rewrite contract** for logical Array methods. It specifies results, effects, identity, failure, required progress and the work and release bounds that apply to every implementation. The [runtime contract](data-limitations.md#logical-arrays) governs data crossing the runtime boundary.
 
-Use [common recovery](array-recovery.md), [gap selection](array-scatter.md), [bounded writes](array-scatter-assignment.md), [iteration views](array-iteration-views.md), [typed uses](array-typed-thenables.md) and the [approved cost rules](declined-optimizations.md) throughout. The spelling `a.fill!(v)` abbreviates `a!.fill(v)`.
+The [incumbent at 4699554](https://github.com/geleto/cascada-chain-resolution/blob/4699554a4582add923812ea3fd562e1e221cd980/docs/array-method-specification.md) still uses Chain modes, observational mutator copies and oversized tail projection. Consult [integration](integration.md#array-modes) for that live API until the matching routes switch. Preserve historical observations for comparison.
+
+Read the method rules together with the following functional specifications.
+
+| Question | Contract |
+| --- | --- |
+| Which failures affect the result and when is the diagnostic complete? | [Common recovery](array-recovery.md) and [typed uses](array-typed-thenables.md) |
+| Which cells, gaps and causes survive an edit or repair? | [Scatter recovery](array-scatter.md), [bounded writes](array-scatter-assignment.md) and [additional positional methods](array-method-additions.md) |
+| Which items and metadata can a loop observe? | [Iteration views](array-iteration-views.md) |
+| Which waits and costs are permitted? | [Work bounds](work-bounds.md#controlled-array-work) and [accepted tradeoffs](declined-optimizations.md) |
+
+The [engine architecture](array-engine-architecture.md) describes how the proposed engine meets these requirements. The [architecture plan](array-engine-architecture-plan.md) describes how to review a proposed mechanism. A change to either document alone cannot change an expected result or deadline.
+
+The spelling `a.fill!(v)` abbreviates `a!.fill(v)`.
 
 ## 1. One operation, separate outcomes
 
 An operation captures its predecessor and inputs at issuance. It can have a receiver successor, a direct result, required effects, and retained result-data production. Evaluate their dependencies separately. A completed direct result must include every effect its contract promises complete; receiving a partial value does not complete unrelated producers or native effects.
 
-**Current behavior preserved by the rewrite.** On `[P]` with P held, both `pop!()` and `splice!(0,1)` expose receiver length zero immediately. The `pop!()` result waits for P. The removed Array from `splice!(0,1)` is available with P still pending in its slot. The rewrite’s [shared edit description](array-rewrite-plan-claude.md#shared-edit-description) and [kernel adapter](array-rewrite-plan-claude.md#59-kernel-adapter) use one source capture while keeping each output’s completion and [release](array-rewrite-plan-claude.md#58-retention) independent.
+**Current behavior preserved by the rewrite.** On `[P]` with P held, both `pop!()` and `splice!(0,1)` expose receiver length zero immediately. The `pop!()` result waits for P. The removed Array from `splice!(0,1)` is available with P still pending in its slot. In each operation, both outputs refer to the same pre-edit values and can finish and release inputs independently.
 
 Every accessible version has one indexed layout. Fresh Arrays start `ordered`. Assignment, storing a child, returning an existing Array, whole-value copies and transparent temporaries preserve its view and structural roles. New method Arrays, including a removed batch, take the receiver's view. Expanding an operand selects its actual cells and gaps once per occurrence. Retaining it as a value preserves its own view. Only trusted filters select a different view. They preserve the capture immediately with no admission test. Repeating the current selection preserves identity. Each actual change creates a fresh identity. Neither a filter nor a copy repairs data.
 
@@ -50,21 +63,21 @@ After numeric conversion require integer resize amounts in [0,M], M = 0xffffffff
 
 ## 2. Closed fact and query vocabulary
 
-Use captured placement selectors, spans, joins, reversal, restriction, repetition/holes, conditional selection, and method-specific deferred regions. Keep the following facts separate:
+A single observation can settle while other facts about the same operation remain unknown. Distinguish the following facts.
 
-- captured placement, receiver and producer validity, with admission determined separately,
-- shape: exact count, conservative bounds, and the semantic count producer;
-- presence and source selection at a front/end-relative coordinate;
-- guaranteed occurrence membership, independent of numeric position;
-- payload availability;
-- status/structural Error membership;
-- prescribed writes and direct-result completion.
+- Validity of the captured placement, receiver and producer, independently of loop admission.
+- The count, its bounds and any unfinished production that can change it.
+- Presence and the selected source at a coordinate relative to the front or end.
+- Guaranteed membership of an occurrence even when its position is unknown.
+- Availability of the selected payload.
+- Status and structural Error membership.
+- Prescribed writes and completion of the direct result.
 
-The required reductions are exact arithmetic on ready controls, interval exclusion, identical captured selectors, identical normalized coordinates, shared internal guards, endpoint composition, clamped-affine count fusion, empty ranges, complete occurrence membership, and each method's ordinary comparisons/short circuits. Reuse the [common rules](array-iteration-technical-analysis.md#3-small-common-reduction-rules). No combinations of hypothetical comparator outcomes, old-payload equality pass, cross-lookup provenance registry, or general constraint solver are required.
+The required reductions cover exact arithmetic on ready controls, interval exclusion, identical captured selectors, identical normalized coordinates, shared internal guards, endpoint composition, clamped affine count fusion, empty ranges, complete occurrence membership and each method’s ordinary comparisons and short circuits. Apply the [common rules](array-iteration-technical-analysis.md#3-small-common-reduction-rules). There is no requirement to combine hypothetical comparator outcomes, compare old payloads for equality, infer provenance across independent lookups or solve arbitrary constraints.
 
 Deep queries use the selected membership including independent structural evidence and receiver rejections. A certain obstruction can prove `hasError` before exact collection. A healthy insertion into `[7,8]` at a pending start can still leave an unplaced cause on rejection. Neither false nor length 3 is safe, though `ordered` count 3 is required now. Release a restricted result once its own membership and other dependencies are decided.
 
-Identical-selector and span-coalescing reductions are fact-specific. Equal payloads or the same Error object cannot merge different presence, own status or structural roles. A flagged hole and a healthy hole are not interchangeable, and a structural Error retains different iteration/search prerequisites from ordinary payload poison. Preserve the full facts needed by each consumer and keep prescribed writes separate.
+Agreement is specific to the requested fact. Equal payloads or the same Error object cannot merge different presence, own status or structural roles. A flagged hole and a healthy hole are not interchangeable, and a structural Error retains different iteration/search prerequisites from ordinary payload poison. Preserve the full facts needed by each consumer and keep prescribed writes separate.
 
 Every remaining question retains its actual pending prerequisites. On failure, apply the declared footprint after the required reductions; do not make poison unconditional while another fact can prove it irrelevant. More conservative progress is permitted outside those required reductions. Storage layout, settlement timing, and accidental discovery order never select a different rule.
 
@@ -86,19 +99,19 @@ The [native diagnostic-list limit](data-limitations.md#errors) applies after red
 
 ## 3. Unknown lengths and shared controls
 
-### Preserve normalizers, not independent intervals
+### Normalization at an unknown length
 
-Represent a relative boundary as a view of its captured length and argument:
+For a converted relative boundary n and each possible captured length L, the normalized boundary is
 
 ```text
 normalize(L,n) = n < 0 ? max(L+n,0) : min(n,L)
 ```
 
-The numeric result may be pending; the relationship is already known. Preserve omission, explicit undefined, integer conversion, infinities, and validation under the existing method rules. Bounds are cached projections of this relationship, not a replacement for it.
+The numeric result can be pending while this relationship is known. Preserve omission, explicit `undefined`, integer conversion, infinities and validation under the method’s own rules. Bounds alone cannot replace the relationship.
 
 Repeated projections of one captured control use one choice in each world. A split at S has counts S and L−S. Splice outputs share a normalized deletion. Preserve the [API distinction](../iterate-plan.md#captured-control-identity-at-the-api-boundary) between source delivery, argument positions and internal projections. Do not infer normalized equality, a restricted failure domain or permission from Promise or Error identity.
 
-If the source length is unresolved, keep named count operations and end-relative coordinates. Do not substitute a guessed L. Positive fixed bounds can often be discharged by membership questions; negative bounds retain their source-end relationship. For example, in-range output i of copyWithin(t,s,e) selects a copied source only when i >= t and i-t < e-s. Its exact source is then s+(i-t). Prescribed writes additionally require normalized t!=s and the sparse/status rules below. Exact L is unnecessary when the required predicates are established.
+When the length is unresolved, a positive fixed bound can follow from guaranteed membership. A negative bound remains relative to the source end. For example, in-range output i of `copyWithin(t,s,e)` selects a copied source only when i >= t and i-t < e-s. Its exact source is then s+(i-t). Prescribed writes additionally require normalized t!=s and the sparse/status rules below. Exact L is unnecessary when the required predicates are established.
 
 ### Correlation and fallback
 
@@ -148,7 +161,7 @@ Zero writes forward the captured shape even with an open count. Fixed-slot edits
 
 For known L, start bounds [a,b] and end bounds [c,d], [b,c) is definitely overwritten, positions before a or at or after d are unaffected, and the rest of the reachable area is conditional. A failed relevant bound makes a conditional destination an Error cell under D9. It can retain independent structural evidence. A definite overwrite uses only the supplied payload. Keep the counted guard for `fillCount!`.
 
-Retain this predicate over symbolic normalizers when L is pending. The output shape remains exactly the source shape. A later append is outside this captured extent. No Array-wide flag or extra marker is needed for destination-local selection failure.
+The same predicate applies at every possible L. The output length equals the captured source length. Later appends fall outside that extent. A failure confined to a destination cannot block the entire Array or add a structural marker.
 
 ### copyWithin's coupled coordinates
 
@@ -160,9 +173,9 @@ selected source = selectCopied ? captured predecessor[s+(i-t)] : captured predec
 writeRange = t != s and selectCopied
 ```
 
-Evaluate the guards left to right. The offset is nonnegative and the selected sum is below e, which is at most L. For the incumbent, L ≤ `Number.MAX_SAFE_INTEGER`, so every evaluated coordinate is an exact Number. Forming s+i before subtracting t can round to an adjacent slot. The in-range check i<L already clips the destination. Read from the captured predecessor for overlapping copies. At t=s either branch selects i, end is irrelevant and the method prescribes no writes. A write-range candidate still has the sparse/status rules below.
+Use exact integer coordinates. Read from the captured predecessor for overlapping copies. The in-range condition i < L clips the destination. At t = s, either branch selects i, the end is irrelevant and the method prescribes no writes. A candidate write still depends on the sparse and status rules below.
 
-In the [Array rewrite](array-rewrite-plan-claude.md#52-nodes) apply these integer relations to the recovered indexed length of each live alternative. Clip before addition where possible. Retain original anchors and use exact derived coordinates through composition and overflow checks.
+Apply these relations to the recovered indexed length of each live alternative. Preserve the original anchors and exact derived coordinates through composition and overflow checks.
 
 For known L and independent bounds t=[t0,t1], s=[s0,s1], e=[e0,e1]:
 
@@ -178,13 +191,13 @@ otherwise:
 always selects copied branch = t1 <= i and (i-t0) < (e0-s1)
 ```
 
-Include original source i when copied-branch selection is not definite. These bounds describe possible payload sources, not a write proof. A definite write-range proof also excludes t=s across all remaining permitted controls; with independent intervals, disjoint t and s intervals suffice. Preserve shared normalizer relationships rather than applying independent-interval tests to correlated controls. Each candidate names a predecessor position. A single possible position, or a choice entirely among clean holes, is independent of the control. Distinct positions with a present or flagged candidate retain the dependency, including after copying or filling them from the same input. A definite copied branch with one source forwards that position immediately. A relevant failed selector produces a D9 Error cell at that destination; unaffected sources are not poisoned. Do not enumerate every candidate index to represent a range.
+Include original source i when copied-branch selection is not definite. A definite write-range proof also excludes t = s across all remaining permitted controls. With independent intervals, disjoint t and s intervals suffice. Preserve shared normalizer relationships rather than applying independent-interval tests to correlated controls. Each candidate names a predecessor position. A single possible position, or a choice entirely among clean holes, is independent of the control. Distinct positions with a present or flagged candidate retain the dependency, including after copying or filling them from the same input. A definite copied branch with one source forwards that position immediately. A relevant failed selector produces a D9 Error cell at that destination; unaffected sources are not poisoned. Work on a compact range must stay bounded independently of its numeric extent.
 
 The example `["b","b"].copyWithin!(1,0,K)` can write a different occurrence. A relevant rejection gives an Error at 1. Equal payloads do not license an early "b". In contrast a fixed slot always present in the traversal can bind before K. A choice between two ordinary failed occupants can prove a Boolean before its diagnostic. Preserve any surviving loss independently. Test [the approved coarse Boolean rules](declined-optimizations.md) separately from exact membership and binding.
 
 If normalized target and source are provably identical, prescribe no writes and ignore end. Otherwise preserve ordinary same-value writes and sparse semantics: copying a hole deletes a present destination; copying a clean hole onto a clean absent destination publishes no placement change. Status transfer or clearing remains an effect. Write identity follows the method's prescribed effect, separately from content selection.
 
-Test for a **possible non-self write** on the potentially nonempty range, as in the determined-range evaluator. At fixed L with independent normalized bounds, restrict possible starts to `[s0,min(s1,e1-1)]` and targets to `[t0,min(t1,L-1)]`. An empty interval, or two singleton intervals at the same coordinate, excludes every write. At one destination, an empty copied-source range or one containing only i likewise excludes a non-self write there. Preserve captured correlations for variable L. On `[A,B].copyWithin!(0,p,1)`, the only nonempty copy has start zero. The mutation returns its receiver with the original identity for ready, failed or never-settling p. This proof needs neither p nor a payload comparison. [Current range contract](data-limitations.md#logical-arrays)
+Test for a **possible non-self write** on the potentially nonempty range. At fixed L with independent normalized bounds, restrict possible starts to `[s0,min(s1,e1-1)]` and targets to `[t0,min(t1,L-1)]`. An empty interval, or two singleton intervals at the same coordinate, excludes every write. At one destination, an empty copied-source range or one containing only i likewise excludes a non-self write there. Preserve captured correlations for variable L. On `[A,B].copyWithin!(0,p,1)`, the only nonempty copy has start zero. The mutation returns its receiver with the original identity for ready, failed or never-settling p. This proof needs neither p nor a payload comparison. [Current range contract](data-limitations.md#logical-arrays)
 
 Witness: after [A,B,C].splice!(2,p), successful p=1 gives length two and copyWithin!(0,-2) is self-copy; p=0 gives length three and the call writes from index one. The same pair with repeated X payloads has equal selected values but different write/identity outcomes. Neither the source-selection formula nor payload equality certifies effectiveness. Sparse own-status transfer also counts as an effect even if both old and new placements are absent.
 
@@ -194,7 +207,7 @@ A copying or mutating sort can establish whole-result failure before it knows ev
 
 ### Successful production
 
-Capture source data presence and occurrence order before consuming sortable roots. A pending value keeps its original payload producer. Both sorts place present non-`undefined` values first, then present `undefined` values, then the captured holes in their original relative order. Carry each hole's own status through that partition. A count suffices for a run of clean holes. Sparse sort preserves absence. `toSorted` makes each hole a present `undefined` with its captured status.
+Capture source data presence and occurrence order before consuming sortable roots. A pending value keeps its original payload producer. Both sorts place present non-`undefined` values first, then present `undefined` values, then the captured holes in their original relative order. Carry each hole's own status through that partition. Sparse sort preserves absence. `toSorted` makes each hole a present `undefined` with its captured status.
 
 With `a=[, "A"]` and an own flag F on the hole, `a.sort!(42)` and `a.toSorted(42)` put A first without a comparator check. Index 1 carries F. Exact repair exposes a hole in the mutation or present `undefined` in the copy. Prior captures keep F at 0. A sparse sort with no present slots writes nothing even with flagged holes. Dense output writes at positive length. Every sorting write gives each surviving unplaced occurrence all gaps, folding in its local causes, even for one present value or a tied permutation. A receiver rejection takes no comparison slot and stays only on the receiver.
 
@@ -204,7 +217,7 @@ Once a needed supplied comparator fails selection/validation, callback-only argu
 
 Apply relevance to the top-level roots as well. In `[2,1,p].sort!(42)` the first two already establish comparator demand. The failure boundary needs no value from p merely to count another sortable item or to build a permutation. Its ready poison, deferred rejection or indefinite wait cannot add a cause to comparator validation. A mutating failure retains p in the receiver for repair. In `[2,p].sort!(42)`, p resolving to undefined can instead remove comparator demand. Keep that decision conditional. Independently required source inspection retains its own boundary.
 
-Run the existing stable sorting algorithm only after required preparation is complete. Comparator execution remains synchronous with the existing Number-result validation. Stage the permutation privately under ordinary captures; publish sort data writes only after preparation and comparison succeed. Do not call the comparator speculatively, sort arrivals in settlement order, invoke it again to recover from failure, or expose a partial native permutation.
+Use the existing stable comparison order after required preparation completes. Comparator execution remains synchronous with the existing Number-result validation. Publish sort data writes only after preparation and comparison succeed. Do not call the comparator speculatively, sort arrivals in settlement order, invoke it again to recover from failure or expose a partial permutation.
 
 Omitting the comparator removes callback failure, not all sort failure. Required source delivery, presence discovery and default-key conversion can still fail. Cascada's intrinsic conversion invokes no user coercion hooks, but a consumed Error, a rejected required value or an unsupported scalar-conversion category remains a failure. Once required source facts and all default string keys are established, intrinsic string comparison adds no recoverable failure dependency. Apply comparison-free proofs where possible; do not add a second health scan. Infallibility alone does not establish the permutation, and does not remove the selected sort publication barrier while ordering is unresolved.
 
@@ -212,7 +225,7 @@ Omitting the comparator removes callback failure, not all sort failure. Required
 
 Apply D32 to a demanded comparator argument. For a veto keep the receiver accessible with a rejection, or fail a pure copy at the root. An ordinary required failure blocks `sort!` under repairable status and fails `toSorted` at its root. Retain the pre-sort baseline with its original holes, flags, gaps and rejections. No partial permutation escapes. Repair at that Array clears its own status and rejections and stores the first groups that fit in a single publication. Broader repair alone need not unblock it.
 
-A known required key failure settles the mutating owner's status once the failed outcome and retained data are fixed. Carry unfinished collection in that flag’s cause. Reuse the same owner transition as a certain capacity failure. Boolean queries and exact repair can finish before the consumers that require the complete Error. A still-conditional key failure retains its demand test. [Ordered repair and captured causes](../poison-policy-plan.md#publishing-a-nested-mutation-at-its-owner)
+A known required key failure settles the mutating owner's status once the failed outcome and retained data are fixed. Carry unfinished collection in that flag’s cause. Boolean queries and exact repair can finish before the consumers that require the complete Error. A still-conditional key failure retains its demand test. [Ordered repair and captured causes](../poison-policy-plan.md#publishing-a-nested-mutation-at-its-owner)
 
 For `[E,1].sort!(cmp)` with an ordinary untyped pending comparator, successful selection consumes E during preparation. Invalid selection gives its own Error. Both outcomes retain the data and block the same owner, so exact repair can finish while the cause still waits for cmp. An established default-key failure in the stable prefix of an open append has the same publication boundary. If a D32 veto remains possible, the failed owner is conditional. A veto would leave the receiver accessible with a rejection.
 
@@ -220,7 +233,7 @@ If inspecting slot zero of a captured `[0,2,1]` prefix fails, 2 and 1 still esta
 
 An unconsumed Error inside a retained payload remains payload Error. If preparing that payload is required to sort and fails, it contributes to the whole-sort failure; do not invent an unrelated failure or discard its causal identity. Existing source blockers propagate through their normal boundary, and unused comparators still introduce no failure. Any retained data preserves its payload producers, holes, aliases, and existing structural roles.
 
-Fixed undefined/hole partition facts may be calculated privately under the contract's publication barrier. Observations captured before the sort retain their own earlier values. Successful sorting keeps its ordinary prescribed-write and identity rules.
+Even an established partition of holes and `undefined` remains subject to the publication barrier. Observations captured before the sort retain their own earlier values. Successful sorting keeps its ordinary prescribed-write and identity rules.
 
 ## 8. flat
 
@@ -232,9 +245,9 @@ A nested failure of required discovery produces an indexed loss marker at the es
 
 At infinite depth a back edge on the current Array ancestry supplies an `InvalidArrayOperation` marker. On `A=['a',B]` and `B=['b',A]`, `[A,B].flat(Infinity)` emits `['a','b',marker,'b','a',marker]`. A repeated alias outside the current ancestry is a new occurrence. A path copy can change the first repeated identity. Keep both the finite and unlimited cases sensitive to that distinction.
 
-Depths that reach the same captured leaves can share their established bounds and placements. Each unfinished occurrence retains its own remaining depth and active ancestry for subsequent discovery. At finite depth an unsettled logical identity comparison alone cannot delay a physically determined result. At unlimited depth it can determine whether a recursive edge takes precedence over a descendant's inspection failure. One delivered root can expose an item while another root in the same shared Array is still pending. An already-issued point read must then deliver the item as soon as its position is proved. [Incremental flat regressions](../test/array-flat-contributions.test.js)
+Each occurrence has its own remaining depth and active ancestry. At finite depth an unsettled logical identity comparison alone cannot delay a physically determined result. At unlimited depth it can determine whether a recursive edge takes precedence over a descendant's inspection failure. One delivered root can expose an item while another root in the same shared Array is still pending. An already-issued point read must then deliver the item as soon as its position is proved. [Incremental flat regressions](../test/array-flat-contributions.test.js)
 
-For a native singleton cycle every finite depth retains a cyclic child. Even `2**54` is finite. Avoid repeated Number decrement where it cannot advance. Count repeated branching before clipping and use D12 for actual overflow. Keep independent contributions available while a depth or child is held. Do not preflight hypothetical cycles.
+For a native singleton cycle every finite depth retains a cyclic child. Even `2**54` is finite. Count repeated branching before clipping and use D12 for actual overflow. Keep independent contributions available while a depth or child is held. Do not preflight hypothetical cycles.
 
 ### Failed depth
 
@@ -258,11 +271,11 @@ A known Error and a pending cause are different facts. For a selected range coun
 
 Presence is distinct from value. Holes have length but no placement; value iteration yields undefined for a healthy hole. Preserve sparse ranges in slice/splice/concat/reverse/copyWithin, and densify only methods whose contract requires it. Do not walk every hole to update parent relationships or counters.
 
-In the [Array rewrite](array-rewrite-plan-claude.md#53-leaf-facts), agreement on a read of `undefined` leaves presence and write effects separate. A live choice between a clean hole and a present `undefined` still controls a sparse transfer. Densification makes a hole present. Preserve any independently applicable status.
+Agreement on a read of `undefined` leaves presence and write effects separate. A live choice between a clean hole and a present `undefined` still controls a sparse transfer. Densification makes a hole present. Preserve any independently applicable status.
 
-A hole can carry positional own status on its captured absent-slot fact or symbolic span. Status blocks access without creating present undefined data or a managed-child parent edge. Repair clears status while preserving absence; structural transfers preserve it, including when a dense copy creates the prescribed undefined placement. Explicit deletion clears selected status even on a hole and is then an effective publication. Scatter discovery treats repeated holes as distinct occurrences rather than deduplicating their undefined payloads.
+A hole can carry positional own status. Status blocks access without creating present undefined data or a managed-child parent edge. Repair clears status while preserving absence. Structural transfers preserve it, including when a dense copy creates the prescribed undefined placement. Explicit deletion clears selected status even on a hole and is then an effective publication. Scatter discovery treats repeated holes as distinct occurrences rather than deduplicating their undefined payloads.
 
-Project data presence, observable status and prescribed effects separately from that same capture. Sparse remapping and parent edges use underlying presence; status discovery also visits flagged absent slots; write detection includes moving, clearing or replacing status. Today's placementPresent helper treats own failure as observable presence, so it cannot supply every projection unchanged. Audit its Array consumers at cutover rather than globally changing it and losing status discovery. Reversing [flagged hole, clean hole] preserves two holes but moves the failure to the other index and is effective for identity. A clean hole copied over a flagged absent destination clears status and is likewise effective.
+Data presence, observable status and prescribed effects are independent. Sparse transfers and parent edges follow underlying presence. An absent slot can still carry a flag. Moving, clearing or replacing status can change identity. Reversing [flagged hole, clean hole] preserves two holes but moves the failure to the other index and is effective for identity. A clean hole copied over a flagged absent destination clears status and is likewise effective.
 
 Take an accessible one-slot capture containing a flagged hole. Sparse `slice` preserves its absence and flag. Densifying `toReversed` creates a present `undefined` with that flag. Depth-zero `flat` drops the hole and returns `[]`. Directional search skips the definitely absent candidate, so `indexOf(undefined)` returns −1. `includes(undefined)`, `at(0)`, `join()` and intrinsic `toString()` consume the slot's value and encounter its blocker. When the same Array is a required scalar input, intrinsic joining encounters that same cause. An independent eligible match can still complete `includes`. Undecided presence supplies no definite-hole exclusion. Each method first requires an accessible Array root.
 
@@ -270,73 +283,76 @@ Preserve the indexed occupant, its structural loss role and duties, overlay, own
 
 For `[1].concat(badE,[9])`, ordered traversal gives 1,E,9. Prefix gives 1 and terminal E. Complete refuses with E before body or `else`. All can read 9 from the rear. A successful Complete traversal uses Scatter delivery, including holes. `loopLength()` counts the full admitted sequence or returns the structural refusal. Track the full source length, each source index and presence, and conditional report position separately from logical rank. Mark the first surviving gap per occurrence before grouping. Add rejections only at the terminal rank, merging with a group there. [Fields, ordinal delivery and early exit](array-iteration-views.md)
 
-Shallow root/status queries do not scan descendants. Deep queries inspect actual retained output membership, including structural Error slots and flags; input retention is not membership. Conditional membership waits for its deciding facts. A true hasError may short-circuit on a certain retained failure; false and complete getErrors cover the required frontier. Use shared captured query state, never iteration draining or a historical Error log. [Actual structural failure](../iterate-plan.md#search-demand-and-completion) is separate from pending membership; neither can be replaced by comparing a placeholder as negative evidence.
+Shallow root/status queries do not scan descendants. Deep queries inspect actual retained output membership, including structural Error slots and flags; input retention is not membership. Conditional membership waits for its deciding facts. A true hasError may short-circuit on a certain retained failure; false and complete getErrors cover the required frontier. A query concerns the captured version and never consumes a loop item. [Actual structural failure](../iterate-plan.md#search-demand-and-completion) is separate from pending membership; neither can be replaced by comparing a placeholder as negative evidence.
 
 Ordinary point reads, searches, bounded copies and writes through an Array all require access to that captured receiver. An earlier ordinary operation that may block the whole Array gates them even when their index bounds lie inside an unchanged prefix. Once that possibility is excluded, each method uses just its required positions and gaps. A bounded slice may omit failed slots, and a search may finish from an independent match. A captured predecessor remains usable after a later whole-Array failure. [Whole-Array failure and ordered repair](../poison-policy-plan.md#whole-array-failure-and-ordered-repair)
 
 ## 11. Lifetime and publication integration
 
-Use property-version capture for pending inputs and a parent-derived source-occurrence relationship for layout-owned values whose keys are not established. The old repair-only preservation-parent mechanism was removed by D01; it is not available for reuse. Generalize the maintained Array backing/source projection, separating retention/COW relationships from proved output membership and numeric placement keys. Do not create unconditional lease roots around layout cycles. A selection use retains its needed source slice and semantic shape facts separately. Validate pending delivery, aliases, cycle retirement, and re-entry before publishing partial layouts.
+Pending delivery, aliases, retirement and re-entry must preserve the captured version. A retained source can still supply a future position without being a proven member of the output. Its numeric key can remain unknown. Keep the uses that determine shape separate from the uses that can still supply data. See [the engine’s ownership and release strategy](array-engine-architecture.md#retaining-and-publishing-captured-inputs).
 
 ### Restrict source retention through the mapping
 
-Propagate a consumer's requested output region backwards through the same captured recipe. This is source retention, not enumeration or another mutation interpreter:
+A consumer needs only the source data and decisions that can still affect its requested result or an outstanding effect. Apply this rule separately to each output.
 
-| Recipe | Required source use |
+| Operation | Source use that can remain live |
 | --- | --- |
-| Join | Intersect the request with each possible contribution and translate locally. Retain boundary/count facts separately. |
-| Reverse | Reflect the requested interval against the captured source end; an end-relative interval need not await exact length. |
-| Restrict or splice | Intersect with retained prefix/suffix and translate by the shared normalized cut. Inserted payloads have their own uses. |
-| Fill or point replacement | Drop predecessor content definitely overwritten; retain only possible old selections and selected new payloads. |
-| copyWithin | Union the possible old/copied source ranges from section 6. Read the predecessor, never the destination under construction. |
+| Join | Each contribution that can intersect the requested range, plus any needed boundary and count facts. |
+| Reverse | The corresponding interval at the other end. A rear interval can be known before total length. |
+| Slice or removed batch of `splice!` | For a successful cut `[i,j)`, the original positions in that interval. It can be an interior interval. Inserted payloads never supply a removed position. |
+| Receiver of `splice!` or result of `toSpliced` | For the same successful cut, the original positions outside `[i,j)` and the inserted payloads that can still supply the result. |
+| Fill or point replacement | Only possible old selections and selected new payloads. A definitely overwritten cell no longer supplies data. |
+| `copyWithin` | The possible old and copied source positions in [§6](#6-fill-and-copywithin). Both come from the predecessor. |
 | Sort | Ordering may require the complete sortable group even for one requested position. Retain the captured placements and shape facts that sorting still uses. Once an observational sort has captured those inputs, release the former receiver at its last read. A pending comparator alone needs no reference to that container. Mutating failure still needs its retained data for repair. |
 | Flat | Retain candidate nested contributions and the inputs still needed for discovery. A pending value can return a previously visited Array, so preserve its captured version across intervening writes. Once discovery ends, a numeric selector at the depth boundary requires only its candidate placements. Clearing the last data holder releases a consumed sibling even while that selector remains pending. |
 
-Pending boundaries retain conservative candidate slices and their deciding facts. Narrow them when those facts settle. Retain a value for a length question only when the count calculation consumes it. In `[p].flat(1)`, a scalar contributes one and an empty Array contributes zero. Classify p when delivered and release that source at last access. In `[D].slice(0,p)` the length needs the cut and the count alone. A live output that can still publish D owns its separate content use. Release and refine through the use index, without scanning all consumers of the producer.
+For example, `[A,B,C,D].splice!(1,2,X)` returns `[B,C]` and leaves `[A,X,D]` on the receiver. The batch selects the same cells as `slice(1,3)` on the original. Use the original cuts to select [gaps and their evidence](array-scatter.md#partition-before-contraction) separately from cells. A cut can transfer a gap even when it selects no cells.
+
+While a boundary is pending, retain each output’s possible source intervals and the facts that decide them, including any evidence needed on failure. Narrow each use independently as soon as a position can be excluded. Other captures and outstanding effects keep their own uses.
+
+Retain a value for a length question only when the count calculation consumes it. In `[p].flat(1)`, a scalar contributes one and an empty Array contributes zero. Classify p when delivered and release that source at last access. In `[D].slice(0,p)` the length needs the cut and the count alone. A live output that can still publish D owns its separate content use. A change confined to one use must not require scanning unrelated consumers.
 
 ### Publish and retire
 
-Transfer a state-preserving compiler reference, expression result or item directly from its captured placement into an ordinary receiving holder through the guarded integration boundary. Carry pending status, ordered transitions, validity and contained roles before raw value projection. A fresh payload constructed from an extracted Error keeps its Error value. An item binding for a healthy hole installs a present `undefined` root, while a sparse structural copy preserves absence. Preserve the selected source view and owner-isolated repair. [Captured handoff](../iterate-plan.md#captured-state-across-handoff)
+A compiler reference, expression result or item transferred from a captured placement preserves pending status, ordered effects, validity and contained roles. A fresh payload constructed from an extracted Error keeps its Error value. An item binding for a healthy hole installs a present `undefined` root, while a sparse structural copy preserves absence. Preserve the selected source view and owner-isolated repair. [Captured handoff](../iterate-plan.md#captured-state-across-handoff)
 
-When a destination key becomes established, attach its ordinary placement and active counter contribution before releasing provisional preservation or exposing callbacks. Duplicate occurrences have separate keys. A later overwrite/truncation detaches current publication authority immediately; late settlement updates retained historical captures, not the replacement.
+An established placement must be visible to receiving callbacks and queries in the same transition. Duplicate occurrences have separate keys. An overwrite or truncation ends the old placement’s publication authority at once. Later settlement can still update historical captures and must leave the replacement intact.
 
 Publish only the issued mapping and its obligations. At capacity proof close dependent access, preserving earlier committed effects and released observations. An independent replacement owns its own publication. Keep the issued repair baseline where required. [Capacity and repair](array-scatter.md#repair-and-capacity)
 
-Retirement removes reverse preservation links, destinations, and optional counter projections. Authoritative forward captures remain sufficient for re-entry without source reinspection or resubscription. Re-entry restores inactive relationships only as needed, stopping at active descendants. Canonical export uses captured generation identities, including aliases and cycles, and releases source access before unrelated collection/assembly work completes.
+Retired data must remain available for supported re-entry without source reinspection or resubscription. Export preserves captured identities, aliases and cycles and releases source access at its last use, even during unrelated collection or assembly.
 
 The runtime bridge probe exercises pending fulfillment and rejection, active-index publication before receiving callbacks, historical snapshots, overwrite before delivery, cycle and alias export, retirement, and re-entry without Promise resubscription. The production regressions also query the actual incoming parent keys of a remapped child before its sibling settles and after retirement and re-entry. [Array structural work](../test/array-structural-work.test.js)
 
 ## 12. Work and release bounds
 
-### Notify questions, not every intermediate number
+### Exact counts and thresholds
 
-An exact-length query over a sum needs readiness and its final value. It does not need notifications for every narrower intermediate bound. Maintain a separate projected readiness outcome; an unknown exact answer stays unknown until a required reduction or dependency completes it. Recompute optional numeric bounds when demanded by a consumer that can use them.
+An exact-length query needs a final count. A threshold, membership test or prefix can be decided earlier. A tightening bound matters to each reader only when it changes that reader’s answer or the work needed to finish it.
 
-This is stronger than stopping propagation when numeric intervals are unchanged. In the retained-prefix sum probe, those intervals change on every settlement, causing N(N+1)/2 root updates. Projected readiness produces N final notifications with O(N log N) shared structure work. Membership/prefix queries use their own threshold/selection projections; do not assume exact-length readiness is sufficient for them.
-
-Optional caches must not invalidate or wake every historical root eagerly. Register live question projections against their actual facts and stop propagation when that projection is unchanged. Share identical questions on the same captured fact. Error collection keeps a traversal frontier rather than copying growing Error sets through every ancestor.
+In the retained prefix sum control, forwarding every intermediate bound change would cause N(N+1)/2 root updates. The [readiness projection](array-engine-architecture.md#waking-readers) illustrates how to avoid that cost. Keep required early answers for thresholds and membership under the [work bounds](work-bounds.md#controlled-array-work).
 
 ### Composition and release
 
 Exercise the production kernel at 5,000 commands with a pending middle cut, pending payloads, overlapping copies, reversals, endpoint edits, repeated slices and independently settling concat parts. Issue point reads before settling the inputs and compare the resulting Array with the all-ready program. Count copies, leases and width updates independently of output size. A sparse search and bounded cursor must also be able to wait on a single unresolved cut through MAX−1 holes. Compare independent cursors over the same rejected capture. [Production depth and work fixture](../test/fixtures/array-history-depth.mjs) · [Independent cursor and window cases](../test/array-iteration.test.js)
 
-- In a retained layout, join, reverse and restriction operate on spans and balanced paths. A determined dense mapping can place its selected source slots directly in private output storage. Densification, identity and complete logical parent relationships specify what that output exposes. They require no intermediate tree or replay. Endpoint count transforms can fuse when they preserve every operation's [capacity proof and committed effects](../iterate-plan.md#required-capacity-proofs), Error causes, roles and prescribed effects.
-- Conditional overwrites use last-effective-write summaries and shared-guard folding. A newer definite replacement drops older content dependencies while preserving owed results/effects.
+- Joining, reversing or restricting a compact input must stay within the work bounds. A dense output preserves the required presence, identity and logical parent relationships. Combining endpoint operations preserves each [capacity proof and committed effect](../iterate-plan.md#required-capacity-proofs), Error cause, role and prescribed write.
+- A newer definite replacement ends superseded content dependencies while preserving owed results and effects.
 - Deferred regions retain the candidate slices needed by live uses. Count producers keep required classification inputs through discovery. A length result retains the numerical dependencies that can still change it. A data capture protects every value its selected range can contain, including insertions whose positions are pending. Narrow that protection as soon as a start, delete count or width bound excludes part of a splice or concat operand. Apply the same rule across later copies and searches. [Controlled Array work](work-bounds.md#controlled-array-work)
 - Separate coverage, admission, binding and emission. Close each unused subscription at its own last access. Retained fields and issued work can outlive a closed cursor.
-- Compact spent forwarding and release chains with synchronous worklists. Do not recursively traverse history-sized chains, rescan a completed prefix, or queue one microtask per internal node.
+- History depth must not exhaust the call stack, require repeated scans of a completed prefix or delay ready work by one microtask per step.
 
-A wholly structural region can share a count/skip proof across different causes. Collection visits shared captured subtrees once per relevant restriction, respecting overrides, orientation and pending membership. A positional read or restricted copy retains the cause of exactly its selected slots.
+The count or skip extent of a wholly structural region can be known while its causes still vary. Collection visits shared captured data once per relevant restriction, respecting overrides, orientation and pending membership. A positional read or restricted copy retains the causes of exactly its selected slots.
 
 Repeated joins can duplicate one marker or one interrupted child. Count the resulting cells and occurrences through the actual capacity test. Keep shared evidence once per distinct obligation. Charge a consumer for its requested output. A point or Boolean query must not assemble the traversal or every diagnostic.
 
-Count the output the consumer requests. Filling an Array with one managed child and reading its last slot can project that child's logical parents from the shared range. A write through one slot must leave the other occurrences intact. Enumerating all M parent keys or exporting M native slots can take O(M) work. Neither full enumeration is a prerequisite for a point read. Distinct placements that actually move can require individual relationship updates. [Array parents](array-view.md#incoming-placements)
+Filling an Array with one managed child gives that child a logical parent placement at every filled index. A write through one slot must leave the other occurrences intact. Enumerating all M parent keys or exporting M native slots can take O(M) work. Neither full enumeration is a prerequisite for a point read. Distinct placements that actually move can require individual relationship updates. [Array parents](array-view.md#incoming-placements)
 
 Stress retained versions with all-no-effect controls, exact sums whose bounds narrow before readiness, forward/reverse/shuffled last-write selection, overlapping slices, long ready append/trim histories, a pending middle edit with a long append tail, and repeated aliases/cycles with sources released while unrelated work stays pending.
 
 Measure while N starts are held on zero-delete insertions through a short sequence. Original guaranteed members survive. A proposed insertion can be omitted. Check each eligible position, coverage and bounded pull before and after each delivery, including clipped reads on joined sources. Compare work independently of the size of explicitly requested output.
 
-Behind `splice!(1, pendingCount)`, repeat `push!(i,i); shift!()` or `push!(i); fill!(i,pendingStart,1)`. Exercise point reads, the three views, `includes` hits and misses, positional searches and Error queries. The numeric suffix beyond the last possible replacement stays independent of the earlier controls. Count selection work while pending, then compare values, indexes and failures after forward, reverse and shuffled delivery. Repeated completed searches, suffix slices and closed cursors release their private uses while a source stays live. Share an immutable partition of a capture across readers. For `open.concat([A,B,C]).slice(3)` with an open zero-to-three-item prefix, an earlier search for C and an earlier Scatter pull both release C on the first append. B becomes available on the second append. Neither needs the final length. Apply the same rule at the other edge. A subscription for an individual reader ends at its last use. Measure both reader work and retained references. [Pending-history regressions](../test/array-structural-work.test.js)
+Behind `splice!(1, pendingCount)`, repeat `push!(i,i); shift!()` or `push!(i); fill!(i,pendingStart,1)`. Exercise point reads, the three views, `includes` hits and misses, positional searches and Error queries. The numeric suffix beyond the last possible replacement stays independent of the earlier controls. Count selection work while pending, then compare values, indexes and failures after forward, reverse and shuffled delivery. Repeated completed searches, suffix slices and closed cursors release their private uses while a source stays live. For `open.concat([A,B,C]).slice(3)` with an open zero-to-three-item prefix, an earlier search for C and an earlier Scatter pull both release C on the first append. B becomes available on the second append. Neither needs the final length. Apply the same rule at the other edge. A subscription for an individual reader ends at its last use. Measure both reader work and retained references. [Pending-history regressions](../test/array-structural-work.test.js)
 
 ## 13. Verification and implementation boundary
 

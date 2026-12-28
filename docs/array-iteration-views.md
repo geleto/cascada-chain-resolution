@@ -29,7 +29,7 @@ endeach
 | --- | --- | --- |
 | `ordered` (default) | All indexed occurrences and [first-gap reports](array-scatter.md#reporting-at-the-first-surviving-gap) in logical order. | Keep full Scatter progress. A guaranteed occurrence can start independent work with its rank still pending when all its possible ranks fit the grant. |
 | `prefix` | Consecutive structurally established positions from the front. At the first structural loss deliver one final Error item and end normally. | Bind each successive established indexed slot. Its payload may be pending. Later loss cannot retract a binding. |
-| `complete` | Require structural integrity of the entire selected outer sequence before any body or successful empty exhaustion. Refuse on structural loss. | On admission use the same Scatter scheduler and logical order as `ordered`, including delivery with a pending rank. |
+| `complete` | Require structural integrity of the entire selected outer sequence before any body or successful empty exhaustion. Refuse on structural loss. | On admission use the same Scatter delivery rules and logical order as `ordered`, including delivery with a pending rank. |
 
 Indexed payloads may remain pending in all three views. Visit every index. A clean hole binds `undefined` and stays absent. A flag on a hole supplies the indexed Error and retains absence for repair. The indexed binding receives its captured placement status and repair baseline. A synthetic diagnostic binds ordinary Error data, with no slot to repair and no D32 veto permission. Treat a whole-Array failure or a blocking ancestor as an access failure before applying this table.
 
@@ -95,11 +95,11 @@ Count a terminal item for `loop.length`, `last`, reverse fields and credit. Only
 
 **Pending facts.** Evaluate each still-possible outcome before combining bounds. Use the [early-answer rules](array-rewrite-plan-claude.md#516-early-answers-and-implementation-cost). For each `prefix` step establish the preceding positions, the captured output slot and that no earlier or tied loss can intervene. Release an established terminal binding even with its exact Error pending. For `complete`, prove admission as soon as no outcome can refuse, including under an open issuer with no remaining permission to omit output. A certain loss rules out all bodies before its location or causes need be known. Wait for exact structural causes only on a refusal that owes them. No reader drains a sibling or a source to answer metadata.
 
-Use `Shape` and the selected indexed spans for loss roles, the private gap summary for the first interruption and the appropriate evidence requests for exact causes. A range or subtree free of loss can be skipped as a whole. Reuse the same facts for admission, prefix cuts and counts. A bounded pull needs no eager list of gaps, scan of a clean suffix, per-view copy or completed Error collection. Keep structural and member evidence separately selectable through collapse, retirement and re-entry.
+Admission, prefix cuts and counts depend on the same captured structural facts. A bounded pull must not require a scan of a clean suffix, a copy for each view or complete Error collection. Structural and member evidence remain independently available through retirement and re-entry. See [the cursor design](array-engine-architecture.md#cursor-and-view-selection).
 
 ## Scheduling after admission
 
-Use one cursor implementation for `ordered` and admitted `complete`. Each reader has its own traversal and grant. Complete requires one structural admission decision on this capture before exposing any item or successful exhaustion. It adds no front-to-back delivery requirement. An admitted traversal can still include a terminal D30 report. Keep its logical position, credit and metadata under the selected view. Only `prefix` requires successive delivery. Every view respects the caller’s pacing, control flow and ordered effects.
+`ordered` and admitted `complete` follow the same delivery rules. Each reader has its own traversal and grant. Complete requires one structural admission decision on this capture before exposing any item or successful exhaustion. It adds no front-to-back delivery requirement. An admitted traversal can still include a terminal D30 report. Keep its logical position, credit and metadata under the selected view. Only `prefix` requires successive delivery. Every view respects the caller’s pacing, control flow and ordered effects.
 
 ```js
 a = ["A"].slice(0,K)
