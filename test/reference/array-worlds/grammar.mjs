@@ -79,17 +79,13 @@ function root(n,policy,K,P,role) {
 }
 export function evaluate(test,prior = a => a) {
     const {method,policy,n,role,slot,domains}=test
-    const checks=new Map()
+    const issue=new Site(test.id)
     const bases=new Map()
     return worlds(domains,({K,P}) => {
         if (role!=='receiver' && !bases.has(P)) bases.set(P,prior(root(n,policy,K,P,role)))
         const before=role==='receiver' ? prior(root(n,policy,K,P,role)) : bases.get(P)
         const args=roles[method].map((r,i) => i===slot ? K : defaults[r])
-        // The same intrinsic failure at this call has one concrete identity
-        // across the alternatives. Calls and sites are otherwise independent.
-        const site=new Site(test.id)
-        site.checks=checks
-        const action=run(before,method,args,{site,source:test.id,ordinal:1})
+        const action=run(before,method,args,{site:issue.replay(),source:test.id,ordinal:1})
         // This generator varies one argument position independently of P.
         return {action,owner:continued(action,method),args}
     })
@@ -169,11 +165,9 @@ export function* words(depth = 3, alphabet = methods, domains = wordDomains) {
             for (const method of alphabet) {
                 const program=[...prefix,method]
                 const source=program.join('/')
-                const checks=new Map()
+                const producer=new Site(source)
                 function issue(before,args) {
-                    const site=new Site(source)
-                    site.checks=checks
-                    const action=run(before,method,args,{source,site,ordinal:program.length})
+                    const action=run(before,method,args,{source,site:producer.replay(),ordinal:program.length})
                     return {owner:continued(action,method),action,args}
                 }
                 const next=rows.map(({id,controls,result}) => {

@@ -17,7 +17,7 @@ export function search(ctx) {
         if (a.tokens.length) return ctx.answer(asUse(start, resultDomain))
         const any = a.cells.some(c => (includes || c.present) &&
             (failed(compare(c)) || compare(c)))
-        return ctx.answer(any ? combine([start, needle], resultDomain) : miss)
+        return ctx.answer(any ? combine([start, needle], resultDomain, site) : miss)
     }
     const interval = cuts(a.length, name, bounds)
     const { moved, inside } = partition(a.cells, a.tokens, interval)
@@ -35,13 +35,13 @@ export function search(ctx) {
             return ctx.answer(includes ? true : name === 'lastOffsetOf' ? a.length - 1 - index : index)
         }
     }
-    const gap = report(inside.flatMap(t => t.causes))
-    return ctx.answer(combine([...obstruction, gap], resultDomain) || miss)
+    const gap = report(inside.flatMap(t => t.causes),site)
+    return ctx.answer(combine([...obstruction, gap], resultDomain, site) || miss)
 
     function compare(c) {
         const value = visible(c)
         if (!c.loss && !c.flag && disjoint(value, needle)) return false
-        if (failed(needle) || failed(value)) return combine([value, needle], resultDomain)
+        if (failed(needle) || failed(value)) return combine([value, needle], resultDomain, site)
         return value === needle || (includes && Number.isNaN(value) && Number.isNaN(needle))
     }
 }
@@ -80,10 +80,10 @@ export function sort(ctx) {
         let keys
         if (cmp === undefined) {
             keys = values.map(c => textOf(visible(c), site))
-            const failure = report(keys)
+            const failure = report(keys,site)
             if (failure) return ctx.block(failure)
         } else {
-            keys = nativeExport(copy(a, values))
+            keys = nativeExport(copy(a, values),ctx)
             if (failed(keys)) return ctx.block(keys)
         }
         const order = values.map((_, i) => i)

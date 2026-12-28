@@ -2,6 +2,12 @@
 
 These entries preserve earlier decisions and the evidence available at each revision. They describe different snapshots. Use the [current plan](array-rewrite-plan-claude.md), [phase reading guide](array-rewrite-plan-claude.md#phase-reading-guide) and [D33](array-iteration-views.md) for implementation.
 
+## Diagnostic identity in D32
+
+On 28 December 2026 the user explicitly approved preserving [diagnostic identity](array-typed-thenables.md#error-identity-and-transport) through transformations and allowing permission to remain pending after Error delivery. The earlier requirement to return the original Error object even after a transformation had led to a proposed companion reference or a Chain for every intermediate. A transformed value may now carry its own use while preserving the original diagnostic. A ready failure can carry a pending decision. Keep the [ordinary result API](array-engine-architecture.md#typed-handoff) and the exact native Promise. Earlier handoff options below and in the Phase 0 freeze describe the previous contract.
+
+The user also approved the [pending control rule](array-typed-thenables.md#pending-controls) on 28 December. A Promise without producer proof is unclassified. Keep a delivered use through `.then`, rejection and nested Array conversion. A required failed assertion must reach an observation even if the caller discards the intermediate Array. It also prevents writes at an unintended default position. The user accepted the possible feedback wait where a veto can change the answer. A proved ordinary input still permits the earlier deadline.
+
 ## Implementation order after Phase 0
 
 On 25 December 2026 the user approved [§7.2](array-rewrite-plan-claude.md#72-working-on-the-rewrite-branch) after comparing deletion first, Claude Code’s ready executor before deletion, Gemini’s deletion at Phase 3 entry and keeping the incumbent through the pilot. At `0b1c7c9` the source still matched [the Phase 0 freeze](../test/array-cases/README.md) at `4699554`. The v121 behavior and seven Gate A groups stand.

@@ -21,6 +21,9 @@ export class Compound {
     }
 }
 
+// One D32 value in a completed world. Its .error is the untyped diagnostic
+// representative. A transformation can change the use while preserving that
+// representative. Compare worlds to ask which facts still need a selector.
 export class Failure {
     constructor(error, domain = ANY, skip = false, origins = leaves(error)) {
         this.error = error
@@ -70,8 +73,8 @@ export function asUse(failure, domain, skip = failure.skip) {
 }
 
 // Permission and origins are folded before the independent reporting rule.
-// Forward an existing compound when there is just one contribution to forward.
-export function combine(inputs, domain = ANY, allowSkip = true) {
+// Reuse of a complete diagnostic says nothing about the resulting use.
+function reduceFailures(inputs, domain, allowSkip, producer, output) {
     const uses = inputs.filter(failed)
     if (!uses.length) return null
     const skip = allowSkip && uses.every(use => use.skip)
@@ -84,18 +87,36 @@ export function combine(inputs, domain = ANY, allowSkip = true) {
         }
     }
     const complete = uses.find(u => leaves(u.error).length === distinct.length)
-    const error = distinct.length === 1 ? distinct[0] : complete?.error ?? new Compound(distinct)
+    const error = distinct.length === 1 ? distinct[0] :
+        complete?.error ?? producer?.compound(distinct,output) ?? new Compound(distinct)
     return new Failure(error, domain, skip, [...origins])
 }
 
-export const report = inputs => combine(inputs, ANY, false)
+export const combine = (inputs, domain = ANY, producer) => reduceFailures(inputs,domain,true,producer)
+export const report = (inputs, producer, output) => reduceFailures(inputs,ANY,false,producer,output)
 
-// One operation's repeated intrinsic checks share their contextual Error.
+// Each replay of one issue has its own actions and the same diagnostic
+// producers. A different issue gets a different Site, even at the same source.
 export class Site {
-    constructor(source) {
+    constructor(source, replay) {
         this.source = source
-        this.checks = new Map()
+        this.checks = replay?.checks ?? new Map()
+        this.compounds = replay?.compounds ?? new Map()
         this.actions = []
+    }
+    replay() {
+        return new Site(this.source, this)
+    }
+    compound(errors, output) {
+        // A fresh combination belongs to one result or written occurrence.
+        // Keep separate outputs distinct, even with identical contributors.
+        const prior = this.compounds.get(output)
+        const known = prior?.find(c => sameOrigin(c.errors,errors))
+        if (known) return known
+        const result = new Compound(errors)
+        if (prior) prior.push(result)
+        else this.compounds.set(output,[result])
+        return result
     }
     failure(kind, reason = kind) {
         if (!this.checks.has(reason)) {
@@ -170,7 +191,7 @@ export function operator(language, op, x, y, site = new Site(op)) {
     const text = op === '~' || (op === '+' && (a === STRING || b === STRING) &&
         (language === 'template' || a === b))
     const domain = text ? STRING : a === NUMBER && b === NUMBER ? NUMBER : ANY
-    if (failed(x) || failed(y)) return combine([x, y], domain)
+    if (failed(x) || failed(y)) return combine([x, y], domain, site)
     if (text) return String(x) + String(y)
     if (domain === ANY) return site.failure('IncompatibleOperands')
     const result = op === '+' ? x + y : op === '-' ? x - y : x * y

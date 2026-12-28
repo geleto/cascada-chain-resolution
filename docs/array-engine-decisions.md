@@ -141,7 +141,7 @@ The [reader comparison](../test/array-worlds/delivery.mjs) checks the timing pro
 [Push-only entries](enter.md) can publish their issued prefix before the callback returns. After pushing B on `["A"]` with one spare position, reads and exports of A and B and the copy `slice(0,2)` are due immediately. Exact length, whole copies and exhaustion wait. Even when the test restricts the signal to `0` or `false`, the runtime cannot predict the body's future pushes. A ceiling of one is exhausted after B and releases the whole Array. The callback result itself still needs the seal. The [program interpreter](../test/reference/array-worlds/README.md#public-inputs-and-delivery) varies the possible next contributions independently of the signal and checks a later parent push against the saved prefix.
 
 - [Method × view × failure](../test/reference/array-worlds/coverage.json) gives all 114 rows, including zero outcomes, input classifications, direct failures, veto, receiver status, structural obstruction, receiver rejections, deep member failures and actual diagnostic kinds. 35 methods and three commands, three views, 1,044 argument and width programs, 37,431 concrete worlds. 17 two-input schedules yield 2,320,722 checkpoint visits and 54,024 distinct states. Tested 90,411 refinements, 28,938 write records, 84 actions, 95,202 bodies and 148,616 eligible bindings. The 3,107,881 required and 182,039 unsafe decisions concern individual observations, including reusable failures and effect arguments. 790,489 positive answers have sample-only coverage.
-- [Method words](../test/reference/array-worlds/words.json) cover every prefix of lengths one, two and three on the fixed input, 105 + 3,675 + 128,625 programs. Each uses 18 worlds, 2,383,290 in total. Over 147,763,980 phase visits there are 3,707,340 distinct checkpoints. 1,826,703 write records, 24,852 actions, 5,656,042 body records and 513,128 refusals. The projections gave 28,452,078 required, 5,110,029 unsafe and 15,801 optional verdicts. 4,271,811 positive answers have sample-only coverage. A separate [recovery sweep](../test/reference/array-worlds/checks/recovery.mjs) issues one further operation after ten independent prior failures. That adds 65,100 cases outside the word counts.
+- [Method words](../test/reference/array-worlds/words.json) cover every prefix of lengths one, two and three on the fixed input, 105 + 3,675 + 128,625 programs. Each uses 18 worlds, 2,383,290 in total. Over 147,763,980 phase visits there are 3,707,340 distinct checkpoints. 1,826,703 write records, 24,852 actions, 5,656,042 body records and 513,128 refusals. The projections gave 28,452,495 required, 5,109,612 unsafe and 15,801 optional verdicts. 4,272,228 positive answers have sample-only coverage, including the [417 corrected selections](#logical-checks). A separate [recovery sweep](../test/reference/array-worlds/checks/recovery.mjs) issues one further operation after ten independent prior failures. That adds 65,100 cases outside the word counts.
 - A verdict states what the reader may receive at that checkpoint. The engine still needs the required authority, invocation, order, credit and publication conditions. An already committed effect remains committed. A required answer blocked only by an unrelated held input is late. [Timing controls](../test/reference/array-worlds/checks/deadlines.mjs) reject delay after `delete a[K]; a.length`, accept either legal timing for the documented joint copy count, and reject early `"b"` after `["b","b"].copyWithin!(1,0,K)`. The last read can change to an Error. The E6 and joint search feedback controls distinguish an owed binding from an optional Boolean.
 
 ### Claims by Prompt 1 check
@@ -251,23 +251,28 @@ The [D12 producer check](../test/reference/array-worlds/checks/producers.mjs) ad
 
 ## Size and verification
 
-Count physical lines in the executable `.mjs` files, including comments and blank lines, excluding generated receipts and Markdown. The [reference tree](../test/reference/array-worlds/) has **88 modules and 18,779 lines**. The parts serve different purposes.
+Count physical lines in the executable `.mjs` files, including comments and blank lines, excluding generated receipts and Markdown. The [reference tree](../test/reference/array-worlds/) at the [architecture review](#architecture-checks) has **88 modules and 19,138 lines**. The parts serve different purposes.
 
 | Part | Files | Lines |
 | --- | ---: | ---: |
-| Explicit model, finite grammar, questions, experiments and benchmark at the top level | 21 | 3,356 |
+| Explicit model, finite grammar, questions, experiments and benchmark at the top level | 21 | 3,379 |
 | Program and reader interpretation | 8 | 2,314 |
 | Handwritten future cases | 12 | 2,037 |
 | Pure boundary cases | 5 | 717 |
-| Independent controls and checks | 42 | 10,355 |
+| Independent controls and checks | 42 | 10,691 |
 
-The [comparison harness](../test/array-worlds/) has a separate 26 modules and 3,360 lines, including 345 for the migration survey and 449 for work and release. No production module imports either tree. The import baseline, ordinary Mocha entry points and lifetime fixture are outside these totals.
+The [comparison harness](../test/array-worlds/) has a separate 27 modules and 3,536 lines, including 345 for the migration survey and 449 for work and release. No production module imports either tree. The import baseline, ordinary Mocha entry points and lifetime fixture are outside these totals.
 
 ### Verification inputs
 
-The run uses Node v24.14.1 on the [benchmark host](#frozen-reference-timing), base `036764f` and detached `4699554`. The 62-file detached catalogue keeps the original runner. Of those files, 61 match this branch byte for byte. Only [record.mjs](../test/array-cases/record.mjs) changed here to share the reader comparator, match distinct contributions and occurrences, and verify rank order when supplied. The saved evidence is unchanged. The tracked production sources and experiment scripts have the same Git contents in both revisions. The branch adds Acorn 8.19.0 for the source checks and mutation probes.
+The original Prompt 1 run used Node v24.14.1 on the [benchmark host](#frozen-reference-timing), base `036764f` and detached `4699554`. The 62-file detached catalogue keeps the original runner. Of those files, 61 match this branch byte for byte. Only [record.mjs](../test/array-cases/record.mjs) changed here to share the reader comparator, match distinct contributions and occurrences, and verify rank order when supplied. The saved evidence is unchanged. The tracked production sources and experiment scripts have the same Git contents in both revisions. The branch adds Acorn 8.19.0 for the source checks and mutation probes.
 
-To identify the tested working copy separately from its base, the 133 code, package and receipt files below have SHA-256 `58b69a6a39537ae1863e8dd814b7041cdf1e3aed6f04b7e50159a08586df229a`. Reproduce in a Node ES module at the root. Paths use Git spelling. Only CRLF is normalized.
+The following digest identifies the executable inputs at each revision. Run the snippet as a Node ES module at the root of the corresponding checkout. Paths use Git spelling. Only CRLF is normalized.
+
+| Revision | Files | SHA-256 |
+| --- | ---: | --- |
+| Prompt 1 at `1e5cb19`, 18,779 model lines and 3,360 harness lines | 133 | `58b69a6a39537ae1863e8dd814b7041cdf1e3aed6f04b7e50159a08586df229a` |
+| Architecture review on `1e5cb19` with [the additional probe](../test/array-worlds/architecture.mjs) and revised model | 134 | `65585d35beeca92c63be8fca35d2bb3a77fc8038654ee3e65050432a8307b3bd` |
 
 ```js
 import { execFileSync } from 'node:child_process'
@@ -284,7 +289,7 @@ console.log(files.length,createHash('sha256').update(JSON.stringify(pairs)).dige
 
 ### Verification results
 
-On 28 December 2026, `npm.cmd run test:array-worlds -- "C:\Projects\cascada-array-incumbent-4699554"` completed **64 jobs** on the inputs above. This includes the negative checks at their required failure status. The command keeps each group in its own process. It verified the stored results without recording new expectations.
+On 28 December 2026 at the end of Prompt 1, `npm.cmd run test:array-worlds -- "C:\Projects\cascada-array-incumbent-4699554"` completed **64 jobs** on the first input set. This includes the negative checks at their required failure status. The command keeps each group in its own process. It verified the stored results without recording new expectations.
 
 | Group | Jobs | Result |
 | --- | ---: | --- |
@@ -305,3 +310,57 @@ node test/safeguards/run.mjs --skip-baseline --parallel=1 --report=logs/phase1-g
 The original detached baseline is carried forward. On that unchanged revision, `npm.cmd --prefix "C:\Projects\cascada-array-incumbent-4699554" test` completed with **7,746 passing** and no pending or failing tests. Its original suite predates the new lifetime regression. The copied catalogue is the only untracked test directory there.
 
 No unresolved policy choice or request for a change to the agreed verification or budget arose in Prompt 1. The original November failure list, simplification patch and C18 program are still unavailable. Keep the reconstructed controls and revisit any recovered originals before retirement. The [remaining kernel checks](#pilot-and-later-obligations), implementation cutovers and Gate A decision are open. This record stops at L0.
+
+## Architecture checks
+
+On 28 December 2026 the design review used the second [input set](#verification-inputs) above and Node v24.14.1. The incumbent sources and [frozen catalogue](../test/array-cases/) were unchanged. The only regenerated file was the reference model’s [word totals](../test/reference/array-worlds/words.json). These results support the [proposed boundaries](array-engine-architecture.md#kernel-integration). They provide no implementation measurements of the proposed engine.
+
+```sh
+node --unhandled-rejections=strict test/reference/array-worlds/checks/typing.mjs
+node --unhandled-rejections=strict test/reference/array-worlds/checks/gaps.mjs
+node --unhandled-rejections=strict test/array-worlds/architecture.mjs
+node --unhandled-rejections=strict --expose-gc --stack-trace-limit=10 test/array-worlds/architecture.mjs --retention
+node --unhandled-rejections=strict --expose-gc --stack-trace-limit=1000 test/array-worlds/architecture.mjs --retention
+```
+
+### Logical checks
+
+The [two independent waits](array-engine-architecture.md#two-independent-waits) exposed a false disagreement. Replaying one join could allocate two diagnostics with the same leaves. A lookup then appeared to need L after P had supplied F. With the [producer fixed across replays](../test/reference/array-worlds/uses.mjs), direct delivery, storage, `at`, `pop!`, collection and export agree on the diagnostic in each of the 12 modeled combinations. Permission can still depend on L. Selection between independently constructed compounds still needs the selector.
+
+Replays of `sort!`, `toSorted`, Complete `loopLength()`, repair, `fill!`, `setAt!` and `slice` also agree on each freshly constructed diagnostic. Two separate stored groups or damaged slots on the same issue retain their own representatives.
+
+**Why 417 finite answers changed.** Take `a = [P, , nested]` with a healthy last cell. Issue `a.trimTo!(-1)` twice at different sources. Each invalid trim damages the last cell. The second writes a compound containing both failures. In separate runs `a.at(-1)` and `a.pop!()` must forward that same diagnostic in every alternative for P. P can still change `getErrors(a)` before removal. See `heldPayload` in the [typing checks](../test/reference/array-worlds/checks/typing.mjs).
+
+Compare [`words(3)`](../test/reference/array-worlds/grammar.mjs) with `1e5cb19` in program order. Group the 18 rows by known K, known P or both open. Check the strict [history projections](../test/reference/array-worlds/questions.mjs) for indexed length, a selected value and batch width. Only direct selections changed. In every changed group K was known and P was open. The second issue wrote one labelled position with the same exact leaf objects, contributions and disposition in each world. Independent allocation across worlds had made that [D5 agreement](array-recovery.md#agreement-on-a-failed-use) look like a choice between different compounds.
+
+| Known K | Reader | Formerly unsafe, now required in the sample |
+| --- | --- | ---: |
+| Invalid Symbol | `pop!` | 393 |
+| −1 | `pop!` | 12 |
+| −1 | `at` | 12 |
+
+Each view accounts for 139 changes. All carry [sample-only coverage](../test/reference/array-worlds/README.md#finite-language-for-exhaustive-comparison). `forRuntime` gives none of them a timing verdict for an unrestricted input. The previous model reported 28,452,078 required and 5,110,029 unsafe. Of the positive answers, 4,271,811 were sample-only.
+
+After comparing all 417 groups, the review regenerated only this ledger with `node --unhandled-rejections=strict test/reference/array-worlds/checks/grammar.mjs --words --write`. Verify it without `--write`. The [new totals](#executable-scope-and-checks) preserve all other counts, including every optional deadline.
+
+The [controls](../test/reference/array-worlds/checks/typing.mjs) distinguish an equal-value store from no write and a nested veto from ordinary recovery. The [index search](array-typed-thenables.md#pending-controls) fixes both the outside read and the `with` length across seven needle inputs per view. An unclassified Promise can change both answers.
+
+The [gap checks](../test/reference/array-worlds/checks/gaps.mjs) compared 280 pairs of [directional count ranges](array-engine-architecture.md#counts-across-edits) with explicit tokens. At widths 0–2 the check covered every subset of gaps, both one shared occurrence and independent occurrences, all `axis(n)` starts plus ordinary failure and a second insertion after either no intervening edit, an append, a prepend or a reversal. With zero cells and an occupied gap, an ordinary failed start places X and keeps one report. A separate two-history example checks tied starts through partial repair.
+
+For the [repeated masks](array-engine-scatter-storage.md#counting-overlapping-starts), the test doubled each input independently. Results at 1, 2, 4, 8 and 16 copies matched the expected 7 or 8 items per block and every repaired cell. These finite checks establish no general summary for shift, clipping or overlapping histories.
+
+### Kernel and host checks
+
+Run [the script](../test/array-worlds/architecture.mjs) at this revision. Run retention in isolation.
+
+- The dependency fixture accepted 607 edges including the proposed wiring over 560 incumbent edges. It rejected five cycle controls and both forbidden layer directions. The engine description imports the pure owners of numeric constants. Lowering needs only the description interface. Dispatch and live action order remain to be tested.
+- An existing compound crossed graph and expression lookup by direct reaction, immediate `await` and `Promise.resolve` on the exact Promise. All six received it after transient evidence cleared. Eighteen derived Promises had no entry. Each delivered the same diagnostic through graph reception as a value, a rejection reason or a child inside a fresh Array. Three source checks covered mixed attributed leaves, a missing source and reduction to one leaf. The singleton factory and preservation of its private facts during attribution still need live verification.
+- With 128 and 256 frozen native Errors and each stack limit, a held decision kept all 128 or 256 results with active callbacks, zero with removed callbacks and zero discarded or replaced wrappers. After settlement zero watched wrappers remained. The last result still saw its leaf and decision. This tests reference direction with `WeakRef`. Actual kernel closures and lazy stacks need separate measurement.
+
+### Verification after review
+
+On the second [input set](#verification-inputs), `node --unhandled-rejections=strict test/array-worlds/verify.mjs "C:\Projects\cascada-array-incumbent-4699554"` completed **64 jobs**. The [same three groups](#verification-results) ran without recording any answers. All 2,383,290 worlds matched the revised totals. The 72 injected faults reached their intended witnesses, including the 20 independent checks. The 1,716-world [fixed benchmark](#frozen-reference-timing) took 113.95 ms on this run.
+
+The [coverage map](#pilot-and-later-obligations) reconciled all 1,853 IDs. The detached comparison matched the frozen receipts and found no new all-ready differences (10,000 programs at seed 1919246692 and 768 nested programs at seed 1852142452). All 34 lifetime controls passed separately at stack limits 10 and 1,000. As expected, the strict negative check reproduced `Complete/ready/conversion` and `Complete/sync/conversion` at both depths. The incumbent still retains those inputs.
+
+`npm.cmd test -- --reporter dot` completed with **7,781 passing, two pending and zero failing**. The [two pending tests](../test/boundary-lifetimes.test.js#L7-L22) cover those same direct `fill!` probes at the two stack limits.

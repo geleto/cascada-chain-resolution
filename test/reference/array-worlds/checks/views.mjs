@@ -132,12 +132,20 @@ function filters() {
     const cycle = []
     cycle.push(cycle)
     const original = literal(cycle)
+    Object.freeze(original.cells[0])
+    Object.freeze(original.cells)
+    Object.freeze(original)
     const changed = view(original,'prefix')
+    assert.notEqual(changed,original)
+    assert.equal(original.policy,'ordered')
+    assert.equal(read(original,0),original)
     assert.equal(read(changed,0),original)
     const never = { pending: true }
     const source = arr(never)
     assert.equal(read(view(source,'complete'),0),never)
-    assert.equal(view(filter('int',E),'prefix').skip,true)
+    const use = Object.freeze(filter('int',E))
+    assert.equal(use.skip,true)
+    for (const policy of views) assert.equal(view(use,policy),use)
     for (const value of ['s',{},[],(async function* () {})()]) {
         assert.equal(view(value,'prefix').error.kind,'InvalidArrayOperation')
     }

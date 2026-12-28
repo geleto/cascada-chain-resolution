@@ -1,6 +1,6 @@
 // The selection experiment's own-index test and distinct hole/outside atoms
 // are retained here. Each world has a *complete* occupant per logical slot.
-import { NUMBER, STRING, Site, asUse, bad, combine, failed, report } from './uses.mjs'
+import { NUMBER, STRING, Failure, Site, asUse, bad, combine, failed, report } from './uses.mjs'
 import { firstGroups } from './tokens.mjs'
 
 export const M = 0xffffffff
@@ -123,26 +123,33 @@ export function members(value, source = 'query', seen = new Set(), inspection) {
         ...value.cells.flatMap(c => [c.loss, ...visit(visible(c))].filter(Boolean))]
 }
 
-export function query(value, source = 'query') {
-    const inspection = {}
-    const uses = members(value, source, new Set(), inspection)
-    return inspection.failure || report(uses)
+// Internal reports can still owe distinct original contributions. The
+// diagnostic returned by collection has just the retained leaves of its own.
+function collected(uses, site) {
+    const result = report(uses,site)
+    return result && new Failure(result.error)
 }
 
-export function nativeExport(value, seen = new Map()) {
+export function query(value, source = 'query', site) {
+    const inspection = {}
+    const uses = members(value, source, new Set(), inspection)
+    return inspection.failure || collected(uses,site)
+}
+
+export function nativeExport(value, {site} = {}) {
+    return collected(members(value, 'export'),site) || detached(value,new Map())
+}
+
+function detached(value, seen) {
     if (seen.has(value)) return seen.get(value)
-    if (!seen.size) {
-        const error = report(members(value, 'export'))
-        if (error) return error
-    }
     if (!value || typeof value !== 'object' || value instanceof Error) return value
     const out = value instanceof Sequence || Array.isArray(value) ? Array(value.length) : {}
     seen.set(value, out)
     if (value instanceof Sequence) {
-        for (const [i, c] of value.cells.entries()) if (c.present) out[i] = nativeExport(c.data, seen)
+        for (const [i, c] of value.cells.entries()) if (c.present) out[i] = detached(c.data, seen)
     } else {
         for (const [k, child] of entries(value)) {
-            Object.defineProperty(out, k, { value:nativeExport(child, seen), enumerable:true, writable:true, configurable:true })
+            Object.defineProperty(out, k, { value:detached(child, seen), enumerable:true, writable:true, configurable:true })
         }
     }
     return out
@@ -169,15 +176,15 @@ export function prepareHost(managed, inputs) {
 // Ordinary recovery charges D9 independently of the D33 structural duty.
 // Passing structural=true loses membership. A fixed failure can retain loss
 // evidence belonging to a candidate but adds none merely for a bad control.
-export function damage(controls, candidates, source, structural, operation) {
+export function damage(controls, candidates, source, structural, site) {
     const prior = candidates.filter(Boolean)
-    const loss = report([...structural ? controls : [], ...prior.map(c => c.loss)])
+    const loss = report([...structural ? controls : [], ...prior.map(c => c.loss)],site,source+'.loss')
     const data = report([...controls, ...prior.flatMap(c => {
         // D9 destroys both a placement status and the value it masks.
         // Inspect only that underlying value, keeping deeper masks intact.
         const status = c.data instanceof Sequence && c.data.status
-        return [c.flag, c.loss, status, ...members(status ? c.data.baseline : c.data, operation)]
-    })])
+        return [c.flag, c.loss, status, ...members(status ? c.data.baseline : c.data, site.source)]
+    })],site,source)
     return cell(data, source, source, null, loss)
 }
 
@@ -187,7 +194,7 @@ export function issuedLabels(a, source, ordinal = a.step + 1) {
     return (role, i = 0) => source + '#' + ordinal + ':' + role + '.' + i
 }
 
-export function repair(a, limit = M, { source = 'repair', ordinal } = {}) {
+export function repair(a, limit = M, { source = 'repair', ordinal, site } = {}) {
     if (!(a instanceof Sequence)) return a
     // Own status belongs to the placement. Repairing only that status
     // separates its parent, preserving the underlying Array's identity.
@@ -197,7 +204,8 @@ export function repair(a, limit = M, { source = 'repair', ordinal } = {}) {
     // Re-scan the remaining explicit list after each materialization.
     while (tokens.length && cells.length < limit) {
         const first = firstGroups(tokens)[0]
-        const item = cell(report(first.causes), label('store', cells.length - a.length))
+        const tag = label('store', cells.length - a.length)
+        const item = cell(report(first.causes,site,tag),tag)
         cells = cells.toSpliced(first.gap, 0, item)
         tokens = tokens.filter(t => !first.ids.includes(t.id))
             .map(t => t.gap < first.gap ? t : { ...t, gap: t.gap + 1 })
@@ -224,8 +232,8 @@ export function join(a, sep, site = new Site('join'), active = new Set()) {
     active.add(a)
     const parts = a.cells.map(c => visible(c) == null ? '' : textOf(visible(c), site, active))
     active.delete(a)
-    const gaps = report(a.tokens.flatMap(t => t.causes))
-    return combine([...parts, gaps], STRING) || parts.join(separator)
+    const gaps = report(a.tokens.flatMap(t => t.causes),site)
+    return combine([...parts, gaps], STRING, site) || parts.join(separator)
 }
 
 export function numeric(value, site) {

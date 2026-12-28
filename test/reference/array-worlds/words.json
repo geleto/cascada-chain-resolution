@@ -13,11 +13,11 @@
   "phaseVisits": 147763980,
   "checkpoints": 3707340,
   "timings": {
-    "required now": 28452078,
-    "incorrect now": 5110029,
+    "required now": 28452495,
+    "incorrect now": 5109612,
     "correct now, allowed to wait": 15801
   },
-  "sampleOnly": 4271811,
+  "sampleOnly": 4272228,
   "permissions": {
     "optionalArguments": 15786,
     "optionalCopy": 15

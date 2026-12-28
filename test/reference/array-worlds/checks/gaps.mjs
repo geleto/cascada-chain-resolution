@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import { edit, call, literal, run, query, repair, view, views, loopLength,
+import { edit, call, literal, run, query, repair, view, views, loopLength, axis,
     failed, sources, effects, traversal, read, nativeExport, worlds,
     version, occurrence, ascending, firstGroups, filter, command, throwing } from '../index.mjs'
-import { E, F, G, H, W, arr, specimen, expectErrors, cells, checkSequence, countViews, gaps, uncertain,
+import { E, F, G, H, W, arr, empty, specimen, expectErrors, cells, checkSequence, countViews, gaps, uncertain,
     atOnce } from './helpers.mjs'
 
 function anchors() {
@@ -45,6 +45,11 @@ function anchors() {
     }
     checkSequence(edit(u, 'splice', Infinity, 0, 'X'), ['<E>', 'X'])
     checkSequence(edit(u, 'splice', -0, 0, 'X'), ['X', '<E>'])
+    const single = run(u,'splice',[F,0,'X'])
+    expectErrors(single.result,F)
+    assert.deepEqual(gaps(single.after),[0,1])
+    checkSequence(single.after,['<E+F>','X'])
+    checkSequence(edit(single.after,'reverse'),['<E+F>','X'])
     const moved = edit(u, 'splice', F, 0, 'X', 'Y')
     assert.deepEqual(gaps(moved), [0,2])
     checkSequence(moved, ['<E+F>', 'X', 'Y'])
@@ -418,14 +423,100 @@ function continuedDamage(policy) {
     return table.length
 }
 
+// Two nested histories with ties at gaps 1 and 2. Two stored groups
+// consume the last two additions of a and only the last addition of b.
+function repairTies() {
+    const a = version(arr('X','Y','Z'),{tokens:[
+        ...occurrence('a0',E,2,3), ...occurrence('a1',F,1,2,3), ...occurrence('a2',G,0,1,2,3),
+        ...occurrence('b0',H,3), ...occurrence('b1',W,2,3), ...occurrence('b2',E,1,2,3)
+    ]})
+    const groups = x => firstGroups(x.tokens).map(g => [g.gap,...g.ids])
+    const b = repair(a,5)
+    expectErrors(read(b,0),G)
+    expectErrors(read(b,2),F,E)
+    assert.deepEqual(groups(b),[[4,'a0','b1'],[5,'b0']])
+    assert.deepEqual(cells(repair(b)),cells(repair(a)))
+    assert.deepEqual(groups(a),[[0,'a2'],[1,'a1','b2'],[2,'a0','b1'],[3,'b0']])
+}
+
+// Compare the proposed count law with explicit tokens, once per direction.
+// Only the second insertion sees a range of possible predecessor counts.
+function insertionCounts() {
+    const range = xs => xs.length ? [Math.min(...xs),Math.max(...xs)] : []
+    const held = (a,e) => [...axis(a.length),e].map(k => edit(a,'splice',k,0,'X'))
+    function bounds(rows,rear) {
+        const counts = [[],[]]
+        for (const a of rows) {
+            const b = rear ? edit(a,'reverse') : a
+            counts[+b.tokens.some(t => t.gap === 0)].push(loopLength(b))
+        }
+        return counts.map(range)
+    }
+    let comparisons = 0
+    function check(rows,e) {
+        const next = rows.flatMap(a => held(a,e))
+        const empty = rows[0].length === 0
+        assert(rows.every(a => (a.length === 0) === empty))
+        for (const rear of [false,true]) {
+            const [free,occupied] = bounds(rows,rear)
+            const all = [...free,...occupied].map(c => c+1)
+            const kept = occupied.map(c => c+1)
+            // A failed start on an empty input never omits the insertion.
+            const failed = empty ? [] : [...free.map(c => c+1),...occupied]
+            assert.deepEqual(bounds(next,rear),[range(all),range([...kept,...failed])])
+            comparisons++
+        }
+        return next
+    }
+    for (let n=0;n<=2;n++) for (let mask=0;mask<2**(n+1);mask++) {
+        const slots = Array.from({length:n+1},(_,i) => i).filter(i => mask & 2**i)
+        const apart = slots.flatMap(i => occurrence(i,E,i))
+        for (const tokens of [apart,occurrence('shared',E,...slots)]) {
+            const a = version(arr(...Array(n).fill(7)),{tokens})
+            const first = check([a],F)
+            for (const args of [[],['push',2],['unshift',2],['reverse']]) {
+                check(args.length ? first.map(b => edit(b,...args)) : first,G)
+            }
+        }
+    }
+    return comparisons
+}
+
+// Overlap the two four-cell masks after doubling each input independently.
+function repeatedStarts() {
+    const zero = arr('X'), one = call(empty(E),'concat',zero)
+    const double = a => call(a,'concat',a)
+    const layer = (a,mask) => {
+        const z = edit(call(a,'concat',mask),'copyWithin',0,a.length,2*a.length)
+        return call(call(z,'slice',0,a.length),'flat',1)
+    }
+    let base = arr('X','X','X','X'), left = arr(one,one,zero,one), right = arr(one,zero,one,one)
+    for (let n=1;n<=16;n*=2) {
+        const first = layer(base,left)
+        for (const [mask,block] of [[left,['<E>','X','<E>','X','X','<E>','X']],
+            [right,['<E>','X','<E>','X','<E>','X','<E>','X']]]) {
+            const a = layer(first,mask)
+            const expected = Array(n).fill(block).flat()
+            checkSequence(a,expected)
+            expectErrors(a,E)
+            assert.deepEqual(cells(repair(a)),expected)
+        }
+        base = double(base)
+        left = double(left)
+        right = double(right)
+    }
+}
+
 export function gapChecks() {
     nextEdit()
+    repairTies()
+    repeatedStarts()
     anchors()
     transfers()
     searchAndText()
     localAndSort()
     sequential()
     const damaged = views.reduce((n,p) => n + continuedDamage(p),0)
-    return { damaged, anchorTable: true, transfer: true, searchAndText: true, localAndSort: true, sequential: true }
+    return { damaged, countBounds:insertionCounts(), anchorTable: true, transfer: true, searchAndText: true, localAndSort: true, sequential: true }
 }
 if (import.meta.main) console.log(gapChecks())

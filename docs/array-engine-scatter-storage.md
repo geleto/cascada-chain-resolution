@@ -4,7 +4,7 @@
 
 ## Questions to resolve before choosing storage
 
-Use [steps 1–8](array-engine-architecture-plan.md#how-well-develop-the-architecture) to identify what each operation must preserve and where this representation might exceed the work bounds. [Prompt 2](array-rewrite-plan-claude.md#prompt-2-engine-design-and-pilot-evaluator) measures the candidates. The following are open questions. The calculations below for one history do not settle them.
+The [contiguous selection example](#what-contiguous-counts-cannot-recover) rules out keeping only summaries. The calculations for one history suggest a way to share exact supports. [Combining independent histories](#combining-independent-histories) and [counting overlapping starts](#counting-overlapping-starts) still need cost and release evidence. The comparisons below belong to [Prompt 2](array-rewrite-plan-claude.md#prompt-2-engine-design-and-pilot-evaluator).
 
 | Case | What a candidate must explain | Option to investigate |
 | --- | --- | --- |
@@ -42,6 +42,26 @@ Group when equality is already cheap to establish. A sorting write gives every c
 
 **One ordering suffices.** With disjoint runs, starts and ends have the same order. For `[a,b]`, find the last run starting at or before a, include it if its end reaches a, then visit subsequent runs starting through b. Skip absent gaps. Stop on a sufficient proof or fold covered subtrees. Separate sorted endpoints for overlapping fragments can count matches but cannot supply the selected occurrences from that count.
 
+## What contiguous counts cannot recover
+
+A useful test of a proposed summary is to give it *all* counts and positions for contiguous selections, then make an interior cut. Let `damage(a)` attempt `a.splice!(badE,0,"lost")` and return the **receiver**. Use one contextualized ordinary failure E throughout. Let u have no cells and E at gap 0 after a failed static length write.
+
+```text
+a = damage(["X"]).concat(damage(["Y"]))
+b = damage(["X"].concat(u,["Y"]))
+```
+
+| | Supports of the two independent occurrences | Starts from the front | Starts from the rear in original coordinates |
+| --- | --- | --- | --- |
+| a | {0,1} and {1,2} | 0,1 | 2,1 |
+| b | {0,1,2} and {1} | 0,1 | 2,1 |
+
+Both traverse as E,X,E,Y and reverse as E,Y,E,X. Both give the same positions and deduplicated reports after **every contiguous restriction**. On a single gap each has one group. On gaps 0–1 each has starts 0,1 from the front and just 1 from the rear. On gaps 1–2 reflect that calculation. The complete intervals agree by the table.
+
+Now run `splice!(1,1)` separately. Both batches traverse as E,Y. The complement removes gap 1. On a, the occurrences survive separately at 0 and 2 before contraction, so the receiver gives E,X,E. On b, the singleton disappears and the covering occurrence supplies both remaining gaps, so the receiver gives E,X. This was checked with the [explicit token model](../test/reference/array-worlds/README.md) using `edit`, `call` and both directions of the six nonempty contiguous gap restrictions. The agreement of the starts never established that the two endpoints belonged to the same occurrence.
+
+**Consequence for indexing.** For a contiguous restriction `[a,b]` an occurrence starts at g exactly if it covers g and its nearest previous occupied gap is below a. Treat a missing predecessor as −1. The smallest such predecessor over the owners at g therefore suffices for the *existence* of a start there. Within a constant-membership run all gaps after the first have predecessor `g−1`. This explains why a prefix threshold can skip much of a run. It does not justify a second authoritative start index. An interior deletion can remove a witness in the middle of the predecessor chain. Restrict the actual supports before taking the next summary. Even a perfect count cannot supply the surviving local causes.
+
 ## Sharing across versions
 
 Use the [shared cut](array-rewrite-plan-claude.md#shared-edit-description) to split only affected runs. Reuse untouched ranges across versions. Translate or reverse subtrees by their offsets and orientation. Coalesce adjacent runs only when the underlying occurrence groups and local evidence agree. A later full-range failure covers **every** current gap, including previously empty gaps. An insertion creates fresh gaps outside the old groups. Represent common additions once across a region. Expanding each group on every edit would recreate the history cost inside the index.
@@ -56,9 +76,44 @@ Check both ends of each local interval after [later additions, contraction and r
 
 **Optional shortcut within one history.** For frequent prefix counts a subtree can cache its fresh count C of strict drops starting at h. For an incoming minimum m, skip the subtree if its minimum is at least m. Otherwise, if the left child’s minimum is below m, descend left with m and add `C(parent) − C(left)` for the right. The right receives the same minimum as in a fresh walk. Otherwise descend right with m. Count a qualifying leaf once. Respect orientation, cuts and the captured end of the history. Derive these summaries only where needed to meet the work bounds. Never compare offsets across independent histories.
 
-**Independent histories.** Offsets are comparable only within one sequence. Keep independent groups at a join, including multiple expansions of one source. Use shared references with compact multiplicities. An outer `flat` contribution can span an expanded child without covering its interior gaps. Keep later common additions shared across both histories. An indexed overwrite can collapse all value spans while the gap runs remain distinct.
+## Combining independent histories
 
-Use [containment after projection](array-scatter.md#sharing-through-edits-and-captures) to account for a later whole-range addition across older inputs. Independent histories can still introduce new starts. Measure summary composition, depth, query work and release on the mixed workload before freezing this representation.
+There are three useful cases, distinguished by how occurrences reached the output. They can share one spatial representation.
+
+1. **Independent consecutive parts.** A count can add the parts and subtract one at a seam only if both have a **start** there. Count the common gap once, retaining both groups' uses. The [seam rule](array-scatter.md#one-ordered-projection) works because the interiors are disjoint. A zero-cell part may share both seams. Fold the next part against the combined prefix, retaining the combined endpoint fact.
+2. **A common new failure.** Write H once over the region it covers, including any previously clean gaps. At issue H contains every older support in that region. Intersection with a cut, a common image and deletion of a gap interval preserve inclusion. If H still survives its first gap is no later than every surviving older start. Add one to their count only if H starts strictly earlier or no older start survives. Splitting H over two histories does not create two H occurrences. Independent later additions lie outside this argument.
+3. **Overlapping independent parts.** Outer `flat` contributions and expanded children can coincide anywhere. Retain the independent offsets, supports and local causes. Determine distinct starts by union in output coordinates. Neither seam subtraction nor containment applies in general.
+
+A proposed physical realization keeps the common addition on a shared range, with any local coverage and evidence restricted to that range. Split across an edit by sharing its occurrence reference. A later projection spanning both pieces takes that occurrence once. Retain a local history's suffix offsets under it. When contraction merges gaps, combine each history's own contributions at that gap. Never take a minimum across histories. An identical spatial set can absorb another addition after folding the applicable evidence and uses. Rebalance and discard redundant levels at the update. A linked stack of “everything since the join” fails on the [one-cell history](array-scatter.md#sharing-through-edits-and-captures) even if a single read looks cheap.
+
+For example start with `u.concat(["X"],v)`, where the two ends carry E and F. Add an omitted insertion H over both. `splice!(0,1)` gives {E,H} to the batch and {F,H} to the empty receiver. A pop on the pre-cut version contracts both ends, leaving {E,F,H} at 0. Sharing H works across the two outputs only if either can release its own selection. Deleting a report during partial repair removes all its occurrences, including any H that started there.
+
+**Partial repair across histories.** If t > 0 groups fit, let g be their last first gap in the captured coordinates. Include every start tied at g. Within each independent suffix history i, the minimum offset dᵢ through g identifies exactly the additions `[dᵢ,hᵢ)` to remove from all images. No start means dᵢ = hᵢ. Restrict local causes to the surviving owners, then translate the remaining gaps by the inserted cells. A shared occurrence still has only one first gap. Use the cutoff in its own history once.
+
+For example, let two histories have starts `[2,1,0]` and `[3,2,1]` in addition order. Two groups fit. Storing the groups at 0 and 1 consumes two additions from the first history and one from the second, including both starts at 1. The remaining starts at 2 and 3 move to 4 and 5. The [token check](../test/reference/array-worlds/checks/gaps.mjs) compares partial then full repair with full repair of the original.
+
+### Looking up causes away from the start
+
+For [the terminal-cause workload](array-scatter.md#local-causes-away-from-the-first-gap) each prepend moves earlier occurrences and all existing terminal uses together. At step i add Eᵢ over the whole Array, then attach Fᵢ at the terminal gap to the owners already there. In a local history numbered from one, Fᵢ covers owners `[1,i+1)` at that gap. At N = 2 the group starting at 0 owns E₂ and F₂. The one at 1 owns E₁, F₁ and F₂. Removing gap 2 leaves the same two starts and neither F.
+
+Keep the local uses on the terminal region so a clip can drop that region and its evidence together. For this monotone case store the F contributions in issue order. A request for Eᵢ's group takes the suffix from i, even though the first gap is elsewhere. Distinct F leaves can make the **requested** lists quadratic. A common F with compatible roles can instead coalesce adjacent or nested owner intervals. Keep one shared fact for that union. Do not merge disjoint intervals over a missing owner, compare unrelated histories or attach the suffix to all N starts. A count or a first-position request visits no F leaves. An earlier capture can still need the old suffix after a clip.
+
+For a general projection, first skip spatial subtrees without local uses. Look up intersecting **owner intervals** on the surviving images, using both endpoints and the same history. Compare a shared range fold with an interval lookup only if unrelated groups are repeatedly visited. Both must preserve local clipping, coalesce identical uses where safe and let the last clip free excluded causes. The open cost is maintaining and releasing this relation under interleaved joins, cuts and independent histories.
+
+## Counting overlapping starts
+
+Take the [four-cell mask](array-scatter.md#patterned-starts-through-flat-and-repair) with starts at {0,1,3}. Applying the mask twice still gives three groups. Applying {0,2,3} next instead gives four. All cells and diagnostic leaves agree. The two repairs have lengths 7 and 8. A construction that eagerly interleaves one new run per output change may already expand a compact input before anybody asks for a count.
+
+Double **each input mask separately** r times by self-concatenation before applying the two masks. In the second case the distinct starts now number `4 × 2^r`. No block contributes a start at its own terminal gap. The same four-cell union and its seam facts determine the count for every copy. Try that reduction in one walk before retaining any subproblem table. A walk over every numeric gap would still do exponential work in the number of joins on this family. Unrelated alignments need a separate comparison.
+
+Start with the ordinary compressed rope and structural summaries. Determine which of the following facts the demand needs.
+
+- **First loss or refusal.** A single surviving structural contribution can suffice. Exact refusal needs the selected structural evidence, independently of how many report groups there are.
+- **One credit or one rank.** Locate the next start or use capped prefix counts. To find a particular group by rank, split at a shared span boundary and compare with the count on the left, stopping as soon as that count suffices. Compute the union of evidence only for the requested group. A prefix of starts always uses the original capture's first gaps.
+- **Exact count.** Add counts only with proof of disjointness. For overlapping starts compare two evaluations of the same union. First descend on demand over aligned compressed spans, skipping known-empty sets, an already covered range and equivalent repetitions. Second, reuse the counts of equal restricted subproblems during that descent. Equality needs the same relative start sets in the requested orientation, including the effect of earlier fragments. The same number of starts, one shared cause or equal clipped endpoints is insufficient. A count can share across different evidence when the starts agree. Selecting a group still needs all its owners.
+- **Repair and publication.** Try building ordinary compressed spans of original runs and stored groups. If the pattern forces expansion, compare a decided span whose point and run operations use [rank lookup](array-engine-architecture.md#counts-and-rank-lookup). It would own only surviving source spans and the selected group projection. It must support clipping, reversal, an overwrite and a second repair without replaying the first edit or retaining the old residual. Charge the physical publication of actual child keys separately.
+
+The [overlapping-mask case](array-scatter.md#overlapping-starts) shows why this is a real uncertainty. A mask can cover all assignments failing one clause. An exact distinct count then determines how many assignments satisfy every clause. A small set of input joins alone gives no cheap bound on the number of different intersections. Count the work of proving equivalence, the peak size of shared subproblems and their release. Do not require that search for a single binding or for a proved admission result. A failure of both choices at the specified sizes is a design decision under the linked stop rule. No production choice of a second span form or memo table has been made.
 
 ## Inverse gap lookup
 

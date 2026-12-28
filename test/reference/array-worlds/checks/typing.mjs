@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { worlds, run, call, edit, view, views, read, nativeExport, query, repair, traversal, ANY, NUMBER,
     STRING, ARRAY, facts, failed, sources, bad, typeOf, filter, checkDefault, operator, extract, agrees,
-    sameMembership, leaves } from '../index.mjs'
-import { E, F, W, arr, expectErrors, atOnce, uncertain, cells } from './helpers.mjs'
+    sameMembership, leaves, hostCall, Site, sameValue, sameReport, equal, hole } from '../index.mjs'
+import { E, F, W, empty, arr, expectErrors, atOnce, uncertain, cells } from './helpers.mjs'
 
 const admitted = a => !traversal(view(a,'complete')).refused
 const declared = (rows,get = v => v) => facts(rows.map(r => get(r.result)))
@@ -174,6 +174,228 @@ function oneError(policy) {
     }
 }
 
+// A pipe transforms the failed value. A read forwards it. A report exposes
+// the same diagnostic without granting a domain or a veto to its caller.
+function transformedFailures() {
+    const veto = x => run(arr('A'),'splice',[x,0,'X']).veto
+    const n = filter('number',E)
+    const text = filter('string',n)
+    const twice = filter('number',text)
+    assert(agrees(n,twice))
+    assert(!agrees(n,text))
+    assert.deepEqual([E,n,text,twice].map(typeOf),[ANY,NUMBER,STRING,NUMBER])
+    assert.deepEqual([E,n,text,twice].map(veto),[false,true,true,true])
+    assert.equal(facts([E,n,text,twice]).representative,E.error)
+    assert.equal(call(arr('x'),'includes',n),false)
+    assert.equal(call(arr('x'),'includes',text).error,E.error)
+    const pair = call(arr(n,filter('int',F)),'join',',')
+    const changed = filter('number',pair)
+    assert.equal(changed.error,pair.error)
+    expectErrors(changed,E,F)
+    for (const x of [n, text, pair, changed]) {
+        assert.equal(call(arr(x),'pop'),x)
+        assert.equal(extract(x),x)
+        for (const d of [query(x),query(arr(x,x)),query(arr(E,x)),query(arr(x,E)),
+            nativeExport(x),hostCall(x).result]) {
+            expectErrors(d,x)
+            assert.equal(typeOf(d),ANY)
+            assert.equal(veto(d),false)
+        }
+        assert(veto(x))
+    }
+}
+
+// A repeated scalar pipe makes its own failure even when the domain and
+// permission agree. Freeze the inputs to catch even a write of the same value.
+function purePipes() {
+    const source = bad('input')
+    Object.freeze(source.error)
+    Object.freeze(source.origins)
+    Object.freeze(source)
+    for (const [name,domain,fallback] of [['int',NUMBER,1],['number',NUMBER,0],['string',STRING,'']]) {
+        const first = Object.freeze(filter(name,source))
+        const again = filter(name,first)
+        assert.notEqual(first,source)
+        assert.notEqual(again,first)
+        assert(agrees(first,again))
+        assert.equal(first.error,source.error)
+        assert.equal(first.domain,domain)
+        assert.equal(first.skip,true)
+        assert.equal(filter(name,first,fallback),fallback)
+        assert.equal(source.domain,ANY)
+        assert.equal(source.skip,false)
+    }
+}
+
+// P decides whether the join owes a second cause. Independently, L decides
+// whether its failure vetoes a later splice. Narrow the same worlds both ways.
+function deliveryOrders(policy) {
+    const a = view(arr('A'),policy)
+    const n = filter('number',E)
+    const site = new Site('j')
+    const rows = worlds({L:[0,2],P:[1,F]},({L,P}) => {
+        const b = edit(arr(n,E),'copyWithin',0,1,filter('number',L,0))
+        const q = call(arr(7),'indexOf',read(b,0))
+        const j = run(view(arr(q,filter('int',P)),policy),'join',[','],{site:site.replay()}).result
+        const stored = view(arr(j),policy)
+        const later = run(a,'splice',[j,0,'X'])
+        return {j,stored,later}
+    })
+    atOnce(rows,r => has(r.j),'error',true)
+    atOnce(rows,r => call(arr(42),'includes',r.j),'type',false)
+    for (const P of [1,F]) {
+        const first = rows.filter(r => r.controls.P === P)
+        atOnce(first,r => sources(r.j),'error',P === F ? ['E','F'] : ['E'])
+        const diagnostic = P === 1 ? E.error : first[0].result.j.error
+        for (const get of [r => r.j,r => read(r.stored,0),r => call(r.stored,'at',0),
+            r => call(r.stored,'pop'),r => query(r.stored),r => nativeExport(r.stored)]) {
+            atOnce(first,r => get(r).error,'error',diagnostic,Object.is)
+            assert.equal(declared(first,get).representative,diagnostic)
+        }
+        uncertain(first,r => call(r.stored,'at',0),agrees)
+        assert.equal(declared(first,r => r.j).permission,undefined)
+        uncertain(first,r => r.later.veto)
+        uncertain(first,r => has(call(r.later.after,'slice')))
+    }
+    for (const L of [0,2]) {
+        const first = rows.filter(r => r.controls.L === L)
+        uncertain(first,r => sources(r.j))
+        atOnce(first,r => r.j.skip,'type',L === 0)
+        atOnce(first,r => r.later.veto,'type',L === 0)
+        atOnce(first,r => has(call(r.later.after,'slice')),'role',L === 2)
+    }
+    return rows.length
+}
+
+// Replaying one operation must preserve a new compound at its output.
+// Two fresh repairs or damage reports at different positions stay distinct.
+function replayedCompounds() {
+    const group = call(empty(E),'concat',empty(F))
+    const both = call(group,'concat',arr(7),group)
+    for (const [name,a,args] of [
+        ['sort',arr(E,F),[]], ['toSorted',arr(E,F),[equal]],
+        ['loopLength',view(group,'complete'),[]]
+    ]) {
+        const issue = new Site(name)
+        const repeat = () => run(a,name,args,{site:issue.replay()}).result
+        const direct = repeat()
+        expectErrors(direct,E,F)
+        assert(agrees(direct,call(arr(repeat()),'at',0)))
+    }
+    for (const [name,a,args,other] of [
+        ['repair',both,[],2], ['fill',arr(F,F),['X',E],1],
+        ['setAt',arr(F,F),[E,'X'],1], ['slice',arr(F,F),[0,E],1]
+    ]) {
+        const issue = new Site(name)
+        const repeat = () => {
+            const r = run(a,name,args,{site:issue.replay()})
+            return name === 'slice' ? r.result : r.after
+        }
+        const x = repeat(), y = repeat()
+        for (const i of [0,other]) {
+            expectErrors(read(x,i),E,F)
+            assert(agrees(read(x,i),read(y,i)))
+        }
+        assert(sameReport(read(x,0),read(x,other)))
+        assert(!sameValue(read(x,0),read(x,other)))
+    }
+    const site = new Site('collect')
+    const get = () => query(arr(E,F),'collect',site.replay())
+    assert(sameValue(get(),get()))
+    assert(!sameValue(get(),query(arr(E,F))))
+}
+
+// A depth-three word with P still open. D9 stores both failures on the
+// last cell, whose own value is independent of the first payload.
+function heldPayload(policy) {
+    const first = new Site('first'), second = new Site('second')
+    const nested = arr({x:'shared'},hole,1)
+    const rows = worlds({P:[0,undefined,E]},({P}) => {
+        const a = view(arr(P,hole,nested),policy)
+        const b = run(a,'trimTo',[-1],{site:first.replay()}).after
+        return run(b,'trimTo',[-1],{site:second.replay()}).after
+    })
+    const selected = read(rows[0].result,2)
+    expectErrors(selected,'first','second')
+    atOnce(rows,a => call(a,'at',-1),'use',selected,agrees)
+    atOnce(rows,a => call(a,'pop'),'use',selected,agrees)
+    uncertain(rows,a => sources(query(a)))
+}
+
+// A producer can create a single diagnostic across replays. Never replace
+// a complete input with that diagnostic, even on the same invocation.
+function compoundSelection() {
+    const apply = (site,x,y) => run(arr(x,y),'join',[],{site:site.replay()}).result
+    const site = new Site('join')
+    const left = apply(site,E,F)
+    const right = apply(new Site('join'),E,F)
+    assert(sameReport(left,right))
+    assert(!sameValue(left,right))
+    const rows = worlds({K:[left,right]},({K}) => apply(site,K,E))
+    for (const {controls:{K},result} of rows) assert.equal(result.error,K.error)
+    uncertain(rows,x => x,sameValue)
+    uncertain(rows,x => call(arr(x),'at',0),sameValue)
+    assert.equal(declared(rows).representative,undefined)
+    assert(!sameValue(left,apply(site,E,W)))
+    const cause = new Error('shared')
+    const first = bad('at','OperationInputFailed',cause)
+    const other = bad('at','OperationInputFailed',cause)
+    const x = apply(site,first,F), y = apply(site,other,F)
+    assert(sameReport(x,y))
+    assert(!sameValue(x,y))
+}
+
+// One Array can be known to exist only if a relevant conversion cannot
+// veto it. A healthy root alone cannot give this proof for its children.
+function outsideRead(policy) {
+    const t = filter('int',E)
+    const a = view(arr('A'),policy)
+    const ordinary = [1,E,arr(E),arr(t,E)]
+    const possible = [t,arr(t),arr(arr(t))]
+    const rows = worlds({K:[...ordinary,...possible]},({K}) => {
+        const copy = run(a,'slice',[0,K])
+        const fixed = call(a,'slice',0,filter('int',K,0))
+        const replaced = call(a,'with',K,'X')
+        const clipped = call(a,'slice',1,K)
+        return {copy,outside:read(copy.result,1),fixed:read(fixed,1),
+            length:failed(replaced) ? replaced : replaced.length,clipped:read(clipped,1)}
+    })
+    uncertain(rows,r => r.outside,sameValue)
+    uncertain(rows,r => r.length,sameValue)
+    atOnce(rows,r => r.fixed,'bounds',undefined)
+    atOnce(rows,r => r.clipped,'relevance',undefined)
+    const proven = rows.filter(r => ordinary.includes(r.controls.K))
+    atOnce(proven,r => r.outside,'bounds',undefined)
+    atOnce(proven,r => r.length,'bounds',1)
+    for (const {controls:{K},result:{copy,outside}} of rows) {
+        assert.equal(copy.veto,possible.includes(K))
+        assert.equal(copy.changed,false)
+        if (copy.veto) {
+            assert.equal(outside.error,E.error)
+            assert.equal(outside.skip,true)
+        } else assert.equal(outside,undefined)
+    }
+    // A real producer can prove ordinary recovery while the needle waits.
+    const search = worlds({P:[0,1,2,E,F,undefined,arr(t)]},({P}) => {
+        const k = call(view(arr(0,1,E),policy),'indexOf',filter('int',P,9))
+        assert.equal(typeOf(k),NUMBER)
+        if (failed(k)) assert.equal(k.skip,false)
+        return {outside:read(call(a,'slice',0,k),1),length:call(a,'with',k,'X').length}
+    })
+    atOnce(search,r => r.outside,'bounds',undefined)
+    atOnce(search,r => r.length,'bounds',1)
+}
+
+function equalWrites(policy) {
+    const fill = worlds({K:[0,1,E]},({K}) => run(view(arr(7),policy),'fill',[7,filter('int',K,0),1]))
+    atOnce(fill,r => read(r.after,0),'relevance',7)
+    uncertain(fill,r => r.changed)
+    for (const {controls:{K},result:r} of fill) {
+        assert.deepEqual(r.writes,K === 1 ? [] : ['slot:0'])
+        assert.equal(r.before === r.after,K === 1)
+    }
+}
+
 function selecting(policy) {
     const a = view(arr('A'),policy)
     const start = value => run(a,'splice',[value,0,'X'])
@@ -294,6 +516,12 @@ function agreement() {
         const reversed = filter('int',call(arr(right,left),'join',','))
         assert(sameMembership(leaves(reversed.error),leaves(y.error)))
         if (first === 'A') {
+            // An explicit diagnostic can be used again. Its original leaf
+            // knows nothing about the join's independently consumed inputs.
+            for (const d of [query(y),nativeExport(y)]) {
+                assert(agrees(d,left))
+                assert(agrees(filter('int',d),x))
+            }
             assert.equal(reversed.error,right.error)
             assert(!agrees(reversed,y))
             const routed = held(y,reversed)
@@ -341,11 +569,20 @@ function rawCauses() {
 export function typingChecks() {
     const converted = filters()
     operators()
+    let deliveries = 0
     for (const p of views) {
         oneError(p)
         selecting(p)
+        outsideRead(p)
+        equalWrites(p)
+        deliveries += deliveryOrders(p)
     }
     agreement()
-    return { converted, origins:2, causeOrders:rawCauses(), operators:['template','script'], uses:3 }
+    compoundSelection()
+    replayedCompounds()
+    for (const p of views) heldPayload(p)
+    transformedFailures()
+    purePipes()
+    return { converted, origins:2, causeOrders:rawCauses(), operators:['template','script'], uses:3, deliveries }
 }
 if (import.meta.main) console.log(typingChecks())

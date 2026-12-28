@@ -129,7 +129,7 @@ export function expand(ctx) {
     if (failed(depth) && depth.skip) return ctx.veto([depth])
     if (failed(depth)) {
         walk(a.cells, a.tokens, (c, i) => {
-            if (sensitive(c)) cells.push(damage([depth], [c], label('depth-loss', i), true, site.source))
+            if (sensitive(c)) cells.push(damage([depth], [c], label('depth-loss', i), true, site))
             else if (c.present) emit(c, label('flat'))
         }, t => token(t, label('flat')))
         return ctx.answer(copy(a, cells, tokens))

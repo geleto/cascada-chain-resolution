@@ -46,8 +46,8 @@ export function point(ctx) {
         writes.push('slot:' + i)
         const tag = label('slot', i)
         if (failed(key)) {
-            if (remove && !c.present) return { ...c, tag, flag: report([key, c.flag]) }
-            return damage([key], [c], tag, false, site.source)
+            if (remove && !c.present) return { ...c, tag, flag: report([key, c.flag],site,tag) }
+            return damage([key], [c], tag, false, site)
         }
         return cell(remove ? hole : args[1], label(remove ? 'delete' : 'set', i),tag)
     })
@@ -81,7 +81,7 @@ export function resize(ctx) {
             const tokens = [...a.tokens, ...occurrence(label('growth'), m, n)]
             return ctx.publish({ tokens }, ['gap:' + n], ctx.failure([m]))
         }
-        const cells = a.cells.map((c, i) => damage([m], [c], label('trim-loss', i), true, site.source))
+        const cells = a.cells.map((c, i) => damage([m], [c], label('trim-loss', i), true, site))
         return ctx.publish({ cells }, cells.map(c => c.source), ctx.failure([m]))
     }
     if (length > limit) return ctx.overflow()

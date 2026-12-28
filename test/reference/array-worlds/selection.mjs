@@ -46,7 +46,7 @@ export function selectRange(ctx) {
         const cells = Array.from({ length }, (_, i) => {
             const drivers = table.causes(out => out.selected[i])
             if (!drivers.length) return sample.moved[i]
-            return damage(drivers, rows.map(r => r.out.moved[i]), label('slice-loss', i), true, site.source)
+            return damage(drivers, rows.map(r => r.out.moved[i]), label('slice-loss', i), true, site)
         })
         return ctx.answer(copy(a, cells, possibleImages(a, table, 'inside', length === 0)))
     }
@@ -66,7 +66,7 @@ export function selectRange(ctx) {
         retained = placed.outside
         const canLoseAll = rows.some(r => r.out.selected.length === candidates.length)
         if (canLoseAll) {
-            const lost = damage(errors, candidates.map(j => a.cells[j]), label('compress'), true, site.source)
+            const lost = damage(errors, candidates.map(j => a.cells[j]), label('compress'), true, site)
             const at = i + inserted.length
             const compressed = contract(cells, retained, at, at + candidates.length, lost)
             cells = compressed.keep
@@ -74,7 +74,7 @@ export function selectRange(ctx) {
         } else {
             for (const j of candidates) {
                 const why = table.causes(o => o.selected.includes(j))
-                cells[j] = damage(why, [a.cells[j]], label('mark', j), true, site.source)
+                cells[j] = damage(why, [a.cells[j]], label('mark', j), true, site)
             }
         }
     }
@@ -120,7 +120,7 @@ export function fixedRange(ctx) {
         const alternatives = sources.map(j => j === null ? old
             : j === -1 ? cell(args[0], label('fill', i)) : a.cells[j])
         const c = sources.length > 1 ? damage(table.causes(out => out[i]), alternatives,
-            label('fixed-failure', i), false, site.source) : alternatives[0]
+            label('fixed-failure', i), false, site) : alternatives[0]
         return { ...c, tag:label('slot', i) }
     })
     return ctx.publish({ cells }, writes, ctx.failure(table.errors))

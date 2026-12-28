@@ -57,7 +57,7 @@ export function run(a, name, args = [], options = {}) {
         return outcome(a, value)
     }
     function failure(errors) {
-        return combine(errors, domain) || receiver
+        return combine(errors, domain, site) || receiver
     }
     function block(cause, type = domain) {
         const status = report([cause])
@@ -66,7 +66,7 @@ export function run(a, name, args = [], options = {}) {
     }
     function overflow(other) {
         const capacity = site.failure('ArrayCapacityExceeded')
-        return block(report([capacity, other]))
+        return block(report([capacity, other],site))
     }
     function veto(errors) {
         const result = failure(errors)
@@ -99,7 +99,7 @@ export function run(a, name, args = [], options = {}) {
     const label = issuedLabels(a, source, options.ordinal)
     const ctx = { a, name, args, site, label, limit, answer, publish, failure, veto, block, overflow }
     switch (name) {
-    case 'loopLength': return answer(loopLength(a))
+    case 'loopLength': return answer(loopLength(a,ctx))
     case 'pop': case 'shift': case 'push': case 'unshift': case 'reverse': case 'toReversed':
         return endpoint(ctx)
     case 'length': case 'growTo': case 'growBy': case 'trimTo': case 'trimBy':

@@ -24,6 +24,8 @@ The three selectors run serially in the combined command `npm run test:array-wor
 
 Ordinary verification never rewrites receipts. A successful comparison means the recorded differences and obligations were reproduced. It does **not** make a known failure a pass, validate a future kernel or select a design. The long-lived Complete `fill!` exception must go before retiring that path. Follow the [migration inventory](migrate/README.md) for incumbent assertions that need different setup or claims when implementations change.
 
+For the separate [pre-pilot architecture checks](../../docs/array-engine-decisions.md#architecture-checks), run `node test/array-worlds/architecture.mjs` on the design checkout. It exercises the existing kernel and a proposed import graph. Run its isolated `--retention` checks separately from the suites. The script and the recorded results belong to the design stage.
+
 ## Follow one ID
 
 ```sh

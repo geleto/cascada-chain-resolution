@@ -57,7 +57,7 @@ export function sparseWrite(a, raw, payload, { signed = false, dense = false, li
     if (failed(key)) {
         if (key.skip) return dense ? asUse(key,ARRAY) : { ...a, rejects:[...rejects,report([key])] }
         if (signed || dense || n < limit) rejects.push(report([key]))
-        return { ...a, rejects, slot:j => damage([key],[before(j)],'slot.'+j,false,source) }
+        return { ...a, rejects, slot:j => damage([key],[before(j)],'slot.'+j,false,site) }
     }
     if (!hit) {
         rejects.push(site.failure('PropertyValidation','bounds:'+key))
@@ -105,7 +105,7 @@ export function sparseResize(a, raw, { limit = M, source = 'length', name = 'len
             const tokens = [...a.tokens,...occurrence(Symbol(source),error,a.length)]
             return { ...a, tokens }
         }
-        return { ...a, slot:i => damage([error],[a.slot(i)],'trim.'+i,true,source) }
+        return { ...a, slot:i => damage([error],[a.slot(i)],'trim.'+i,true,site) }
     }
     if (length > limit) return block(a,site.failure('ArrayCapacityExceeded'))
     const tokens = trim ? union(a.tokens.map(t => ({...t,gap:Math.min(t.gap,length)})))
@@ -117,7 +117,7 @@ export function sparseResize(a, raw, { limit = M, source = 'length', name = 'len
 // Each output counts its actual positions. A local proof has no use for
 // discarded payloads. A failed operation can still owe its control causes.
 export function overflow(width, site, limit = M, required = []) {
-    if (width > limit) return report([site.failure('ArrayCapacityExceeded'), ...required])
+    if (width > limit) return report([site.failure('ArrayCapacityExceeded'), ...required],site)
     return null
 }
 

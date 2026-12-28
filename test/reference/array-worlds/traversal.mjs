@@ -9,13 +9,13 @@ function positions(length, index) {
         revindex: length - index, revindex0: length - index - 1 }
 }
 
-export function lossEvidence(a) {
-    return report([...a.cells.map(c => c.loss), ...a.tokens.flatMap(t => t.causes)])
+export function lossEvidence(a, {site} = {}) {
+    return report([...a.cells.map(c => c.loss), ...a.tokens.flatMap(t => t.causes)],site)
 }
 
-export function loopLength(a) {
+export function loopLength(a, options) {
     if (failed(a) || a.status) return a.status || a
-    const loss = lossEvidence(a)
+    const loss = lossEvidence(a,options)
     if (a.policy === 'complete' && loss) return asUse(loss, NUMBER)
     if (a.policy === 'prefix' && loss) {
         const first = Math.min(...a.cells.flatMap((c, i) => c.loss ? [i] : []), ...a.tokens.map(t => t.gap))
