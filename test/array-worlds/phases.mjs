@@ -16,6 +16,7 @@ import { boundaryRows } from './boundary.mjs'
 import { review, replay } from './replay.mjs'
 import { inputOf, derive } from './ordinary.mjs'
 import { comparisons, projection, classify, insertionControl } from './controls.mjs'
+import { port } from './port.mjs'
 
 const file=new URL('phases.json',import.meta.url)
 const launch=(path,...args) => execFileSync(process.execPath,['--unhandled-rejections=strict',
@@ -222,6 +223,9 @@ export async function reconciliation({one,stream=false,write=false}={}) {
             }
         }
         signature.update(JSON.stringify(row))
+        // This map describes responsibilities. Keep the historical
+        // signature independent of design and execution status.
+        row.design=port(row,programs.get(id))
         if (stream || one) console.log(JSON.stringify(row))
     }
     if (one) return table.get(one)

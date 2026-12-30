@@ -4,9 +4,10 @@ import assert from 'node:assert/strict'
 import { setImmediate as turn } from 'node:timers/promises'
 
 async function dependencies() {
-    const { scan, roles, snapshot, violations } = await import('../fixtures/array-dependencies.mjs')
+    const { scan, roles, violations } = await import('../fixtures/array-dependencies.mjs')
     const graph = scan()
-    const baseline = structuredClone(snapshot(graph))
+    const { default: baseline } = await import('../fixtures/array-imports-4699554.json', {with:{type:'json'}})
+    assert.deepEqual(violations(graph,baseline),[])
     const layers = new Map(roles)
     const edges = () => Object.values(graph).reduce((n,v) => n+v.edges.length,0)
     const before = edges()
@@ -18,10 +19,13 @@ async function dependencies() {
     const adapter = 'array/adapter'
     for (const [file,role] of Object.entries({
         adapter:'adapter', lower:'lowering', describe:'engine', evaluate:'engine', incremental:'incremental',
-        edit:'pure', coordinates:'pure', evidence:'pure', rope:'indexed', scatter:'scatter', container:'container'
+        edit:'indexed', coordinates:'pure', evidence:'pure', rope:'indexed', scatter:'scatter', container:'container'
     })) {
         const path = name('array/'+file)
-        assert(!graph[path],path)
+        if (graph[path]) {
+            assert.equal(layers.get(path),role,path)
+            continue
+        }
         layers.set(path,role)
         graph[path] = {edges:[],dispatch:[],access:[]}
     }
@@ -43,7 +47,7 @@ async function dependencies() {
     const rejected = [
         [adapter,'language-conversion'], ['invocation','array-search'], ['mutations',adapter],
         ['property-versions',adapter], ['refcounts',adapter],
-        ['array/lower','array/edit','lowering -> pure'], ['array/edit','array/describe','pure -> engine']
+        ['array/lower','array/edit','lowering -> indexed'], ['array/edit','array/describe','indexed -> engine']
     ]
     for (const [from,to,reason='cycle'] of rejected) {
         const old = graph[name(from)].edges

@@ -8,6 +8,8 @@ node --unhandled-rejections=strict ./node_modules/mocha/bin/mocha.js test/verify
 
 ## Kinds of tests
 
+On the Array rewrite branch, use the [pilot suite](array-pilot/README.md) for the seven groups and the [independent model and historical replay](array-worlds/README.md) to check their expectations. Only a short pilot comparison runs in `npm test`. Run the full suites separately. Public Array tests continue to exercise each incumbent route until its cutover.
+
 The managed Array tests exercise public cursor delivery, bounded skips, captured metadata, open append entries, repair, and ordered native effects in all three Chain modes. Individual and batched skips check the Complete target's first cause, the Stream or Scatter target's permanent markers, and the causes reported at exhaustion. The capacity tests use real JavaScript limits with sparse and repeated storage. The splice regressions check ownership and counter projections while an earlier capture remains pending. [Iteration](array-iteration.test.js) · [Open entries](array-open-append.test.js) · [Capacity](array-capacity-layout.test.js) · [Splice](array-partial-splice.test.js)
 
 The Array interaction audit enumerates 12,672 splice-to-copy schedule/backing/mode combinations with an early export and an optional independent observer. Its historical failure cases assert exact causes, sibling progress, and which writes survive repair. [Interaction matrix](array-interaction-audit.test.js) · [Audit coverage](../docs/array-interaction-audit.md)

@@ -1,0 +1,159 @@
+// Independent checks for depth, payload loss, structural roles, movement
+// and controls surviving expansion. Member summaries are supplied by the
+// holder, not discovered by an inspection in the engine.
+import assert from "node:assert/strict"
+import * as O from "../reference/array-worlds/index.mjs"
+import { arr,E,F,G,empty as zero } from "../reference/array-worlds/checks/helpers.mjs"
+import { STRUCTURE } from "../../src/array/observe.js"
+import * as U from "../../src/array/facts.js"
+import * as L from "../../src/array/lower.js"
+import { array,edit,apply,copy,shape,held,e,f,g,k,bad,part,read,slot,contents,exported,names,
+    bound,exact,ORDERED,PREFIX,COMPLETE,HOLE,WAIT,list } from "./fixture.mjs"
+
+const policies={ordered:ORDERED,prefix:PREFIX,complete:COMPLETE}
+const captured=a=>({...part(a),members:bound(a).exact})
+const u=edit(array(),L.lengthWrite,bad(e))
+const controls=[[0,0],[1,1],[2,2],[Infinity,Infinity],[-2,-2],[bad(f),F],[bad(g),G]]
+const rejected=U.expected(bad(f),U.NUMBER)
+let checks=0
+function compare(input,model) {
+    for (const [use,d] of controls) {
+        const v=copy(input,"flat",use)
+        const want=O.call(model,"flat",d)
+        assert.equal(shape(v).length,want.length)
+        assert.deepEqual(exact(v),O.query(want) ? O.sources(O.query(want)) : [])
+        for (const [name,policy] of Object.entries(policies)) {
+            const view=O.view(want,name)
+            const count=O.loopLength(view)
+            if (O.failed(count)) {
+                assert.equal(shape(v,policy).admission,false)
+                assert.deepEqual(names(bound(v,{observer:STRUCTURE}).exact),O.sources(count))
+            } else assert.equal(shape(v,policy).count,count)
+            checks++
+        }
+    }
+}
+
+function skeletons() {
+    const one=arr(7),ab=arr(1,2),none=arr()
+    const first=array(7),pair=array(1,2),blank=array()
+    const cases=[
+        [array(part(array(part(pair),3)),part(blank)),arr(arr(ab,3),none),WAIT],
+        [array(part(array(part(pair),part(blank))),part(blank)),arr(arr(ab,none),none),WAIT],
+        [array(part(array(part(first)))),arr(arr(one)),WAIT],
+        [array(part(pair),part(blank)),arr(ab,none),2],
+        [array(part(first)),arr(one),1]]
+    for (const [input,want,length] of cases) {
+        compare(input,want)
+        const live=copy(input,"flat",held())
+        assert.equal(shape(live).length,length)
+        assert.equal(shape(live,COMPLETE).admission,WAIT)
+        const veto=copy(input,"flat",rejected)
+        assert.equal(veto.root.origins,f)
+        assert.equal(veto.frames.length,0)
+        const open=copy(input,"flat",U.expected(held(),U.NUMBER))
+        assert.equal(open.root.blockers,k)
+        const selected=copy(input,"flat",bad(f))
+        assert.equal(selected.frames[0].data.marked,shape(input).length)
+        assert.deepEqual(list(selected,COMPLETE),["F"])
+    }
+    const failed=copy(array(),"concat",bad(g)),nested=array(captured(failed))
+    compare(nested,arr(O.call(arr(),"concat",G)))
+    const old=copy(nested,"flat",bad(f))
+    assert.deepEqual(list(old,COMPLETE),["F"])
+    assert.deepEqual(exact(old),["F","G"])
+    assert.deepEqual(exact(edit(old,"fill",1)),[])
+    assert.deepEqual(exact(old),["F","G"])
+    const p=copy(array(held()),"flat",bad(f))
+    assert.equal(bound(p).has,true)
+    assert.equal(exact(p),WAIT)
+    assert.deepEqual(list(p,COMPLETE),["F"])
+    const n=U.expected(bad(f),U.NUMBER)
+    const typed=copy(array(n),"flat",rejected)
+    assert.equal(slot(typed,0).use,n)
+    assert.equal(shape(typed,COMPLETE).admission,true)
+    const hole=U.flag(HOLE,bad(g))
+    assert.deepEqual(exported(copy(array(hole,1),"flat",0)),[1])
+    const x=U.choice(HOLE,U.payload(undefined),k)
+    const maybe=copy(array(x),"flat",0)
+    assert.equal(shape(maybe).length,WAIT)
+    assert.equal(shape(maybe,COMPLETE).admission,true)
+    for (const i of [0,1]) {
+        const src=i ? array(captured(array(bad(e)))) : array(bad(e))
+        compare(src,i ? arr(arr(E)) : arr(E))
+        const first=copy(src,"flat",i),second=copy(src,"flat",i+1)
+        assert.deepEqual(list(first,COMPLETE),["<E>"])
+        assert.deepEqual(list(second,COMPLETE),["E"])
+        assert.deepEqual(list(second,PREFIX),["<E>"])
+        assert.deepEqual(list(second,ORDERED),["<E>"])
+    }
+}
+
+function gaps() {
+    compare(u,zero(E))
+    for (const value of [held(),U.expected(held(),U.NUMBER),bad(g),rejected,0,1]) {
+        const r=copy(u,"flat",value)
+        assert.equal(shape(r,ORDERED).count,1)
+        assert.equal(shape(r).length,0)
+        assert.deepEqual(exact(r),["E"])
+        const fixed=edit(r,L.repair)
+        assert.deepEqual(contents(fixed),["<E>"])
+        const replace=apply(fixed,"splice",[0,1,7,8])
+        assert.deepEqual(contents(replace.direct),["<E>"])
+        assert.deepEqual(exported(replace.next),[7,8])
+        assert.deepEqual(exact(r),["E"])
+    }
+    const child=edit(u,"unshift","X")
+    const inside=array(captured(child))
+    compare(inside,arr(O.edit(zero(E),"unshift","X")))
+    const tentative=copy(inside,"flat",held())
+    assert.equal(bound(tentative).has,true)
+    assert.equal(shape(tentative).length,1)
+    assert.equal(shape(tentative,ORDERED).count,WAIT)
+    assert.equal(shape(tentative,COMPLETE).admission,WAIT)
+    const parent=array(captured(u),"Z")
+    compare(parent,arr(zero(E),"Z"))
+    const shallow=copy(parent,"flat",0)
+    assert.equal(slot(shallow,0).use.array,u)
+    assert.equal(shape(shallow,COMPLETE).admission,true)
+    assert.deepEqual(list(copy(parent,"flat",1)),["<E>","Z"])
+    const payload=copy(array(captured(edit(u,L.repair)),"Z"),"flat",1)
+    assert.deepEqual(list(payload,COMPLETE),["<E>","Z"])
+    const pair=part(array(1,2))
+    const a=copy(u,"concat",part(array(pair,"T")))
+    compare(a,O.call(zero(E),"concat",arr(arr(1,2),"T")))
+    const r=copy(a,"flat",held())
+    assert.equal(shape(r,COMPLETE).admission,false)
+    assert.equal(exact(r),WAIT)
+    assert.deepEqual(exported(copy(r,"slice",-1)),["T"])
+    const failed=copy(a,"flat",bad(f))
+    const changed=apply(failed,"splice",[-2,1,1,2])
+    assert.deepEqual(exact(changed.direct),["F"])
+    assert.deepEqual(exact(changed.next),["E"])
+    const corrected=edit(edit(changed.next,L.repair),"splice",0,1,7,8)
+    assert.deepEqual(exported(corrected),[7,8,1,2,"T"])
+    assert.deepEqual(exact(failed),["E","F"])
+}
+
+function clipped() {
+    for (const d of [held(),0,1,2,bad(f)]) {
+        const input=edit(array(7,8),"splice",d,0,9)
+        for (const v of [copy(array(),"concat",part(input)),copy(array(part(input)),"flat",1)]) {
+            const clip=i=>copy(copy(v,"slice",i),"concat",part(array("ready")))
+            assert.deepEqual(list(clip(3),COMPLETE),["ready"])
+            const earlier=shape(clip(2),COMPLETE)
+            if (d.blockers) {
+                assert.equal(earlier.admission,WAIT)
+                assert.equal(earlier.blockers,k)
+            } else assert.equal(earlier.admission,!d.origins)
+        }
+    }
+    const s=copy(array(1),"concat",held(),part(array(9)))
+    const out=copy(array(0,part(s),10),"flat",1)
+    assert.equal(read(out,-1),10)
+    assert.equal(read(out,-2),9)
+}
+skeletons()
+gaps()
+clipped()
+console.log(JSON.stringify({checks,depths:controls.length,views:3}))

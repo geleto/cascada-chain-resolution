@@ -1,0 +1,262 @@
+// D30. Direct effects and live obligations are different counters.
+// All keys are converted. The test supplies the actual validation cause.
+import assert from "node:assert/strict"
+import { instrumentRuntime } from "../runtime-transform.js"
+import { survivors } from "./gc.mjs"
+let work
+const reset=()=>work={decisions:0,reads:0,joins:0,spans:0,links:0,assignments:0,causes:0}
+reset()
+globalThis.boundedWork=field=>{work[field]++}
+const tick=(s,key)=>[s,s+"\n    globalThis.boundedWork('"+key+"')"]
+const receipt=instrumentRuntime([
+    ["array/rope.js",[
+        tick("function span(length, placement) {","spans"),
+        tick("function join(a, b) {","joins"),
+        ["else result = measure.run(part.placement, part.length)",
+            "else {globalThis.boundedWork('reads'); result = measure.run(part.placement, part.length)}"]
+    ]],
+    ["array/facts.js",[tick("function choice(a,b,selector) {","decisions")]],
+    ["array/edit.js",[tick("function assign(tree,key,value,remove,signed) {","assignments")]],
+    ["array/evidence.js",[tick("function branch(bit, left, right) {","links"),
+        tick("function contribution(id, source) {","causes")]]
+])
+const F=await import("../../src/array/facts.js")
+const R=await import("../../src/array/rope.js")
+const E=await import("../../src/array/evaluate.js")
+const S=await import("../../src/array/scatter.js")
+const L=await import("../../src/array/lower.js")
+const D=await import("../../src/array/describe.js")
+const {project}=await import("../../src/array/traversal.js")
+const { LIMIT:M }=await import("../../src/array/coordinates.js")
+const {bad,held,e,k,p,f,g,array,apply,copy,edit,node,shape,slot,part,exact,read,source,WAIT,
+    ORDERED,HOLE,policies,COMPLETE,contents,bound,cell,list,pull,exported,names}=await import("./fixture.mjs")
+receipt("bounded writes")
+const sparse=n=>node(R.span(n,HOLE))
+const write=(v,i,x=9,miss=g)=>apply(v,L.assignment,[i,x],{miss})
+const repair=v=>edit(v,L.repair)
+const slices=(v,view)=>shape(v,view).count
+
+function controls() {
+    const filled=edit(array("A","B"),L.assignment,held(),9)
+    const old=edit(array("A","B"),L.deletion,held())
+    for (const x of [old,filled]) {
+        assert.equal(read(x,2),undefined)
+        assert.equal(read(x,100),undefined)
+        assert.equal(shape(x).length,2)
+        const changed=edit(edit(x,L.assignment,0,7),"push","T")
+        assert.equal(read(changed,0),7)
+        assert.equal(read(changed,-1),"T")
+        assert.deepEqual(exported(copy(changed,"slice",0,1)),[7])
+        assert.deepEqual(exported(copy(changed,"slice",-1)),["T"])
+        assert.equal(exported(changed),WAIT)
+    }
+    for (const [key,b,rejection] of [
+        [0,"B"],[1,9],[2,"B","<G>"],[100,"B","<G>"],[bad(e),"<E>","<E>"],
+        [F.expected(bad(e),F.NUMBER),"B","<E>"],[F.expected(bad(e),F.NUMBER,cell(0)),"B"]
+    ]) {
+        const a=write(array("A","B"),key).next
+        const next=edit(write(a,0,7).next,"push","T")
+        for (const view of Object.values(policies)) {
+            const values=[7,b,"T"]
+            assert.deepEqual(contents(next),values)
+            assert.deepEqual(list(next,view),rejection?[...values,rejection]:values)
+            assert.deepEqual(list(repair(next),view),values)
+        }
+    }
+    const empty=write(array(),held()).next
+    const report=pull(project(empty,ORDERED))
+    assert.equal(report.rank,0)
+    assert.equal(report.loop.last,true)
+    assert.equal(report.value(),WAIT)
+    assert.equal(bound(empty).has,true)
+    assert.equal(slices(empty,ORDERED),1)
+    assert.equal(slices(repair(empty),ORDERED),0)
+    assert.equal(slices(edit(empty,"push",5),ORDERED),2)
+    assert.equal(read(write(array("A"),1,9).next,1),undefined)
+    const noKey=apply(sparse(2),L.deletion,[bad(e)])
+    assert.equal(noKey.write.changed,false)
+    assert.deepEqual(exact(noKey.next),[])
+    const simultaneous=write(array("A",bad(f)),held(),bad(g)).next
+    assert.equal(bound(simultaneous).has,true)
+    assert.equal(exact(simultaneous),WAIT)
+    const selected=write(array("A",held(p)),bad(e),held(k)).next
+    assert.equal(bound(selected).has,true)
+    assert.equal(slot(selected,1).use.blockers,p)
+    assert.equal(slot(selected,1).use.origins,e)
+    const clean=edit(filled,"fill",0)
+    assert.equal(exact(clean),WAIT)
+    assert.deepEqual(exact(copy(clean,"slice")),[])
+    assert.deepEqual(exported(repair(clean)),[0,0])
+    // D26 and rejected attempts can owe the same diagnostic at the
+    // same terminal rank. Repair stores only the structural group.
+    for (const cause of [e,f]) for (const i of [0,2]) {
+        const base=node(R.span(2,cell(7)),S.loss(undefined,2,e,i,i))
+        const x=write(base,2,4,cause).next
+        const y=repair(x)
+        assert.equal(slices(x,ORDERED),i===0 ? 4 : 3)
+        assert.equal(shape(x,COMPLETE).admission,false)
+        assert.equal(read(y,i),"<E>")
+        assert.equal(shape(y,COMPLETE).admission,true)
+        assert.deepEqual(exact(y),["E"])
+        assert.deepEqual(exact(x),cause===e ? ["E"] : ["E","F"])
+        assert.deepEqual(exact(copy(x,"slice")),["E"])
+    }
+    const reject=write(array(1),1).next
+    const retry=write(edit(reject,L.lengthWrite,3),1,7).next
+    assert.equal(read(retry,1),7)
+    assert.deepEqual(exact(retry),["G"])
+    assert.deepEqual(exact(edit(retry,L.lengthWrite,0)),[])
+    assert.deepEqual(exact(edit(retry,"trimTo",0)),["G"])
+    for (const i of [-3,-1,0,2]) {
+        const miss=i< -2 || i>=2
+        const a=write(array(HOLE,2),3).next
+        const selected=apply(a,"setAt",[i,10],{miss:e})
+        const copied=apply(a,"with",[i,10],{miss:e}).direct
+        if (miss) assert.deepEqual(exact(selected.direct),["E"])
+        assert.equal(slot(copied,0).cell.present,true)
+        assert.deepEqual(exact(selected.next),miss ? ["E","G"] : ["G"])
+        assert.deepEqual(exact(copied),miss ? ["E"] : [])
+        assert.equal(read(selected.next,0),miss ? undefined : i===0 ? 10 : undefined)
+    }
+    const oldHole=F.flag(HOLE,bad(f))
+    const flagged=write(array(oldHole,"B"),bad(e)).next
+    assert.equal(slot(flagged,0).cell.present,true)
+    assert.equal(slot(flagged,0).cell.ownFailure,undefined)
+    assert.equal(read(repair(flagged),0),"<E+F>")
+    assert.equal(slot(edit(flagged,L.deletion,0),0).cell.present,false)
+    const markers=copy(flagged,"flat",1)
+    assert.equal(shape(markers,COMPLETE).admission,false)
+    assert.equal(shape(copy(flagged,"flat",0),COMPLETE).admission,true)
+    assert.equal(shape(repair(flagged),COMPLETE).admission,true)
+    return {keys:7,policies:3,combined:4}
+}
+
+function spans(v) {
+    const out=[]
+    const q={kind:D.RANGE,from:0,to:M}
+    const work=E.counters()
+    const {blockers}=E.ask(v,q,E.scan,work,(i,span)=>out.push([i,span.length]))
+    return {out,blockers,visits:work.slots}
+}
+
+function sparseWork(n) {
+    const a=sparse(n)
+    reset()
+    const x=write(a,bad(e)).next
+    const failed={...work}
+    assert.deepEqual(spans(x).out,[[0,n]])
+    assert.equal(slices(x,ORDERED),n+Number(n<M))
+    assert.equal(slot(x,-1).cell.present,true)
+    assert.equal(slot(x,-1).cell,slot(x,0).cell)
+    const heldKey=write(a,held()).next
+    const pending=spans(heldKey)
+    assert.deepEqual(pending.out,[])
+    assert.equal(pending.blockers,k)
+    assert.equal(read(heldKey,M),undefined)
+    const signed=edit(a,"setAt",bad(e),9)
+    assert.equal(slices(signed,ORDERED),n+1)
+    assert.equal(slices(repair(signed),ORDERED),n)
+    const y=edit(x,"copyWithin",1,0,n-1)
+    const narrow=edit(y,L.lengthWrite,2)
+    const changed=edit(narrow,"push",8)
+    assert.equal(read(changed,-1),8)
+    assert.equal(read(copy(changed,"toReversed"),1),"<E>")
+    assert.equal(read(copy(changed,"slice",0,1),0),"<E>")
+    const z=copy(array(1),"concat",held(),part(array(2)))
+    const partial=spans(z)
+    // Fixed header, a guaranteed position, then the possibly absent band.
+    assert.deepEqual(partial,{out:[[0,1]],blockers:k,visits:3})
+    return {n,failed,all:work}
+}
+
+function history(n,mode) {
+    const initial=array(1,2,3)
+    let a=initial,old
+    reset()
+    for (let i=0;i<n;i++) {
+        const key=source(100+i,i)
+        if (mode==="failed") a=write(a,bad(key),held()).next
+        if (mode==="held") a=write(a,held(key),i).next
+        if (mode==="superseded") {
+            const before=write(a,held(key),i).next
+            a=repair(edit(before,"fill",1))
+        }
+        if (mode==="miss") a=write(a,100,held(),key).next
+        if (mode==="skip") a=write(a,F.expected(bad(key),F.NUMBER),held()).next
+        if (i===n/2-1) old=a
+    }
+    const issue=work
+    reset()
+    const first=bound(old),last=bound(a)
+    const reads={...work}
+    const heldKey=mode==="held", clean=mode==="superseded"
+    const count=heldKey ? WAIT : clean ? 3 : 4
+    assert.equal(slices(a,ORDERED),count)
+    assert.equal(shape(a,COMPLETE).admission,true)
+    if (heldKey) {
+        assert.equal(first.has,WAIT)
+        assert.equal(names(last.refs.blockers).length,n)
+        assert.equal(names(a.frames[0].mayReject).length,n)
+        assert.equal(F.compare(slot(a,0).cell,cell(0)),WAIT)
+    } else if (clean) {
+        assert.equal(last.has,false)
+        assert.deepEqual(contents(a),[1,1,1])
+    } else {
+        assert.equal(first.exact.size,n/2)
+        assert.equal(last.exact.size,n)
+        assert.equal(bound(repair(a)).has,mode==="failed")
+    }
+    const moved=edit(edit(a,"copyWithin",1,0,2),"reverse")
+    const truncated=edit(edit(moved,L.lengthWrite,2),"push",7)
+    assert.equal(read(truncated,-1),7)
+    assert.equal(shape(truncated).length,3)
+    assert.equal(bound(repair(edit(truncated,"fill",3))).has,false)
+    const live=spans(a).out.length
+    if (mode==="failed") assert.equal(live,1)
+    assert.equal(issue.assignments,mode==="skip" ? 0 : n)
+    return {n,mode,issue,reads,live,causes:last.exact?.size ?? 0,selectors:names(last.refs?.blockers).length}
+}
+
+function discarded(n) {
+    const keys=[],values=[]
+    let a=array(1,2),old
+    for (let i=0;i<n;i++) {
+        const key=source(i+100,{i}),value={i}
+        if (i%500===0) {
+            keys.push(new WeakRef(key.source))
+            values.push(new WeakRef(value))
+        }
+        a=write(a,held(key),value).next
+        if (i===n/2-1) old=a
+        a=edit(a,"fill",0)
+    }
+    const failure=write(array(1),bad(f),{values}).next
+    const clean=repair(a)
+    const tail=copy(edit(a,"push","T"),"slice",-1)
+    return {keys,values,old,a,clean,tail,failure}
+}
+async function lifetime() {
+    const saved=discarded(10000)
+    const refs={keys:saved.keys,payloads:saved.values}
+    const issued=await survivors(refs)
+    assert.deepEqual(issued,{keys:20,payloads:0})
+    saved.a=undefined
+    const dropped=await survivors(refs)
+    assert.deepEqual(dropped,{keys:10,payloads:0})
+    saved.old=undefined
+    const after=await survivors(refs)
+    assert.deepEqual(after,{keys:0,payloads:0})
+    assert.deepEqual(exported(saved.tail),["T"])
+    assert.deepEqual(exported(saved.clean),[0,0])
+    assert.deepEqual(exact(saved.failure),["F"])
+    return {issued,dropped,after}
+}
+
+const sizes=[5000,10000], modes=["held","failed","miss","skip","superseded"]
+const small=controls()
+const boundaries=[1e3,1e6,1e9,M-1,M].map(sparseWork)
+const histories=sizes.flatMap(n=>modes.map(key=>history(n,key)))
+for (const i of modes.keys()) for (const metric of ["reads","joins","links","spans"]) {
+    assert(histories[i+5].issue[metric]<=histories[i].issue[metric]*2.5+10)
+}
+console.log(JSON.stringify({small,boundaries,histories,gc:await lifetime()}))

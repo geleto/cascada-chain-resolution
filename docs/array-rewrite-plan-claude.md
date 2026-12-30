@@ -1,6 +1,6 @@
 # Array rewrite plan (v121)
 
-**This is the main plan for implementing and reviewing the Array rewrite.** [Phase 0](../test/array-cases/README.md) and [Phase 1](array-engine-decisions.md#verification-results) are complete. Start with the [functional specification](array-method-specification.md) for observable behavior. For the design discussion before [Prompt 2](#prompt-2-engine-design-and-pilot-evaluator), use the [architecture plan](array-engine-architecture-plan.md) to review the [working architecture](array-engine-architecture.md). Follow the [agreed implementation order](#72-working-on-the-rewrite-branch), [test migration rules](#reviewing-existing-tests) and [phase reading guide](#phase-reading-guide).
+**This is the main plan for implementing and reviewing the Array rewrite.** See the evidence for [Phase 0](../test/array-cases/README.md), [Phase 1](array-engine-decisions.md#verification-results) and [Phase 2](array-engine-decisions.md#phase-2-design-and-pilot). Start with the [functional specification](array-method-specification.md) for observable behavior. [Prompt 2](#prompt-2-engine-design-and-pilot-evaluator) produced the [implementation reference](array-engine-architecture.md) and [Step 9 review](array-engine-architecture-plan.md#review-evidence). The [Phase 3 time box](array-engine-handoff.md) awaits approval. Follow the [agreed implementation order](#72-working-on-the-rewrite-branch), [test migration rules](#reviewing-existing-tests) and [phase reading guide](#phase-reading-guide).
 
 > [!IMPORTANT]
 > **Error delivery has two phases.** This rewrite can release a binding, failure certainty and independent work before the exact Error is ready. It delivers completed diagnostics. [Streaming compound Errors](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) will let Cascada inspect confirmed children earlier, including on a `prefix` terminal and within each `ordered` report. Preserve every owed cause. [Prompt 2](#prompt-2-engine-design-and-pilot-evaluator) must show how to expose confirmed causes from the captured evidence without replay. Before reporting a wait, check [which observation and phase require it](array-recovery.md#error-delivery-across-phases). Exact collection still waits in both phases while a distinct cause can be added.
@@ -133,7 +133,7 @@ What reading the code cannot show is whether the new design works. Gate A tests 
 
 ## 5. Target architecture
 
-This section sets the design constraints, starting choices and experiments. Read it alongside the [functional specification and companion contracts](array-method-specification.md). The [architecture plan](array-engine-architecture-plan.md) explains how to evaluate those choices. Keep the resulting interfaces, algorithms and rationale in the [Array engine architecture](array-engine-architecture.md). As each choice is settled, link to the design there and retire duplicate descriptions here. Preserve the constraints, acceptance cases, measurements and phase assignments in this plan.
+This section preserves the constraints, acceptance cases, measurements and phase assignments. The [functional specification and companion contracts](array-method-specification.md) govern behavior. [Step 9](array-engine-architecture-plan.md#step-9-validate-the-choices-in-prompt-2) records the review. Use the [Array engine architecture](array-engine-architecture.md) as the implementation reference, with [Phase 2 decisions](array-engine-decisions.md#phase-2-design-and-pilot) and the [separate proposed handoff](array-engine-handoff.md).
 
 ### 5.1 Principles
 
@@ -170,7 +170,7 @@ This section sets the design constraints, starting choices and experiments. Read
 
 ### 5.2 Nodes
 
-Every node has three channels. Every question declares which channels it consumes.
+Every node has [three channels](array-engine-architecture.md#who-makes-each-decision). Every question declares which channels it consumes. See [evaluation order](array-engine-architecture.md#evaluation-order-in-use) and [validity](array-engine-architecture.md#representing-access).
 
 | Channel | Holds | Example consumers |
 | --- | --- | --- |
@@ -352,7 +352,7 @@ Notes on the table
 
 ### 5.3 Leaf facts
 
-A leaf is one placement, or a run of identical placements, with the fields below. A leaf references its captured placement version, or a synthesized structural marker. It stores no copy of facts that the version already holds (AGENTS.md, Property Versions).
+A [leaf](array-engine-architecture.md#leaf-fields-and-observer-table) is one placement, or a run of identical placements, with the fields below. A leaf references its captured placement version, or a synthesized structural marker. It stores no copy of facts that the version already holds (AGENTS.md, Property Versions).
 
 **An undecided leaf is a set of candidate leaves.** Each candidate is a complete leaf (occupant, overlay, availability and typed use), and the set stays tied to the selector that chooses among them. Facts still settle separately: an observer answers as soon as every candidate agrees on what it consumes (Gemini). Separate sets per field would lose the correlation (Codex). Spec §6 gives the example: start with a flagged A, a permanent marker F and a healthy B, then run `copyWithin!(0, p, 2)`. Slot 0 is either the flagged A or the permanent F. Both prove `hasError` at the cell immediately. A point read owes the selected cause. Complete admission depends on the selected recovery role (§5.17). Repair waits for p, because it may expose A or leave F. Per-field sets would also admit a healthy unflagged A, which is no possible outcome, and would lose the immediate answer.
 
@@ -388,7 +388,7 @@ Do not use a single enum. A six-state slot lattice cannot represent a flag with 
 
 ### 5.4 Coordinates
 
-**Inputs to the indexed map.** For Scatter repair first clear D30 rejections, then take count, prefix count or rank lookup from the [ordered projection](array-scatter.md#one-ordered-projection) in the same Shape alternative as the indexed length. These are structural inputs to the following calculation. Never approximate the starts themselves by an affine cut or add a breakpoint per report. Keep pending thresholds and lookups on the existing dependency path (§5.7).
+**Inputs to the [indexed map](array-engine-architecture.md#coordinate-arithmetic).** For Scatter repair first clear D30 rejections, then take count, prefix count or rank lookup from the [ordered projection](array-scatter.md#one-ordered-projection) in the same Shape alternative as the indexed length. These are structural inputs to the following calculation. Never approximate the starts themselves by an affine cut or add a breakpoint per report. Keep pending thresholds and lookups on the existing dependency path (§5.7).
 
 **Within one Edit, exact.** Given those structural inputs, indexed boundaries are integer linear forms over the predecessor length and the normalized controls, with min, max and clamp at normalization points. A guard is the difference of two boundaries, evaluated after cancellation over the box of possible values, splitting min/max regions where needed. For example, in `[A,B].toSpliced(1,k,X).at(-2)` the suffix guard reduces to `1 − D ≥ 2`, which is impossible, so B is never a candidate.
 
@@ -416,7 +416,7 @@ Do not use a single enum. A six-state slot lattice cannot represent a flag with 
 
 ### 5.5 Questions and evaluation
 
-**Question kinds.** Start with four. A point is a one-slot `Range` with a fast path. Experiment E1 restores a separate `Point(i, front|rear)` only if a point workload loses its bound (§5.14). `Range` was called `Window` before v28.
+**Question kinds.** Keep [four questions](array-engine-architecture.md#node--question-matrix). [E1](array-engine-architecture.md#historical-points-and-widths) keeps the one-slot `Range` fast path. Revisit only if a point workload loses its bound (§5.14). `Range` was called `Window` before v28.
 
 - `Shape` supplies indexed `Length`, `InRange`, the earliest structural interruption or its absence, Complete admission, each requested traversal’s count or refusal and logical rank bounds. Derive `ordered` report prefix bounds for logical credit and the captured group for each requested ordinal per outcome from the [ordered projection](array-scatter.md#one-ordered-projection) (D26, D28, D33), with [D30](array-scatter-assignment.md#iteration) added on traversal only.
 - `Range(a, b, front|rear)` reports decided spans in any order. A point asks only for the selected indexed position. Constructing a slice also applies [gap selection](#protected-ends) to the source, even for zero or one slot. A point may return `"M"` while the matching slice carries an unplaced Error.
@@ -468,7 +468,7 @@ In Phase 2 compare each client’s mapping with L0 and the applicable Phase 0 ob
 
 ### 5.6 When an Error is certain: one counting rule
 
-**Definition.** Consider the number of positions in the question's range whose occupant obstructs this observer. Add each applicable non-positional obstruction below and cap the result at c. For whole-Array Error queries, include the possible or certain presence of the version's unplaced Error once, including when the Array has zero positions. Compute that presence in each outcome before combining bounds. A point consumes the effective slot status, never an ordinary interruption or a rejected command on the container. Include a D30 rejection as a separate whole-query obstruction, even at zero cells. A direct slice or successful splice removal counts one interruption if any contribution intersects its gap selection (§5.17). This presence test is independent of the number of logical reports. Shape counts first gaps including the D30 traversal rule for the loop. After repair count each stored cell at its index like any other Error payload and add one for any selected residual unplaced evidence. An outcome in which the root or an ancestor fails counts as c for every observer that failure blocks. Across all still-possible outcomes this number has a least and a greatest value. `ErrorBound(question, cap c)` returns a sound interval `[lo, hi]` containing both:
+**[Definition and proofs](array-engine-architecture.md#error-bounds).** Use the [program index](array-engine-architecture.md#obligations-by-program) for the witnesses below. Consider the number of positions in the question's range whose occupant obstructs this observer. Add each applicable non-positional obstruction below and cap the result at c. For whole-Array Error queries, include the possible or certain presence of the version's unplaced Error once, including when the Array has zero positions. Compute that presence in each outcome before combining bounds. A point consumes the effective slot status, never an ordinary interruption or a rejected command on the container. Include a D30 rejection as a separate whole-query obstruction, even at zero cells. A direct slice or successful splice removal counts one interruption if any contribution intersects its gap selection (§5.17). This presence test is independent of the number of logical reports. Shape counts first gaps including the D30 traversal rule for the loop. After repair count each stored cell at its index like any other Error payload and add one for any selected residual unplaced evidence. An outcome in which the root or an ancestor fails counts as c for every observer that failure blocks. Across all still-possible outcomes this number has a least and a greatest value. `ErrorBound(question, cap c)` returns a sound interval `[lo, hi]` containing both:
 
 - **L0** computes the exact extrema.
 - **The evaluator** (L1 and L2 alike) may be conservative, using the rules below.
@@ -675,7 +675,7 @@ Conservatism is real. Summing separate minima over pieces that share a cut can l
 
 ### 5.7 Work: L2 indexes and collapse
 
-L2 uses the proven structures behind the question interface (Gemini). Each one is either extracted, with only its wiring rewritten, or rewritten with the original as its reference; §5.15 decides which. Either way the original's measured workload is the bar: an original is deleted only after its replacement matches it.
+L2 uses the [chosen structures](array-engine-architecture.md#private-structures) behind the [question interface](array-engine-architecture.md#one-evaluator-in-two-modes) (Gemini). Each one is either extracted, with only its wiring rewritten, or rewritten with the original as its reference; §5.15 decides which. Either way the original's measured workload is the bar: an original is deleted only after its replacement matches it.
 
 | Structure | Source today | Role in L2 | §5.15 decision |
 | --- | --- | --- | --- |
@@ -714,7 +714,7 @@ Apply the same work and release checks to [pending repair coordinates](array-sca
 
 ### 5.8 Retention
 
-A source is held only while a live question or an unfinished publication can still select it. That set of selectable sources is its may-set. Track may-sets per channel (Codex): An issued producer independently owns any remaining E8 host action. Ending a reader's lease or retiring a receiver cannot cancel that obligation. Retain pre-edit data while a live mutation can still owe it for repair. Release it when recovery is ruled out or no one can consume it. D12 adds no lifetime for discarded outputs. A derived Array that has finished selection still depends on producer success under D12. This includes each selected spread or expansion. Keep that dependency separate from access to the producer’s data and from the reader’s lease. A slice selecting 2 in §5.6 has no use for the 9 that a shorter alternative spread would have selected. Check that the dependency survives collapse and releases on proof of success or last use. A reference to a selected payload still protects that payload.
+A [source](array-engine-architecture.md#input-lifetimes) is held only while a live question or an unfinished publication can still select it. That set of selectable sources is its may-set. Track may-sets per channel (Codex): An issued producer independently owns any remaining E8 host action. Ending a reader's lease or retiring a receiver cannot cancel that obligation. Retain pre-edit data while a live mutation can still owe it for repair. Release it when recovery is ruled out or no one can consume it. D12 adds no lifetime for discarded outputs. A derived Array that has finished selection still depends on producer success under D12. This includes each selected spread or expansion. Keep that dependency separate from access to the producer’s data and from the reader’s lease. A slice selecting 2 in §5.6 has no use for the 9 that a shorter alternative spread would have selected. Check that the dependency survives collapse and releases on proof of success or last use. A reference to a selected payload still protects that payload.
 
 **Shared edit, independent release.** The [description](#shared-edit-description) names input positions. Track which captured cells, arguments and controls each output or outstanding duty can still use. Share a capture across those uses. When one use ends, drop its references without disturbing the others. After the last use, clear the binding and any spent references in parked work, including closures over the original inputs. Keeping the removed Array alive cannot by itself retain inserted payloads, even while the count is pending. The count may still be needed to select removed cells or report failure. Use the existing operation owner, leases and graph dependencies below. [Gate A](#71-pilot-programs) checks logical release and physical retention separately.
 
@@ -739,7 +739,7 @@ The kernel keeps deciding copy-on-write from imported data, read leases, retenti
 
 ### 5.9 Kernel adapter
 
-- **Dispatch** builds nodes at issuance, including over a pending receiver that is a known engine result. The exact kernel result Promise maps to its node through the registry that already exists: `execution._pendingErrorEvidence` (error-evidence.js:146), with its existing forwarding across argument handoff (invocation.js:31–33) and its existing clearing. No second registry is added. This replaces the Array-specific pre-receiver evidence. An arbitrary new host Promise carries no node (Codex). array-invocation.js is rewritten as the adapter's entry (§5.15; Gemini). It keeps the interface invocation.js calls: receiver-first selection, argument-preparation order and the lease flags. Its method-name checks (array-invocation.js:40), join evidence, missing-output markers and separator gating move into the lowering table.
+- **[Dispatch](array-engine-architecture.md#issue-and-dispatch)** builds nodes at issuance, including over a pending receiver that is a known engine result. The exact kernel result Promise maps to its node through the registry that already exists: `execution._pendingErrorEvidence` (error-evidence.js:146), with its existing forwarding across argument handoff (invocation.js:31–33) and its existing clearing. No second registry is added. This replaces the Array-specific pre-receiver evidence. An arbitrary new host Promise carries no node (Codex). array-invocation.js is rewritten as the adapter's entry (§5.15; Gemini). It keeps the interface invocation.js calls: receiver-first selection, argument-preparation order and the lease flags. Its method-name checks (array-invocation.js:40), join evidence, missing-output markers and separator gating move into the lowering table.
 - **Typed receipt and return (D32).** Preserve the [selected use](array-typed-thenables.md#error-identity-and-transport) through the ordinary value, Error or [exact native Promise](array-typed-thenables.md#native-promise-handoff). Capture pending evidence at issuance before normalization. Preserve remaining decisions on the failed value before settlement. A family name requires no separate implementation. Keep [D5 contributions and the selected diagnostic](array-recovery.md#failure-origins-and-reporting) across singleton reduction for each live duty. No compiler result slot, extra holder for typing, Promise wrapper, subclass, lease delay or second fatal registration. A [disposition](array-typed-thenables.md#skippability-of-a-result) can still be pending when [implicit joining](array-typed-thenables.md#one-converted-argument) supplies its failure. Preserve synchronous proofs and release each dependency at its own last use. A proved required root failure can select a [fallback](array-typed-thenables.md#defaults-and-failure-certainty) before exact delivery. Leave graph authority, release, the one pending registry and the outward fatal obligation with their existing owners. An untracked Promise transformation supplies no advance proof. A [possible veto](array-typed-thenables.md#pending-controls) can remain even through conversion of an Array. Publish a vetoed Array mutation through [D30 and its own direct failure](array-typed-thenables.md#publication-and-repair). A no-write shortcut would lose the rejection. A bare mutation failure would block the receiver.
 - **[Host calls](array-typed-thenables.md#host-methods).** Keep the current kernel's ordinary authority, preparation, invocation, publication, ordered external metadata and repair. No extra reporting state on placements, subtrees or external nodes. A required typed argument failure has the same blocking effect on a mutator as any other preparation failure. An earlier proof may exclude the body but cannot drop required causes, getters, ordering, or effects. A direct failure from this host boundary is ordinary. The original filtered use retains its own permission.
 - **Error evidence has one form (Gemini).** An evidence value exposes the [question interface](#55-questions-and-evaluation) through `ask(question)`, so kernel modules need no engine import and no consumer branches on the form. `certainPoison` becomes a constant evidence value whose Boolean answer is always certain. This does not close the selected use's outstanding type, cause or permission decisions. During [mixed handoff](#mixed-handoff) isolate any translation of an incumbent producer’s evidence at the adapter. Keep the candidate’s question interface and the single registry.
@@ -777,7 +777,7 @@ The kernel keeps deciding copy-on-write from imported data, read leases, retenti
 
 ### 5.10 Clients
 
-The cursor (iterate.js), searches, join and toString, export, getErrors and hasError ask `Shape`, `Range` (including a point), `Members` and `ErrorBound` questions. They own only their completion rules and observer functions (§5.5). For D26, publication also exposes version-scoped Error evidence for an accessible Array with zero indexed cells. Use the existing Error query and export boundaries. That evidence has no source index. Handing on the Array preserves that evidence (§5.8). Complete loops use Shape and the selected failure roles for admission. `loopLength()` uses that same Shape projection for the selected view and requests structural causes only for a Complete refusal (§5.17). [D31](array-method-additions.md#signed-points-and-scalar-observations) reuses these questions for length thresholds, presence and rear offsets.
+The [cursor, searches, join and toString, export, getErrors and hasError](array-engine-architecture.md#consumer-policies) ask `Shape`, `Range` (including a point), `Members` and `ErrorBound` questions. They own only their completion rules and observer functions (§5.5). For D26, publication also exposes version-scoped Error evidence for an accessible Array with zero indexed cells. Use the existing Error query and export boundaries. That evidence has no source index. Handing on the Array preserves that evidence (§5.8). Complete loops use Shape and the selected failure roles for admission. `loopLength()` uses that same Shape projection for the selected view and requests structural causes only for a Complete refusal (§5.17). [D31](array-method-additions.md#signed-points-and-scalar-observations) reuses these questions for length thresholds, presence and rear offsets.
 
 For every Scatter client also apply the [observation and argument matrix](array-scatter.md#scatter-observations-and-arrays-as-arguments). Keep point reads, subarrays, identity, stored children, expansion, intrinsic argument conversion and native export separate. Share only the captured facts those routes have in common.
 
@@ -785,7 +785,7 @@ For every Scatter client also apply the [observation and argument matrix](array-
 
 ### 5.11 Guardrails
 
-Put new production engine modules under `src/array/`, including pure structures, the shared evaluator, incremental evaluation, lowering and the kernel adapter. Declare each module’s layer in the [dependency check](../test/fixtures/array-dependencies.mjs) when introducing it. Keep existing `src/array-*.js` modules, storage and kernel clients in place until the corresponding responsibility migrates. Avoid forwarding modules. L0 stays independent under `test/reference/array-worlds/`.
+Put new production engine modules under [`src/array/`](array-engine-architecture.md#module-boundaries), including pure structures, the shared evaluator, incremental evaluation, lowering and the kernel adapter. Declare each module’s layer in the [dependency check](../test/fixtures/array-dependencies.mjs) when introducing it. Keep existing `src/array-*.js` modules, storage and kernel clients in place until the corresponding responsibility migrates. Avoid forwarding modules. L0 stays independent under `test/reference/array-worlds/`.
 
 Run the source import checks as an ordinary test under `npm test` from the first `src/array/` module. Record the incumbent import graph first. Follow indirect paths through the kernel. For every added import `A → B`, fail if B can reach A in the resulting graph, even if the two modules already belonged to a cycle. During migration track incumbent edges until their last caller retires. Existing cycles confined to retained storage and kernel modules may remain. For example, [ArrayView](../src/array-view.js#L7-L8) already imports [parent placements](../src/parent-placements.js#L6) and [property versions](../src/property-versions.js#L4), and both import it back. Avoid [splitting responsibilities](runtime-evolution-plan.md#L444) solely to remove those edges. Enforce the full engine checks by Phase 5 and check the whole integrated candidate in Phase 6. Cycles in application data remain supported.
 
@@ -817,7 +817,7 @@ Run the source import checks as an ordinary test under `npm test` from the first
 
 #### Component boundaries
 
-Use these responsibilities for the pilot. The file names and pure function signatures are illustrative. Small functions over the existing nodes, cuts, spans and evidence may share a file. Keep a fact with its producer and pass it to its readers. Avoid a component object per edit, a second shape model and work on healthy versions solely to support failures.
+Use the [pilot responsibilities and revised budgets](array-engine-architecture.md#component-budgets). The file names and pure function signatures are illustrative. Small functions over the existing nodes, cuts, spans and evidence may share a file. Keep a fact with its producer and pass it to its readers. Avoid a component object per edit, a second shape model and work on healthy versions solely to support failures.
 
 | Responsibility | Input and result | Limit |
 | --- | --- | --- |
@@ -880,7 +880,7 @@ The acceptance metrics in §5.13 decide success. Justify any component that exce
 
 ### 5.13 Acceptance metrics
 
-Compare the baseline, spike and final candidate on the same scenarios. At Gate A score only the seven groups and their migrated paths. Report remaining incumbent sites separately. Apply whole-candidate targets at integration.
+Compare the [baseline](array-engine-architecture.md#healthy-path-budget), spike and final candidate on the same scenarios. At Gate A score only the seven groups and their migrated paths. Report remaining incumbent sites separately. Apply whole-candidate targets at integration.
 
 1. **Duplicated decisions.** Independent sites that interpret coordinates, decide survival or choose a failure scope. Target: one per fact.
 2. **Private-field reads.** Reads of engine-private fields outside the engine. Target: 0.
@@ -899,7 +899,7 @@ Use ordinary short, settled Arrays with all producers known to fit. Cover a poin
 
 ### 5.14 Experiments
 
-Record each experiment’s evidence and decision in the [architecture](array-engine-architecture.md). Phase 2 uses the pilot and focused standalone comparisons against L0. A local experiment need not integrate another full method into the pilot. E5 and E6 have phase 0 checks, E7 runs separately, E8 tests real host actions in phase 3, and E10 follows Gate A. Apply the stated decision rules under §10.8. Run the [coordinate comparison](#coordinate-composition-in-phase-2) early in Phase 2 under Prompt 2 item 3. Retired experiment numbers remain reserved.
+See [experiment decisions and remaining checks](array-engine-architecture.md#open-design-questions). Phase 2 uses the pilot and focused standalone comparisons against L0. A local experiment need not integrate another full method into the pilot. E5 and E6 have phase 0 checks, E7 runs separately, E8 tests real host actions in phase 3, and E10 follows Gate A. Apply the stated decision rules under §10.8. Run the [coordinate comparison](#coordinate-composition-in-phase-2) early in Phase 2 under Prompt 2 item 3. Retired experiment numbers remain reserved.
 
 | # | Hypothesis | If it holds | Test and decision rule |
 | --- | --- | --- | --- |
@@ -915,7 +915,7 @@ Record each experiment’s evidence and decision in the [architecture](array-eng
 
 ### 5.15 Rewrite, extract or keep
 
-The rule (your direction, 7 December): decide by reading the code and its history, not by racing a rewrite against a copy.
+Decide from the code and its history (your direction, 7 December). Use the [component decisions, last dependencies and matched checks](array-engine-handoff.md#removal-and-coverage).
 
 - **Rewrite, borrowing the good parts,** where the old code mixes concerns the engine separates, writes onto shared nodes, or encodes the pending model the engine replaces. This is the default: a competent rewrite that keeps the hard-won details usually beats the original. The reference column lists the details to borrow.
 - **Extract** a self-contained algorithm that already meets its obligations. Keep its tested arithmetic or structural rule and adapt the inputs, summaries and wiring. A useful part can live in a module slated for deletion. Move it once to its final owner (§7.2).
@@ -1020,7 +1020,7 @@ DONE WHEN: every statement in scope is marked keep, simplify or decide, and a fu
 
 ### 5.17 Scatter recovery and iteration views
 
-**D33, revised 18 December.** Read [Lazy Array iteration views](array-iteration-views.md) with this section. It replaces D27’s API and the former Stream and Complete recovery. All logical Arrays use the same D26 indexed layout, gap support, loss roles, D30 rejections and repair. The view is a property of the captured Array value. Only the traversal projection and `loopLength()` use it.
+**D33, revised 18 December.** For implementation use the [shared ordered projection](array-engine-architecture.md#counts-and-rank-lookup) and [delivery policy](array-engine-architecture.md#cursor-and-view-selection). Read [Lazy Array iteration views](array-iteration-views.md) with this section. It replaces D27’s API and the former Stream and Complete recovery. All logical Arrays use the same D26 indexed layout, gap support, loss roles, D30 rejections and repair. The view is a property of the captured Array value. Only the traversal projection and `loopLength()` use it.
 
 | View | Bindings on the selected outer Array |
 | --- | --- |
@@ -1496,7 +1496,7 @@ Maintain the coverage map by case, observation and required phase. Reuse the sev
 
 #### Designing the interfaces
 
-Before Prompt 2, develop the proposal through [steps 1–8](array-engine-architecture-plan.md#how-well-develop-the-architecture). Use the [review checklist](array-engine-architecture-plan.md#what-to-have-ready-for-prompt-2) to identify missing decisions or evidence in the [architecture](array-engine-architecture.md). Its [open questions](array-engine-architecture.md#open-design-questions) are candidates for evaluation. [Step 9](array-engine-architecture-plan.md#step-9-validate-the-choices-in-prompt-2) uses [Prompt 2](#prompt-2-engine-design-and-pilot-evaluator) to validate the proposal and complete that same document. The [handoff](array-engine-architecture-plan.md#what-prompt-2-delivers) maps the numbered items to their results. Section 10 governs scope and approvals.
+Before Prompt 2, develop the proposal through [steps 1–8](array-engine-architecture-plan.md#how-well-develop-the-architecture). Use the [review checklist](array-engine-architecture-plan.md#what-to-have-ready-for-prompt-2) to identify missing decisions or evidence in the [architecture](array-engine-architecture.md). Its [open questions](array-engine-architecture.md#open-design-questions) are candidates for evaluation. [Step 9](array-engine-architecture-plan.md#step-9-validate-the-choices-in-prompt-2) uses [Prompt 2](#prompt-2-engine-design-and-pilot-evaluator) to validate the proposal and complete that same document. The [result map](array-engine-architecture-plan.md#what-prompt-2-delivers) and [handoff](array-engine-handoff.md) identify the decisions, controls and later work. Section 10 governs scope and approvals.
 
 #### Choosing the engine
 

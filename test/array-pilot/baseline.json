@@ -1,0 +1,5950 @@
+{
+  "node": "v24.14.1",
+  "cpu": "11th Gen Intel(R) Core(TM) i5-1135G7 @ 2.40GHz",
+  "platform": "win32",
+  "arch": "x64",
+  "forcedGC": true,
+  "warmupBatches": 3,
+  "count": 64,
+  "repeats": 5,
+  "sizes": [
+    4,
+    8,
+    16
+  ],
+  "samplingInterval": 8192,
+  "fixtures": {
+    "point": "Read the first slot. No write.",
+    "slice": "Copy [0,2). Read the first slot and length. No receiver write.",
+    "overwrite": "Assign 9 at zero. Read the replacement and unchanged length.",
+    "append": "Add 9, read the returned count and the new last slot.",
+    "dense": "Reverse-copy the whole dense source. Read the first slot and length."
+  },
+  "rows": [
+    {
+      "name": "point",
+      "form": "ready",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 5,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            134.6,
+            63.8,
+            76.1,
+            60.5,
+            111
+          ],
+          "us": 76.1,
+          "bytes": [
+            33165,
+            33037,
+            28279
+          ],
+          "allocated": 33037
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            79.2,
+            109.7,
+            85.6,
+            92,
+            122.7
+          ],
+          "us": 92,
+          "bytes": [
+            35599,
+            38197,
+            36943
+          ],
+          "allocated": 36943
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            107.5,
+            71.3,
+            68.8,
+            106.6,
+            125.4
+          ],
+          "us": 106.6,
+          "bytes": [
+            53503,
+            55981,
+            57497
+          ],
+          "allocated": 55981
+        }
+      ],
+      "timeRatio": 1.4,
+      "byteRatio": 1.69
+    },
+    {
+      "name": "point",
+      "form": "payload",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 6,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            108.4,
+            126.2,
+            79.5,
+            78.4,
+            89.4
+          ],
+          "us": 89.4,
+          "bytes": [
+            44637,
+            41813,
+            43489
+          ],
+          "allocated": 43489
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 10,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            83.1,
+            103.1,
+            103.5,
+            94.7,
+            78.4
+          ],
+          "us": 94.7,
+          "bytes": [
+            52338,
+            53467,
+            56611
+          ],
+          "allocated": 53467
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 18,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            117.9,
+            95.9,
+            97.5,
+            103.3,
+            85
+          ],
+          "us": 97.5,
+          "bytes": [
+            75116,
+            71842,
+            69351
+          ],
+          "allocated": 71842
+        }
+      ],
+      "timeRatio": 1.09,
+      "byteRatio": 1.65
+    },
+    {
+      "name": "point",
+      "form": "producer",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            304.6,
+            369.2,
+            255.4,
+            229.8,
+            323.2
+          ],
+          "us": 304.6,
+          "bytes": [
+            130942,
+            139755,
+            140161
+          ],
+          "allocated": 139755
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            522.5,
+            296.1,
+            314.6,
+            307.8,
+            263.9
+          ],
+          "us": 307.8,
+          "bytes": [
+            141347,
+            141756,
+            142796
+          ],
+          "allocated": 141756
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            309.3,
+            257.3,
+            343.6,
+            278.3,
+            266.2
+          ],
+          "us": 278.3,
+          "bytes": [
+            162319,
+            166417,
+            166918
+          ],
+          "allocated": 166417
+        }
+      ],
+      "timeRatio": 0.91,
+      "byteRatio": 1.19
+    },
+    {
+      "name": "slice",
+      "form": "ready",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 5,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            132.4,
+            123.9,
+            116.5,
+            118,
+            113.3
+          ],
+          "us": 118,
+          "bytes": [
+            77170,
+            85481,
+            80294
+          ],
+          "allocated": 80294
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            137.3,
+            122.5,
+            132.6,
+            115.3,
+            118.2
+          ],
+          "us": 122.5,
+          "bytes": [
+            85216,
+            90755,
+            86716
+          ],
+          "allocated": 86716
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            137.1,
+            148.8,
+            127.4,
+            137.2,
+            129
+          ],
+          "us": 137.1,
+          "bytes": [
+            110481,
+            109052,
+            106195
+          ],
+          "allocated": 109052
+        }
+      ],
+      "timeRatio": 1.16,
+      "byteRatio": 1.36
+    },
+    {
+      "name": "slice",
+      "form": "payload",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 6,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            150,
+            161.4,
+            162.7,
+            159.5,
+            183.9
+          ],
+          "us": 161.4,
+          "bytes": [
+            100567,
+            105687,
+            104850
+          ],
+          "allocated": 104850
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 10,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            241.9,
+            189.6,
+            186.4,
+            176.6,
+            191.6
+          ],
+          "us": 189.6,
+          "bytes": [
+            101569,
+            110566,
+            107995
+          ],
+          "allocated": 107995
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 18,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            207.3,
+            167.6,
+            164.9,
+            176.2,
+            171.9
+          ],
+          "us": 171.9,
+          "bytes": [
+            124240,
+            127816,
+            137371
+          ],
+          "allocated": 127816
+        }
+      ],
+      "timeRatio": 1.07,
+      "byteRatio": 1.22
+    },
+    {
+      "name": "slice",
+      "form": "producer",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            351,
+            346.8,
+            348.7,
+            299.2,
+            294.7
+          ],
+          "us": 346.8,
+          "bytes": [
+            197249,
+            191799,
+            200106
+          ],
+          "allocated": 197249
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            340.9,
+            335.9,
+            355.3,
+            301.4,
+            288.5
+          ],
+          "us": 335.9,
+          "bytes": [
+            206274,
+            221490,
+            211121
+          ],
+          "allocated": 211121
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            379.9,
+            344.9,
+            322.3,
+            306.4,
+            305.3
+          ],
+          "us": 322.3,
+          "bytes": [
+            222163,
+            238812,
+            231590
+          ],
+          "allocated": 231590
+        }
+      ],
+      "timeRatio": 0.93,
+      "byteRatio": 1.17
+    },
+    {
+      "name": "overwrite",
+      "form": "ready",
+      "mode": "Complete",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            106.3,
+            89.2,
+            80.2,
+            76.1,
+            79.4
+          ],
+          "us": 80.2,
+          "bytes": [
+            59531,
+            60901,
+            59838
+          ],
+          "allocated": 59838
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 13,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            85.2,
+            81.1,
+            81.2,
+            81.9,
+            77.1
+          ],
+          "us": 81.2,
+          "bytes": [
+            65377,
+            67831,
+            72069
+          ],
+          "allocated": 67831
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 21,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            120.2,
+            97.9,
+            91.8,
+            119.1,
+            89.7
+          ],
+          "us": 97.9,
+          "bytes": [
+            81981,
+            88563,
+            80391
+          ],
+          "allocated": 81981
+        }
+      ],
+      "timeRatio": 1.22,
+      "byteRatio": 1.37
+    },
+    {
+      "name": "overwrite",
+      "form": "payload",
+      "mode": "Complete",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            93.3,
+            88.4,
+            97.7,
+            87.1,
+            88
+          ],
+          "us": 88.4,
+          "bytes": [
+            60300,
+            66538,
+            60949
+          ],
+          "allocated": 60949
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 12,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            102.8,
+            90.9,
+            85.1,
+            96.8,
+            86.4
+          ],
+          "us": 90.9,
+          "bytes": [
+            69650,
+            74053,
+            68833
+          ],
+          "allocated": 69650
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 20,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            122.6,
+            100.9,
+            92.7,
+            99,
+            93.5
+          ],
+          "us": 99,
+          "bytes": [
+            87718,
+            91801,
+            89753
+          ],
+          "allocated": 89753
+        }
+      ],
+      "timeRatio": 1.12,
+      "byteRatio": 1.47
+    },
+    {
+      "name": "overwrite",
+      "form": "producer",
+      "mode": "Complete",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            325.1,
+            302.5,
+            344.8,
+            309.4,
+            318.7
+          ],
+          "us": 318.7,
+          "bytes": [
+            173858,
+            187618,
+            189508
+          ],
+          "allocated": 187618
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            312.8,
+            329,
+            321.9,
+            331.8,
+            312.3
+          ],
+          "us": 321.9,
+          "bytes": [
+            196692,
+            191513,
+            195078
+          ],
+          "allocated": 195078
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            866.9,
+            412,
+            557.8,
+            364.4,
+            406.8
+          ],
+          "us": 412,
+          "bytes": [
+            207300,
+            226727,
+            221303
+          ],
+          "allocated": 221303
+        }
+      ],
+      "timeRatio": 1.29,
+      "byteRatio": 1.18
+    },
+    {
+      "name": "append",
+      "form": "ready",
+      "mode": "Complete",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 6,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            139.5,
+            171.1,
+            137.3,
+            145.1,
+            147.2
+          ],
+          "us": 145.1,
+          "bytes": [
+            77024,
+            77354,
+            84055
+          ],
+          "allocated": 77354
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 10,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            229,
+            157.7,
+            166.8,
+            165,
+            191.2
+          ],
+          "us": 166.8,
+          "bytes": [
+            84388,
+            87509,
+            89106
+          ],
+          "allocated": 87509
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 18,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            182.7,
+            151.1,
+            166.1,
+            139.3,
+            134
+          ],
+          "us": 151.1,
+          "bytes": [
+            103220,
+            104856,
+            109217
+          ],
+          "allocated": 104856
+        }
+      ],
+      "timeRatio": 1.04,
+      "byteRatio": 1.36
+    },
+    {
+      "name": "append",
+      "form": "payload",
+      "mode": "Complete",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 7,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            187.1,
+            164.8,
+            147.9,
+            156.2,
+            152.7
+          ],
+          "us": 156.2,
+          "bytes": [
+            93623,
+            98224,
+            98166
+          ],
+          "allocated": 98166
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 11,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            152.4,
+            151.3,
+            156.6,
+            145.4,
+            171.1
+          ],
+          "us": 152.4,
+          "bytes": [
+            106437,
+            107143,
+            111689
+          ],
+          "allocated": 107143
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 19,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            179.4,
+            166.1,
+            188.2,
+            170.6,
+            179.2
+          ],
+          "us": 179.2,
+          "bytes": [
+            121848,
+            123426,
+            120280
+          ],
+          "allocated": 121848
+        }
+      ],
+      "timeRatio": 1.15,
+      "byteRatio": 1.24
+    },
+    {
+      "name": "append",
+      "form": "producer",
+      "mode": "Complete",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            378.8,
+            347.4,
+            339.3,
+            326.8,
+            325.2
+          ],
+          "us": 339.3,
+          "bytes": [
+            204390,
+            211513,
+            207988
+          ],
+          "allocated": 207988
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            426.7,
+            440.9,
+            436.2,
+            362.2,
+            342.4
+          ],
+          "us": 426.7,
+          "bytes": [
+            231379,
+            225183,
+            211450
+          ],
+          "allocated": 225183
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            488.6,
+            491.7,
+            428.6,
+            455.7,
+            365.5
+          ],
+          "us": 455.7,
+          "bytes": [
+            238942,
+            244145,
+            240518
+          ],
+          "allocated": 240518
+        }
+      ],
+      "timeRatio": 1.34,
+      "byteRatio": 1.16
+    },
+    {
+      "name": "dense",
+      "form": "ready",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 8,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            111,
+            103.6,
+            125.2,
+            98.1,
+            122.8
+          ],
+          "us": 111,
+          "bytes": [
+            67471,
+            69643,
+            64773
+          ],
+          "allocated": 67471
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 16,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            126.3,
+            116.2,
+            114.8,
+            119.2,
+            112.8
+          ],
+          "us": 116.2,
+          "bytes": [
+            76653,
+            77760,
+            76739
+          ],
+          "allocated": 76739
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 32,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            166.7,
+            119.5,
+            120.8,
+            120.7,
+            139
+          ],
+          "us": 120.8,
+          "bytes": [
+            96533,
+            95192,
+            91216
+          ],
+          "allocated": 95192
+        }
+      ],
+      "timeRatio": 1.09,
+      "byteRatio": 1.41
+    },
+    {
+      "name": "dense",
+      "form": "payload",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            162.5,
+            149.7,
+            158,
+            157.5,
+            157
+          ],
+          "us": 157.5,
+          "bytes": [
+            93579,
+            91415,
+            93041
+          ],
+          "allocated": 93041
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            190.9,
+            173.3,
+            187.4,
+            178.1,
+            169.5
+          ],
+          "us": 178.1,
+          "bytes": [
+            104209,
+            100834,
+            109856
+          ],
+          "allocated": 104209
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 33,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            202.7,
+            198.8,
+            185,
+            186.1,
+            186.5
+          ],
+          "us": 186.5,
+          "bytes": [
+            138051,
+            133581,
+            132535
+          ],
+          "allocated": 133581
+        }
+      ],
+      "timeRatio": 1.18,
+      "byteRatio": 1.44
+    },
+    {
+      "name": "dense",
+      "form": "producer",
+      "mode": "Complete",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            333.9,
+            309.4,
+            321.8,
+            301.9,
+            295.4
+          ],
+          "us": 309.4,
+          "bytes": [
+            180062,
+            189681,
+            194630
+          ],
+          "allocated": 189681
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            352.1,
+            316.1,
+            349.1,
+            332.8,
+            306.9
+          ],
+          "us": 332.8,
+          "bytes": [
+            190046,
+            200210,
+            202876
+          ],
+          "allocated": 200210
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": true
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            370,
+            383.8,
+            346,
+            317.3,
+            314.3
+          ],
+          "us": 346,
+          "bytes": [
+            216770,
+            233471,
+            232676
+          ],
+          "allocated": 232676
+        }
+      ],
+      "timeRatio": 1.12,
+      "byteRatio": 1.23
+    },
+    {
+      "name": "point",
+      "form": "ready",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 5,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            48.8,
+            63.8,
+            51.6,
+            38,
+            37.7
+          ],
+          "us": 48.8,
+          "bytes": [
+            32930,
+            29845,
+            30213
+          ],
+          "allocated": 30213
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            53.2,
+            45.9,
+            44.1,
+            53,
+            43.6
+          ],
+          "us": 45.9,
+          "bytes": [
+            35486,
+            41135,
+            37052
+          ],
+          "allocated": 37052
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            72,
+            56.5,
+            59.8,
+            56.1,
+            58.1
+          ],
+          "us": 58.1,
+          "bytes": [
+            56308,
+            55600,
+            55026
+          ],
+          "allocated": 55600
+        }
+      ],
+      "timeRatio": 1.19,
+      "byteRatio": 1.84
+    },
+    {
+      "name": "point",
+      "form": "payload",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 6,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            82.5,
+            75.2,
+            60.5,
+            62.7,
+            56.9
+          ],
+          "us": 62.7,
+          "bytes": [
+            43231,
+            45939,
+            45525
+          ],
+          "allocated": 45525
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 10,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            67,
+            73.7,
+            71.5,
+            78,
+            90.1
+          ],
+          "us": 73.7,
+          "bytes": [
+            50019,
+            55454,
+            51017
+          ],
+          "allocated": 51017
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 18,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            84.4,
+            89.4,
+            83.8,
+            77.4,
+            104.4
+          ],
+          "us": 84.4,
+          "bytes": [
+            73079,
+            73745,
+            69253
+          ],
+          "allocated": 73079
+        }
+      ],
+      "timeRatio": 1.35,
+      "byteRatio": 1.61
+    },
+    {
+      "name": "point",
+      "form": "producer",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            311.2,
+            1039.6,
+            290.2,
+            280.1,
+            303.9
+          ],
+          "us": 303.9,
+          "bytes": [
+            140043,
+            142823,
+            149279
+          ],
+          "allocated": 142823
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            289.9,
+            281.8,
+            278.2,
+            277,
+            257.1
+          ],
+          "us": 278.2,
+          "bytes": [
+            150813,
+            149655,
+            147935
+          ],
+          "allocated": 149655
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            365.5,
+            312.3,
+            323,
+            276.3,
+            283.9
+          ],
+          "us": 312.3,
+          "bytes": [
+            181468,
+            180097,
+            178014
+          ],
+          "allocated": 180097
+        }
+      ],
+      "timeRatio": 1.03,
+      "byteRatio": 1.26
+    },
+    {
+      "name": "slice",
+      "form": "ready",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 5,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            118,
+            126,
+            127.6,
+            129.5,
+            121
+          ],
+          "us": 126,
+          "bytes": [
+            74803,
+            79729,
+            78339
+          ],
+          "allocated": 78339
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            115.8,
+            122.8,
+            106.3,
+            119.1,
+            114
+          ],
+          "us": 115.8,
+          "bytes": [
+            87980,
+            95896,
+            87345
+          ],
+          "allocated": 87980
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            142.8,
+            125.6,
+            136.1,
+            127.2,
+            139.2
+          ],
+          "us": 136.1,
+          "bytes": [
+            107086,
+            108367,
+            103742
+          ],
+          "allocated": 107086
+        }
+      ],
+      "timeRatio": 1.08,
+      "byteRatio": 1.37
+    },
+    {
+      "name": "slice",
+      "form": "payload",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 6,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            148.4,
+            157.5,
+            138.6,
+            192.9,
+            169.4
+          ],
+          "us": 157.5,
+          "bytes": [
+            92596,
+            100905,
+            100653
+          ],
+          "allocated": 100653
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 10,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            164.6,
+            163.5,
+            138.2,
+            146.6,
+            152.5
+          ],
+          "us": 152.5,
+          "bytes": [
+            110651,
+            118473,
+            114275
+          ],
+          "allocated": 114275
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 18,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            160.4,
+            157.3,
+            165.7,
+            149.5,
+            153.9
+          ],
+          "us": 157.3,
+          "bytes": [
+            116375,
+            124838,
+            121311
+          ],
+          "allocated": 121311
+        }
+      ],
+      "timeRatio": 1,
+      "byteRatio": 1.21
+    },
+    {
+      "name": "slice",
+      "form": "producer",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            453,
+            454.9,
+            438,
+            430.7,
+            457.6
+          ],
+          "us": 453,
+          "bytes": [
+            221384,
+            235769,
+            236744
+          ],
+          "allocated": 235769
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            465.3,
+            489.4,
+            438.9,
+            458,
+            512
+          ],
+          "us": 465.3,
+          "bytes": [
+            244321,
+            265272,
+            262818
+          ],
+          "allocated": 262818
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            524.6,
+            465.3,
+            433.6,
+            429.8,
+            444.2
+          ],
+          "us": 444.2,
+          "bytes": [
+            261584,
+            268830,
+            278618
+          ],
+          "allocated": 268830
+        }
+      ],
+      "timeRatio": 0.98,
+      "byteRatio": 1.14
+    },
+    {
+      "name": "overwrite",
+      "form": "ready",
+      "mode": "Stream",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            93.2,
+            92.4,
+            81.9,
+            86.6,
+            86
+          ],
+          "us": 86.6,
+          "bytes": [
+            61171,
+            62917,
+            60649
+          ],
+          "allocated": 61171
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 13,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            97.1,
+            101.3,
+            107.2,
+            94.7,
+            86
+          ],
+          "us": 97.1,
+          "bytes": [
+            69603,
+            69920,
+            62162
+          ],
+          "allocated": 69603
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 21,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            102.1,
+            99.3,
+            164.2,
+            166.7,
+            130.3
+          ],
+          "us": 130.3,
+          "bytes": [
+            84116,
+            86861,
+            86085
+          ],
+          "allocated": 86085
+        }
+      ],
+      "timeRatio": 1.5,
+      "byteRatio": 1.41
+    },
+    {
+      "name": "overwrite",
+      "form": "payload",
+      "mode": "Stream",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            107.3,
+            105.1,
+            103.5,
+            98.7,
+            92
+          ],
+          "us": 103.5,
+          "bytes": [
+            60340,
+            60586,
+            64857
+          ],
+          "allocated": 60586
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 12,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            120.5,
+            108.9,
+            115.1,
+            119.7,
+            96.3
+          ],
+          "us": 115.1,
+          "bytes": [
+            69886,
+            70262,
+            70531
+          ],
+          "allocated": 70262
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 20,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            162.1,
+            149.9,
+            109.5,
+            148.1,
+            167.3
+          ],
+          "us": 149.9,
+          "bytes": [
+            88127,
+            88128,
+            86761
+          ],
+          "allocated": 88127
+        }
+      ],
+      "timeRatio": 1.45,
+      "byteRatio": 1.45
+    },
+    {
+      "name": "overwrite",
+      "form": "producer",
+      "mode": "Stream",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            375.3,
+            336.6,
+            829,
+            808.7,
+            1386.7
+          ],
+          "us": 808.7,
+          "bytes": [
+            141003,
+            152145,
+            151537
+          ],
+          "allocated": 151537
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            326.2,
+            342.5,
+            338,
+            326.8,
+            317.3
+          ],
+          "us": 326.8,
+          "bytes": [
+            162412,
+            166217,
+            168071
+          ],
+          "allocated": 166217
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            366.2,
+            347,
+            349.5,
+            314.2,
+            316.8
+          ],
+          "us": 347,
+          "bytes": [
+            186544,
+            188978,
+            186708
+          ],
+          "allocated": 186708
+        }
+      ],
+      "timeRatio": 0.43,
+      "byteRatio": 1.23
+    },
+    {
+      "name": "append",
+      "form": "ready",
+      "mode": "Stream",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 6,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            120.4,
+            118.1,
+            121.5,
+            128.5,
+            121.9
+          ],
+          "us": 121.5,
+          "bytes": [
+            80137,
+            76508,
+            80848
+          ],
+          "allocated": 80137
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 10,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            130.5,
+            144.9,
+            130.1,
+            135.1,
+            175.4
+          ],
+          "us": 135.1,
+          "bytes": [
+            85655,
+            85340,
+            86990
+          ],
+          "allocated": 85655
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 18,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            141.1,
+            132.5,
+            139,
+            130.8,
+            171.3
+          ],
+          "us": 139,
+          "bytes": [
+            99115,
+            101757,
+            95441
+          ],
+          "allocated": 99115
+        }
+      ],
+      "timeRatio": 1.14,
+      "byteRatio": 1.24
+    },
+    {
+      "name": "append",
+      "form": "payload",
+      "mode": "Stream",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 7,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            168.6,
+            144.4,
+            151,
+            141.8,
+            187.1
+          ],
+          "us": 151,
+          "bytes": [
+            90314,
+            85571,
+            96939
+          ],
+          "allocated": 90314
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 11,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            167.2,
+            147.5,
+            151.1,
+            142.2,
+            158.5
+          ],
+          "us": 151.1,
+          "bytes": [
+            95102,
+            101299,
+            102348
+          ],
+          "allocated": 101299
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 19,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            179.1,
+            156.4,
+            165.6,
+            170.2,
+            209.9
+          ],
+          "us": 170.2,
+          "bytes": [
+            120575,
+            125978,
+            112145
+          ],
+          "allocated": 120575
+        }
+      ],
+      "timeRatio": 1.13,
+      "byteRatio": 1.34
+    },
+    {
+      "name": "append",
+      "form": "producer",
+      "mode": "Stream",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            456.2,
+            450.7,
+            408.4,
+            443.4,
+            445
+          ],
+          "us": 445,
+          "bytes": [
+            204736,
+            215395,
+            200674
+          ],
+          "allocated": 204736
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            473.4,
+            443.4,
+            412.5,
+            397.6,
+            390.7
+          ],
+          "us": 412.5,
+          "bytes": [
+            225011,
+            224091,
+            218468
+          ],
+          "allocated": 224091
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            476.9,
+            467.8,
+            445.9,
+            429.7,
+            449.6
+          ],
+          "us": 449.6,
+          "bytes": [
+            236964,
+            239999,
+            253930
+          ],
+          "allocated": 239999
+        }
+      ],
+      "timeRatio": 1.01,
+      "byteRatio": 1.17
+    },
+    {
+      "name": "dense",
+      "form": "ready",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 8,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            95.2,
+            101,
+            88.8,
+            104.8,
+            90
+          ],
+          "us": 95.2,
+          "bytes": [
+            61413,
+            70424,
+            63863
+          ],
+          "allocated": 63863
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 16,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            109.4,
+            109.5,
+            102.9,
+            98.4,
+            105.4
+          ],
+          "us": 105.4,
+          "bytes": [
+            72605,
+            71723,
+            79560
+          ],
+          "allocated": 72605
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 32,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            112.6,
+            106.3,
+            120.7,
+            109.3,
+            133.6
+          ],
+          "us": 112.6,
+          "bytes": [
+            97697,
+            99939,
+            97608
+          ],
+          "allocated": 97697
+        }
+      ],
+      "timeRatio": 1.18,
+      "byteRatio": 1.53
+    },
+    {
+      "name": "dense",
+      "form": "payload",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            159.8,
+            155,
+            170.4,
+            172.2,
+            152
+          ],
+          "us": 159.8,
+          "bytes": [
+            87446,
+            98768,
+            93837
+          ],
+          "allocated": 93837
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            168.6,
+            168.5,
+            158,
+            156.5,
+            157.3
+          ],
+          "us": 158,
+          "bytes": [
+            102450,
+            99948,
+            100749
+          ],
+          "allocated": 100749
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 33,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            183.9,
+            173.1,
+            164.9,
+            160.6,
+            172.6
+          ],
+          "us": 172.6,
+          "bytes": [
+            122492,
+            125860,
+            125728
+          ],
+          "allocated": 125728
+        }
+      ],
+      "timeRatio": 1.08,
+      "byteRatio": 1.34
+    },
+    {
+      "name": "dense",
+      "form": "producer",
+      "mode": "Stream",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            423.9,
+            384.8,
+            384.7,
+            386.8,
+            376.4
+          ],
+          "us": 384.8,
+          "bytes": [
+            206627,
+            209633,
+            206422
+          ],
+          "allocated": 206627
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            442.6,
+            426.6,
+            403.1,
+            392.2,
+            411.1
+          ],
+          "us": 411.1,
+          "bytes": [
+            224375,
+            220156,
+            218611
+          ],
+          "allocated": 220156
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            458,
+            423.4,
+            386.2,
+            395.6,
+            501.9
+          ],
+          "us": 423.4,
+          "bytes": [
+            249425,
+            253587,
+            254912
+          ],
+          "allocated": 253587
+        }
+      ],
+      "timeRatio": 1.1,
+      "byteRatio": 1.23
+    },
+    {
+      "name": "point",
+      "form": "ready",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 5,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            47.3,
+            36.7,
+            38,
+            37.2,
+            38.7
+          ],
+          "us": 38,
+          "bytes": [
+            26733,
+            27658,
+            29583
+          ],
+          "allocated": 27658
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            45.3,
+            43,
+            43.2,
+            46.7,
+            44
+          ],
+          "us": 44,
+          "bytes": [
+            37803,
+            39755,
+            37555
+          ],
+          "allocated": 37803
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            68.1,
+            56.4,
+            54.3,
+            56.6,
+            58.3
+          ],
+          "us": 56.6,
+          "bytes": [
+            54082,
+            50564,
+            56252
+          ],
+          "allocated": 54082
+        }
+      ],
+      "timeRatio": 1.49,
+      "byteRatio": 1.96
+    },
+    {
+      "name": "point",
+      "form": "payload",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 6,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            61.6,
+            63.1,
+            57.8,
+            65.9,
+            62.9
+          ],
+          "us": 62.9,
+          "bytes": [
+            42450,
+            42697,
+            45034
+          ],
+          "allocated": 42697
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 10,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            74.4,
+            72.3,
+            68,
+            62.2,
+            73.3
+          ],
+          "us": 72.3,
+          "bytes": [
+            52367,
+            50302,
+            50175
+          ],
+          "allocated": 50302
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 18,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            78.6,
+            76.2,
+            66.7,
+            65.9,
+            66.6
+          ],
+          "us": 66.7,
+          "bytes": [
+            67148,
+            68741,
+            65473
+          ],
+          "allocated": 67148
+        }
+      ],
+      "timeRatio": 1.06,
+      "byteRatio": 1.57
+    },
+    {
+      "name": "point",
+      "form": "producer",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            275,
+            257.1,
+            269.9,
+            274.8,
+            269
+          ],
+          "us": 269.9,
+          "bytes": [
+            134870,
+            140618,
+            141466
+          ],
+          "allocated": 140618
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            284,
+            305.9,
+            300.5,
+            298.9,
+            269.8
+          ],
+          "us": 298.9,
+          "bytes": [
+            150079,
+            151835,
+            157850
+          ],
+          "allocated": 151835
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            319.2,
+            305.6,
+            294,
+            268.7,
+            280.1
+          ],
+          "us": 294,
+          "bytes": [
+            164077,
+            171633,
+            178607
+          ],
+          "allocated": 171633
+        }
+      ],
+      "timeRatio": 1.09,
+      "byteRatio": 1.22
+    },
+    {
+      "name": "slice",
+      "form": "ready",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 5,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            119.8,
+            116.8,
+            105.4,
+            108.8,
+            115.5
+          ],
+          "us": 115.5,
+          "bytes": [
+            79242,
+            79776,
+            75010
+          ],
+          "allocated": 79242
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            119,
+            118,
+            107.3,
+            106,
+            112
+          ],
+          "us": 112,
+          "bytes": [
+            82935,
+            87519,
+            83384
+          ],
+          "allocated": 83384
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            131.1,
+            138,
+            127,
+            114.1,
+            104.7
+          ],
+          "us": 127,
+          "bytes": [
+            97081,
+            102726,
+            105174
+          ],
+          "allocated": 102726
+        }
+      ],
+      "timeRatio": 1.1,
+      "byteRatio": 1.3
+    },
+    {
+      "name": "slice",
+      "form": "payload",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 6,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            159,
+            142.3,
+            141.7,
+            156.3,
+            157
+          ],
+          "us": 156.3,
+          "bytes": [
+            92635,
+            101710,
+            95133
+          ],
+          "allocated": 95133
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 10,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            222.1,
+            175.4,
+            184.5,
+            162.5,
+            171.3
+          ],
+          "us": 175.4,
+          "bytes": [
+            102344,
+            109834,
+            119346
+          ],
+          "allocated": 109834
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 3,
+            "inspections": 18,
+            "pending": [
+              "value"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            185.4,
+            179.1,
+            191.2,
+            158.7,
+            200.3
+          ],
+          "us": 185.4,
+          "bytes": [
+            122078,
+            132787,
+            127059
+          ],
+          "allocated": 127059
+        }
+      ],
+      "timeRatio": 1.19,
+      "byteRatio": 1.34
+    },
+    {
+      "name": "slice",
+      "form": "producer",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            505.8,
+            513.1,
+            446.7,
+            457.4,
+            691.5
+          ],
+          "us": 505.8,
+          "bytes": [
+            223113,
+            240055,
+            246943
+          ],
+          "allocated": 240055
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            590.2,
+            694.4,
+            532.9,
+            586.3,
+            548.6
+          ],
+          "us": 586.3,
+          "bytes": [
+            233274,
+            258218,
+            254207
+          ],
+          "allocated": 254207
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            1024.2,
+            1215.1,
+            509.3,
+            737,
+            949.1
+          ],
+          "us": 949.1,
+          "bytes": [
+            262761,
+            273241,
+            275865
+          ],
+          "allocated": 273241
+        }
+      ],
+      "timeRatio": 1.88,
+      "byteRatio": 1.14
+    },
+    {
+      "name": "overwrite",
+      "form": "ready",
+      "mode": "Scatter",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            92.8,
+            102.8,
+            84.5,
+            87.8,
+            95.2
+          ],
+          "us": 92.8,
+          "bytes": [
+            55936,
+            58411,
+            62273
+          ],
+          "allocated": 58411
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 13,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            783.1,
+            201.1,
+            93.8,
+            95.3,
+            85.7
+          ],
+          "us": 95.3,
+          "bytes": [
+            61528,
+            70033,
+            67273
+          ],
+          "allocated": 67273
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 21,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            106.9,
+            122.9,
+            103.1,
+            119.5,
+            96.7
+          ],
+          "us": 106.9,
+          "bytes": [
+            78560,
+            81038,
+            79777
+          ],
+          "allocated": 79777
+        }
+      ],
+      "timeRatio": 1.15,
+      "byteRatio": 1.37
+    },
+    {
+      "name": "overwrite",
+      "form": "payload",
+      "mode": "Scatter",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            88.3,
+            99.1,
+            81.9,
+            85.6,
+            92.8
+          ],
+          "us": 88.3,
+          "bytes": [
+            59327,
+            62004,
+            59938
+          ],
+          "allocated": 59938
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 12,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            123.5,
+            97.4,
+            153.4,
+            96.3,
+            100.5
+          ],
+          "us": 100.5,
+          "bytes": [
+            72627,
+            68812,
+            70617
+          ],
+          "allocated": 70617
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 20,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            111.9,
+            101.8,
+            117.8,
+            106.3,
+            109
+          ],
+          "us": 109,
+          "bytes": [
+            83952,
+            89667,
+            81719
+          ],
+          "allocated": 83952
+        }
+      ],
+      "timeRatio": 1.23,
+      "byteRatio": 1.4
+    },
+    {
+      "name": "overwrite",
+      "form": "producer",
+      "mode": "Scatter",
+      "prescribedWrites": [
+        "index"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              9,
+              4
+            ]
+          },
+          "micros": [
+            359.4,
+            370.2,
+            394.2,
+            482.3,
+            476.2
+          ],
+          "us": 394.2,
+          "bytes": [
+            147121,
+            153779,
+            151149
+          ],
+          "allocated": 151149
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              9,
+              8
+            ]
+          },
+          "micros": [
+            734.5,
+            770.2,
+            716.6,
+            854.6,
+            596.5
+          ],
+          "us": 734.5,
+          "bytes": [
+            157669,
+            158678,
+            158553
+          ],
+          "allocated": 158553
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": true,
+              "identity": false
+            },
+            "same": false,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              9,
+              16
+            ]
+          },
+          "micros": [
+            1781.6,
+            2105.3,
+            1215.8,
+            1295.8,
+            987.2
+          ],
+          "us": 1295.8,
+          "bytes": [
+            183793,
+            180542,
+            186957
+          ],
+          "allocated": 183793
+        }
+      ],
+      "timeRatio": 3.29,
+      "byteRatio": 1.22
+    },
+    {
+      "name": "append",
+      "form": "ready",
+      "mode": "Scatter",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 6,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            179.2,
+            153.2,
+            186.8,
+            164.5,
+            279.2
+          ],
+          "us": 179.2,
+          "bytes": [
+            73012,
+            76871,
+            78532
+          ],
+          "allocated": 76871
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 10,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            143.4,
+            121.3,
+            122.1,
+            122.2,
+            132.1
+          ],
+          "us": 122.2,
+          "bytes": [
+            84887,
+            88059,
+            82536
+          ],
+          "allocated": 84887
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 18,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            147.5,
+            142.6,
+            150.4,
+            133.4,
+            182.5
+          ],
+          "us": 147.5,
+          "bytes": [
+            100949,
+            103552,
+            102929
+          ],
+          "allocated": 102929
+        }
+      ],
+      "timeRatio": 0.82,
+      "byteRatio": 1.34
+    },
+    {
+      "name": "append",
+      "form": "payload",
+      "mode": "Scatter",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 7,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            161.9,
+            157.5,
+            156.2,
+            147.7,
+            159.3
+          ],
+          "us": 157.5,
+          "bytes": [
+            89780,
+            94300,
+            96364
+          ],
+          "allocated": 94300
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 11,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            161.8,
+            171.7,
+            145.5,
+            155.1,
+            144.7
+          ],
+          "us": 155.1,
+          "bytes": [
+            104112,
+            102836,
+            107244
+          ],
+          "allocated": 104112
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 19,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            172.6,
+            176.9,
+            182.9,
+            161.5,
+            170
+          ],
+          "us": 172.6,
+          "bytes": [
+            117907,
+            120961,
+            121869
+          ],
+          "allocated": 120961
+        }
+      ],
+      "timeRatio": 1.1,
+      "byteRatio": 1.28
+    },
+    {
+      "name": "append",
+      "form": "producer",
+      "mode": "Scatter",
+      "prescribedWrites": [
+        "index",
+        "length"
+      ],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              5
+            ]
+          },
+          "micros": [
+            425.1,
+            423.3,
+            390.8,
+            408.5,
+            387.6
+          ],
+          "us": 408.5,
+          "bytes": [
+            206133,
+            213351,
+            220112
+          ],
+          "allocated": 213351
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              9
+            ]
+          },
+          "micros": [
+            473.7,
+            480.6,
+            472.6,
+            529.5,
+            484.3
+          ],
+          "us": 480.6,
+          "bytes": [
+            208937,
+            232244,
+            227380
+          ],
+          "allocated": 227380
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "ack",
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": false,
+              "identity": false
+            },
+            "same": false,
+            "rear": 9,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              17
+            ]
+          },
+          "micros": [
+            510.3,
+            481.4,
+            466.3,
+            471.9,
+            470.3
+          ],
+          "us": 471.9,
+          "bytes": [
+            240348,
+            240376,
+            246905
+          ],
+          "allocated": 240376
+        }
+      ],
+      "timeRatio": 1.16,
+      "byteRatio": 1.13
+    },
+    {
+      "name": "dense",
+      "form": "ready",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 8,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            127.3,
+            111.2,
+            110.7,
+            105.5,
+            103.7
+          ],
+          "us": 110.7,
+          "bytes": [
+            61576,
+            60889,
+            65589
+          ],
+          "allocated": 61576
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 16,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            123.9,
+            129.2,
+            105,
+            121,
+            96
+          ],
+          "us": 121,
+          "bytes": [
+            84197,
+            72001,
+            73430
+          ],
+          "allocated": 73430
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 0,
+            "inspections": 32,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            124.7,
+            124,
+            114.9,
+            114.3,
+            119.3
+          ],
+          "us": 119.3,
+          "bytes": [
+            100438,
+            102046,
+            97891
+          ],
+          "allocated": 100438
+        }
+      ],
+      "timeRatio": 1.08,
+      "byteRatio": 1.63
+    },
+    {
+      "name": "dense",
+      "form": "payload",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 9,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            158.1,
+            171.4,
+            178.5,
+            159.1,
+            165.7
+          ],
+          "us": 165.7,
+          "bytes": [
+            94161,
+            90548,
+            88035
+          ],
+          "allocated": 90548
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 17,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            170.5,
+            174.3,
+            179.3,
+            190,
+            151.8
+          ],
+          "us": 174.3,
+          "bytes": [
+            101770,
+            105721,
+            105605
+          ],
+          "allocated": 105605
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 2,
+            "inspections": 33,
+            "pending": []
+          },
+          "publication": {
+            "pending": {
+              "point": false,
+              "rear": false,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            191.3,
+            205.2,
+            271.2,
+            195.6,
+            188.9
+          ],
+          "us": 195.6,
+          "bytes": [
+            128991,
+            127761,
+            129093
+          ],
+          "allocated": 128991
+        }
+      ],
+      "timeRatio": 1.18,
+      "byteRatio": 1.42
+    },
+    {
+      "name": "dense",
+      "form": "producer",
+      "mode": "Scatter",
+      "prescribedWrites": [],
+      "samples": [
+        {
+          "n": 4,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 8,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 3,
+            "before": [
+              0,
+              4
+            ],
+            "after": [
+              0,
+              4
+            ]
+          },
+          "micros": [
+            449.7,
+            468.2,
+            420.4,
+            454.5,
+            411.3
+          ],
+          "us": 449.7,
+          "bytes": [
+            209565,
+            205489,
+            213634
+          ],
+          "allocated": 209565
+        },
+        {
+          "n": 8,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 16,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 7,
+            "before": [
+              0,
+              8
+            ],
+            "after": [
+              0,
+              8
+            ]
+          },
+          "micros": [
+            517,
+            464.6,
+            426.2,
+            397,
+            395.4
+          ],
+          "us": 426.2,
+          "bytes": [
+            218767,
+            216576,
+            229871
+          ],
+          "allocated": 218767
+        },
+        {
+          "n": 16,
+          "counters": {
+            "subscriptions": 1,
+            "inspections": 32,
+            "pending": [
+              "value",
+              "length"
+            ]
+          },
+          "publication": {
+            "pending": {
+              "point": true,
+              "rear": true,
+              "identity": false
+            },
+            "same": true,
+            "rear": 15,
+            "before": [
+              0,
+              16
+            ],
+            "after": [
+              0,
+              16
+            ]
+          },
+          "micros": [
+            606.1,
+            462,
+            433.6,
+            413.9,
+            638.2
+          ],
+          "us": 462,
+          "bytes": [
+            241522,
+            249682,
+            243337
+          ],
+          "allocated": 243337
+        }
+      ],
+      "timeRatio": 1.03,
+      "byteRatio": 1.16
+    }
+  ]
+}

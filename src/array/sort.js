@@ -1,0 +1,62 @@
+// Comparisons and conversions are producer actions. This pass determines
+// demand and applies an already supplied stable permutation.
+import * as R from "./rope.js"
+import * as S from "./scatter.js"
+import { fixed } from "./layout.js"
+import { HOLE, failure, veto, held, dense, visible, scalar, options, failed, SKIP, OTHER } from "./facts.js"
+import { block } from "./evidence.js"
+
+export const IGNORE=0, COMPARE=1, CONDITIONAL=2
+
+export function demand(tree) {
+    let low=0,high=0,blockers,obstruction
+    R.visitRuns(tree,(x,k)=>{
+        if (!x?.present && !x?.choices) return
+        const use=visible(x)
+        if (x.present===undefined || use.blockers && !failure(use) && !scalar(use)) {
+            high+=k
+            blockers=block(blockers,use.blockers)
+        } else if (use.value!==undefined || failure(use) || use.array || use.record || scalar(use)) {
+            low+=k
+            high+=k
+            obstruction ||= failure(use)
+        }
+        if (low>=2 && obstruction) return false
+    })
+    const kind=low>=2 ? COMPARE : high<2 ? IGNORE : CONDITIONAL
+    return {kind,obstruction,blockers:kind===CONDITIONAL ? blockers : undefined}
+}
+
+export function sort(input,comparator,host,copy) {
+    const {data,gaps,rejection,lo:n}=input
+    const action=demand(data)
+    const required=action.kind===COMPARE
+    if (action.kind===CONDITIONAL) return {action,root:held(action.blockers)}
+    if (required && comparator) {
+        if (failure(comparator)) return {action,root:comparator,veto:veto(comparator)}
+        if (comparator.blockers) {
+            // Invalid selection and successful selection consuming a
+            // captured Error can agree on status before its exact cause.
+            if (action.obstruction && !(options(comparator)&SKIP))
+                return {action,root:{...failed(undefined,OTHER),blockers:comparator.blockers}}
+            return {action,root:comparator}
+        }
+    }
+    if (required && host?.failure) return {action,root:host.failure}
+    if (required && !host?.order) return {action,root:held(host?.blockers)}
+    const sorted=new R.Builder(),trailing=new R.Builder(),holes=new R.Builder()
+    if (required) for (const i of host.order) sorted.append(R.span(1,R.at(data,i)))
+    let root
+    R.visitRuns(data,(x=HOLE,k)=>{
+        if (!x.present) holes.append(R.span(k,copy ? dense(x) : x))
+        else if (!required && data.present===1) sorted.append(R.span(k,x))
+        else if (x.blockers && !scalar(x)) root=held(x.blockers)
+        else if (!x.ownFailure && !failure(x) && !x.array && !x.record &&
+            !scalar(x) && x.value===undefined) trailing.append(R.span(k,x))
+        else if (!required) sorted.append(R.span(k,x))
+    })
+    if (root) return {action,root}
+    const result=R.join(R.join(sorted.finish(),trailing.finish()),holes.finish())
+    const writes=copy ? n>0 : data.present>0
+    return {action,result:fixed(result,writes ? S.sorted(gaps,n) : gaps,copy ? undefined : rejection),writes}
+}

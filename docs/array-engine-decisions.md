@@ -364,3 +364,104 @@ On the second [input set](#verification-inputs), `node --unhandled-rejections=st
 The [coverage map](#pilot-and-later-obligations) reconciled all 1,853 IDs. The detached comparison matched the frozen receipts and found no new all-ready differences (10,000 programs at seed 1919246692 and 768 nested programs at seed 1852142452). All 34 lifetime controls passed separately at stack limits 10 and 1,000. As expected, the strict negative check reproduced `Complete/ready/conversion` and `Complete/sync/conversion` at both depths. The incumbent still retains those inputs.
 
 `npm.cmd test -- --reporter dot` completed with **7,781 passing, two pending and zero failing**. The [two pending tests](../test/boundary-lifetimes.test.js#L7-L22) cover those same direct `fill!` probes at the two stack limits.
+
+## Phase 2 design and pilot
+
+The [implementation reference](array-engine-architecture.md) replaces the proposal in place. Use the [Step 9 evidence](array-engine-architecture-plan.md#review-evidence), [coverage map](../test/array-pilot/README.md#coverage-map) and [kernel handoff](array-engine-handoff.md) together. This revision implements **pure decisions for the seven groups and focused experiments**. It leaves public kernel routing, old tests and their separate expectations in service. No view, mode, exported method, permission, wait or release rule changed. No new conservative answer was accepted.
+
+### Inputs and scope
+
+The working tree starts at `9246494bb51b20a40a60ac52edb6bb5f59a22af3` on `array-engine`. The incumbent source matches `4699554a4582add923812ea3fd562e1e221cd980`. Use the recorded [Phase 1 inputs](#verification-inputs) and [Phase 0 corrections](../test/array-cases/README.md#corrections-to-the-reference-lists). Node v24.14.1 on Windows x64, 11th Gen Intel Core i5-1135G7. Run the heavy commands serially from the repository root. Replacing the calibration is not part of verification.
+
+~~~sh
+npm.cmd run test:array-pilot
+node --expose-gc --unhandled-rejections=strict test/array-pilot/gate.mjs --ledger
+node test/array-pilot/measurements.mjs
+node test/array-pilot/callers.mjs --table
+node --unhandled-rejections=strict test/array-worlds/architecture.mjs
+node --expose-gc --stack-trace-limit=10 --unhandled-rejections=strict test/array-worlds/architecture.mjs --retention
+node --expose-gc --stack-trace-limit=1000 --unhandled-rejections=strict test/array-worlds/architecture.mjs --retention
+node --expose-gc --unhandled-rejections=strict test/fixtures/array-pending-history.mjs --check-lookup-bound --spaced
+npm.cmd run test:array-worlds -- "C:\Projects\cascada-array-incumbent-4699554"
+npm.cmd test -- --reporter dot
+~~~
+
+The ledger command prints the individual timing verdicts, including multiplicity over reader orders. The spaced lookup is a **separate incumbent failure**, described below. The campaign runner checks intended modules in isolated processes, records any premature fallback or stub before the failure escapes and verifies entry calls for the seven groups. [Negative controls](../test/array-pilot/trip.mjs) include caught late and child calls, a real incumbent command and an absent route. Only named experiments may load incumbent modules. No production telemetry or API switch was added.
+
+### Reconciliation of pure decisions
+
+[Case rows](../test/array-worlds/README.md#follow-one-id) now carry a transfer link and independent check command, optional pilot driver and explicit execution duties. These annotations follow the original digest. Of 1,853 IDs, 250 have Gate A observations. The [exact list](array-engine-handoff.md#executable-scope) covers 126 ordinary and nine isolated programs plus 51 future, 16 boundary and 48 release scripts. The 23 separately assigned first kernel checks and ten opposing IDs remain controls. The other cases retain their own assignments. Count public effects, deadlines and operational release on the real candidate only in the designated phases.
+
+| Group | IDs | Variants | Question visits | Effects | Required open deadlines |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 3 | 27 | 960 | 72 | 189 |
+| 2 | 101 | 837 | 236,968 | 6,561 | 2,313 |
+| 3 | 30 | 228 | 7,614,651 | 2,574 | 981 |
+| 4 | 20 | 174 | 11,796 | 1,188 | 342 |
+| 5 | 50 | 54 | 783 | 0 | 0 |
+| 6 | 35 | 139 | 3,943 | 576 | 72 |
+| 7 | 11 | 87 | 3,801 | 468 | 0 |
+| **Total** | **250** | **1,546** | **7,872,902** | **11,439** | **3,897** |
+
+At N ≤ 5 compare [ordinary decisions](../test/array-pilot/compare.mjs) with L0 across every applicable handoff, checkpoint and **24,993 legal reader orders**. Include symbolic capacity at M on the separate sparse controls. The independent [future and boundary checks](../test/array-pilot/decisions.mjs) add the specified opposing outcomes and refinement schedules. Including 700 control observations and 33,849 individual effect fields gives **7,907,451 verdicts**. Of these 7,767,733 were exact owed answers, 139,412 correctly withheld and 306 sample matches. Zero sample waits, optional early answers, conservative waits, missing checks, unsound answers or late required answers. No sample satisfies an open deadline. Before release 24 saved objects and 24 still-eligible sources survived the isolated reachability check. Unused payloads and excluded backing were gone. After dropping the saves only the required sources remained. These are pilot bindings, not actual kernel registrations.
+
+### Interface decisions and decisive comparisons
+
+| Decision | Evidence and consequence |
+| --- | --- |
+| [Coordinates](array-engine-architecture.md#reusing-work-after-a-bound-changes) | First compare the 226 cases against the canonical order. 10,170 observations including 1,536 reuse proofs and 192 narrowing checks. Preserve the existing one-breakpoint rule, with 810 optional results on 90 synthetic programs and no new owed delay. Reuse fixed-size summaries only under their proved guard. The 162 runs at 500/1,000/2,000 with K = N/4 used shuffle seed 17041. At 2,000 the cold comparison took 7,490 proofs and 4,987 folds against 1,002,000 replayed edits. No pending block survived. |
+| [E1 and E3](array-engine-architecture.md#open-design-questions) | Keep Point as one-slot Range and Concat in Edit. All 36 explicit matrix controls plus historical, cancellation, doubling and forked reads. No new node or question kind. Keep Open distinct. Histories use seed 1207, 5,000-deep schedules seed 4149. Drop and settle on worklists. |
+| [E5, D3 and validity](array-engine-architecture.md#representing-access) | Keep flags on placements and access per output. Retain the existing kernel root delivery and a separate producer dependency. E5 checked 18 flagged holes, three parent cases and six target controls independently of incumbent differences. Repair used 64 projection variants across both sizes. 144 signed replacements, 15 pending proofs and 737 replacement, tie and clipping checks. |
+| [Leaves and shared evidence](array-engine-architecture.md#shared-error-evidence) | 18 role examples and 2,961 sets with 23,861 required and 32,398 wait checks. Keep occurrence and origin before diagnostic reduction, both partial and exact evidence, and separate type and permission. Measure two-cell release and the 10k reverse chain apart from requested lists. [Overwrite](../test/array-pilot/overwrite.mjs) checked 69,786 cases. The counting-only witness stays a diagnostic. |
+| [D26 storage](array-engine-architecture.md#candidate-storage-for-scatter) | Keep the private run and grouped history representation with separate singleton and repeated spans, local evidence and a single ordered projection. 65,024 run checks at seed 97231, 65,220 successful cuts, 17,880 compression cases, 378 repairs and 82,536 stored restrictions. Mixed walks at seeds 30811 and 57721 reached 2,234 and 2,190 states. Keep distinct starts. No representation by first and last alone, eager alternating word or persistent universal union cache. |
+| [E6](array-engine-architecture.md#rank-and-member-indexes) | Keep free-slot arithmetic after the interval comparison at 5k/10k and seed 8601. Use shared range mapping for guaranteed members. Test ordinal jumps and both grants, 384 consecutive controls, 12 repeated-source cases and metadata retained beyond close. |
+| [E7](array-engine-architecture.md#extracted-structures) | Reuse balancing and width arithmetic with new owners. Compare 168,532 point probes at seed 1437 and 20,000 compositions at seed 7831. Additive paths do not need the common clamp wrapper. Read [measurements](../test/array-pilot/MEASUREMENTS.md) for all sizes, counts, time, variability and the additional substitution experiment. Keep the limits and separate full-provider repeat. |
+| [D32 and E8](array-engine-architecture.md#typed-handoff) | Preserve the exact Promise, diagnostic and selected-use dependency. The writer control detects premature release. Thirty blocking service sequences, three aliases and two preflights. Keep host actions on their producer, performed once at the ordered boundary. Repeat [the four actual actions](array-engine-handoff.md#host-action-checks) and alternates through the Phase 3 adapter. |
+| [Physical, cycle and capacity](array-engine-architecture.md#late-capacity-proof) | 51 physical observations, 252 expansion checks, sparse and cyclic controls with supplied outcomes, 54 two-slot and 18 comparator-result routes. Record the produced count before clamping. Keep real producer success dependencies through collapse. E10 follows Gate A. |
+| [Healthy baseline](array-engine-architecture.md#healthy-path-budget) | The same-host [calibration](../test/array-pilot/baseline.json) preceded comparison. Fix elapsed at 1.25× and allocation at 1.15× of the three-mode median per size and condition. All 45 standalone medians fit. No settled failure-only work or monitor. Public overhead and integrated growth remain due. |
+| [Coexistence](array-engine-handoff.md#coexistence) | Use the incumbent on remaining paths with one issuance choice and producer bridge. Rechecked 25 region contacts, indirect uses, lengths, both evidence directions and last tests. The proposed 160 hours include 12 implementation and eight verification hours for initial temporary support. Removal is separate. No change of scope, duration of incumbent support or cutover requirements. |
+
+### Independent review
+
+**Step 9 passed after correction and re-review.** The independent reviewer examined the design and the pure pilot, ran separate witnesses and checked all 250 Gate A IDs against the Phase 1 map. The review found nine issues in the first pass, then two further interactions in the repeat. Preserve the distinguishing controls in [composition](../test/array-pilot/composition.mjs) and the specific trials linked below.
+
+| Witness | Correction |
+| --- | --- |
+| An odd reversal with just the middle slot present, versus a moved flagged hole | Decide the D23 write from moved placements and roles. A stationary center alone causes no write. |
+| An empty input with E at its gap, a held cut, repair and append | Project the selection both with and without the gap. A selected group can add a stored slot even when the indexed cut has length zero. Keep the two images on a copy or removal. |
+| Reverse an earlier variable-length result with a recorded rejection | Keep the prior coordinate frame immutable. The new orientation has its own bounds and recovery. |
+| A flagged slot hiding an expandable child | Read the visible status before expansion. Test depth zero, positive depth and failed depth separately. Preserve the D9 duties of the selected use. |
+| Destroy an older flag whose exact cause is still pending | Keep its contribution through failed replacement, deletion, loss, copy, compression and suffix recovery. Do not retain an erased occupant just to wait for that cause. |
+| [5,000 successive stored repairs](../test/array-pilot/stored.mjs) | Use the common insertion for one group. For ranked segments use iterative point, restriction, visitation and fold. Check mixed and single runs through 10,000, including collection of clipped causes. |
+| [Two copies of the same captured A](../test/array-pilot/credit.mjs) behind a moving insertion | Bind each occurrence by token and ordinal. After the first A uses credit the other is still eligible. |
+| [Caught or deferred fallback](../test/array-pilot/trip.mjs) | Exercise a real incumbent command. Require positive pilot entry receipts and detect a missing route as well as late and child stubs. |
+| Direct mutating Sort on `[1,2,E]` or `[E,P]` | Certain pre-existing failure can prove a positive answer even if demand has stopped before E. Keep direct access, copy exclusion and receiver state distinct. |
+| `s = emptyWithGap(E).slice(0,K).slice(0,J)`, then `repair(s)` | Keep the clean alternative and the one with E through both selections. The repaired count is still 0 or 1. After appending 9 the last item is known but the first can still vary. J vetoes a copy only where relevant. |
+| `[7].splice!(K,0,J)` with a guaranteed start, and the matching fill | Retain J as well as K on the unresolved point and Range remainder. J = 7 can release the answer before K. J = 8 cannot. A common visible result still need not decide underlying presence. |
+
+The reviewer repeated the original witnesses, the two additional cases with 19 held, agreement, disagreement, settled and veto checks, the stack control, receipt checks, composed observations and independent settled L0 samples. The [Step 5–8 record](array-engine-architecture-plan.md#review-evidence) tracks ownership, multiplicity, reversal, cause and dependency laws, partial facts and release, both output paths, conversion, Sort, repair and alternatives. No blocking issue remained. The review covers the proposed interfaces and exercised decisions. It gives no credit for live scheduling, integrated retention, methods outside the pilot or installed-provider costs. Those checks keep their [assigned phases](array-engine-handoff.md#removal-and-coverage).
+
+### Incumbent limits carried forward
+
+- With the current public [history fixture](../test/fixtures/array-pending-history.mjs#L1158), use `--check-lookup-bound` alone, then with `--forward`, `--interleaved` and `--spaced` in separate runs. At H = 120, 240 and 480 the first three pass. Mixed prepend and tail trim peak at H outstanding readers. Spacing reverse settlements across turns fails at **5,949 / 12,669 / 26,109** in the mixed history, both with and without separate length reads, against **16H**. Keep the assertion. This measures incumbent readers. The [pilot counts](array-engine-architecture.md#historical-points-and-widths) cover a separate projection. Require the actual peaks and last-use release again at integration.
+- The [direct Complete fill failures](../test/boundary-lifetimes.test.js) at both stack limits remain pending on the incumbent. They are strict negative probes on the detached checkout. Require actual release before removing that path.
+- Local `main` at `036764fd3bee860261230be0ca8acc9e97e231fc` still has the incumbent cycle expander. Its [separate freeze fix and regression](array-rewrite-plan-claude.md#L1724) remain due. The pilot's bounded [cycle check](../test/array-pilot/cycles.mjs) tests supplied graph facts and D12. Record the fixed revision separately before the spike and use it for the later E10 differential. Preserve the earlier receipts.
+
+### Phase 2 verification and hold point
+
+Use the [commands above](#inputs-and-scope) with the pilot directory, its tests and the review corrections present. The pilot command writes the full [checkpoint ledger](../test/array-pilot/README.md#independent-verdicts) in `logs/phase2/pilot-checkpoints.ndjson`. The live comparison is run from its own detached checkout. Run one campaign at a time.
+
+| Verification | Result on the reviewed candidate |
+| --- | --- |
+| [Model, comparison and incumbent](../test/array-worlds/README.md#reproduce-the-checks) | All 64 jobs completed, including the independent grammar and mutation checks, frozen observations, historical controls and required negative probes. Zero unexpected incumbent differences. Seed 1919246692 gave 10,000 ready programs and 150,000 checkpoints, plus 12 controls with 180 checkpoints. Seed 1852142452 gave 768 nested programs and 11,520 checkpoints. At stack limits 10 and 1,000 all 34 retention controls passed separately. The strict exceptions above matched at both depths. |
+| [Case index](../test/array-worlds/port.mjs) | 1,246 ordinary, 156 isolated, 325 future, 78 boundary and 48 release IDs. Checked pilot assignments against driver selection and a full `--case` and expectation command for each kind. No decision annotation enters the independent digest. |
+| [Detailed verdicts](../test/array-pilot/gate.mjs) | Read back all 27,435 ledger records. The 254,088 case, variant and field entries contain 7,907,451 verdicts after counting reader multiplicities. Matched every ID, all 3,897 open deadlines and every verdict total above. |
+| [Pilot and experiments](../test/array-pilot/README.md#coverage-map) | All 44 isolated trials completed, including route sensitivity, 5,542 composed observations and zero over-budget standalone medians out of 45. Read back the observer table with 19 fields on each of 2,961 rows. After tightening the timing harness, reran `npm.cmd run test:array-pilot -- width width-kernel` including its instrumented width trial. All three passed. All other observations use the same source, settings and fixtures as the full run. See the [detailed results](../test/array-pilot/MEASUREMENTS.md). |
+| [Boundaries](../test/array-worlds/architecture.mjs) | 10 focused dependency, browser VM and pilot tests passed. 647 actual import edges, 684 with proposed connections, seven forbidden changes rejected. Six kernel handoff runs, 18 forwardings and three attribution controls. With `--stack-trace-limit=10` and `1000`, 128 and 256 active uses survived the first collection in each run. Zero remained after release. |
+| [Project suite](../test/README.md) | `npm.cmd test -- --reporter dot` finished with **7,782 passing, two pending and zero failing**. Both pending tests are the separately reproduced Complete conversion failures above. |
+
+**Timing sensitivity.** Keep the [E7 comparisons](array-engine-architecture.md#extracted-structures) paired. With a single sub-millisecond projection after each public call the fitted issuance / settlement exponents were −0.193 / 0.227 against 0.893 / 0.959 for the public control. With 64-history averages in the same process the first fits were 1.396 / 1.132 against 1.035 / 1.275. Five fresh repeats varied from 0.607 to 1.487 on issuance and 0.530 to 1.308 on settlement. Three original public arithmetic substitutions with batched delivery gave elapsed ratios at 480 of 1.175 / 1.186, 0.916 / 0.923 and 1.015 / 1.021. The same-process timings include unrelated public heap activity.
+
+To separate those costs, time the numeric incumbent in its own process and the public pair with the same separate turns as the work fixture. In the standalone trial combine the two scalar reads on one version, drop redundant references and keep the required payload and any pending point until last use. The instrumented visits, reads, notifications, peaks and release results were identical before and after the change. In the isolated development probe with 256 histories per batch, at 480 edits the median batch means for issuance and settlement went from 0.078 / 0.127 ms to 0.047 / 0.102 ms. An isolated `PerformanceObserver` recording GC durations saw the median per batch fall from 2.45 to 1.69 ms. Keep both per-call medians and outlier-inclusive batch means in the final report. No growth, work or time threshold was relaxed. The [complete provider comparisons](array-engine-handoff.md#later-acceptance) remain outstanding.
+
+**Hold before Phase 3.** Retain five nodes and four questions. No new conservative rule, deadline exception, method or live adapter was introduced. The [proposed time box](array-engine-handoff.md#time-box) totals 160 active hours, 98 for implementation and 62 for verification and review. It includes both crossings, E8 and temporary support. It changes no acceptance or deletion gate. User approval remains due before starting the spike.

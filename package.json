@@ -10,6 +10,7 @@
     "doc": "docs"
   },
   "scripts": {
+    "test:array-pilot": "node --unhandled-rejections=strict ./test/array-pilot/run.mjs",
     "test:array-worlds": "node --unhandled-rejections=strict ./test/array-worlds/verify.mjs",
     "test:publication-pairs": "node --unhandled-rejections=strict ./test/fixtures/publication-pairs.js",
     "test:ownership-model": "node --unhandled-rejections=strict ./test/experiments/phase2-retirement.mjs",

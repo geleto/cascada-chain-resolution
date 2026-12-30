@@ -2,13 +2,15 @@
 
 Use this plan to develop and review the [Array engine architecture](array-engine-architecture.md). Find the operations the methods have in common, design from the caller’s side and check that the parts work together. Keep the best current design in the architecture itself.
 
+The [implementation reference](array-engine-architecture.md) now records the Phase 2 choices. Follow [Step 9 evidence](#step-9-validate-the-choices-in-prompt-2), [the pilot](../test/array-pilot/README.md) and [the handoff](array-engine-handoff.md) to check those decisions against the contracts. The earlier steps remain the review procedure for a change.
+
 ## What belongs where
 
 | To answer | Read or update |
 | --- | --- |
 | What must the caller observe? | The [functional specification](array-method-specification.md) and its companion contracts define values, failures, effects, identity, timing and required release. The [work bounds](work-bounds.md#controlled-array-work) constrain every design. |
 | How should we design this interface? | This plan gives the [eight categories](#eight-categories-of-abstraction), [worked design process](#how-well-develop-the-architecture) and [Phase 2 handoff](#what-prompt-2-delivers). |
-| What interface should I implement, and why? | The [architecture](array-engine-architecture.md) gives the responsibilities, examples, decisions and their rationale. It starts as a proposal and becomes the implementation reference in place. |
+| What interface should I implement, and why? | The [architecture](array-engine-architecture.md) gives the responsibilities, examples, decisions and their rationale. Update this single implementation reference in place. |
 | What work must run, and when can we proceed? | The [rewrite plan](array-rewrite-plan-claude.md#7-phases) owns the constraints, experiments, verification and approvals. [Prompt 2](array-rewrite-plan-claude.md#prompt-2-engine-design-and-pilot-evaluator) is the work order for the design and pilot. |
 
 The [runtime contract](data-limitations.md#logical-arrays) and [independent expectations](array-engine-decisions.md) remain the checks on the design. Trace any disagreement before changing either.
@@ -155,7 +157,7 @@ For an unfinished answer, also try changing an input outside the reported depend
 
 ### Step 6. Trace progress and release
 
-Start with a healthy settled call. Follow an append and a short slice through the proposed interfaces. Account for temporary objects, retained state, visits, subscriptions and the work skipped on this path. Compare with a held payload and a still-live producer. These are predictions on paper. Prompt 2 [measures the costs](array-rewrite-plan-claude.md#healthy-path-checks).
+Start with a healthy settled call. Follow an append and a short slice through the proposed interfaces. Account for temporary objects, retained state, visits, subscriptions and the work skipped on this path. Compare with a held payload and a still-live producer. Compare the prediction against the [calibration and measurements](array-engine-architecture.md#healthy-path-budget). Repeat on the integrated candidate under the [healthy path checks](array-rewrite-plan-claude.md#healthy-path-checks).
 
 Trace a request with a relevant input held, an irrelevant input held and a failed prerequisite. Use a short sequence diagram when control passes between several owners.
 
@@ -199,8 +201,8 @@ For example, how should the kernel read `a.at(-1)` when `a = [1].concat(P, [9])`
 | Alternative | What the example tells us | Decision |
 | --- | --- | --- |
 | Obtain the length and subtract one | The length depends on P. The caller cannot release P. | Reject the extra wait. |
-| Ask for one cell from the rear through `Range` | The fixed suffix supplies 9. The same range operations serve longer reads. | Start here. |
-| Add a separate `Point` question | It can also supply 9. Every node now needs a point rule alongside its range rule. | Keep the option for [E1](array-rewrite-plan-claude.md#514-experiments) if the merged path misses its work bounds. |
+| Ask for one cell from the rear through `Range` | The fixed suffix supplies 9. The same range operations serve longer reads. | [Keep one-slot Range](array-engine-architecture.md#historical-points-and-widths). |
+| Add a separate `Point` question | It can also supply 9. Every node now needs a point rule alongside its range rule. | E1 found no reason to split. Repeat the historical bounds with complete providers in Phase 5. |
 
 Try `at(-2)` as the opposing case. P delivering `[]` makes the answer 1. P delivering `[8]` makes it 8. Both alternatives that answer the first question must preserve this wait. A selected result that still depends on an upstream producer must also preserve the [late overflow rule](data-limitations.md#array-capacity).
 
@@ -247,7 +249,17 @@ Use the [Phase 2 checklist](array-rewrite-plan-claude.md#prompt-2-engine-design-
 
 **Result.** Replace each resolved proposal with the chosen interface, rationale, work bound and deciding evidence in the [architecture](array-engine-architecture.md). Link to that explanation from the plan, appendix and [§5](array-rewrite-plan-claude.md#5-target-architecture) wherever it would be duplicated. Preserve constraints, behavioral references, experiments, workloads, acceptance criteria and approval rules at their existing anchors. Name the outstanding check for choices assigned to later phases.
 
-For example, [E1](array-rewrite-plan-claude.md#514-experiments) tests the point workloads, including historical reads. If the merged path meets the bounds, keep the one-slot `Range`. If a bound fails, document the separate `Point` question and its rules for each node. Either way, the [rear reader from step 8](#step-8-simplify-and-rehearse-changes) still gets 9 without first asking for length.
+#### Review evidence
+
+| Check | Result and source | Check remaining |
+| --- | --- | --- |
+| Steps 1–4, caller, component and dependency boundaries | [Method definitions](array-engine-architecture.md#method-definitions), [shared cut](array-engine-architecture.md#one-cut-two-outputs), [conversion and module trace](array-engine-architecture.md#conversion-and-the-adapter) and [guardrails](../test/array-dependencies.test.js). | Bind the actual operation before inspection and test ordered dispatch and resumption in Phase 3. |
+| Step 5, law and counterexample | [Invariants](array-engine-architecture.md#architectural-laws), [composition](array-engine-architecture.md#checks-on-composed-operations) and [opposing controls](../test/array-pilot/README.md#coverage-map) exercise versions, occurrence multiplicity, uncertainty, validity and independent release. | Preserve across provider replacement, wakeup, collapse and integrated COW. |
+| Step 6, availability and last use | [Per-output bindings](array-engine-architecture.md#input-lifetimes), [frontiers](array-engine-architecture.md#partial-answers-and-independent-readers), [typed uses](array-engine-architecture.md#typed-handoff) and [healthy measurements](../test/array-pilot/MEASUREMENTS.md). | Measure real installations, first delivery, remaining uses, actions, release and repeated access in Phases 3, 5 and 6. |
+| Step 7, whole-operation traces | [Splice and closure](array-engine-architecture.md#the-splice-from-issue-to-release), [shift](array-engine-architecture.md#counting-groups-after-a-shift), [two edits](array-engine-architecture.md#two-pending-edits), [repair](array-engine-architecture.md#counts-and-rank-lookup), [Sort](array-engine-architecture.md#method-sort) and [publication](array-engine-architecture.md#publishing-a-version). | [Live probes](array-engine-handoff.md#executable-scope) cover the limited routes, including E8. Full command integration is Phase 6. |
+| Step 8, simpler alternatives and change rehearsal | [Change boundaries](array-engine-architecture.md#where-a-change-should-land), [questions resolved](array-engine-architecture.md#open-design-questions) and [costs](array-engine-architecture.md#contract-costs). Keep rear 9 without length and preserve the wait at −2. | E10 after Gate A. Provider parity, performance and release repeated through 10,000 edits, then full public acceptance. |
+
+Use the [independent review and run record](array-engine-decisions.md#phase-2-design-and-pilot) for findings and corrections. The [case index](../test/array-worlds/README.md#follow-one-id) distinguishes a design answer, a pilot decision and an outstanding execution check.
 
 ## What Prompt 2 delivers
 
@@ -262,7 +274,7 @@ For example, [E1](array-rewrite-plan-claude.md#514-experiments) tests the point 
 | 7 | Show how [incremental evaluation](array-engine-architecture.md#one-evaluator-in-two-modes) shares work, parks unfinished questions and resumes them in the required transition. |
 | 14, 15 | Name the [kernel entry points](array-engine-architecture.md#kernel-integration), host actions, evidence handoffs and publication rules. Show how the ready copier consumes the same projections. |
 | 16, 17, 18 | Give the architecture’s budgets, guardrails and measured baselines. Record coexistence and removal costs, contract tradeoffs and experiment decisions. Link the decisive evidence to the affected interfaces. |
-| 19 | Use the chosen boundaries to estimate the [kernel spike](array-rewrite-plan-claude.md#prompt-3-kernel-spike-and-gate-a). Deliver the proposed time box, route evidence to collect, risks and coverage map with the pilot. Keep scheduling details in the handoff. |
+| 19 | Use the chosen boundaries to estimate the [kernel spike](array-rewrite-plan-claude.md#prompt-3-kernel-spike-and-gate-a). Deliver the proposed time box, route evidence to collect, risks and coverage map with the pilot. Keep scheduling details in the [handoff](array-engine-handoff.md). |
 
 The **executable result** is a pure evaluator in `src/array/` for the [seven groups](array-rewrite-plan-claude.md#gate-a-checklist). Supply host outcomes as inputs. Compare with [L0](../test/reference/array-worlds/README.md) at N ≤ 5 for both soundness and required progress. Reconcile the case map before estimating the spike. Complete the independent review and account for the later verification work.
 

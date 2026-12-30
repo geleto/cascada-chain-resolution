@@ -19,18 +19,24 @@ describe("portable module loading in a Node VM", function () {
                 } })
                 const context = createContext(globals)
                 const modules = new Map()
-                for (const file of await readdir(root)) {
+                for (const file of await readdir(root, { recursive: true })) {
                     if (!file.endsWith(".js")) continue
-                    const url = new URL(file, root)
+                    const url = new URL(file.replaceAll("\\\\", "/"), root)
                     modules.set(url.href, new SourceTextModule(await readFile(url, "utf8"),
                         { context, identifier: url.href }))
                 }
                 const entry = modules.get(new URL("index.js", root).href)
-                await entry.link((specifier, parent) => {
+                const resolve = (specifier, parent) => {
                     assert(specifier.startsWith("."), "Browser loading requires relative imports: " + specifier)
                     return modules.get(new URL(specifier, parent.identifier).href)
-                })
+                }
+                await entry.link(resolve)
                 await entry.evaluate()
+                // The pilot is intentionally not reachable from the incumbent.
+                for (const mod of modules.values()) {
+                    if (mod.status === "unlinked") await mod.link(resolve)
+                    if (mod.status === "linked") await mod.evaluate()
+                }
                 const r = entry.namespace
                 const ctx = { execution: new r.Execution(), errorContext: "browser join" }
                 const source = ["a", , "b"]
