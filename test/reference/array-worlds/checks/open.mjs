@@ -163,12 +163,12 @@ function copies() {
     atOnce(changing,r => admitted(loopCopy(r,arr())),'role',false)
     uncertain(changing,r => sources(query(loopCopy(r,arr()))))
     const {x} = specimen()
-    assert.equal(loopLength(x),3)
-    const oversized = loopCopy(x,arr(),{limit:2})
+    assert.equal(loopLength(x),2)
+    const oversized = loopCopy(x,arr(),{limit:1})
     assert.equal(oversized.status.error.kind,'ArrayCapacityExceeded')
     assert.equal(oversized.status.error.source,'loop')
-    assert.equal(loopCopy(x,arr(),{limit:3}).status,null)
-    assert.equal(loopCopy(x,arr(),{limit:2,breakAt:1}).status,null)
+    assert.equal(loopCopy(x,arr(),{limit:2}).status,null)
+    assert.equal(loopCopy(x,arr(),{limit:1,breakAt:0}).status,null)
 }
 
 function full() {

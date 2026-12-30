@@ -126,19 +126,3 @@ export function redistribute(tokens, n) {
 export function resizeTokens(tokens, length) {
     return tokens.filter(t => t.gap < length)
 }
-
-export function firstGroups(tokens) {
-    const heads = new Map()
-    const seen = new Map()
-    for (const t of places(tokens)) {
-        if (!seen.has(t.id)) {
-            if (!heads.has(t.gap)) heads.set(t.gap, { gap: t.gap, ids: [], causes: [] })
-            const group = heads.get(t.gap)
-            seen.set(t.id, group)
-            group.ids.push(t.id)
-        }
-        // Later local causes are owed by this first appearance.
-        seen.get(t.id).causes.push(...t.causes)
-    }
-    return [...heads.values()]
-}

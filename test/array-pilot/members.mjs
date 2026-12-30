@@ -11,9 +11,9 @@ globalThis.memberTick=k=>work[k]++
 const tick=(site,key)=>[site,site+"\n    globalThis.memberTick('"+key+"')"]
 const receipt=instrumentRuntime([
     ["array/layout.js",[tick("for (const p of parts.flatMap(p => p.terms ?? p)) {","pieces"),
-        tick("const p=work.pop()","groups"),tick("function shift(b,front,back) {","projected")]],
+        tick("const p=work.pop()","groups"),tick("function shift(b,front,back,hi=front,far=back) {","projected")]],
     ["array/rope.js",[tick("function at(node, index, rear = false) {","placements"),
-        tick("function branch(left, right) {","links"),tick("const width=node.length","splits"),
+        tick("function branch(left, right) {","links"),tick("function restrict(node, start, end) {","splits"),
         tick("const back=rear!==node.reversed","leaves")]],
     ["array/facts.js",[tick("function compare(cell,needle,strict=false) {","comparisons")]]
 ])

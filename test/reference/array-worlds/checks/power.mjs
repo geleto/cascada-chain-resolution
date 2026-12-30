@@ -28,7 +28,7 @@ function flag(k) {
 }
 export const probes={
     'gap-tie':[bad => label(call(bad ? x : arr('X'),'slice',0,1)),'E','','F'],
-    'zero-tie':[bad => sequence(edit(u,'splice',bad ? 1 : 0,0,'X')),['<E>','X'],['X','<E>'],['X','<E>']],
+    'zero-tie':[bad => gaps(edit(u,'splice',bad ? 1 : 0,0,'X')),[0],[1],[1]],
     'lost-empty':[bad => label(call(bad ? u : x,'slice')),'E','E+F',''],
     'contract-static':[bad => label(edit(x,'length',bad ? 1 : 2)),'E','E+F','E+F'],
     'compression':[bad => cells(edit(arr('A','B'),'splice',0,F,...bad ? ['M'] : [])),['M','<F>'],['<F>'],['<F>','B']],
@@ -40,9 +40,9 @@ export const probes={
     'lost-marker':[bad => admission(edit(arr('A','B'),'splice',E,bad ? 1 : 0)),true,false,false],
     'duplicate-survivor':[bad => cells(edit(arr('A','B'),'splice',bad ? E : 0,0,9)),['A','B'],[9,'A','B'],['A','B','A']],
     'stored-role':[bad => admission(repair(bad ? u : arr(E))),false,false,true],
-    'same-leaf':[bad => repair(version(x,{tokens:[x.tokens[0],{...x.tokens[1],causes:[bad ? E : F]}]})).length,3,3,2],
-    'split-ordinal':[bad => loopLength(bad ? split : x),3,3,5],
-    'same-leaf-group':[bad => loopLength(version(x,{tokens:[x.tokens[0],{...x.tokens[1],causes:[bad ? E : F]}]})),3,3,2],
+    'repair-prepend':[bad => cells(repair(bad ? x : u)),['X','<E+F>'],['<E>'],['<E+F>','X']],
+    'per-token-count':[bad => loopLength(bad ? split : u),3,1,5],
+    'first-cause-only':[bad => sequence(bad ? x : u),['X','<E+F>'],['<E>'],['X','<E>']],
     'overwrite-cause':[bad => label(edit(arr(bad ? F : 0),'fill',1,E)),'E+F','E','E'],
     'lost-policy':[bad => call(view(arr(),bad ? 'prefix' : 'ordered'),'slice').policy,'prefix','ordered','ordered'],
     'gate-payload':[bad => admission(arr(bad ? E : 1)),false,false,true],
@@ -50,12 +50,12 @@ export const probes={
     'presence':[bad => traversal(bad ? arr(undefined) : literal([,])).items[0].source.present,true,false,false],
     'early-exit':[bad => effects(traversal(arr(1,2)),{breakAt:bad ? 0 : 1}).bodies,[1],[1,2],[1,2]],
     'arrival-order':[bad => turn(bad ? arr(1,2) : arr(1)),[1,2],[1],[2,1]],
-    'jump':[bad => new Cursor([x]).grant(bad ? 2 : 0,3).offers()[0][0].loop.index0,2,0,0],
+    'jump':[bad => new Cursor([arr(1,2,3)]).grant(bad ? 2 : 0,3).offers()[0][0].loop.index0,2,0,0],
     'widen':[bad => {
-        const c=new Cursor([x]).grant(0,1)
+        const c=new Cursor([arr(1,2,3)]).grant(0,1)
         if (bad) c.request()
         return c.grant(0,3).offers()[0][0].loop.index0
-    },2,0,0],
+    },1,0,0],
     'serialize':[bad => {
         const arrays=[0,1].map(k => view(edit(arr('A'),'splice',k,0,'X'),bad ? 'complete' : 'ordered'))
         return new Cursor(arrays).offers().length
@@ -73,7 +73,7 @@ export const probes={
         const input=bad ? edit(arr(),'assign',0,1) : u
         return traversal(input).items[0].source.errorPosition ?? 'absent'
     },'absent',0,0],
-    'gap-rank':[bad => traversal(x).items[bad ? 2 : 0].source.errorPosition,1,0,2],
+    'gap-rank':[bad => traversal(bad ? x : call(arr('X'),'concat',u)).items[1].source.errorPosition,0,1,1],
     'earlier-write':[bad => {
         const old = edit(arr('A','B'),'assign',0,'C')
         const rows = (bad ? [0,1] : [1]).map(k => edit(old,'assign',k,1))

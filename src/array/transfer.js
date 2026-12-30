@@ -12,7 +12,7 @@ import { sort } from "./sort.js"
 import { LIMIT, counted, selection } from "./coordinates.js"
 import { overwrite } from "./overwrite.js"
 import { project, resize } from "./width.js"
-import { fixed, backwards, compose, variable, members, fixedFront, insertBand, crop } from "./layout.js"
+import { fixed, backwards, compose, variable, members, fixedFront, insertBand, crop, cellAt } from "./layout.js"
 import { failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker,
     MISSING, HOLE, WAIT, OTHER, payload, reduceUses, choice } from "./facts.js"
 import { union, block } from "./evidence.js"
@@ -87,7 +87,7 @@ function directional(frame,grow,relative,control) {
     let output
     if (data && !unknown) {
         const set=grow ? S.expand([{length:n,set:gaps}],low) : S.contract(gaps,n,low,n)
-        output=fixed(Edit.resize(data,low),set,rejection)
+        output=S.relocate(frame,fixed(Edit.resize(data,low),set,rejection))
     } else if (grow && (unknown || relative)) {
         const suffix=unknown ? variable(unknown,0,high-hi) : fixed(R.span(low-n,HOLE))
         output=compose([frame,suffix])
@@ -95,8 +95,7 @@ function directional(frame,grow,relative,control) {
     } else {
         const input=block(frame.blockers,unknown)
         output=variable(input,low,high)
-        if (grow && !unknown && frame.frontier && low===high)
-            output.frontier=S.extendFrontier(frame.frontier,high)
+        S.relocate(frame,output)
         if (!unknown && relative) output=crop(frame,0,control.value) ?? output
         output.rejection=rejection
     }
@@ -170,7 +169,7 @@ function positional(frame,desc,inputs,ctx) {
         const uncertain=variable(block(frame.blockers,key.blockers),n,frame.hi,frame.mayLose)
         uncertain.rejection=source.rejection
         uncertain.frontier=source.frontier
-        uncertain.startSpan=source.startSpan
+        uncertain.gapChoice=source.gapChoice
         uncertain.surviving=source.surviving
         if (!remove || options(key)&SKIP) uncertain.mayReject=uncertain.blockers
         if (!remove && (!frame.hi || failure(key))) uncertain.certainRejection=true
@@ -223,12 +222,9 @@ function replacement(frame,desc,inputs,split,summary) {
     }
     if (failuresHere.vetoed && !conditional) return skipped(frame,result,desc.dense)
     if (frame.lo && k && !desc.dense && !controls.count.blockers && controls.count.value===0 &&
-        !(options(start)&SKIP) && (!frame.data && frame.ends || start.blockers && (split || frame.movement))) {
+        !(options(start)&SKIP) && (!frame.data && frame.movement || start.blockers && (split || frame.movement))) {
         const omit=!!(options(start)&ORDINARY)
-        const certain=!start.blockers && !failure(start) && frame.lo===frame.hi
-        const front=certain ? counted(frame.lo,start.value,0).first : undefined
-        const rear=certain ? frame.lo+1-front : undefined
-        const output=insertBand(frame,failure(start) ? 0 : k,start.blockers,omit,front,rear)
+        const output=insertBand(frame,failure(start) ? 0 : k,start.blockers,omit)
         if (failure(start)) output.surviving=union(output.surviving,start.origins)
         return {frames:[output],selector:start.blockers,removed:empty(),write:pending(true),
             direct:omit ? result : undefined}
@@ -265,7 +261,6 @@ function movesPlacement(data) {
         empty:false,
         run:cell=>!cell ? false : reduceUses(cell,x=>
             x.ownFailure ? true : x.present ?? WAIT,(a,b)=>a===b ? a : WAIT),
-        group:()=>true,
         combine:(a,b)=>a===true || b===true ? true : a || b
     }
     const a=R.fold(R.restrict(data,0,half),status)
@@ -302,7 +297,7 @@ function update(frame,desc,inputs,ctx,split,summary) {
         const part=Recovery.slice(frame,inputs,desc.counted)
         const frames=part.cases ?? [part]
         const selector=part.cases && part.selector
-        const relevant=part.hi || part.gaps || part.gapChoice || part.cases
+        const relevant=part.hi || part.gaps || part.gapChoice || part.frontier || part.cases
         if (relevant) {
             const {vetoed,result}=failures(inputs)
             if (vetoed) return skipped(frame,result,true)
@@ -323,7 +318,7 @@ function update(frame,desc,inputs,ctx,split,summary) {
             S.summarize(gaps,Math.floor(n/2)+1,n))
         const slots=data && !frame.movement ? movesPlacement(data) : movesMember(frame)
         const unresolved=slots===WAIT || frame.hi && (frame.gapChoice || frame.frontier ||
-            frame.startSpan || !data && frame.mayLose)
+            frame.surviving || !data && frame.mayLose)
         const write=unresolved ? pending(slots===true || moves ? true : WAIT) :
             writes((moves ? GAP : 0) | (slots ? REVERSE : 0),0,slots ? n : 0)
         return {frames:[next],write}
@@ -335,9 +330,7 @@ function update(frame,desc,inputs,ctx,split,summary) {
         const missing=op===D.MISSING_PART
         const items=missing ? R.span(1,marker(a.origins,MISSING)) : buffer(inputs)
         const first=op===D.PREPEND
-        const result=frame.ends && items.length ?
-            insertBand(frame,items.length,frame.gapChoice,false,first ? 0 : frame.hi+1,first ? frame.hi+1 : 0) :
-            compose(first ? [fixed(items),frame] : [frame,fixed(items)])
+        const result=compose(first ? [fixed(items),frame] : [frame,fixed(items)])
         result.rejection=rejection
         result.mayReject=frame.mayReject
         if (gaps && first) result.gaps=S.move(gaps,n,0,items.length)
@@ -345,35 +338,44 @@ function update(frame,desc,inputs,ctx,split,summary) {
     }
     case D.TAKE_FIRST:
     case D.TAKE_LAST: {
-        if (!n) return {frames:[frame],write:writes(LENGTH),item:HOLE}
+        if (!frame.hi) return {frames:[frame],write:writes(LENGTH),item:HOLE}
         const i=op===D.TAKE_FIRST ? 0 : n-1
-        if (frame.ends) {
-            const blockers=frame.blockers ?? frame.gapChoice
-            const next=variable(blockers,n-1,frame.hi-1)
-            next.orderedTotal=S.total(op===D.TAKE_FIRST ? frame.ends.front : frame.ends.rear,true)
-            next.gapChoice=blockers
-            next.surviving=frame.surviving
-            return {frames:[next],item:held(blockers),write:writes(LENGTH)}
+        if (!data || frame.movement && frame.surviving) {
+            const blockers=frame.blockers ?? frame.selector
+            const next=variable(blockers,Math.max(0,n-1),frame.hi-1,!!frame.mayLose)
+            if (n && frame.omission) next.omission=true
+            next.rejection=frame.rejection
+            S.relocate(frame,next,0,frame.hi,op===D.TAKE_FIRST ? g=>Math.max(0,g-1) : undefined)
+            const item=cellAt(frame,0,op===D.TAKE_LAST)
+            return {frames:[next],item,write:writes(LENGTH)}
         }
         const body=Edit.replace(data,i,i+1,R.span(0))
-        return {frames:[fixed(body,S.contract(gaps,n,i,i+1),rejection)],item:R.at(data,i),write:writes(LENGTH)}
+        const next=fixed(body,S.contract(gaps,n,i,i+1),rejection)
+        S.relocate(frame,next,0,n,g=>g>i ? g-1 : g)
+        return {frames:[next],item:R.at(data,i),write:writes(LENGTH)}
     }
     case D.REPAIR: {
-        if (frame.mayReject || frame.gapChoice || frame.prefixOrder)
-            return {frames:[Recovery.repaired(frame)],write:pending(frame.certainRejection?true:WAIT)}
-        const next=Recovery.repaired(frame)
+        const loss=S.unplaced(frame)
+        const next=Recovery.repaired(frame,LIMIT,loss)
+        if (frame.mayReject || loss.possible && frame.lo<LIMIT &&
+            (!loss.certain || frame.hi>=LIMIT)) {
+            const changed=frame.certainRejection || frame.rejection || loss.certain && frame.hi<LIMIT
+            return {frames:[next],write:pending(changed ? true : WAIT)}
+        }
         return {frames:[next],write:next===frame ? unchanged : writes(REPAIR)}
     }
     case D.LENGTH: {
         if (veto(a)) return skipped(frame,a,false)
         if (failure(a)) {
-            const next=n ? fixed(Edit.lose(data,a.origins),gaps,rejection) :
-                fixed(data,S.loss(gaps,0,a.origins),rejection)
+            const next=n ? {...frame,data:Edit.lose(data,a.origins)} :
+                {...frame,gaps:S.loss(gaps,0,a.origins)}
             return {frames:[next],write:n ? writes(0,0,n) : writes(GAP)}
         }
         if (a.blockers) return {frames:[variable(a.blockers)],write:pending(true)}
         if (!a.value) return {frames:[empty()],write:writes(LENGTH)}
-        return {frames:[fixed(Edit.resize(data,a.value),S.resize(gaps,n,a.value),rejection)],write:writes(LENGTH)}
+        const next=fixed(Edit.resize(data,a.value),S.resize(gaps,n,a.value),rejection)
+        S.relocate(frame,next,0,Math.min(n,a.value-1))
+        return {frames:[next],write:writes(LENGTH)}
     }
     case D.GROW:
     case D.TRIM:
@@ -387,6 +389,7 @@ function update(frame,desc,inputs,ctx,split,summary) {
             const low=project(n,...args),high=project(frame.hi,...args)
             const known=!b?.blockers && !c?.blockers && (!b || !failure(b)) && (!c || !failure(c))
             if (known && low.i===0 && high.i===0 && high.j===frame.hi) {
+                if (n===frame.hi) return {frames:[fixedFront(frame,0,n,a)],write:writes(0,0,n)}
                 const rest={...variable(frame.blockers,0,frame.hi-n,false),uniform:a}
                 const terms=[fixed(R.span(n,a)),rest]
                 return {frames:[{...frame,terms,uniform:a,mayLose:false}],

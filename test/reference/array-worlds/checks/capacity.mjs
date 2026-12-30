@@ -180,7 +180,8 @@ function tails(p) {
             const fixed = sparseRepair(out)
             if (tail === gap && keep === M-2) {
                 assert.equal(sparseCount(fixed,'complete'),M)
-                expectErrors(peek(fixed,-2),E)
+                expectErrors(peek(fixed,-1),E)
+                assert.equal(peek(fixed,-2),99)
             } else expectErrors(sparseCount(fixed,'complete'),E)
         }
     }
@@ -196,23 +197,23 @@ function groups(p) {
             const old = reverse ? sparseReverse(a) : a
             const next = sparseRepair(old,max)
             assert.equal(next !== old,n !== max)
-            assert.equal(count(next),n+2)
-            assert.equal(count(old),n+2)
+            assert.equal(count(next),n+1)
+            assert.equal(count(old),n+1)
             assert.equal(sparseRepair(next,max),next)
-            assert.equal(next.length,max)
-            assert.equal(next.tokens.length,n-max+2)
-            if (n < max) expectErrors(peek(next,0),reverse ? F : E)
-            if (n === max-2) expectErrors(peek(next,-1),reverse ? E : F)
+            assert.equal(next.length,Math.min(max,n+1))
+            assert.equal(next.tokens.length,n===max ? 2 : 0)
+            assert.equal(peek(next,0),peek(old,0))
+            assert.equal(peek(next,n-1),peek(old,n-1))
+            if (n < max) expectErrors(peek(next,-1),E,F)
             else {
-                assert.equal(next.tokens.at(-1).gap,max)
                 const free = sparseResize(next,1,{name:'trimBy',limit:max})
                 assert.equal(free.length,max-1)
                 const retry = sparseRepair(free,max)
                 assert.equal(retry.length,max)
-                assert.notEqual(retry,free)
-                assert.equal(retry.tokens.length,next.tokens.length-1)
+                assert.equal(retry.tokens.length,0)
+                expectErrors(peek(retry,-1),E,F)
             }
-            assert.equal(!!overflow(count(old),new Site('loop'),max),n !== max-2)
+            assert.equal(!!overflow(count(old),new Site('loop'),max),n === max)
             const prior = {...old,rejects:[W]}
             const blocked = {...prior,status:G,baseline:prior}
             const cleared = sparseRepair(blocked,max)

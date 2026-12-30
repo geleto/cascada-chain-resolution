@@ -1,6 +1,5 @@
 import { NUMBER, asUse, failed, report } from './uses.mjs'
 import { members, visible } from './data.mjs'
-import { firstGroups, walk } from './tokens.mjs'
 
 function positions(length, index) {
     if (index === undefined) return { length, index0: undefined, index: undefined,
@@ -13,17 +12,22 @@ export function lossEvidence(a, {site} = {}) {
     return report([...a.cells.map(c => c.loss), ...a.tokens.flatMap(t => t.causes)],site)
 }
 
+function firstGap(a) {
+    return a.tokens.reduce((first,t)=>Math.min(first,t.gap),Infinity)
+}
+
 export function loopLength(a, options) {
     if (failed(a) || a.status) return a.status || a
-    const loss = lossEvidence(a,options)
-    if (a.policy === 'complete' && loss) return asUse(loss, NUMBER)
-    if (a.policy === 'prefix' && loss) {
-        const first = Math.min(...a.cells.flatMap((c, i) => c.loss ? [i] : []), ...a.tokens.map(t => t.gap))
-        return first + 1
+    if (a.policy === 'complete') {
+        const loss = lossEvidence(a,options)
+        if (loss) return asUse(loss, NUMBER)
     }
-    const starts = new Set(firstGroups(a.tokens).map(g => g.gap))
-    if (a.rejects.length) starts.add(a.length)
-    return a.length + starts.size
+    if (a.policy === 'prefix') {
+        const marker = a.cells.findIndex(c => c.loss)
+        const first = Math.min(marker < 0 ? Infinity : marker,firstGap(a))
+        if (first < Infinity) return first + 1
+    }
+    return a.length + Number(!!(a.tokens.length || a.rejects.length))
 }
 
 function indexed(c, index, length) {
@@ -48,8 +52,9 @@ export function traversal(a) {
     }
     const n = a.length
     if (a.policy === 'prefix') {
+        const limit = Math.min(n,firstGap(a))
         let i = 0
-        while (i < n && !a.cells[i].loss && !a.tokens.some(t => t.gap === i)) {
+        while (i < limit && !a.cells[i].loss) {
             items.push(indexed(a.cells[i], i, n))
             i++
         }
@@ -60,12 +65,13 @@ export function traversal(a) {
             ])))
         }
     } else {
-        const groups = firstGroups(a.tokens)
-        const terminal = groups.find(g => g.gap === n)
-        if (terminal) terminal.causes.push(...a.rejects)
-        walk(a.cells, groups, (c, i) => items.push(indexed(c, i, n)),
-            (g, gap) => items.push(synthetic(n, gap, () => report(g.causes))))
-        if (!terminal && a.rejects.length) items.push(synthetic(n, undefined, () => report(a.rejects)))
+        a.cells.forEach((c, i) => items.push(indexed(c, i, n)))
+        if (a.tokens.length || a.rejects.length) {
+            const position = a.tokens.length ? firstGap(a) : undefined
+            items.push(synthetic(n, position, () => report([
+                ...a.tokens.flatMap(t => t.causes), ...a.rejects
+            ])))
+        }
     }
     items.forEach((item, rank) => { item.loop = positions(items.length, rank) })
     return { items, refused: null }

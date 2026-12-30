@@ -1,7 +1,6 @@
 // The selection experiment's own-index test and distinct hole/outside atoms
 // are retained here. Each world has a *complete* occupant per logical slot.
 import { NUMBER, STRING, Failure, Site, asUse, bad, combine, failed, report } from './uses.mjs'
-import { firstGroups } from './tokens.mjs'
 
 export const M = 0xffffffff
 export const outside = Symbol('outside')
@@ -200,15 +199,12 @@ export function repair(a, limit = M, { source = 'repair', ordinal, site } = {}) 
     // separates its parent, preserving the underlying Array's identity.
     const label = issuedLabels(a, source, ordinal)
     if (a.status) a = a.baseline
-    let cells = a.cells, tokens = a.tokens
-    // Re-scan the remaining explicit list after each materialization.
-    while (tokens.length && cells.length < limit) {
-        const first = firstGroups(tokens)[0]
-        const tag = label('store', cells.length - a.length)
-        const item = cell(report(first.causes,site,tag),tag)
-        cells = cells.toSpliced(first.gap, 0, item)
-        tokens = tokens.filter(t => !first.ids.includes(t.id))
-            .map(t => t.gap < first.gap ? t : { ...t, gap: t.gap + 1 })
+    let { cells, tokens } = a
+    if (tokens.length && cells.length < limit) {
+        const tag = label('store')
+        const item = cell(report(tokens.flatMap(t => t.causes),site,tag),tag)
+        cells = [...cells, item]
+        tokens = []
     }
     return cells === a.cells && !a.rejects.length ? a
         : version(a, { cells, tokens, rejects: [], status: null })

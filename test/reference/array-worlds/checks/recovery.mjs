@@ -19,8 +19,8 @@ const histories={
     blocked:a => edit(a,'deleteLength')
 }
 
-// Group by minimum position independently of the model's traversal and
-// repair. A first occurrence owes every surviving cause with that id.
+// Derive one terminal from all surviving causes independently of the
+// model's traversal and repair. Only prefix needs the first loss position.
 function checkOutput(a) {
     if (!(a instanceof Sequence)) return
     if (a.status) {
@@ -28,22 +28,15 @@ function checkOutput(a) {
         assert.equal(traversal(a).refused,a.status)
         a=a.baseline
     }
-    const first=new Map()
-    for (const {id,gap} of a.tokens) first.set(id,Math.min(first.get(id) ?? gap,gap))
-    const groups=new Map()
-    for (const {id,causes} of a.tokens) {
-        const g=first.get(id)
-        if (!groups.has(g)) groups.set(g,[])
-        groups.get(g).push(...causes)
-    }
+    const structural=a.tokens.flatMap(t => t.causes)
     const loss=[...a.tokens.flatMap(t => t.causes),...a.cells.map(c => c.loss).filter(Boolean)]
     const n=a.length
     const count=loopLength(a)
     if (a.policy==='complete' && loss.length) expectErrors(count,...loss)
     else if (a.policy==='prefix' && loss.length) {
-        const start=Math.min(...groups.keys(),...a.cells.flatMap((c,i) => c.loss ? [i] : []))
+        const start=Math.min(...a.tokens.map(t => t.gap),...a.cells.flatMap((c,i) => c.loss ? [i] : []))
         assert.equal(count,start+1)
-    } else assert.equal(count,n+groups.size+Number(!!a.rejects.length && !groups.has(n)))
+    } else assert.equal(count,n+Number(!!(structural.length || a.rejects.length)))
 
     const copy=call(a,'slice')
     const fixed=repair(a)
@@ -56,24 +49,20 @@ function checkOutput(a) {
         assert(kept)
         assert(sameReport(report(kept.causes),report(t.causes)))
     }
-    assert.equal(fixed.length,n+groups.size)
-    assert.equal(fixed!==a,Boolean(groups.size || a.rejects.length))
+    assert.equal(fixed.length,n+Number(!!structural.length))
+    assert.equal(fixed!==a,Boolean(structural.length || a.rejects.length))
     assert.equal(fixed.tokens.length+fixed.rejects.length,0)
     assert.equal(repair(fixed),fixed)
-    let j=0
-    for (let i=0;i<=n;i++) {
-        if (groups.has(i)) {
-            expectErrors(read(fixed,j),...groups.get(i))
-            assert.equal(fixed.cells[j++].loss,null)
-        }
-        if (i===n) break
-        for (const [out,k] of [[fixed,j++],[copy,i]]) {
-            assert.equal(out.cells[k].present,a.cells[i].present)
-            assert.equal(out.cells[k].loss,a.cells[i].loss)
-            assert.equal(read(out,k),read(a,i))
-        }
+    if (structural.length) {
+        expectErrors(read(fixed,n),...structural)
+        assert.equal(fixed.cells[n].loss,null)
     }
-    // Shallow repair stores gap diagnostics and clears only rejections.
+    for (let i=0;i<n;i++) for (const out of [fixed,copy]) {
+        assert.equal(out.cells[i].present,a.cells[i].present)
+        assert.equal(out.cells[i].loss,a.cells[i].loss)
+        assert.equal(read(out,i),read(a,i))
+    }
+    // Shallow repair stores one gap diagnostic and clears rejections.
     assert(sameReport(query(fixed),query(copy)))
     const exported=nativeExport(fixed)
     if (failed(exported)) assert(sameReport(exported,query(fixed)))

@@ -2,7 +2,9 @@
 // receipts and the issued bindings. The same locators answer fields after
 // a grant or close. No index of possible permutations or queue of bodies.
 import { WAIT, COMPLETE, PREFIX, HOLE, choice, failure, failed, evidenceOf } from "./facts.js"
-import { evidence, alternative } from "./evidence.js"
+import { alternative } from "./evidence.js"
+import { terminal } from "./scatter.js"
+import { LIMIT } from "./coordinates.js"
 import { traversal, agree, errorBound, STRUCTURE } from "./observe.js"
 import { members, cellAt } from "./layout.js"
 import * as R from "./rope.js"
@@ -18,27 +20,21 @@ function positions(length,index0,revindex0,first,last) {
 }
 
 function indexed(part,projection,cell,lo,hi,rear,far) {
-    const {ordered,count}=projection
-    const shift=part.startSpan ? part.startSpan.hi-part.startSpan.lo : 0
-    const rank=lo+ordered.count(lo+1-shift), end=hi+(ordered.upper ?? ordered.count)(hi+1)
-    const trailing=part.rejection || part.certainRejection || ordered.group(ordered.count(part.lo))
-    const uncertainTail=part.mayReject || ordered.upper && ordered.upper()>ordered.count(part.lo)
-    const last=trailing ? false : rear ? false : uncertainTail ? WAIT : edge(rear,far)
-    // With admission proved, the only possible shift behind an indexed
-    // binding is the receiver's own trailer. A known suffix can supply
-    // the reverse field even when both forward coordinates are pending.
-    const back=count!==WAIT && rank===end ? count-rank-1 :
-        last===true ? 0 : projection.admission===true && rear===far &&
-            (trailing || !uncertainTail) ? rear+Number(!!trailing) : WAIT
-    return {cell,rank,end,loop:positions(count,exact(rank,end),back,edge(rank,end),last),
-        source:{...positions(exact(part.lo,part.hi),exact(lo,hi),exact(rear,far),edge(lo,hi),edge(rear,far)),
+    const {terminal,count}=projection
+    const index=exact(lo,hi),first=edge(lo,hi)
+    const last=count!==WAIT && index!==WAIT ? index===count-1 :
+        rear || terminal===true ? false : terminal===WAIT ? WAIT : edge(rear,far)
+    const back=count!==WAIT && index!==WAIT ? count-index-1 :
+        rear===far && terminal!==WAIT ? rear+Number(terminal) : WAIT
+    return {cell,rank:lo,end:hi,loop:positions(count,index,back,first,last),
+        source:{...positions(exact(part.lo,part.hi),index,exact(rear,far),first,edge(rear,far)),
             present:cell.present ?? WAIT,errorPosition:undefined}}
 }
 
-function synthetic(part,projection,rank,position,diagnostics) {
-    const {count}=projection
-    return {diagnostics,rank,end:rank,loop:positions(count,rank,count===WAIT ? WAIT : count-rank-1,
-        rank===0,count===WAIT ? position<part.lo ? false : WAIT : rank===count-1),
+// Each synthetic item is last, even if its forward rank, earliest
+// selected gap or diagnostic can still change.
+function synthetic(part,projection,rank,end,position,diagnostics) {
+    return {diagnostics,rank,end,loop:positions(projection.count,exact(rank,end),0,edge(rank,end),true),
         source:{...positions(exact(part.lo,part.hi)),present:undefined,errorPosition:position}}
 }
 
@@ -52,27 +48,14 @@ function member(b,i) {
 function locate(part,projection,binding,lookup,view) {
     const {kind,i}=binding
     if (kind===REPORT) {
-        const {ordered}=projection
-        const ordinal=binding.from ? ordered.ordinal(binding.from)+i : i
-        const hit=ordered.group(ordinal)
-        if (!hit) return
-        if (part.gapChoice && !part.hi && hit.rejectionOnly)
-            return synthetic(part,projection,0,WAIT,()=>errorBound({frames:[part]},{}).refs)
-        const moving=hit.last!==undefined && hit.last!==hit.gap
-        const item=synthetic(part,projection,ordinal+hit.gap,hit.rejectionOnly ? undefined : moving ? WAIT : hit.gap,()=>{
-            const complete=ordered.group(ordinal,true)
-            return complete.evidence ?? evidence(complete.refs,complete.refs,
-                part.startSpan?.blockers ?? (hit.gap===part.lo ? part.mayReject : undefined))
-        })
-        if (moving) {
-            item.end=hit.last+ordinal
-            item.loop=positions(projection.count,WAIT,WAIT,item.rank ? false : WAIT,false)
-        }
-        return item
+        if (projection.terminal!==true) return
+        // A possible overflow cannot add a successful rank beyond M.
+        // Preserve the producer's unbounded width for the actual D12 proof.
+        return synthetic(part,projection,part.lo,Math.min(part.hi,LIMIT),projection.position,()=>terminal(part))
     }
     if (kind===TERMINAL) {
         if (projection.count===WAIT || i+1!==projection.count || i<projection.safe) return
-        return synthetic(part,projection,i,undefined,()=>
+        return synthetic(part,projection,i,i,undefined,()=>
             errorBound({frames:[part]},{from:i,whole:true}).refs)
     }
     if (kind===MEMBER) {
@@ -143,10 +126,9 @@ export function project(v,view,lookup=occurrence) {
     function offer(from,end,issued,take) {
         const seen=issued.map(inspect)
         const reserved=new Set(seen.filter(x=>x.rank===x.end).map(x=>x.rank))
-        function send(kind,i,base,ordinal) {
-            if (issued.some(x=>x.kind===kind && x.i===i && x.from===base && x.ordinal===ordinal)) return
+        function send(kind,i,ordinal) {
+            if (issued.some(x=>x.kind===kind && x.i===i && x.ordinal===ordinal)) return
             const binding={kind,i}
-            if (base) binding.from=base
             if (ordinal!==undefined) binding.ordinal=ordinal
             const hit=inspect(binding)
             if (!hit || hit.rank<from || hit.end>=end || reserved.has(hit.rank) && hit.rank===hit.end) return
@@ -159,20 +141,12 @@ export function project(v,view,lookup=occurrence) {
             if (i>=end) return
             return send(i<safe ? SLOT : TERMINAL,i)
         }
-        const first=projections[0]
-        if (frames.every(f=>!f.gapChoice || f.rejection && !f.hi)) {
-            const absolute=first.ordered.ordinal(from)
-            const base=projections.every(p=>p.ordered.ordinal(from)===absolute) ? undefined : from
-            let ordinal=base ? 0 : absolute
-            while (issued.some(x=>x.kind===REPORT && x.i===ordinal && x.from===base)) ordinal++
-            if (send(REPORT,ordinal,base)===false) return
-        }
-        if (frames.some(f=>f.movingControl || f.gapChoice)) return
+        if (send(REPORT)===false) return
+        if (frames.some(f=>f.movingControl)) return
         const index=frames.findIndex(f=>f.movement || !f.data)
         if (index<0) {
-            const low=Math.max(...projections.map(p=>from-p.ordered.ordinal(from)))
             const high=Math.min(end,...frames.map(f=>f.lo))
-            for (let i=low;i<high;i++) if (send(SLOT,i)===false) break
+            for (let i=from;i<high;i++) if (send(SLOT,i)===false) break
             return
         }
         // A shared placement can occur more than once, even in one
@@ -185,7 +159,7 @@ export function project(v,view,lookup=occurrence) {
                 if (id!==undefined) offsets.set(id,ordinal+1)
                 const stop=lo===hi && (rear!==far || frames.length===1) ? send(SLOT,lo) :
                     rear===far ? send(REAR,rear) :
-                    id!==undefined ? send(MEMBER,id,undefined,ordinal) : undefined
+                    id!==undefined ? send(MEMBER,id,ordinal) : undefined
                 if (stop===false) return false
             }
         })
@@ -194,12 +168,11 @@ export function project(v,view,lookup=occurrence) {
     // discard a completed prefix without retaining one receipt per item.
     // Use the same report and field producers as a moving grant.
     const decided=frames.length===1 && frames[0].data && !frames[0].movement &&
-        !frames[0].gapChoice && !frames[0].frontier && count!==WAIT
+        count!==WAIT
     function at(rank) {
         if (rank>=count) return
         if (view===PREFIX) return inspect({kind:rank<safe ? SLOT : TERMINAL,i:rank})
-        const position=projections[0].ordered.item(rank)
-        return inspect(position.report ? {kind:REPORT,i:position.ordinal} : {kind:SLOT,i:position.index})
+        return inspect(rank===frames[0].lo ? {kind:REPORT} : {kind:SLOT,i:rank})
     }
     return {inspect,offer,count,at:decided ? at : undefined}
 }

@@ -169,7 +169,8 @@ describe("Array executable contract (L0)", () => {
     it("rejects premature ranks and wrong refusal causes", () => {
         const programs = catalogue()
         for (const [id, name, at, q, value] of [
-            ["moving-set-0-0-J", "two", "J", "two.0.index", 0],
+            ["fixed-1", "r", "drained", "r.2.index", 3],
+            ["moving-set-0-0-J", "two", "J", "two.0.index", 1],
             ["moving-set-0-0-J", "two", "order", "two.byRank", [[1, "two.0"], [0, "two.1"]]],
             ["save-failure", "three", "order", "three.0",
                 {rejected: {error: "F", kind: "OperationInputFailed", source: "leaf:F"}}]

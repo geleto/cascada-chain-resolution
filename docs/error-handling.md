@@ -432,13 +432,13 @@ Blocked work does not copy poison to attempted child scopes, inspect host state,
 
 Repair selects its exact target under ordinary managed placement ordering and captured external metadata, without a host reservation. Canonical metadata accepts computed and Promise-valued keys; off-path aliases gain no authority. A strict-ancestor own failure blocks selection. Invalid selection or required COW/publication failure preserves the original data and both status stores.
 
-Successful repair commits an ordered successor and returns `undefined`, even on a held payload. Clear own status and apply the Array edit to the captured baseline whenever it becomes available. Preserve existing indexed occupants, holes, flags inside the Array and historical captures. Clearing a flag over a hole exposes absence. Never reread a later owner. Own status clearing is a placement write. Clearing receiver rejections or storing a group is an Array write. A pending structural decision can hold identity without holding repair completion. Repeat repair on an unchanged baseline writes nothing.
+Successful repair commits an ordered successor and returns `undefined`, even on a held payload. Clear own status and apply the Array edit to the captured baseline whenever it becomes available. Preserve existing indexed occupants, holes, flags inside the Array and historical captures. Clearing a flag over a hole exposes absence. Never reread a later owner. Own status clearing is a placement write. Clearing receiver rejections or appending the unplaced Error is an Array write. A pending structural decision can hold identity without holding repair completion. Repeat repair on an unchanged baseline writes nothing.
 
 | Selected state | Repair-only result and effect |
 | --- | --- |
 | Healthy or absent managed placement | Preserve the value or absence. Apply the Array row if applicable and clear selected canonical own status |
 | Managed own failure status | Clear it, preserving the captured baseline for this repair |
-| Logical Array baseline | Remove receiver rejections first. Store the earliest first-gap groups that fit as ordinary payloads. Preserve every residual occurrence and its causes, translated past those insertions. Retry only on explicit repair |
+| Logical Array baseline | Remove receiver rejections first. If there is room append one ordinary payload for all unplaced causes and consume their supports. At capacity retain them unplaced. Retry only on explicit repair |
 | Ordinary Error data | Return undefined and leave the Error unchanged |
 | Container with descendant failures | Preserve every descendant failure. Only repair the selected container |
 | Canonical external scope | Clear own metadata, preserve child branches, native state, reservations and bindings; return undefined |

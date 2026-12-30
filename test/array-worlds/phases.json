@@ -1,6 +1,6 @@
 {
   "revision": "4699554a4582add923812ea3fd562e1e221cd980",
-  "digest": "96611a6bc235a9fa6c702bca8b5b527562ba1311c4e684d663bab47ec78da9b7",
+  "digest": "78a470260e312c537172b87c7129ec9ffb1104993497af4e463cc81a260bfc4d",
   "all": {
     "ids": 1853,
     "byKind": {
@@ -115,8 +115,8 @@
       "rel-with-exclusion"
     ],
     "modeled": 16173,
-    "questionVisits": 8778200,
-    "distinctQuestions": 732458,
+    "questionVisits": 8778485,
+    "distinctQuestions": 732743,
     "effects": 49023,
     "comparisons": 213441,
     "openDeadlines": 31689,
@@ -134,9 +134,9 @@
     "isolated": 1182,
     "classified": {
       "ordinary": {
-        "contrast": 3063,
+        "contrast": 3061,
         "matching overlap": 302,
-        "invariant": 646,
+        "invariant": 648,
         "no common question": 57
       },
       "isolated": {
@@ -226,8 +226,8 @@
       "rel-with-exclusion"
     ],
     "modeled": 12762,
-    "questionVisits": 829905,
-    "distinctQuestions": 438426,
+    "questionVisits": 829824,
+    "distinctQuestions": 438345,
     "effects": 24660,
     "comparisons": 153690,
     "openDeadlines": 24618,
@@ -276,8 +276,8 @@
       "shared-gc"
     ],
     "modeled": 1546,
-    "questionVisits": 7872902,
-    "distinctQuestions": 219539,
+    "questionVisits": 7873268,
+    "distinctQuestions": 219905,
     "effects": 11439,
     "comparisons": 30462,
     "openDeadlines": 3897,
@@ -294,7 +294,7 @@
     "stated": 6410,
     "compared": 20514,
     "trials": 3429,
-    "questions": 51337,
+    "questions": 51352,
     "controls": 9692,
     "differences": 0,
     "refinements": 846,
@@ -607,8 +607,8 @@
           "typed-delete"
         ],
         "modeled": 837,
-        "questionVisits": 236968,
-        "distinctQuestions": 133342,
+        "questionVisits": 237328,
+        "distinctQuestions": 133702,
         "effects": 6561,
         "comparisons": 19455,
         "openDeadlines": 2313,
@@ -636,8 +636,8 @@
           "effect"
         ],
         "modeled": 228,
-        "questionVisits": 7614651,
-        "distinctQuestions": 65706,
+        "questionVisits": 7614657,
+        "distinctQuestions": 65712,
         "effects": 2574,
         "comparisons": 5379,
         "openDeadlines": 981,

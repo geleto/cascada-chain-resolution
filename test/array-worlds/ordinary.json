@@ -11,7 +11,7 @@
     "openDeadlines": 31689,
     "paths": 29892,
     "deliveriesCompared": 53175,
-    "newFieldChecks": 87825,
+    "newFieldChecks": 87987,
     "feedback": {
       "answer": 48,
       "manual rescue": 150,
@@ -22,17 +22,17 @@
     "recordedFields": {
       "question": 188817,
       "feedback": 198,
-      "reader": 28791,
-      "extra receipt": 1356,
-      "pull after early binding": 72,
+      "reader": 28863,
+      "extra receipt": 1296,
+      "pull after early binding": 60,
       "field after early binding": 201,
       "retired skip": 270,
       "subscription": 126,
       "inspection": 222
     },
     "questions": {
-      "required now": 371400,
-      "incorrect now": 96804,
+      "required now": 371256,
+      "incorrect now": 96948,
       "correct now, allowed to wait": 7452
     },
     "effects": {
@@ -40,26 +40,26 @@
       "incorrect now": 13716
     },
     "comparisons": {
-      "same": 353850,
-      "late": 44259,
-      "changed": 29961,
-      "wait": 96633,
-      "early": 5346,
-      "old only": 1356,
+      "same": 354306,
+      "late": 44145,
+      "changed": 29718,
+      "wait": 96771,
+      "early": 5253,
+      "old only": 1296,
       "unobserved": 3480,
-      "unissued": 11643,
+      "unissued": 11607,
       "retired skip": 264,
       "allowed delay": 7455
     },
     "runtime": {
-      "same": 353838,
-      "late": 44163,
-      "changed": 29961,
-      "wait": 96633,
-      "early": 5346,
+      "same": 354294,
+      "late": 44049,
+      "changed": 29718,
+      "wait": 96771,
+      "early": 5253,
       "unobserved": 3480,
-      "unissued": 11643,
-      "ungraded delay": 96,
+      "unissued": 11493,
+      "ungraded delay": 210,
       "allowed delay": 7455,
       "ungraded agreement": 12
     },
@@ -79,12 +79,1068 @@
       "readerPaths": 9964,
       "partial": 9
     },
-    "declarationRevisions": 42,
+    "declarationRevisions": 423,
     "unrun": 0
   },
-  "comparisonsDigest": "ae8626683bec360778d6badde98a4770533259910ae90362b18f60b4701272c8",
+  "comparisonsDigest": "698b0a0d26cb4ce1605de31e689bf7cdbd4865b6a40bfd0a794adca381dcd8e7",
   "overrides": [
     [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-set-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-0-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "direct",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "move",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0.index0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J",
+      "two.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "one.0",
+      "fixed indexed rank"
+    ],
+    [
+      "moving-delete-0-1-J",
+      "Scatter",
+      "select",
+      "J.drained",
+      "fresh.0",
+      "fixed indexed rank"
+    ],
+    [
       "save-empty",
       "Stream",
       "direct",
@@ -253,6 +1309,414 @@
       "compression"
     ],
     [
+      "loss-insert",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "direct",
+      "drained",
+      "after.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "direct",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "direct",
+      "order",
+      "after.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "move",
+      "drained",
+      "after.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "move",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "move",
+      "order",
+      "after.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "select",
+      "drained",
+      "after.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "select",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "loss-insert",
+      "Scatter",
+      "select",
+      "order",
+      "after.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-ordinary",
+      "Scatter",
+      "direct",
+      "drained",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-ordinary",
+      "Scatter",
+      "direct",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-ordinary",
+      "Scatter",
+      "move",
+      "drained",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-ordinary",
+      "Scatter",
+      "move",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-ordinary",
+      "Scatter",
+      "select",
+      "drained",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-ordinary",
+      "Scatter",
+      "select",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-reject",
+      "Scatter",
+      "direct",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-1-reject",
+      "Scatter",
+      "direct",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-reject",
+      "Scatter",
+      "move",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-1-reject",
+      "Scatter",
+      "move",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-reject",
+      "Scatter",
+      "select",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-1-reject",
+      "Scatter",
+      "select",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-1-ok",
+      "Scatter",
+      "direct",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-1-ok",
+      "Scatter",
+      "move",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-1-ok",
+      "Scatter",
+      "select",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-2-ordinary",
+      "Scatter",
+      "direct",
+      "drained",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-ordinary",
+      "Scatter",
+      "direct",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-ordinary",
+      "Scatter",
+      "move",
+      "drained",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-ordinary",
+      "Scatter",
+      "move",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-ordinary",
+      "Scatter",
+      "select",
+      "drained",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-ordinary",
+      "Scatter",
+      "select",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-reject",
+      "Scatter",
+      "direct",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-2-reject",
+      "Scatter",
+      "direct",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-reject",
+      "Scatter",
+      "move",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-2-reject",
+      "Scatter",
+      "move",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-reject",
+      "Scatter",
+      "select",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-2-reject",
+      "Scatter",
+      "select",
+      "order",
+      "loop.0",
+      "terminal after indexed items"
+    ],
+    [
+      "surround-2-ok",
+      "Scatter",
+      "direct",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-2-ok",
+      "Scatter",
+      "move",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "surround-2-ok",
+      "Scatter",
+      "select",
+      "drained",
+      "loop.0",
+      "moving indexed footer"
+    ],
+    [
+      "tie--1",
+      "Scatter",
+      "direct",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Scatter",
+      "move",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Scatter",
+      "select",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Stream",
+      "direct",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Stream",
+      "move",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Stream",
+      "select",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Complete",
+      "direct",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Complete",
+      "move",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
+      "tie--1",
+      "Complete",
+      "select",
+      "issue",
+      "point",
+      "appended repair"
+    ],
+    [
       "flat-child-held",
       "Scatter",
       "direct",
@@ -371,6 +1835,1590 @@
       "drained",
       "r.0",
       "fixed indexed positions"
+    ],
+    [
+      "fixed-1",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "moving indexed footer"
+    ],
+    [
+      "fixed-1",
+      "Scatter",
+      "direct",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "fixed-1",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "moving indexed footer"
+    ],
+    [
+      "fixed-1",
+      "Scatter",
+      "move",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "fixed-1",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "moving indexed footer"
+    ],
+    [
+      "fixed-1",
+      "Scatter",
+      "select",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "fixed-2",
+      "Scatter",
+      "direct",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "fixed-2",
+      "Scatter",
+      "move",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "fixed-2",
+      "Scatter",
+      "select",
+      "order",
+      "r.0",
+      "terminal after indexed items"
+    ],
+    [
+      "child-damage-flag-P",
+      "Scatter",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Scatter",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Scatter",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Scatter",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Scatter",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Scatter",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Stream",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Stream",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Stream",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Stream",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Stream",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Stream",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Complete",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Complete",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Complete",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Complete",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Complete",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-P",
+      "Complete",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Scatter",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Scatter",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Scatter",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Scatter",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Scatter",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Scatter",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Stream",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Stream",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Stream",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Stream",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Stream",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Stream",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Complete",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Complete",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Complete",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Complete",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Complete",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-flag-J",
+      "Complete",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Scatter",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Scatter",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Scatter",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Scatter",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Scatter",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Scatter",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Stream",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Stream",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Stream",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Stream",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Stream",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Stream",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Complete",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Complete",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Complete",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Complete",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Complete",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-P",
+      "Complete",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Scatter",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Scatter",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Scatter",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Scatter",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Scatter",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Scatter",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Stream",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Stream",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Stream",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Stream",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Stream",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Stream",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Complete",
+      "direct",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Complete",
+      "direct",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Complete",
+      "move",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Complete",
+      "move",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Complete",
+      "select",
+      "P",
+      "cell1",
+      "appended repair"
+    ],
+    [
+      "child-damage-clean-J",
+      "Complete",
+      "select",
+      "P",
+      "cell2",
+      "appended repair"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "direct",
+      "order",
+      "free.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "direct",
+      "order",
+      "small.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "direct",
+      "order",
+      "both.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "move",
+      "order",
+      "free.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "move",
+      "order",
+      "small.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "move",
+      "order",
+      "both.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "select",
+      "order",
+      "free.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "select",
+      "order",
+      "small.0",
+      "terminal after indexed items"
+    ],
+    [
+      "grant-fail",
+      "Scatter",
+      "select",
+      "order",
+      "both.0",
+      "terminal after indexed items"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Scatter",
+      "direct",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Scatter",
+      "move",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Scatter",
+      "select",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Stream",
+      "direct",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Stream",
+      "move",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Stream",
+      "select",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Complete",
+      "direct",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Complete",
+      "move",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut-1-bad",
+      "Complete",
+      "select",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Scatter",
+      "direct",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Scatter",
+      "move",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Scatter",
+      "select",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Stream",
+      "direct",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Stream",
+      "move",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Stream",
+      "select",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Complete",
+      "direct",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Complete",
+      "move",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "repeat-cut--1-bad",
+      "Complete",
+      "select",
+      "K.issue",
+      "healed",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Scatter",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Scatter",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Scatter",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Scatter",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Stream",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Stream",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Stream",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Stream",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Stream",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Stream",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Complete",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Complete",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Complete",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Complete",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Complete",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-span",
+      "Complete",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Scatter",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Scatter",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Scatter",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Scatter",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Scatter",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Scatter",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Stream",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Stream",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Stream",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Stream",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Stream",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Stream",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Complete",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Complete",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Complete",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Complete",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Complete",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-numeric-tail",
+      "Complete",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Scatter",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Scatter",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Scatter",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Scatter",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Stream",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Stream",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Stream",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Stream",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Stream",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Stream",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Complete",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Complete",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Complete",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Complete",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Complete",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-sort!-throw-span",
+      "Complete",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Scatter",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Scatter",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Scatter",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Scatter",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Stream",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Stream",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Stream",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Stream",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Stream",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Stream",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Complete",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Complete",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Complete",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Complete",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Complete",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-numeric-span",
+      "Complete",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Scatter",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Scatter",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Scatter",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Scatter",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Scatter",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Stream",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Stream",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Stream",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Stream",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Stream",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Stream",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Complete",
+      "direct",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Complete",
+      "direct",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Complete",
+      "move",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Complete",
+      "move",
+      "issue",
+      "right",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Complete",
+      "select",
+      "issue",
+      "left",
+      "appended repair"
+    ],
+    [
+      "sort-gap-toSorted-throw-span",
+      "Complete",
+      "select",
+      "issue",
+      "right",
+      "appended repair"
     ],
     [
       "singleton-backedge",
@@ -547,9 +3595,9 @@
         "surround-2-reject"
       ],
       "counts": {
-        "early": 1911,
-        "late": 1176,
-        "changed": 1281
+        "early": 1959,
+        "late": 1080,
+        "changed": 1299
       },
       "examples": {
         "early": {
@@ -834,11 +3882,11 @@
         "skip-hold"
       ],
       "counts": {
-        "early": 441,
-        "old only": 492,
-        "late": 657,
+        "early": 288,
+        "old only": 432,
+        "late": 651,
         "unissued": 4194,
-        "changed": 459,
+        "changed": 360,
         "retired skip": 12
       },
       "examples": {
@@ -851,8 +3899,8 @@
           "old": "bound",
           "target": {
             "timing": "incorrect now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit",
-            "obligation": "no fixed slot, survivor or next report established in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit",
+            "obligation": "no fixed slot, survivor or terminal established in credit"
           }
         },
         "old only": {
@@ -867,18 +3915,18 @@
           }
         },
         "late": {
-          "id": "fixed-1",
+          "id": "moving-set-0-0-K",
           "mode": "Scatter",
           "route": "direct",
-          "when": "drained",
-          "question": "r.2.index",
+          "when": "K",
+          "question": "one.0",
           "old": {
             "$": "pending"
           },
           "target": {
+            "value": "bound",
             "timing": "required now",
-            "clause": "D33, independent captured field",
-            "value": 3
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "unissued": {
@@ -893,7 +3941,7 @@
           "target": {
             "value": "done",
             "timing": "required now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "changed": {
@@ -1316,7 +4364,7 @@
           "old": "bound",
           "target": {
             "timing": "incorrect now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit",
+            "clause": "D33, fixed slot, survivor or terminal in credit",
             "obligation": "admission differs across live completions"
           }
         },
@@ -1345,7 +4393,7 @@
           "target": {
             "value": "bound",
             "timing": "required now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "unissued": {
@@ -1479,7 +4527,7 @@
       "witness": "role-missing",
       "control": "role-payload",
       "phase": 3,
-      "decision": "The selected list counts indexed Errors and synthetic reports separately. No old skip or end rejection substitutes for a binding.",
+      "decision": "The selected list counts indexed Errors and the optional terminal separately. No old skip or end rejection substitutes for a binding.",
       "contrast": {
         "at": "issue / before"
       },
@@ -1520,11 +4568,11 @@
         "surround-2-reject"
       ],
       "counts": {
-        "unissued": 4335,
-        "changed": 1023,
+        "unissued": 4299,
+        "changed": 921,
         "retired skip": 108,
-        "early": 54,
-        "late": 180,
+        "early": 66,
+        "late": 168,
         "old only": 306
       },
       "examples": {
@@ -1540,7 +4588,7 @@
           "target": {
             "value": "done",
             "timing": "required now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "changed": {
@@ -1559,7 +4607,7 @@
           "target": {
             "value": "bound",
             "timing": "required now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "retired skip": {
@@ -1623,7 +4671,7 @@
           "target": {
             "value": "bound",
             "timing": "required now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "old only": {
@@ -2249,7 +5297,7 @@
       ],
       "counts": {
         "late": 600,
-        "changed": 6393,
+        "changed": 6375,
         "early": 990
       },
       "examples": {
@@ -2637,7 +5685,7 @@
       ],
       "counts": {
         "late": 72,
-        "changed": 726,
+        "changed": 648,
         "old only": 12,
         "unissued": 120
       },
@@ -3203,7 +6251,7 @@
       "witness": "child-damage-clean-P",
       "control": "child-clean-clean-P",
       "phase": 6,
-      "decision": "Repair restores status and stores fitting groups on the selected owner. Identity follows actual writes. A later sibling can be independent.",
+      "decision": "Repair clears the rejection and restores status. Append all unplaced causes in one slot when it fits. Identity follows actual writes. A later sibling can be independent.",
       "contrast": {
         "at": "P / same"
       },
@@ -3243,7 +6291,7 @@
       "counts": {
         "early": 459,
         "late": 36,
-        "changed": 465
+        "changed": 501
       },
       "examples": {
         "early": {
@@ -3356,7 +6404,7 @@
           "target": {
             "value": "done",
             "timing": "required now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "changed": {
@@ -3375,7 +6423,7 @@
           "target": {
             "value": "bound",
             "timing": "required now",
-            "clause": "D33, fixed slot, survivor or next report ordinal in credit"
+            "clause": "D33, fixed slot, survivor or terminal in credit"
           }
         },
         "retired skip": {

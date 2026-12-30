@@ -1,9 +1,8 @@
 // One history of whole-support additions. Each gap belongs to the suffix
 // [birth,end) of that history. A split does not duplicate an addition.
-// The two drop counts summarize a walk with a fresh incoming minimum.
 // Never compare births from different histories.
 export function run(length, birth) {
-    return { length, low: birth, high: birth, front: 1, rear: 1, height: 1 }
+    return { length, low: birth, high: birth, height: 1 }
 }
 
 // Repeated prefixes can share every interior run. The next expansion
@@ -14,48 +13,14 @@ export function offset(t, k) {
     return {...t,low:t.low+k,high:t.high+k,offset:(t.offset ?? 0)+k}
 }
 
-// Count strict drops below m. If a subtree beats m, the next subtree
-// inherits exactly the minimum it saw in a fresh walk.
-export function drops(tree, m, rear = false) {
-    let count = 0
-    while (tree.low < m) {
-        if (tree.high < m) return count + (rear ? tree.rear : tree.front)
-        const a = rear ? tree.right : tree.left, b = rear ? tree.left : tree.right
-        m = Math.min(m, tree.high) - (tree.offset ?? 0)
-        if (a.low < m) {
-            // That minimum also beats any lazy ceiling. The marginal
-            // contribution beyond the seam is unchanged by clipping.
-            count += rear ? tree.head : tree.tail
-            rear = rear !== tree.flip
-            tree = a
-        } else {
-            rear = rear !== tree.flip
-            tree = b
-        }
-    }
-    return count
-}
-
-function cappedDrops(tree, end, rear) {
-    let node = tree, back = rear, ceiling=end
-    while (node.left && node.high >= ceiling) {
-        const child = back ? node.right : node.left
-        back = back !== node.flip
-        ceiling-=node.offset ?? 0
-        node = child
-    }
-    return +(node.low >= ceiling) + drops(tree, end, rear)
-}
-
 function limit(node, end) {
     if (node.high <= end) return node
     if (node.low >= end) return run(node.length, end)
-    return { ...node, high: end, front: cappedDrops(node,end,false), rear: cappedDrops(node,end,true) }
+    return { ...node, high: end }
 }
 
 export function reflect(t) {
-    return t.left ? { ...t, left: t.right, right: t.left, front: t.rear, rear: t.front,
-        head: t.tail, tail: t.head, flip: !t.flip, order:-t.order } : t
+    return t.left ? { ...t, left: t.right, right: t.left, flip: !t.flip, order:-t.order } : t
 }
 
 function child(t, right) {
@@ -65,12 +30,10 @@ function child(t, right) {
 
 function branch(a, b) {
     if (a.low === b.high && b.low === a.high) return run(a.length + b.length, a.low)
-    const tail = drops(b,a.low), head = drops(a,b.low,true)
     const order = a.high<=b.low && (!a.left || a.order>0) && (!b.left || b.order>0) ? 1 :
         a.low>=b.high && (!a.left || a.order<0) && (!b.left || b.order<0) ? -1 : 0
     return { left: a, right: b, length: a.length + b.length, height: 1 + Math.max(a.height,b.height),
-        flip: false, order, low: Math.min(a.low,b.low), high: Math.max(a.high,b.high),
-        head, tail, front: a.front + tail, rear: b.rear + head }
+        flip: false, order, low: Math.min(a.low,b.low), high: Math.max(a.high,b.high) }
 }
 
 // Balancing has the same height law as indexed spans. Branch construction,
@@ -106,12 +69,6 @@ export function portion(t, lo, hi) {
     if (hi <= mid) return portion(child(t,false),lo,hi)
     if (lo >= mid) return portion(child(t,true),lo-mid,hi-mid)
     return concat(portion(child(t,false),lo,mid),portion(child(t,true),0,hi-mid))
-}
-
-// Never materialize a range to ask a threshold question. A partial
-// repair lowers the visible ceiling of births, retaining no discarded uses.
-export function residual(t, end) {
-    return limit(t,end)
 }
 
 // Both occurrences and local uses move through the same gap map. At a
@@ -157,35 +114,17 @@ export function minimum(t,lo,hi) {
     return value
 }
 
-export function before(t,m,gap) {
-    let count = 0
-    while (gap > 0 && t.low < m) {
-        if (gap >= t.length) return count + drops(t,m)
-        if (!t.left) return count + 1
-        const left = child(t,false)
-        if (gap <= left.length) t = left
-        else {
-            count += drops(left,m)
-            m = Math.min(m,left.low)
-            gap -= left.length
-            t = child(t,true)
-        }
-    }
-    return count
-}
-
-export function groupAt(t,m,index) {
-    let gap = 0
+// Descend to the earliest occupied gap in this orientation. A summary
+// minimum at or above the live ceiling skips an entire empty subtree.
+export function first(t,end) {
+    let at=0
     while (t.left) {
-        const left = child(t,false)
-        const n = !index ? +(left.low < m) : drops(left,m)
-        if (index < n) t = left
+        const left=child(t,false)
+        if (left.low<end) t=left
         else {
-            m = Math.min(m,left.low)
-            index -= n
-            gap += left.length
-            t = child(t,true)
+            at+=left.length
+            t=child(t,true)
         }
     }
-    return { gap, low:t.low, high:m }
+    return at
 }

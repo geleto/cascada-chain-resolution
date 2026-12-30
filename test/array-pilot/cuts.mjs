@@ -133,13 +133,13 @@ function repair() {
         const before=copy(z,"slice",0,held(k))
         const pending=apply(before,L.repair)
         assert.equal(shape(pending.next).length,WAIT)
-        assert.equal(shape(pending.next).hi,12)
+        assert.equal(shape(pending.next).hi,9)
         assert.equal(read(edit(pending.next,"push","T"),-1),"T")
         const input=A.input(0,8)
-        const rule=A.storePrefix(before.frames[0].prefixOrder)
+        const rule=A.storePrefix(before.frames[0].prefixGap)
         const count=A.map(input,rule)
         A.park(count,p)
-        assert.equal(count.high,12)
+        assert.equal(count.high,9)
         for (const val of [...expected.keys(),bad(g)]) {
             const n=typeof val==="number"?val:8
             const selected=copy(z,"slice",0,val)
@@ -153,10 +153,10 @@ function repair() {
             const reversed=edit(copy(tail,"slice",1),"reverse")
             const oracle=[]
             for (let i=0;i<n;i++) {
-                if (!(i%2)) oracle.push("<E>")
                 const badP=source!==chunk[1] && i%2
                 oracle.push(val===n ? badP?"<F>":chunk[i%2] : badP?"<F+G>":"<G>")
             }
+            if (n) oracle.push("<E>")
             assert.deepEqual(contents(result),oracle)
             assert.deepEqual(contents(reversed),[...oracle,"T"].slice(1).reverse())
         }

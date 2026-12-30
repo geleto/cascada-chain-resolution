@@ -205,7 +205,7 @@ const sample=watch()
 const before=await survivors({control:sample.weak})
 assert.equal(before.control,1)
 const {value}=E.read(sample.step.output,{...E.scan,use:x=>x.blockers===p ? part(array(1)) : x})
-assert.deepEqual(list(value),[1,"<E>","X"])
+assert.deepEqual(list(value),[1,"X","<E>"])
 sample.step=undefined
 const after=await survivors({control:sample.weak})
 assert.equal(after.control,0)

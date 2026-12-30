@@ -4,7 +4,7 @@ import * as R from "./rope.js"
 import * as S from "./scatter.js"
 import { members, segments } from "./layout.js"
 import { WAIT, COMPLETE, PREFIX, ORDERED, HOLE, failure, evidenceOf, reduceUses } from "./facts.js"
-import { evidence, alternative, combine, union, block } from "./evidence.js"
+import { evidence, alternative, combine, block } from "./evidence.js"
 
 export const DEEP=1, STRUCTURE=2, TEXT=3
 
@@ -13,20 +13,14 @@ export function agree(values) {
 }
 
 export function traversal(part,policy) {
-    const {lo,hi,gaps,rejection}=part
-    const span=part.startSpan
-    const ordered=part.frontier ?? (span ? S.shiftedOrder(span,hi) :
-        S.order(gaps,lo,rejection,!!rejection || part.certainRejection))
-    const leading=part.frontier?.group(0)
-    const firstGap=leading?.gap ?? (span ? span.lo : gaps ? ordered.group(0).gap : Infinity)
-    let fixed=Infinity, maybe=part.mayLose || !!part.gapChoice, safe=lo
-    const moving=span && span.lo!==span.hi || leading && leading.gap!==leading.last
-    if (moving || part.frontier && !leading && ordered.upper()) maybe=true
+    const {lo,hi,rejection,certainRejection,mayReject}=part
+    const gaps=S.unplaced(part)
+    let low=gaps.low,high=gaps.high,safe=lo
     members(part,b=>{
         const i=R.firstMarked(b.data)
         if (i!==Infinity) {
-            fixed=Math.min(fixed,b.lo+i)
-            if (b.lo!==b.hi) maybe=true
+            low=Math.min(low,b.lo+i)
+            high=Math.min(high,b.hi+i)
         }
     })
     if (!part.data) {
@@ -36,22 +30,21 @@ export function traversal(part,policy) {
             safe+=p.lo
         }
     }
-    const first=Math.min(firstGap,fixed)
-    const admission=first!==Infinity || part.surviving ? false : maybe ? WAIT : true
+    if (part.mayLose) low=Math.min(low,safe)
+    const admission=high!==Infinity ? false : low!==Infinity ? WAIT : true
+    const first=low===high ? low : WAIT
+    const rejected=!!(rejection || certainRejection)
+    const terminal=rejected || gaps.certain ? true : mayReject || gaps.possible ? WAIT : false
+    const position=!gaps.possible ? undefined : gaps.low===gaps.high ? gaps.low : WAIT
     let count=WAIT
-    const conditional=part.mayReject && !part.certainRejection && !rejection
-    if (policy===ORDERED && !conditional && !rejection && (part.ends || part.orderedTotal!==undefined))
-        count=part.orderedTotal ?? S.total(part.ends.front) ?? WAIT
-    else if (hi===0 && rejection && policy!==COMPLETE) count=1
-    else if (part.count!==undefined && admission===true && !rejection) count=part.count
-    else if (policy===PREFIX && first!==Infinity && !maybe) count=first+1
-    else if (lo===hi && !conditional && !part.gapChoice &&
-        (policy!==PREFIX && policy!==COMPLETE || admission===true)) {
-        const min=ordered.count()
-        if (!ordered.upper || ordered.upper()===min) count=lo+min
-    }
-    return {admission,count,first:maybe && (!Number.isFinite(first) || moving) ? WAIT : first,
-        safe:Math.min(first,safe),ordered}
+    if (policy===PREFIX && first!==WAIT && first!==Infinity) count=first+1
+    else if (policy===ORDERED || admission===true) {
+        if (lo===hi && terminal!==WAIT) count=lo+Number(terminal)
+        else if (policy===ORDERED && !rejected && !mayReject && part.omission && lo+1===hi)
+            count=hi
+        else if (part.count!==undefined && admission===true && !rejection) count=part.count
+    } else if (policy===PREFIX && !hi && rejected) count=1
+    return {admission,count,first,safe:Math.min(low,safe),terminal,position}
 }
 
 export function shape(v,policy,threshold) {
@@ -101,9 +94,7 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
         const slice=R.restrict(b.data,offset,end)
         function fold(data) {
             return R.fold(data,{
-                empty:zero,run:(x,k)=>leaf(x ?? HOLE,Math.min(cap,k),observer),combine:add,
-                group:(k,refs)=>observer===STRUCTURE ? zero :
-                    {lo:Math.min(k,cap),hi:Math.min(k,cap),refs:evidence(refs())}
+                empty:zero,run:(x,k)=>leaf(x ?? HOLE,Math.min(cap,k),observer),combine:add
             })
         }
         const possible=fold(slice)
@@ -138,24 +129,14 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
             answer.lo=Math.min(cap,Math.max(answer.lo,low(part.survivor.data,cap)))
     }
     if (includeGaps) {
-        if (part.frontier) {
-            const {range,count}=part.frontier
-            const refs=range(from,to)
-            if (refs) answer=add(answer,{lo:+!!(refs.certain || !from && count(to+1)),hi:1,refs})
+        const refs=S.evidenceAt(part,from,to)
+        if (refs) {
+            const present=S.unplaced(part)
+            answer=add(answer,{lo:+!!(refs.certain || from===0 && present.high<=to && present.certain),hi:1,refs})
         }
-        const occupied=S.summarize(part.gaps,from,Math.min(to,part.lo),true)
-        const span=part.startSpan
-        const records=span && !part.gaps && span.index
-        let supplied
-        if (records) records.visit((j,g,refs)=>{supplied=union(supplied,refs)},true)
-        const refs=union(occupied,union(supplied,part.surviving))
-        const pending=part.gapChoice ?? span?.blockers
-        if (refs || pending) answer=add(answer,{lo:+!!(refs || span),hi:1,refs:evidence(refs,refs,pending)})
     }
     if (whole && observer===DEEP && (part.rejection || part.mayReject)) {
-        const pending=part.mayReject
-        answer=add(answer,{lo:+!!(part.rejection || part.certainRejection),hi:1,
-            refs:evidence(part.rejection,part.rejection,pending)})
+        answer=add(answer,{lo:+!!(part.rejection || part.certainRejection),hi:1,refs:S.rejection(part)})
     }
     return answer
 }

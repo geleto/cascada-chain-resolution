@@ -131,7 +131,7 @@ There is at most one outstanding `next()` under the trusted consumer contract. G
 | --- | --- |
 | `next()` establishes an item | Receive its elem Chain, release step-only captures, deliver the step. |
 | `next()` reaches a healthy end | Close enumeration synchronously and fulfill the step Promise with `{ done: true }`. |
-| `ordered` encounters a gap group or indexed marker | Bind one report per distinct first gap and each indexed position, including markers. Count a merged terminal rejection once. The normal end fulfills with `done`. |
+| `ordered` encounters structural loss or rejection | Keep every indexed rank, including holes and markers. Combine all surviving unplaced causes and receiver rejections in [one terminal](array-scatter.md#one-terminal-report) after the cells. The normal end fulfills with `done`. |
 | `prefix` reaches a structural cut | Bind one terminal Error and end normally. A terminal at rank zero is a body item. |
 | `complete` certainly refuses | Suppress all bodies and `else`. Enable the required failure effects at their ordered turns. Wait for the exact Error only where owed. A rejection alone still admits. |
 | `return()` with no pending step | Close future enumeration, release unread cursor state immediately and fulfill the close Promise with `{ done: true }`. |

@@ -50,7 +50,7 @@ for (const n of [1,2]) {
     for (const x of [a,b,c]) {
         assert.deepEqual(cells(x),[7,8])
         assert.deepEqual(countViews(x),[3,1,'<E>'])
-        assert.deepEqual(sequence(x),['<E>',7,8])
+        assert.deepEqual(sequence(x),[7,8,'<E>'])
         for (const p of views) {
             const saved=view(x,p)
             expectErrors(call(saved,'slice',0,2),E)
@@ -61,18 +61,18 @@ for (const n of [1,2]) {
         assert.equal(call(x,'at',-1),8)
     }
     expectErrors(rows.at(-1).result.batch.result,E)
-    checkSequence(repair(a),['<E>',7,8])
+    checkSequence(repair(a),[7,8,'<E>'])
     const pushed = rows.map(r => r.result.push.after)
     for (const grant of [3,4,5]) {
         const cursor=new Cursor(pushed).grant(0,grant)
         const footer=cursor.offers().find(o => o[0].value==='X')
         assert.equal(Boolean(footer),grant>=3+n)
         if (footer) for (const item of footer) {
-            assert.equal(item.loop.last,true)
-            assert.equal(item.loop.revindex0,0)
+            assert.equal(item.loop.last,item.loop.length===item.source.length)
+            assert.equal(item.loop.revindex0,item.loop.length-item.source.length)
         }
     }
-    assert.deepEqual(effects(traversal(pushed.at(-1)),{breakAt:0}).bodies.map(display),['<E>'])
+    assert.deepEqual(effects(traversal(pushed.at(-1)),{breakAt:0}).bodies.map(display),[7])
     assert.equal(new Cursor(rows.map(r => view(r.result.a,'complete'))).request(),null)
     assert.equal(new Cursor(rows.map(r => r.result.s)).request(),null)
     const admitted=new Cursor(rows.map(r => view(r.result.r,'complete'))).grant(0,2)
@@ -83,7 +83,7 @@ atOnce(ending,loopLength,'count',4)
 uncertain(ending,a => call(a,'at',-1))
 const end=ending.at(-1).result, b=end, c=b
 const list=traversal(end)
-assert.deepEqual(list.items.map(i => display(i.value)),['<E>','A','B','END'])
+assert.deepEqual(list.items.map(i => display(i.value)),['A','B','END','<E>'])
 assert.deepEqual(list.items[0].loop,{length:4,index0:0,index:1,first:true,last:false,revindex:4,revindex0:3})
 assert.equal(list.items.at(-1).loop.last,true)
 for (const source of [end,edit(end,'reverse'),edit(repair(b),'reverse'),c]) {
@@ -94,8 +94,8 @@ for (const source of [end,edit(end,'reverse'),edit(repair(b),'reverse'),c]) {
     assert.equal(traversal(view(copy,'complete')).refused,null)
     if (source.tokens.length) expectErrors(traversal(view(source,'complete')).refused,E)
 }
-checkSequence(edit(end,'reverse'),['<E>','END','B','A'])
-checkSequence(edit(repair(b),'reverse'),['END','B','A','<E>'])
+checkSequence(edit(end,'reverse'),['END','B','A','<E>'])
+checkSequence(edit(repair(b),'reverse'),['<E>','END','B','A'])
 assert.deepEqual(cells(c),['A','B','END'])
 
 for (const copy of [false,true]) {
@@ -120,8 +120,9 @@ for (const copy of [false,true]) {
     }
     const saved=rows.at(-1).result
     const fixed=edit(repair(saved),'push',10)
-    assert.deepEqual(cells(fixed),['<E>',7,8,10])
-    expectErrors(edit(fixed,'shift'))
+    assert.deepEqual(cells(fixed),[7,8,'<E>',10])
+    expectErrors(edit(fixed,'shift'),E)
+    expectErrors(edit(fixed,'delete',2))
     expectErrors(saved,E)
 }
 // A consumer can release its own producer only from the protected side.

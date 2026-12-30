@@ -60,7 +60,7 @@ for (const policy of views) {
         check(splice, a => run(a,'splice',[0,1]).result)
         check(splice, a => repair(a,3))
     }
-    for (const a of [arr(child,child),arr(E,F),repair(call(u,'concat',arr('X'),u))]) {
+    for (const a of [arr(child,child),arr(E,F),repair(call(u,'concat',arr(E),u))]) {
         const rows = runK(a,(v,k) => call(v,'with',k,0))
         atOnce(rows,whole,'copy',true)
         uncertain(rows,point(0))
@@ -94,8 +94,9 @@ for (const policy of views) {
     assert.deepEqual(errorBound(absent,3),[2,2])
     assert.deepEqual(errorBound(absent,3,x => x,0),[0,0])
     expectErrors(empty,E,'R')
-    const partial = repair(x,2)
-    assert.deepEqual(errorBound(check([{result:partial}]),4),[2,2])
+    const stored = repair(x,2)
+    assert.deepEqual(errorBound(check([{result:stored}]),4),[1,1])
+    uncertain(runK(repair(call(u,'concat',arr('X'),u)),(a,k) => call(a,'with',k,0)),whole)
     const blocked = check([{result:run(view(arr(1),policy),'at',[0],{bang:true}).after}])
     assert.deepEqual(errorBound(blocked,7,x => x,8),[7,7])
     const root = check([{result:G},{result:u}])

@@ -13,15 +13,15 @@ export function insertion(cut,amount) {
     return {first:cut.first,amount}
 }
 
-// For [0,end) the first gaps strictly below end survive. This map is
-// monotone and adds at most the number of remaining positions.
-export function storePrefix(order) {
-    return {order}
+// A front slice retains some gap exactly when it passes the first
+// occupied coordinate. No later gap can add another repair slot.
+export function storePrefix(gap) {
+    return {gap}
 }
 
 function projectScalar(rule,n) {
     if (rule.first!==undefined) return shifted(n,rule.first,rule.amount)
-    if (rule.order) return n+rule.order.count(n,LIMIT-n)
+    if (rule.gap!==undefined) return n+Number(n>rule.gap && n<LIMIT)
     return project(rule,n)
 }
 
@@ -31,7 +31,7 @@ function projectScalar(rule,n) {
 export function map(source,rule) {
     const low=projectScalar(rule,source.low), high=projectScalar(rule,source.high)
     if (low===high) return input(low,high)
-    if (low===source.low && high===source.high && !rule.order) return retain(source)
+    if (low===source.low && high===source.high && rule.gap===undefined) return retain(source)
     const result=input(low,high)
     result.source=source
     result.rule=rule

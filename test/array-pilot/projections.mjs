@@ -188,7 +188,7 @@ function effect({add}) {
     add("fixed","one credit",pull(project(array(held(),"T"),ORDERED),[],1)!==WAIT)
 }
 
-function ordinal({policy,add,group}) {
+function terminalCredit({add,group}) {
     const extras=[gap(e),array("A"),gap(f),array("B"),gap(g),array("C")].map(part)
     function issued(J,K) {
         const base=copy(copy(array(0),"slice",0,K),"concat",...extras)
@@ -204,33 +204,32 @@ function ordinal({policy,add,group}) {
         return report
     }
     const early=issued(held(j),held(k)),sent=[]
-    const one=offer(early,sent,2)
-    add("issue","first",!!one)
-    add("issue","second eligible",!!offer(early,sent.slice(),2))
-    const two=offer(early,sent,4)
-    add("widen","second",!!two)
-    add("widen","exhausted ordinals",!!offer(early,sent.slice(),4))
-    add("close","retained position",two.source.errorPosition)
-    const pairs=[]
+    add("issue","terminal",!!offer(early,sent,2))
+    add("issue","indexed",pull(early,[],2)!==WAIT)
+    const tail=offer(early,sent,4)
+    add("widen","terminal",!!tail)
+    add("widen","duplicate",!!offer(early,sent,4))
+    add("close","retained position",tail.source.errorPosition)
+    add("close","rank",tail.loop.index0)
+    add("close","last",tail.loop.last)
+    const causes=[]
     for (const J of [0,1,bad(g)]) {
         const check=group("J/"+(J===0 || J===1 ? J : "G"))
-        const view=issued(J,held(k)),hit=view.inspect(two.binding)
+        const view=issued(J,held(k)),hit=view.inspect(tail.binding)
         check("J","position",hit.source.errorPosition)
         check("J","value",diagnostics(hit))
-        const fresh=[]
-        offer(view,fresh,3)
-        check("J first","two in three credits",!!offer(view,fresh,3))
+        check("J first","three credits",!!offer(view,[],3))
         for (const K of [0,1,bad(w)]) {
             const result=issued(J,K)
-            const output=sent.map(binding=>visible(result.inspect(binding).value()))
-            if (J===0) pairs.push(output)
-            else assert.deepEqual(output,pairs[K===0 ? 0 : K===1 ? 1 : 2])
+            const output=visible(result.inspect(tail.binding).value())
+            if (J===0) causes.push(output)
+            else assert.deepEqual(output,causes[K===0 ? 0 : K===1 ? 1 : 2])
         }
     }
-    add("K","pairs",pairs)
+    add("K","causes",causes)
 }
 
-const cases={ordinal,"gap-collapse":collapsed,"zero-field":zeroField,"key-release":keyRelease,roles,
+const cases={ordinal:terminalCredit,"gap-collapse":collapsed,"zero-field":zeroField,"key-release":keyRelease,roles,
     "marker-proof":markerProof,"count-only":countOnly,"report-demand":reportDemand,effect}
 export const projections={covers:id=>Object.hasOwn(cases,id),run:x=>cases[x.id](x)}
 

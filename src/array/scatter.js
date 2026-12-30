@@ -1,11 +1,11 @@
 // D26 projections. All input cuts are on the immediate predecessor.
 // Absence of a set is the healthy representation, including at length zero.
 import * as gaps from "./container.js"
-import { startUnion } from "./start-union.js"
-import { union, block, evidence, combine, alternative } from "./evidence.js"
+import * as R from "./rope.js"
+import { union, block, evidence, combine, alternative, unresolved } from "./evidence.js"
 
 export { add as loss, reflect, summarize, annotate, spreadLeft } from "./container.js"
-export { tile, pair } from "./start-union.js"
+export { first } from "./container.js"
 
 export function select(set, cut) {
     if (set && cut.first<=cut.last) return gaps.project(set,cut.j-cut.i,
@@ -75,8 +75,8 @@ export function emptySplice(set,k,before,count,startError,countError) {
     if (left) parts.push({lo:0,hi:1,at:0})
     if (right && (k || !left)) parts.push({lo:0,hi:1,at:k})
     let result = gaps.project(set,k,parts)
-    if (left && (k || count || countError)) result = gaps.annotate(result,0,startError)
-    if (right) result = gaps.annotate(result,k,union(k ? startError : undefined,countError))
+    if (left && (k || count || countError)) result = gaps.annotate(result,k,0,startError)
+    if (right) result = gaps.annotate(result,k,k,union(k ? startError : undefined,countError))
     return result
 }
 
@@ -87,6 +87,7 @@ export { expand } from "./container.js"
 export function flatten(outer, parts, n) {
     const inner = gaps.expand(parts,n)
     if (!outer) return inner
+    if (parts.every(p=>(p.width ?? 1)===p.length)) return gaps.combine([outer,inner])
     const images = []
     let at=0,lo=0
     for (const {length,width=1} of parts) {
@@ -105,226 +106,343 @@ export function sorted(set,n) {
     if (set) return gaps.project(set,n,[{lo:0,hi:n+1,at:0,repeat:n+1}])
 }
 
-// The D30 trailer belongs to traversal only. A report already starting
-// at the terminal gap takes that evidence without creating another rank.
-export function order(set,n,rejection,reported=!!rejection) {
-    const source = gaps.reports(set,n)
-    function count(g=n+1,cap=Infinity) {
-        if (!reported || g<=n) return source.countBeforeGap(g,cap)
-        return Math.min(cap,source.countBeforeGap(n,cap)+1)
+export function moving(part) {
+    return part.frontier || part.surviving || part.gapChoice
+}
+
+// The existence, earliest position and diagnostic have different
+// dependencies. A moving or optional contribution can affect only some
+// of these facts. Never enumerate its possible positions.
+export function unplaced(part) {
+    const fixed=gaps.first(part.gaps)
+    let low=fixed,high=fixed
+    if (part.frontier) for (const p of part.frontier) {
+        const first=p.set ? gaps.first(p.set) : 0
+        low=Math.min(low,p.lo+first)
+        if (!p.cuts && !p.choice) high=Math.min(high,p.hi+(p.window ? latestStart(p) : first))
     }
-    function group(j, exact=false) {
-        const at = source.group(j,exact)
-        if (!reported || at && at.gap<n) return at
-        if (!at && count(n,j+1)!==j) return
-        return {gap:n, rejectionOnly:!at, refs:exact ? union(at?.refs,rejection) : undefined}
-    }
-    function visit(take,exact=false) {
-        let ordinal=0,terminal=false
-        if (source.visit((j,gap,refs) => {
-            ordinal=j+1
-            terminal=gap===n
-            return take(j,gap,terminal && rejection && exact ? union(refs,rejection) : refs)
-        },exact)===false) return
-        if (reported && !terminal) take(ordinal,n,exact ? rejection : undefined)
-    }
-    return {...ordered(n,count,group),visit}
+    if (part.gapChoice || part.surviving) low=0
+    if (part.surviving) high=Math.min(high,part.hi)
+    return {certain:high!==Infinity,possible:low!==Infinity,low,high}
 }
 
-// A pure insertion preserves the order and distinctness of the old
-// starts. An omitted insertion can add just the origin. Keep extrema of
-// the *total*, grouped by occupation at 0 and 1, for each direction.
-// The second bit is needed to charge a merge on the next scalar removal.
-// This is a finite projection of reports, never their evidence store.
-const ORIGIN=1, NEXT=2
-function include(table,mask,lo,hi) {
-    const prior=table[mask]
-    if (prior) {
-        prior.lo=Math.min(lo,prior.lo)
-        prior.hi=Math.max(hi,prior.hi)
-    } else table[mask]={lo,hi}
+// When only membership can change, an optional copy of an already
+// confirmed cause cannot change the diagnostic. A pending contribution
+// with undiscovered leaves does not admit that proof.
+function membership(refs,residual) {
+    if (refs.certain?.size===refs.possible?.size) return evidence(refs.certain)
+    refs.residual=residual
+    return refs
 }
 
-function edge(set,n) {
-    const q=order(set,n)
-    const head=q.count(1), total=n+q.count(), bins=[]
-    include(bins,head+NEXT*(q.count(2)-head),total,total)
-    return bins
+// The selected positions need not all be occupied at every offset.
+// At one extreme the source can lie entirely outside the window.
+function latestStart({window,length}) {
+    const {first,last,travel,image}=window
+    if (first+travel>last || -first>(image ? image.present-1 : length)) return Infinity
+    return image ? R.presentAt(image,-first).offset : -first
 }
 
-export function ends(set,n) {
-    return {front:edge(set,n),rear:edge(gaps.reflect(set,n),n)}
-}
-
-function insertEdge(table,k,low,high,omit) {
-    const out=[]
-    table.forEach(({lo,hi},mask)=>{
-        if (k) {
-            if (low===0) include(out,k===1 ? (mask&ORIGIN)*NEXT : 0,lo+k,hi+k)
-            if (low<=1 && high>=1) include(out,mask&ORIGIN,lo+k,hi+k)
-            if (high>=2) include(out,mask,lo+k,hi+k)
+// Collect the selected evidence once. A held position needs no watch
+// when the contribution lies wholly inside the requested region.
+function selected(entries,from,to) {
+    let refs,remaining,open
+    for (const p of entries) {
+        if (p.set) {
+            // The piece moves as a unit. At full coverage the exact
+            // diagnostic is independent of every offset in this band.
+            const travel=p.window?.travel ?? 0
+            const first=p.window?.first ?? 0,last=p.window?.last ?? p.length
+            const range=(left,right,start,end)=>{
+                const a=Math.max(0,from-left),b=Math.min(p.length,to-right)
+                if (a>b) return
+                const image=p.window?.image
+                const i=image ? R.occupied(image,a) : a
+                const j=image ? R.occupied(image,b+1)-1 : b
+                if (i<=j) return gaps.summarize(p.set,Math.max(0,i+first+start),Math.min(last,j+first+end),true)
+            }
+            const possible=range(p.hi,p.lo,0,travel)
+            if (!possible) continue
+            // A window through consecutive occupied gaps owes its sole
+            // possible leaf even if no one coordinate always supplies it.
+            const all=from<=p.lo && to>=p.hi+p.length
+            const certain=all && (!travel || possible.size===1 && latestStart(p)!==Infinity) ?
+                possible : range(p.lo,p.hi,travel,0)
+            const value=evidence(possible)
+            open ||= value.blockers
+            if (p.cuts) {
+                let pending=p.window.blockers
+                for (const cut of p.cuts) pending=block(pending,cut.blockers)
+                ;(remaining ??= []).push(p)
+                refs=combine(refs,alternative(undefined,value,pending))
+            } else if (certain===possible) refs=combine(refs,value)
+            else {
+                let entry=p
+                if (all && p.window) {
+                    // The whole window is captured. Drop its translation
+                    // and insertion image. Only the source offset can
+                    // still change which leaves it owes.
+                    const {travel,blockers,image}=p.window
+                    const length=image ? image.present-1 : p.length
+                    entry={set:p.set,lo:from,hi:from,length,window:{first,last,travel,blockers},blockers}
+                }
+                ;(remaining ??= []).push(entry)
+                refs=combine(refs,alternative(evidence(certain),value,entry.blockers))
+            }
+            continue
         }
-        if (omit) {
-            const gain=1-(mask&ORIGIN)
-            include(out,mask|ORIGIN,lo+gain,hi+gain)
+        if (p.lo>to || p.hi<from) continue
+        const value=evidence(p.refs)
+        open ||= value.blockers
+        // A later translation inside the selected region cannot change
+        // the earlier cut. Drop its position dependency on capture.
+        const moving=p.lo<from || p.hi>to
+        let pending=moving ? block(p.blockers,p.choice) : p.choice
+        if (p.cuts) for (const cut of p.cuts) pending=block(pending,cut.blockers)
+        if (pending) (remaining ??= []).push(moving ? p : {...p,blockers:undefined})
+        refs=combine(refs,pending ? alternative(undefined,value,pending) : value)
+    }
+    if (remaining && refs.blockers && !open) return membership(refs,{entries:remaining,from,to})
+    return refs
+}
+
+export function evidenceAt(part,from=0,to=Infinity) {
+    const occupied=gaps.summarize(part.gaps,from,Math.min(to,part.lo),true)
+    const refs=union(occupied,part.surviving)
+    const partial=part.surviving && (from>0 || to<part.hi)
+    const value=refs || part.gapChoice ? evidence(partial ? occupied : refs,refs,
+        partial ? block(part.gapChoice,part.blockers) : part.gapChoice) : undefined
+    return part.frontier ? withFixed(selected(part.frontier,from,to),value) : value
+}
+
+export function rejection(part) {
+    if (part.rejection || part.mayReject)
+        return evidence(part.rejection,part.rejection,part.mayReject)
+}
+
+function withFixed(selected,extra) {
+    const result=combine(selected,extra)
+    if (selected?.residual && extra && !extra.blockers) return membership(result,selected.residual)
+    return result
+}
+
+export function terminal(part) {
+    return withFixed(evidenceAt(part),rejection(part))
+}
+
+// A closed reader keeps only the unfinished membership predicates and
+// the already confirmed causes. Re-evaluate the residual after a cut.
+export function refineSelection(previous,project) {
+    const {entries,from,to}=previous.residual
+    const next=[]
+    const update=p=>({...p,...project(p.lo,p.hi,p.rear,p.far)})
+    points: for (const p of entries) {
+        if (p.window && !p.cuts && p.lo===from && p.hi===from && p.length+from<=to) {
+            const {first,last,travel}=p.window
+            const {lo,hi,blockers}=project(0,travel,0,travel)
+            const current=coveredWindow(p.set,first+lo,first+hi+p.length,hi-lo,blockers,last)
+            if (current) next.push({...p,...current})
+            continue
         }
-    })
+        const current=p.blockers ? update(p) : {...p}
+        if (p.cuts) {
+            current.cuts=undefined
+            for (const cut of p.cuts) {
+                const test=update(cut)
+                if (outside(test)) continue points
+                if (!inside(test)) (current.cuts ??= []).push(test)
+            }
+        }
+        next.push(current)
+    }
+    return withFixed(selected(next,from,to),evidence(previous.certain))
+}
+
+// Selecting a fixed range through a translated dense support can
+// prove presence without fixing a single contributing source.
+export function coveredWindow(set,first,last,travel,blockers,limit=last) {
+    const i=Math.max(0,first),j=Math.min(last,limit)
+    if (i>j || !gaps.covers(set,i,j+1)) return
+    return {set:select(set,{i,j,first:i,last:j}),length:last-first-travel,
+        window:{first:first-i,last:j-i,travel,blockers},blockers}
+}
+
+export function reverseEntry(p) {
+    let window=p.window
+    if (window) {
+        const {first,last,image,travel}=window
+        const width=image ? image.present-1 : p.length
+        window={...window,first:last-width-first-travel,image:image && R.reverse(image)}
+    }
+    return {...p,lo:p.rear,hi:p.far,rear:p.lo,far:p.hi,window,set:gaps.reflect(p.set,window?.last ?? p.length)}
+}
+
+// A dense window normally needs just its two bounds. If an insertion
+// splits it, the same compressed spans as indexed storage count selected
+// positions on either side. The window still has one source and offset.
+const occupied={present:true}
+function clipWindow(p,left,right,map,split) {
+    let a=left-p.lo,b=right-p.lo,image=p.window.image
+    if (image) {
+        const i=R.occupied(image,a),j=R.occupied(image,b+1)
+        if (i===j) return
+        left=p.lo+R.presentAt(image,i).offset
+        right=p.lo+R.presentAt(image,j-1).offset
+        image=j-i===right-left+1 ? undefined : R.restrict(image,left-p.lo,right-p.lo+1)
+        a=i
+        b=j-1
+    }
+    const lo=map(left),length=map(right)-lo
+    const extra=length-(right-left)
+    if (extra>0) {
+        const i=split-left
+        image ??= R.span(right-left+1,occupied)
+        image=R.join(R.join(R.restrict(image,0,i),R.span(extra)),R.restrict(image,i,image.length))
+    }
+    const {first,last,travel,blockers}=p.window
+    const next=coveredWindow(p.set,first+a,first+b+travel,travel,blockers,last)
+    if (!next) return
+    return {...p,lo,hi:lo,length,set:next.set,window:{...next.window,image}}
+}
+
+// An endpoint tie or contraction can change the two outside positions
+// independently. Split only those points and keep the interior compressed.
+function* edges(p) {
+    const {length:n,set}=p
+    if (p.window) {
+        // An endpoint of a sliding window still has the whole range of
+        // possible sources. Its membership is a separate outside tie.
+        for (const [a,b] of n ? [[0,0],[1,n-1],[n,n]] : [[0,0]]) {
+            if (a>b) continue
+            const edge=clipWindow(p,p.lo+a,p.lo+b,g=>g)
+            if (!edge) continue
+            const back=n-(edge.lo-p.lo)-edge.length
+            yield {...edge,hi:edge.lo+p.hi-p.lo,rear:p.rear+back,far:p.far+back}
+        }
+        return
+    }
+    if (n>1) {
+        const interior=gaps.project(set,n-2,[{lo:1,hi:n,at:0}])
+        if (interior) yield {...p,set:interior,length:n-2,lo:p.lo+1,hi:p.hi+1,rear:p.rear+1,far:p.far+1}
+    }
+    for (const i of n ? [0,n] : [0]) {
+        const refs=gaps.summarize(set,i,i,true)
+        if (refs) yield {lo:p.lo+i,hi:p.hi+i,rear:p.rear+n-i,far:p.far+n-i,refs,blockers:p.blockers}
+    }
+}
+
+function* contracted(entries) {
+    for (const p of entries) {
+        if (p.set && !p.window) yield* edges(p)
+        else yield p
+    }
+}
+
+// Indexed width and gap positions settle independently. Restrict the
+// original position before translating it. A scalar contraction maps
+// several positions to one without making any of them optional.
+export function relocate(part,out,first=0,last=part.hi,map=g=>g,split) {
+    if (first>last) return out
+    const whole=!first && last===part.hi
+    if (part.surviving || part.gapChoice) {
+        out.blockers=block(out.blockers,part.blockers)
+        if (whole) out.surviving=part.surviving
+        out.gapChoice=whole ? part.gapChoice : part.blockers
+    }
+    if (!part.frontier) return out
+    const shrinking=whole && (out.lo<part.lo || out.hi<part.hi)
+    for (let p of shrinking ? contracted(part.frontier) : part.frontier) {
+        const left=Math.max(first,p.lo),right=Math.min(last,p.hi+(p.length ?? 0))
+        if (left>right) continue
+        let lo=Math.min(out.lo,map(left)),end=Math.min(out.hi,map(right))
+        const fits=out.lo===out.hi || lo+(p.length ?? 0)<=out.lo
+        const translated=fits && end-lo===right-left
+        const insertion=split!==undefined && end-lo>right-left
+        if (p.set && !p.window && p.lo!==p.hi &&
+            (insertion || translated && (left!==p.lo || right!==p.hi+p.length))) {
+            const window=coveredWindow(p.set,left-p.hi,right-p.lo,p.hi-p.lo,p.blockers,p.length)
+            if (window) p={...window,lo:left,hi:left}
+        }
+        if (p.window && p.lo===p.hi && (translated || insertion) &&
+            (left!==p.lo || right!==p.hi+p.length || !translated)) {
+            p=clipWindow(p,left,right,map,split)
+            if (!p) continue
+            lo=p.lo
+            end=lo+p.length
+        } else if (p.set) {
+            if (left!==p.lo || right!==p.hi+p.length || !translated) {
+                const refs=selected([p],first,last)
+                if (!refs) continue
+                const choice=refs.certain || whole ? undefined : p.blockers
+                p={refs:choice && refs.residual ? refs.possible : unresolved(refs.certain,refs.blockers),
+                    blockers:p.blockers,choice}
+            }
+        } else if (!whole) {
+            p=restrictPoint(p,first ? first-part.lo-1 : 0,last+1,part.blockers)
+            if (!p) continue
+        }
+        const length=p.length ?? 0
+        ;(out.frontier ??= []).push({...p,lo,hi:end-length,
+            rear:Math.max(0,out.lo-end),far:out.hi-lo-length})
+        out.blockers=block(out.blockers,p.blockers)
+    }
     return out
 }
 
-export function insertEnds(ends,k,omit,front=0,rear=0,highFront=Infinity,highRear=Infinity) {
-    return {front:insertEdge(ends.front,k,front,highFront,omit),
-        rear:insertEdge(ends.rear,k,rear,highRear,omit)}
-}
-
-export function total(table,drop=false) {
-    let min=Infinity,max=0
-    table.forEach(({lo,hi},mask)=>{
-        const cost=drop ? 1+Number(mask===(ORIGIN|NEXT)) : 0
-        min=Math.min(min,lo-cost)
-        max=Math.max(max,hi-cost)
-    })
-    if (min===max) return min
-}
-
-// Same projection for traversal, rank fields and storage. A jump is a
-// request on the whole capture, never a fresh selection of its suffix.
-export function ordered(n,count,group) {
-    function ordinal(rank,t=Infinity) {
-        if (!rank || !t || !count(Math.min(n+1,rank),1)) return 0
-        let lo=0, hi=Math.min(rank,t,n+1)
-        while (lo<hi) {
-            const mid = Math.floor((lo+hi)/2)
-            if (count(rank-mid,mid+1)>mid) lo=mid+1
-            else hi=mid
+export function spliceFrontier(part,out,{i,j,first,last},k) {
+    if (!moving(part)) return
+    const map=g=>g<i ? g : g>j ? g+i-j+k : shifted(i,first,k)
+    if (first>last) relocate(part,out,0,part.lo,map,first)
+    else {
+        relocate(part,out,0,first-1,map)
+        relocate(part,out,last+1,part.lo,map)
+        // A narrower deletion cannot consume both occupied endpoints
+        // of a rigid region, even if neither endpoint survives alone.
+        if (part.frontier && !unplaced(out).certain) for (const p of part.frontier) {
+            if (!p.set || p.window || p.length<=last-first) continue
+            const a=gaps.summarize(p.set,0,0,true),b=gaps.summarize(p.set,p.length,p.length,true)
+            if (!a || !b) continue
+            const survivor=alternative(evidence(a),evidence(b),p.blockers)
+            out.surviving=unresolved(survivor.certain,survivor.blockers)
+            break
         }
-        return lo
     }
-    function item(rank,t=Infinity,exact=false) {
-        const p = ordinal(rank,t), next = p<t ? group(p) : undefined
-        if (next && next.gap+p===rank) return {ordinal:p, report:exact ? group(p,true) : next}
-        return {index:rank-p,end:next?.gap ?? n}
-    }
-    return { count, group, ordinal, item }
 }
 
-// Consecutive starts with a shared unresolved offset. Do not ask for
-// the exact evidence of the first group just to bound a grant.
-export function shiftedOrder(span,n) {
-    const count=(g=n+1,cap=Infinity)=>Math.min(cap,span.count,Math.max(0,g-span.lo))
-    function group(i,exact) {
-        if (i>=span.count) return
-        return {gap:span.lo+i,last:span.hi+i,refs:exact && span.index?.group(i,true).refs}
-    }
-    return ordered(n,count,group)
+// A still conditional loss lies within its own piece. Moving the piece
+// can change the position independently of the membership decision.
+export function possibleLoss(width,choice,refs=unresolved(undefined,choice)) {
+    return {lo:0,hi:width,rear:0,far:width,choice,refs,blockers:choice}
 }
 
-// The unsettled seam between ordered blocks of starts. Each entry is
-// already a first-gap group, not a payload or a copy of the gap support.
-// Both endpoints are nondecreasing. Count only necessary groups for a
-// lower bound (delay a start to the rightmost common gap). Pack possible
-// groups to the left for an upper bound. An overlap is not a proved tie.
-export function frontier(entries,n) {
-    function count(g=n+1,cap=Infinity) {
-        let last=-1,k=0
-        for (const p of entries) {
-            if (p.hi>=g || k===cap) break
-            if (!p.optional && p.lo>last) {last=p.hi;k++}
-        }
-        return k
-    }
-    function upper(g=n+1,cap=Infinity) {
-        let last=-1,k=0
-        for (const p of entries) {
-            if (p.lo>=g || k===cap) break
-            const at=Math.max(last+1,p.lo)
-            if (at<g && at<=p.hi) {last=at;k++}
-        }
-        return k
-    }
-    function locate(total,j) {
-        let a=0,b=n+1
-        while (a<b) {
-            const m=Math.floor((a+b)/2)
-            if (total(m+1,j+1)>j) b=m
-            else a=m+1
-        }
-        return a
-    }
-    function group(j,exact) {
-        const last=locate(count,j)
-        if (last>n) return
-        const gap=locate(upper,j)
-        if (!exact) return {gap,last}
-        // For each supplier compare the range of earlier distinct starts
-        // to the requested ordinal. Grouping and cause delivery may have
-        // different blockers. A later supplier cannot move an earlier one.
-        let refs,dependencies,start=0,low=0,high=0,early=-1,late=-1
-        for (const p of entries) {
-            if (p.lo>last) break
-            dependencies=block(dependencies,p.blockers)
-            while (entries[start].hi<p.lo) {
-                const a=entries[start++]
-                if (!a.optional && a.lo>late) {late=a.hi;low++}
-            }
-            const max=high-(early===p.hi)
-            if (p.hi>=gap && low<=j && j<=max) {
-                const item=evidence(p.refs)
-                refs=combine(refs,!p.optional && low===max ?
-                    item : alternative(undefined,item,dependencies))
-            }
-            const at=Math.max(early+1,p.lo)
-            if (at<=p.hi) {early=at;high++}
-        }
-        if (refs?.blockers) refs.residual={ordinal:j,entries:entries.filter(p=>p.lo<=last)}
-        return {gap,last,evidence:refs,refs:refs?.blockers ? undefined : refs?.certain}
-    }
-    function range(from,to) {
-        let refs
-        for (const p of entries) {
-            if (p.lo>to) break
-            if (p.hi<from) continue
-            const item=evidence(p.refs)
-            refs=combine(refs,p.optional || p.lo<from || p.hi>to ?
-                alternative(undefined,item,p.blockers) : item)
-        }
-        return refs
-    }
-    return {...ordered(n,count,group),upper,range,entries}
-}
-
-// Refine the remaining predicates from the narrowed Shape inputs. The
-// receiver, indexed data and earlier commands are no longer needed.
-export function refineGroup({ordinal,entries},project,width) {
-    const next=[]
-    for (const p of entries) {
-        const current={...p,...project(p.lo,p.hi,p.rear,p.far)}
-        const point=p.optional ? restrictPoint(current,p.start,p.end,current.blockers) : current
-        if (point) next.push(point)
-    }
-    return frontier(next,width).group(ordinal,true).evidence
-}
-
-export function extendFrontier(previous,n) {
-    return frontier(previous.entries.map(p=>({...p,rear:n-p.hi,far:n-p.lo})),n)
-}
-
-// The pending seam proof is for isolated starts only. A later cut through
-// a multi-gap support must instead use the retained structural container.
-// Do not extract a list of groups from a compressed input.
+// A changing width translates a whole support by one offset. Preserve
+// its internal geometry for later cuts, without listing its occupied gaps.
 export function seam(parts,value) {
     let lo=0,hi=0,points
     let blockers=value.blockers
     for (const piece of parts) {
-        let entries=piece.frontier?.entries
-        if (!entries && piece.gaps) {
-            const index=order(piece.gaps,piece.lo)
-            if (index.count(piece.lo+1,2)!==1) return
-            const {gap,refs}=index.group(0,true)
-            if (gaps.summarize(piece.gaps,gap+1,piece.lo)) return
-            entries=[{lo:gap,hi:gap,rear:piece.lo-gap,far:piece.lo-gap,refs}]
+        let entries=piece.frontier
+        if (!value.data && piece.gaps) {
+            const entry={lo:0,hi:0,rear:0,far:0}
+            const first=gaps.first(piece.gaps)
+            if (first<piece.lo && gaps.summarize(piece.gaps,first+1,piece.lo)) {
+                entry.set=piece.gaps
+                entry.length=piece.lo
+            } else {
+                entry.lo=entry.hi=first
+                entry.rear=entry.far=piece.lo-first
+                entry.refs=gaps.summarize(piece.gaps,first,first,true)
+            }
+            entries=entries ? [...entries,entry] : [entry]
         }
-        if (piece.gapChoice || piece.startSpan || !piece.data && !piece.noGaps && !entries) return
+        if (piece.surviving) {
+            value.surviving=union(value.surviving,piece.surviving)
+            blockers=block(blockers,piece.blockers)
+        }
+        if (piece.gapChoice) {
+            const entry=possibleLoss(piece.hi,piece.gapChoice)
+            entries=entries ? [...entries,entry] : [entry]
+        }
         if (entries) for (const point of entries) {
             const rear=value.lo-lo-piece.lo
             const far=value.hi-hi-piece.hi
@@ -335,98 +453,45 @@ export function seam(parts,value) {
         lo+=piece.lo
         hi+=piece.hi
     }
-    if (points) {
-        value.frontier=frontier(points,value.hi)
-        value.blockers=blockers
-        value.gaps=undefined
-    }
+    if (points) value.frontier=points
+    if (blockers) value.blockers=blockers
 }
 
 // An indexed identity can still drop either endpoint. The distance from
 // the opposite end can prove an interior position independent of width.
 export function restrictSeam(part,start,end) {
+    if ((!start || start< -part.hi) && end>part.hi) return part.frontier
     const kept=[]
-    for (const p of part.frontier.entries) {
+    function take(p) {
         const selected=restrictPoint(p,start,end,part.blockers)
         if (selected) kept.push(selected)
     }
-    return kept.length ? frontier(kept,part.hi) : undefined
-}
-
-function restrictPoint(p,start,end,blockers) {
-    if (start<0 ? p.rear>=-start : p.hi<start) return
-    if (end<0 ? p.far< -end : p.lo>=end) return
-    const optional=(start<0 ? p.far>=-start : p.lo<start) || (end<0 ? p.rear< -end : p.hi>=end)
-    return optional ? {...p,optional,start,end,blockers:block(p.blockers,blockers)} :
-        p.optional ? {...p,optional:false,start:undefined,end:undefined} : p
-}
-
-export function repair(set,n,limit) {
-    const projection = order(set,n)
-    const stored = projection.count(n+1,limit-n)
-    const left = stored ? gaps.removeThrough(set,projection.group(stored-1).gap,stored) : set
-    const slots=stored && storedOrder(gaps.storedStarts(set,0,projection.group(stored-1).gap,n),n)
-    return {stored, left, projection, slots}
-}
-
-function storedOrder(set,n) {
-    const q=order(set,n)
-    q.clip=(from,first,last,length)=>storedOrder(gaps.storedStarts(set,from,last,length,first),length)
-    q.summary=()=>gaps.summarize(set,0,n,true)
-    return q
-}
-
-export function storedRange(q,t,start,end) {
-    const a=q.ordinal(start,t),b=q.ordinal(end,t)
-    const from=start-a,to=end-b
-    const slots=b>a ? q.clip(from,q.group(a).gap,q.group(b-1).gap,to-from) : undefined
-    return {from,to,slots,count:b-a}
-}
-
-// After flat maps outer and inner singleton occurrences to aligned spans,
-// keep the compressed blocks. Only an exact count needs their full union.
-export function aligned(inputs) {
-    return ranges(startUnion(inputs))
-}
-
-function ranges(starts) {
-    function range(n,from=0,to=starts.length,shift=0) {
-        function count(g=n+1,cap=Infinity) {
-            return starts.count(from,Math.min(to,g-shift),cap)
+    for (const p of part.frontier) {
+        if (!p.set) { take(p); continue }
+        if (p.hi+p.length<end && (!start || p.far+p.length< -start)) {
+            kept.push(p)
+            continue
         }
-        function group(j,exact=false) {
-            if (!j && !from) {
-                if (starts.first<to) return {gap:starts.first+shift,refs:exact ? starts.refs(starts.first) : undefined}
-                return
-            }
-            if (count(n+1,j+1)<=j) return
-            let lo=from, hi=to-1
-            while (lo<hi) {
-                const mid=Math.floor((lo+hi)/2)
-                if (starts.count(from,mid+1,j+1)>j) hi=mid
-                else lo=mid+1
-            }
-            return {gap:lo+shift,refs:exact ? starts.refs(lo) : undefined}
+        for (const edge of edges(p)) {
+            if (edge.set && !edge.window) kept.push(edge)
+            else take(edge)
         }
-        // An explicit full drain already requests every original cell.
-        // Never pay for an inverse rank search at each such position.
-        function visitCells(t,take) {
-            let j=0
-            for (let i=0;i<n;i++) {
-                const g=i-shift
-                if (j<t && g>=from && g<to && starts.count(g,g+1,1)) {
-                    if (take(i+j,undefined,starts.refs(g))===false) return
-                    j++
-                }
-                if (take(i+j,i)===false) return
-            }
-        }
-        function clip(offset,first,last,length) {
-            const lo=first-shift,hi=last+1-shift
-            return ranges(starts.clip(lo,hi))(length,lo,hi,shift-offset)
-        }
-        const summary=()=>starts.summary(from,to)
-        return {...ordered(n,count,group),visitCells,clip,summary}
     }
-    return range
+    return kept.length ? kept : undefined
+}
+
+// Only a tie at an outside gap can change an indexed identity cut.
+// Capture its test in the original coordinates. Later appends and
+// reversals change the position, never the membership test. Clip the
+// surviving band so another identity cannot charge the same edge twice.
+const outside=t=>t.rear>=t.back || t.lo>=t.end
+const inside=t=>t.far<t.back && t.hi<t.end
+function restrictPoint(p,start,end,blockers) {
+    const {lo,hi,rear,far}=p
+    const cut={lo,hi,rear,far,back:start<0 ? -start : Infinity,end}
+    if (outside(cut)) return
+    if (inside(cut)) return p
+    cut.blockers=block(p.blockers,blockers)
+    const cuts=p.cuts ? [...p.cuts,cut] : [cut]
+    return {...p,cuts,hi:Math.min(hi,end-1),far:Math.min(far,cut.back-1),blockers:cut.blockers}
 }

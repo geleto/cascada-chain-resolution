@@ -1,6 +1,6 @@
 // No pacing or mode switch in the pilot. A reader supplies a grant and
 // the bindings it already holds. Later field requests reuse the grant's
-// captured ordinal or occurrence, independently of further pulls.
+// captured terminal or occurrence, independently of further pulls.
 import assert from "node:assert/strict"
 import * as O from "../reference/array-worlds/index.mjs"
 import { arr,E,F,sequence } from "../reference/array-worlds/checks/helpers.mjs"
@@ -18,7 +18,7 @@ const token=value=>({...cell(value),token:value})
 const label=step=>visible(step.value())
 const gap=x=>node(R.span(0),S.loss(undefined,0,x))
 const inserted=(start,n=1)=>edit(array(token(7),token(8)),"splice",start,0,...[9,10].slice(0,n).map(token))
-const diagnosis=(a,index)=>project(a,ORDERED).inspect({kind:REPORT,i:index})
+const diagnosis=a=>project(a,ORDERED).inspect({kind:REPORT})
 const retained=(a,mode)=>handle(snapshot(a,mode),mode)
 function eligible(view,from,to,sent=[]) {
     const offers=[]
@@ -42,22 +42,22 @@ function grants() {
     assert.equal(shape(a,PREFIX).count,WAIT)
     assert.equal(shape(a).length,WAIT)
     const failure=inserted(bad(e)),later=project(failure,ORDERED)
-    assert.equal(label(pull(later,fast,2)),"<E>")
+    assert.equal(label(pull(later,fast,2)),8)
     assert.equal(pull(later,fast,2),WAIT)
-    assert.equal(label(pull(later,fast,3,2)),8)
+    assert.equal(label(pull(later,fast,3,2)),"<E>")
     assert.equal(pull(later,fast,3,2),null)
     const all=eligible(later,0,1,slow)
-    assert.equal(label(all[0]),"<E>")
+    assert.equal(label(all[0]),7)
     const byRank=fast.map(later.inspect).sort((a,b)=>a.rank-b.rank)
-    assert.deepEqual(byRank.map(label),["<E>",7,8])
-    assert.deepEqual(byRank.map(x=>x.source.index0),[undefined,0,1])
+    assert.deepEqual(byRank.map(label),[7,8,"<E>"])
+    assert.deepEqual(byRank.map(x=>x.source.index0),[0,1,undefined])
     assert.deepEqual(byRank.map(x=>x.loop.index0),[0,1,2])
     assert.deepEqual(byRank.map(x=>x.loop.revindex0),[2,1,0])
     const b=failure
     assert.equal(read(failure,2),undefined)
     assert.equal(read(b,2),undefined)
     const repaired=edit(b,L.repair)
-    assert.deepEqual(contents(repaired),["<E>",7,8])
+    assert.deepEqual(contents(repaired),[7,8,"<E>"])
     assert.deepEqual(contents(failure),[7,8])
     assert.equal(label(pull(project(inserted(0),ORDERED),[],1)),9)
     assert.equal(label(project(inserted(0),ORDERED).inspect(early.binding)),7)
@@ -76,7 +76,7 @@ function repeatedMember() {
         for (let i=0;i<2;i++) assert.equal(label(pull(active,sent,3)),"A")
         assert.equal(pull(active,sent,3),WAIT)
         const final=insert(start)
-        assert.deepEqual(sent.map(b=>final.inspect(b).rank),start===2 ? [0,1] : start===1 ? [0,2] : [1,2])
+        assert.deepEqual(sent.map(b=>final.inspect(b).rank),start===2 || start?.origins ? [0,1] : start===1 ? [0,2] : [1,2])
         assert.equal(label(pull(final,sent,3)),start?.origins ? "<E>" : "X")
         assert.equal(pull(final,sent,3),null)
     }
@@ -135,27 +135,28 @@ function footer(n) {
     assert.equal(!!permitted,n===1)
     const saved=search(view,5)
     assert.equal(saved.source.index0,WAIT)
-    assert.equal(saved.loop.index0,n===1 ? 3 : WAIT)
+    assert.equal(saved.loop.index0,WAIT)
+    assert.equal(saved.loop.last,WAIT)
     assert.equal(saved.source.last,true)
     assert.equal(saved.source.revindex0,0)
     const key=saved.binding
     for (const K of [0,1,2,bad(e)]) {
         const success=!K?.origins
-        const rank=success ? 2+n : 3
-        const index=success ? rank : 2
+        const rank=success ? 2+n : 2
         const changed=project(issue(K),ORDERED)
-        assert.equal(!!search(changed,4),rank===3)
+        assert.equal(!!search(changed,4),rank<4)
         const step=changed.inspect(key)
         assert.equal(label(step),"T")
         assert.equal(step.rank,rank)
         assert.equal(step.loop.index0,rank)
-        assert.equal(step.source.index0,index)
+        assert.equal(step.source.index0,rank)
         assert.equal(step.source.last,true)
-        assert.equal(step.loop.last,true)
+        assert.equal(step.loop.last,success)
+        assert.equal(step.loop.revindex0,success ? 0 : 1)
         if (!success) {
-            const report=diagnosis(issue(K),0)
-            assert.equal(report.rank,0)
-            assert.equal(report.loop.index0,0)
+            const report=diagnosis(issue(K))
+            assert.equal(report.rank,3)
+            assert.equal(report.loop.index0,3)
             assert.equal(report.source.errorPosition,0)
         }
     }
@@ -187,7 +188,7 @@ function counts() {
     assert.equal(shape(edit(initial,"splice",0,0,10),ORDERED).count,4)
     assert.equal(shape(edit(initial,"splice",bad(f),0,10),ORDERED).count,3)
     const end=copy(array(7,8),"concat",part(gap(e)))
-    assert.equal(shape(edit(end,"splice",bad(f),0,10),ORDERED).count,4)
+    assert.equal(shape(edit(end,"splice",bad(f),0,10),ORDERED).count,3)
     return checks
 }
 
@@ -250,23 +251,22 @@ function consecutive() {
 }
 
 function stacked(n) {
-    let active=array(token(7),token(8)),bands=0,bins=0
+    let active=array(token(7),token(8)),bands=0
     for (let i=0;i<n;i++) {
         active=edit(active,"splice",held(source(100+i,i)),0,i)
         assert.equal(active.frames.length,2)
         for (const f of active.frames) {
             bands+=f.movement?.length ?? 0
-            if (f.ends) bins+=f.ends.front.filter(Boolean).length+f.ends.rear.filter(Boolean).length
         }
     }
-    assert(bands<=3*n && bins<=16*n)
+    assert(bands<=3*n)
     const q=shape(active,ORDERED)
     assert.equal(q.lo,2)
     assert.equal(q.hi,2+n)
     assert.equal(q.count,WAIT)
     assert.equal(read(active,2+n),undefined)
     assert.equal(read(active,-3-n),undefined)
-    return {n,bands,bins}
+    return {n,bands}
 }
 
 function jump() {
@@ -276,17 +276,17 @@ function jump() {
     const first=report(early,0),after=report(early,2)
     assert.equal(first.value(),WAIT)
     assert.equal(first.loop.index0,WAIT)
-    assert.equal(after.loop.index0,2)
-    assert.equal(label(after),"<F>")
+    assert.equal(first.loop.last,true)
+    assert.equal(first.loop.revindex0,0)
+    assert.equal(after,undefined)
     for (const k of [0,1,bad(e)]) {
         const next=project(issue(k),ORDERED)
-        const step=next.inspect(after.binding)
-        assert.equal(label(step),"<F>")
-        assert.equal(step.loop.index0,2)
-        assert.equal(step.source.errorPosition,k?.origins ? 1 : 2)
-        assert.equal(eligible(next,2,3,[after.binding]).length,0)
-        const before=next.inspect(first.binding)
-        assert.equal(label(before),k?.origins ? "<E>" : "<F>")
+        const step=next.inspect(first.binding)
+        assert.equal(label(step),k?.origins ? "<E+F>" : "<F>")
+        assert.equal(step.loop.index0,k?.origins ? 1 : 2)
+        assert.equal(step.source.errorPosition,k?.origins ? 0 : 2)
+        assert.equal(!!report(issue(k),2),!k?.origins)
+        assert.equal(eligible(next,2,3,[first.binding]).length,0)
     }
     return 3
 }

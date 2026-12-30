@@ -3,7 +3,7 @@
 // dependencies by the independent frozen SITES/PRIVATE inventory.
 export const claims = {
     demand: ['D17/D32', 'Keep the argument that can still change this answer, with both ordinary and skipped failure. Drop conversions of irrelevant inputs.', 'deadlines members typing comparison veto'],
-    status: ['D5/D9/D10', 'Preserve the selected attributed Error and independent membership. Include omitted evidence, first reports, rejection and retained uses before exact collection.', 'leaves counts members views typing'],
+    status: ['D5/D9/D10', 'Preserve the selected attributed Error and independent membership. Include omitted evidence, the terminal report, rejection and retained uses before exact collection.', 'leaves counts members views typing'],
     edit: ['D17/D26', 'Compare both outputs, surviving occurrences, insertion order, seam evidence and earlier captures. Replace policy-selected edits with one indexed recovery.', 'projection fixed gaps history'],
     points: ['D25/D30', 'Separate static length, bounded replacement, flagging an in-range hole and a miss without growth. Preserve sparse presence and rejection on the issued receiver.', 'assignment sparse-points paths migration'],
     widths: ['§5.4/D17/D31', 'Keep parked and fresh bounds and clipped selections at each step. Replace possible index growth by actual pending width. A bounded point cannot alone change it.', 'history progress methods migration'],
@@ -113,7 +113,7 @@ const replacements = [
     ['90','paths: ordinary interval recovery vs whole blocker. Keep pre-publication refusal distinct from a failed bound'],
     ['199 214-215','huge and capacity: full finite width and early producer overflow vs a retained small capture. Keep release before exact causes'],
     ['242 244-245','open and views: compact indexed losses vs D11 missing parts. Keep the saved diagnostic on repair. Remove old skip batches and policy-selected output'],
-    ['290','paths: clearing own status vs storing first reports, leaving descendants alone'],
+    ['290','paths: clearing own status vs appending one unplaced Error, leaving descendants alone'],
     ['298-300','storage: imported-data protection and necessary work, with shared and sole owners. Keep the kernel rules for physical writes where required']
 ]
 function contains(list,n) {

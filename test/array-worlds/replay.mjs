@@ -24,6 +24,24 @@ const modeNames=['Scatter','Stream','Complete']
 function adjudicate(p,model,issue) {
     const {when,q,model:actual}=issue
     assert.equal(actual?.timing,REQUIRED,p.id+': '+q)
+    if (/^moving-(set|delete)-0-[01]-J$/.test(p.id) && model.policy==='ordered' &&
+        ['J','J.drained'].includes(when) && /^(one|two|fresh)\.0(\.index0?)?$/.test(q)) {
+        assert.equal(actual.value,q==='one.0' ? 'bound' : 0)
+        return 'fixed indexed rank'
+    }
+    // A structural repair never renumbers the existing slots. Keep
+    // these comparisons against the original published requests.
+    let revised
+    if (p.id==='tie--1' && when==='issue' && q==='point') revised='M'
+    if (/^child-damage-(flag|clean)-[PJ]$/.test(p.id) && when==='P')
+        revised=({cell1:9,cell2:null})[q]
+    if (/^repeat-cut--?1-bad$/.test(p.id) && when==='K.issue' && q==='healed') revised=null
+    if (/^sort-gap-(sort!|toSorted)-(numeric|throw)-(span|tail)$/.test(p.id) && when==='issue')
+        revised=({left:p.id.includes('sort!-numeric') ? 1 : 2,right:null})[q]
+    if (revised!==undefined) {
+        assert.deepEqual(actual.value,revised ?? {error:'E',kind:'OperationInputFailed',source:'leaf:E'})
+        return 'appended repair'
+    }
     if (p.id==='far-splice-bad' && when==='K' && q==='n') {
         assert.equal(actual.value,1)
         return 'compression'

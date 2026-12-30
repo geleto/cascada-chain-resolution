@@ -594,13 +594,13 @@ Apply [scope transitions](error-handling.md#scope-transitions). Discard failed p
 
 ### `repairPath(chain, path, operationContext)`
 
-Preflight selection, authority and required publication. Failure preserves status and returns the causal Error. On success clear selected own status and apply [shallow repair](error-handling.md#repair-ordering) to the captured baseline, possibly pending. Return `undefined` at ordered commitment even when ordinary Error data remains. Such data can still block repair-and-call. On Arrays clear rejections and store only first-gap groups that fit, preserving indexed failures and residual evidence. Clear canonical external own poison under ordinary metadata ordering without native access. Preserve descendants and older captures. A rejected context import grants no authority.
+Preflight selection, authority and required publication. Failure preserves status and returns the causal Error. On success clear selected own status and apply [shallow repair](error-handling.md#repair-ordering) to the captured baseline, possibly pending. Return `undefined` at ordered commitment even when ordinary Error data remains. Such data can still block repair-and-call. On Arrays clear receiver rejections and preserve every existing position. If unplaced loss survives and a slot is free, append its combined Error as one ordinary payload and consume that loss. At capacity retain all the unplaced evidence until a later edit or explicit repair. Clear canonical external own poison under ordinary metadata ordering without native access. Preserve descendants and older captures. A rejected context import grants no authority.
 
 Registered external scopes may be nested. Resolve native selection through static source provenance and the deepest relevant tree node, not a first-boundary-only rule. Canonical metadata queries and repair also accept computed keys. Repair creates no registration, identity transfer, or native rollback. See [scope transitions](error-handling.md#scope-transitions).
 
 ### `export(chain, path, operationContext)`
 
-Collect all owed Errors, including unplaced and rejected contributions on every retained logical Array. Do not invoke a host consumer on failed export. A rejection alone supplies a terminal item on a full loop and never refuses Complete. A structural group already at the terminal gap shares that item in `ordered`. The [view](array-iteration-views.md) controls traversal and `loopLength()` only.
+Collect all owed Errors, including unplaced and rejected contributions on every retained logical Array. Do not invoke a host consumer on failed export. A rejection alone supplies a terminal item on a full loop and never refuses Complete. In `ordered` all surviving unplaced loss and receiver rejections share [one terminal](array-scatter.md#one-terminal-report) after the indexed items. The [view](array-iteration-views.md) controls traversal and `loopLength()` only.
 
 Returns host-ready data for the branch captured at its issue position.
 

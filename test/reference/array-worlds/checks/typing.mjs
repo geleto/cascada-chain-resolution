@@ -283,7 +283,7 @@ function replayedCompounds() {
         assert(agrees(direct,call(arr(repeat()),'at',0)))
     }
     for (const [name,a,args,other] of [
-        ['repair',both,[],2], ['fill',arr(F,F),['X',E],1],
+        ['fill',arr(F,F),['X',E],1],
         ['setAt',arr(F,F),[E,'X'],1], ['slice',arr(F,F),[0,E],1]
     ]) {
         const issue = new Site(name)
@@ -299,6 +299,11 @@ function replayedCompounds() {
         assert(sameReport(read(x,0),read(x,other)))
         assert(!sameValue(read(x,0),read(x,other)))
     }
+    const issue = new Site('repair')
+    const stored = () => read(run(both,'repair',[],{site:issue.replay()}).after,1)
+    expectErrors(stored(),E,F)
+    assert(agrees(stored(),stored()))
+    assert(!sameValue(stored(),read(repair(both),1)))
     const site = new Site('collect')
     const get = () => query(arr(E,F),'collect',site.replay())
     assert(sameValue(get(),get()))
@@ -428,7 +433,7 @@ function selecting(policy) {
         assert.equal(op.veto,skip)
         assert.equal(byQ.veto,skip)
         assert.equal(has(call(op.after,'slice')),!skip)
-        assert.deepEqual(cells(repair(op.after)),skip ? ['A'] : ['<E>','A'])
+        assert.deepEqual(cells(repair(op.after)),skip ? ['A'] : ['A','<E>'])
         assert.equal(admitted(expanded),skip)
         assert.equal(!!traversal(view(expanded,'prefix')).items[0].cell,skip)
         assert(admitted(call(arr(),'concat',arr(held))))

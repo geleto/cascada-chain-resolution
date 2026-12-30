@@ -245,15 +245,20 @@ for (const policy of ['ordered','complete']) {
     }
 }
 // Skipping A cannot skip T. Even the widest successful Array has
-// fewer than 2*M items before T, including all earlier reports.
+// at most M-1 items before T, even with unplaced evidence. K can
+// supply a managed Array whose terminal follows that last indexed item.
 {
-    const end=2*M
+    const end=M
     const commands=[['b','concat','a',K,['T']],['r','open','b',{end}],
         ['grant','grant','r',1,end],['pull','pull','r']]
     const [path]=oracle({...p,initial:{a:['A']},commands}).readers.r
-    const d=new Map(path).get('drained')
+    const stages=new Map(path)
+    const d=stages.get('drained')
     assert.equal(forRuntime(d['r.0.value']).value,'T')
-    assert.equal(forRuntime(d['r.0.last']).value,true)
+    assert.equal(forRuntime(d['r.0.source.last']).value,true)
+    assert.equal(forRuntime(d['r.0.source.revindex0']).value,0)
+    assert.equal(d['r.0.last'].coverage,SAMPLE)
+    assert.equal(forRuntime(stages.get('K')['r.0.last']).value,true)
     assert.equal(d['r.0.index'].timing,UNSAFE)
 }
 // An unsampled resize can preserve a receiver rejection past an append.

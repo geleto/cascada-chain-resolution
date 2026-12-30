@@ -1,4 +1,7 @@
 import assert from "node:assert/strict"
+import * as R from "../../src/array/rope.js"
+import { fixed } from "../../src/array/layout.js"
+import { repaired } from "../../src/array/recovery.js"
 import * as S from "../../src/array/scatter.js"
 import { contribution, visitEvidence } from "../../src/array/evidence.js"
 import { counted, selection } from "../../src/array/coordinates.js"
@@ -16,25 +19,10 @@ const u = S.loss(undefined,0,E), v = S.loss(undefined,0,F)
 const part = (length,set) => ({length,set})
 
 function check(set,n,tokens) {
-    const expected = L.firstGroups(tokens), view = S.order(set,n)
-    assert.equal(view.count(),expected.length)
+    assert.equal(S.first(set),Math.min(...tokens.map(t=>t.gap)))
+    assert.deepEqual(members(S.summarize(set,0,n,true)),unique(tokens.flatMap(t=>t.causes)))
     for (let g=0;g<=n;g++) {
-        assert.equal(view.count(g),expected.filter(x => x.gap<g).length)
         assert.deepEqual(members(S.summarize(set,g,g,true)),unique(tokens.filter(t => t.gap===g).flatMap(t => t.causes)))
-    }
-    let j=0
-    for (let r=0;r<n+expected.length;r++) {
-        assert.equal(view.ordinal(r),j)
-        const read = view.item(r,Infinity,true)
-        if (expected[j]?.gap===r-j) {
-            assert.equal(read.ordinal,j)
-            assert.equal(read.report.gap,r-j)
-            assert.deepEqual(members(read.report.refs),unique(expected[j].causes))
-            j++
-        } else {
-            assert.equal(read.index,r-j)
-            assert.equal(read.end,expected[j]?.gap ?? n)
-        }
     }
 }
 
@@ -78,15 +66,15 @@ export function geometry(maximum=5) {
                 success++
             }
             // A new full addition never inherits an older remote cause.
-            const newer=S.loss(S.annotate(before,n,F),n,G)
-            const members=tokens.map(t => t.gap===n ? {...t,causes:["E","F"]} : t)
+            const newer=S.loss(S.annotate(before,n,n,F),n,G)
+            const tagged=tokens.map(t => t.gap===n ? {...t,causes:["E","F"]} : t)
                 .concat(L.occurrence(1,"G",...range(n+1)))
-            check(newer,n,members)
+            check(newer,n,tagged)
             for (const room of [0,1,2]) {
-                const {stored,left}=S.repair(newer,n,n+room)
-                const groups=L.firstGroups(members).slice(0,room), used=groups.flatMap(g => g.ids)
-                assert.equal(stored,groups.length)
-                check(left,n+stored,members.filter(t => !used.includes(t.id)).map(t => ({...t,gap:t.gap+stored})))
+                const result=repaired(fixed(R.span(n),newer),n+room)
+                assert.equal(result.lo,n+Number(room>0))
+                check(result.gaps,result.lo,room ? [] : tagged)
+                if (room) assert.deepEqual(members(R.at(result.data,n).origins),unique(tagged.flatMap(t=>t.causes)))
                 repairs++
             }
         }
@@ -95,64 +83,66 @@ export function geometry(maximum=5) {
 }
 
 export function witnesses() {
-    const group = (x,n,i) => members(S.order(x,n).group(i,true)?.refs)
+    const all = (x,n) => members(S.summarize(x,0,n,true))
     const at = (x,g) => members(S.summarize(x,g,g,true))
     const split = S.emptySplice(u,2,false,0,F,G)
     assert.deepEqual(at(split,0),["E","F"])
     assert.deepEqual(at(split,1),[])
     assert.deepEqual(at(split,2),["E","F","G"])
-    assert.deepEqual(group(split,2,0),["E","F","G"])
-    assert.equal(S.order(split,2).count(),1)
+    assert.deepEqual(all(split,2),["E","F","G"])
+    assert.equal(S.first(split),0)
     assert.equal(S.select(split,selection(2,1,-1)),undefined)
     const terminal = S.loss(undefined,1,F,1,1)
     const whole = S.loss(terminal,1,E)
-    assert.deepEqual(group(whole,1,0),["E"])
-    assert.deepEqual(group(whole,1,1),["F"])
+    assert.deepEqual(all(whole,1),["E","F"])
+    assert.deepEqual(at(whole,0),["E"])
+    assert.deepEqual(at(whole,1),["E","F"])
     const a = S.loss(undefined,1,E)
     const b = S.expand([part(1,a),part(1,a)],2)
     const c = S.loss(S.expand([part(1),part(0,u),part(1)],2),2,E)
     const clip=counted(2,1,1)
-    assert.equal(S.order(S.replace(b,2,clip,0),1).count(),2)
-    assert.equal(S.order(S.replace(c,2,clip,0),1).count(),1)
+    assert.equal(S.first(S.replace(b,2,clip,0)),0)
+    assert.equal(S.first(S.replace(c,2,clip,0)),0)
     const x = S.expand([part(0,u),part(1),part(0,v)],1)
     const y = S.loss(x,1,G)
-    assert.deepEqual(group(y,1,0),["E","G"])
-    assert.deepEqual(group(y,1,1),["F"])
+    assert.deepEqual(at(y,0),["E","G"])
+    assert.deepEqual(all(y,1),["E","F","G"])
     assert.deepEqual(at(S.select(y,selection(1,-1)),1),["F","G"])
     assert.deepEqual(at(S.replace(y,1,counted(1,0,1),0),0),["F","G"])
     assert.deepEqual(at(S.contract(y,1,0,1),0),["E","F","G"])
-    const local=S.annotate(S.loss(S.move(S.move(a,1,0,1),2,3,1),3,G),3,F)
+    const local=S.annotate(S.loss(S.move(S.move(a,1,0,1),2,3,1),3,G),3,3,F)
     const placed=S.contract(local,3,2,3)
-    assert.deepEqual(group(placed,2,0),["F","G"])
-    assert.deepEqual(group(placed,2,1),["E"])
+    assert.deepEqual(all(placed,2),["E","F","G"])
     const triple=S.expand([part(0,u),part(1),part(0,v),part(1),part(0,S.loss(undefined,0,G))],2)
-    const first=S.repair(triple,2,3)
-    const cut=S.replace(first.left,3,counted(3,0,1),0)
+    const full=repaired(fixed(R.span(2),triple,F),2)
+    assert.equal(full.gaps,triple)
+    assert.equal(full.rejection,undefined)
+    const cut=S.replace(full.gaps,2,counted(2,0,1),0)
     for (const flip of [false,true]) {
-        const {left,projection}=S.repair(flip?S.reflect(cut,2):cut,2,3)
-        assert.deepEqual(members(projection.group(0,true).refs),[flip?"G":"F"])
-        assert.deepEqual(at(left,flip?2:3),[flip?"F":"G"])
-        assert.deepEqual(group(S.select(left,selection(3,flip?2:-1,flip?3:Infinity)),1,0),[flip?"F":"G"])
-        assert.equal(S.select(left,selection(3,flip?-1:2,flip?Infinity:3)),undefined)
+        const set=flip ? S.reflect(cut,1) : cut
+        assert.deepEqual(at(set,0),[flip?"G":"F"])
+        assert.deepEqual(at(set,1),[flip?"F":"G"])
+        const result=repaired(fixed(R.span(1),set),2)
+        assert.equal(result.gaps,undefined)
+        assert.deepEqual(members(R.at(result.data,1).origins),["F","G"])
     }
     for (const middle of [1,2]) {
         const base=S.expand([part(0,u),part(middle),part(0,v),part(3-middle),part(0,u)],3)
         const shifted=S.contract(base,3,0,1)
-        assert.equal(S.order(shifted,2).count()+2,3+middle)
+        assert.deepEqual(all(shifted,2),["E","F"])
+        assert.deepEqual(at(shifted,0),middle===1 ? ["E","F"] : ["E"])
     }
     const out = S.flatten(S.expand([part(0,u),part(2),part(0,v)],2),[part(1,S.loss(undefined,1,G,0,0)),part(1)],2)
-    assert.deepEqual(group(out,2,0),["E","G"])
+    assert.deepEqual(all(out,2),["E","F","G"])
     assert.equal(S.select(out,selection(2,1,2)),undefined)
     for (const w of [0,1,2,3,4]) {
         const actual = S.deletion(w,0,2,true,false)
         assert.equal(actual.markers,[0,1,1,3,4][w])
         assert.equal(actual.markers + Number(!w),[1,1,1,3,4][w])
     }
-    const r = S.order(u,0,F)
-    assert.deepEqual(members(r.group(0,true).refs),["E","F"])
-    assert.equal(r.count(),1)
-    assert.equal(r.group(1),undefined)
-    assert.deepEqual(members(S.repair(u,0,1).projection.group(0,true).refs),["E"])
+    const x0=fixed(R.span(0),u,F)
+    assert.deepEqual(members(S.terminal(x0).certain),["E","F"])
+    assert.deepEqual(members(R.at(repaired(x0,1).data,0).origins),["E"])
 }
 
 if (import.meta.main) {

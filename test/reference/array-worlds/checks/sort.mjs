@@ -132,7 +132,7 @@ function gapsAndFlags(p,name) {
         if (!dense) {
             expectErrors(failed.after,'C')
             const corrected = repair(failed.after)
-            assert.deepEqual(cells(corrected),trailing ? [2,1,'<E>'] : ['<E>',2,1])
+            assert.deepEqual(cells(corrected),[2,1,'<E>'])
             expectErrors(corrected,E)
         } else assert.equal(failed.after,a)
         const ok = run(a,name,[ascending])

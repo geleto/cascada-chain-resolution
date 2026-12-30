@@ -20,18 +20,18 @@ function beforeAndAfter(p,q) {
     for (const a of inputs) {
         assert.equal(a.policy,p)
         assert.deepEqual(cells(a),['H','A','B','M','C','D','T'])
-        assert.deepEqual(ordered(a),['H','<E>','A','B','M','<F>','C','D','T'])
+        assert.deepEqual(ordered(a),['H','A','B','M','C','D','T','<E+F>'])
         assert.deepEqual(gaps(a),[1,2,3,4,5,6])
         for (const [bounds,...causes] of [[[0,1]],[[-1]],[[1,2],E],[[3,4],E],[[5,6],F],
             [[-4,-3],F],[[3,-3],E,F],[[-4,4]]]) expectErrors(call(a,'slice',...bounds),...causes)
         const reversed = edit(a,'reverse')
-        assert.deepEqual(ordered(reversed),['T','<F>','D','C','M','<E>','B','A','H'])
+        assert.deepEqual(ordered(reversed),['T','D','C','M','B','A','H','<E+F>'])
         assert.deepEqual(cells(repair(a)),ordered(a))
         assert.deepEqual(gaps(a),[1,2,3,4,5,6])
     }
     const empty = view(u,q)
     const f = call(arr(0),'concat',first,W,arr(F))
-    assert.deepEqual(ordered(f),[0,'<E>','A','B','<W>','<F>'])
+    assert.deepEqual(ordered(f),[0,'A','B','<W>','<F>','<E>'])
     assert.deepEqual(sequence(view(f,'prefix')),[0,'<E+F+W>'])
     expectErrors(traversal(view(f,'complete')).refused,E,W)
     expectErrors(traversal(view(edit(f,'assign',3,1),'complete')).refused,E)
@@ -89,10 +89,10 @@ function beforeAndAfter(p,q) {
     assert(admitted(now))
     assert.deepEqual(gaps(expanded),[0])
     const same = call(view(arr(),p),'concat',first,first)
-    assert.deepEqual(ordered(same),['<E>','A','B','<E>','A','B'])
+    assert.deepEqual(ordered(same),['A','B','A','B','<E>'])
     expectErrors(same,E)
     const pair = call(call(u,'concat',arr(call(w,'concat',arr('A')),'B'),v),'flat',1)
-    assert.deepEqual(ordered(pair),['<E+G>','A','B','<F>'])
+    assert.deepEqual(ordered(pair),['A','B','<E+F+G>'])
     expectErrors(call(pair,'slice',1,2))
 }
 
@@ -137,7 +137,7 @@ function depth(p) {
     const correct = run(lost,'splice',[-2,1,1,2])
     expectErrors(correct.result,F)
     expectErrors(correct.after,E)
-    assert.deepEqual(nativeExport(edit(repair(correct.after),'splice',0,1,7,8)),[7,8,1,2,'T'])
+    assert.deepEqual(nativeExport(edit(repair(correct.after),'splice',-1,1,7,8)),[1,2,'T',7,8])
     expectErrors(lost,E,F)
     const required = run(actual,'flat',[filter('int',F)])
     assert(required.veto)

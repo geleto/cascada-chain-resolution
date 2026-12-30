@@ -1,6 +1,6 @@
 # Array recovery and retained evidence
 
-**Rewrite contract, v121, 18 December 2026.** Every view uses [Scatter](array-scatter.md) for data and edits. [D33](array-iteration-views.md) changes traversal, including which failures interrupt it. This document collects the common failure, progress and evidence rules that still apply after removing the uncertainty window. The [integration contract](integration.md#array-modes) describes the incumbent kernel.
+**Rewrite contract, v122, 30 December 2026.** Every view uses [Scatter](array-scatter.md) for data and edits. [D33](array-iteration-views.md) changes traversal, including which failures interrupt it. This document collects the common failure, progress and evidence rules that still apply after removing the uncertainty window. The [integration contract](integration.md#array-modes) describes the incumbent kernel.
 
 ## Ordinary failures
 
@@ -28,7 +28,7 @@ An indexed marker records structural loss. An ordinary payload Error, fixed-slot
 
 ## Error delivery across phases
 
-**Which causes belong to an answer and when the caller can inspect them are separate decisions.** First select the causes on the captured version under D9 and D10. A retained binding or copy keeps that selection through cursor close and later repairs. Release evidence at its last use. One report can owe several causes. One cause can belong to several reports.
+**Which causes belong to an answer and when the caller can inspect them are separate decisions.** First select the causes on the captured version under D9 and D10. A retained binding or copy keeps that selection through cursor close and later repairs. Release evidence at its last use. One report can owe several causes. The same cause can also appear on an indexed use or in another capture.
 
 | Observation | Array rewrite | [Streaming compound Errors](streaming-compound-error-causes-plan.md#producing-and-inspecting-a-compound-error) after the rewrite |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ An indexed marker records structural loss. An ordinary payload Error, fixed-slot
 
 **Review rule.** A wait solely for another possible cause of the same Error is a known cost of completed delivery. Early inspection is assigned to the [streaming phase](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered). Check for a wrong set of causes, a delayed independent observation, a lost capture, unnecessary retention, or an interface that would force replay to stream those causes. Never drop an owed cause to make the first one available sooner.
 
-**What must survive the rewrite.** For each requested answer, distinguish failure certainty, confirmed contributions and evidence that can still change its diagnostic. A confirmed cause belongs irrevocably to *this* answer with its attribution. Certainty can precede the first such cause. In [the two ordered cases](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) the first report has the same set of possible children, E and F. Only one case permits immediate inspection of E in the later phase.
+**What must survive the rewrite.** For each requested answer, distinguish failure certainty, confirmed contributions and evidence that can still change its diagnostic. A confirmed cause belongs irrevocably to *this* answer with its attribution. Certainty can precede the first such cause. In [the two ordered cases](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) the terminal has the same possible children, E and F. Only one case permits immediate inspection of F in the later phase.
 
 In L0 derive the confirmed leaves from the common membership across the small live outcomes for the same binding. In [Phase 2](array-rewrite-plan-claude.md#prompt-2-engine-design-and-pilot-evaluator) show how a consumer could obtain proved contributions as the same captured selection refines, without replaying edits, repeating a host action or retaining discarded history. Use the existing shared evidence and [progress rules](array-rewrite-plan-claude.md#516-early-answers-and-implementation-cost). Exhaustive enumeration belongs to L0. Building a child stream and changing public delivery belong to the later phase.
 
@@ -50,7 +50,7 @@ In L0 derive the confirmed leaves from the common membership across the small li
 - On `[A,B,P]` after `splice!(1,badE)`, indexed length 2, direct E, prefix count 2 and Complete refusal E are ready. The marker, prefix terminal and exact collection still need P. Earlier captures preserve their own obligations.
 - On `[A,B]` after `splice!(badE,badF,"X")` the direct failure and deletion marker owe E and F. The omitted insertion owes only E. Overwriting the marker leaves E. With `badE | int` instead, a veto keeps A and B and records one rejection with both causes. Ordinary F makes the direct failure ordinary on reuse. Move the start to the known end with no selectable gap and the failed count is irrelevant.
 
-**D10.** Create each failure once at its own source. Each selected use can owe direct causes, possible or pending members, structural evidence and rejections. Preserve the role, selection and lifetime of each use through grouping and repair. Only the kernel reduces a requested collection to distinct leaves under [the Error contract](error-handling.md#compound-errors). A singleton is the original Error. Several leaves give one completed `CompoundPoisonError` in unspecified order. Forward an existing contribution intact. Independent collections owe the same leaves, kinds and attribution without any shared wrapper requirement.
+**D10.** Create each failure once at its own source. Each selected use can owe direct causes, possible or pending members, structural evidence and rejections. Preserve the role, selection and lifetime of each use through terminal collection and repair. Only the kernel reduces a requested collection to distinct leaves under [the Error contract](error-handling.md#compound-errors). A singleton is the original Error. Several leaves give one completed `CompoundPoisonError` in unspecified order. Forward an existing contribution intact. Independent collections owe the same leaves, kinds and attribution without any shared wrapper requirement.
 
 For `[P,Q].fill!("V",badE)`, let P fail with F while Q is held. Cell 0 can deliver its completed compound {E,F}. If Q later fails with the same F, cell 1 gives {E,F} too. No interning or earlier wait for Q is needed. A consumer requesting just a binding or a Boolean proof need never flatten the compound. [Streaming compound causes](streaming-compound-error-causes-plan.md) is separate later work.
 
@@ -86,7 +86,7 @@ c = a.slice(1,2)
 
 Both r and `c[0]` forward skippable E with Number domain while K is held. The copy admits Complete. `["text"].includes(r)` gives false and can release K. On ordinary rejection the source owes W and E. W has no use in r or c. On `b = ["B"]`, `b.splice!(r,0,"Y")` records a rejection, `b.slice()` is clean and repair leaves B. Retain r and overwrite a. Repeat with a rear read on the reversed capture.
 
-Change **only** the second x to ordinary `badE`. The singleton diagnostic E is still known. K = 0 now gives ordinary recovery on b, with an omitted insertion, a damaged slice and repair to `[E,"B"]`. K = 1 or rejection still gives a veto. Change the second x instead to `badE | string`. Now both veto, but the String comparison needs K. Repeat with W and E the same leaf. Neither diagnostic identity nor early permission decides all consumers.
+Change **only** the second x to ordinary `badE`. The singleton diagnostic E is still known. K = 0 now gives ordinary recovery on b, with an omitted insertion, a damaged slice and repair to `["B",E]`. K = 1 or rejection still gives a veto. Change the second x instead to `badE | string`. Now both veto, but the String comparison needs K. Repeat with W and E the same leaf. Neither diagnostic identity nor early permission decides all consumers.
 
 With `x = Q | int` held, the common use forwards Q's own pending obligations. The disjoint comparison is ready. `hasError(r)` still needs Q. With `Q | int(0)` it is false immediately. Distinguish one captured use stored twice from independent checks that can fail separately.
 

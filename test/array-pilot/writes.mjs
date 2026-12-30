@@ -88,14 +88,15 @@ function controls() {
     assert.deepEqual(exact(copy(clean,"slice")),[])
     assert.deepEqual(exported(repair(clean)),[0,0])
     // D26 and rejected attempts can owe the same diagnostic at the
-    // same terminal rank. Repair stores only the structural group.
+    // same terminal rank. Repair stores only the unplaced loss.
     for (const cause of [e,f]) for (const i of [0,2]) {
         const base=node(R.span(2,cell(7)),S.loss(undefined,2,e,i,i))
         const x=write(base,2,4,cause).next
         const y=repair(x)
-        assert.equal(slices(x,ORDERED),i===0 ? 4 : 3)
+        assert.equal(slices(x,ORDERED),3)
         assert.equal(shape(x,COMPLETE).admission,false)
-        assert.equal(read(y,i),"<E>")
+        assert.equal(read(y,2),"<E>")
+        assert.equal(read(y,0),7)
         assert.equal(shape(y,COMPLETE).admission,true)
         assert.deepEqual(exact(y),["E"])
         assert.deepEqual(exact(x),cause===e ? ["E"] : ["E","F"])

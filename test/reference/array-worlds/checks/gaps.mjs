@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { edit, call, literal, run, query, repair, view, views, loopLength, axis,
     failed, sources, effects, traversal, read, nativeExport, worlds,
-    version, occurrence, ascending, firstGroups, filter, command, throwing } from '../index.mjs'
+    version, occurrence, ascending, filter, command, throwing } from '../index.mjs'
 import { E, F, G, H, W, arr, empty, specimen, expectErrors, cells, checkSequence, countViews, gaps, uncertain,
     atOnce } from './helpers.mjs'
 
@@ -43,16 +43,16 @@ function anchors() {
         expectErrors(batch.after, ...kept ? [E] : [])
         expectErrors(batch.result, ...kept ? [] : [E])
     }
-    checkSequence(edit(u, 'splice', Infinity, 0, 'X'), ['<E>', 'X'])
+    checkSequence(edit(u, 'splice', Infinity, 0, 'X'), ['X', '<E>'])
     checkSequence(edit(u, 'splice', -0, 0, 'X'), ['X', '<E>'])
     const single = run(u,'splice',[F,0,'X'])
     expectErrors(single.result,F)
     assert.deepEqual(gaps(single.after),[0,1])
-    checkSequence(single.after,['<E+F>','X'])
-    checkSequence(edit(single.after,'reverse'),['<E+F>','X'])
+    checkSequence(single.after,['X','<E+F>'])
+    checkSequence(edit(single.after,'reverse'),['X','<E+F>'])
     const moved = edit(u, 'splice', F, 0, 'X', 'Y')
     assert.deepEqual(gaps(moved), [0,2])
-    checkSequence(moved, ['<E+F>', 'X', 'Y'])
+    checkSequence(moved, ['X', 'Y', '<E+F>'])
     const both = run(u, 'splice', [F,G,'X'])
     expectErrors(both.result, F,G)
     assert.deepEqual(cells(both.after), ['X'])
@@ -100,34 +100,36 @@ function transfers() {
     const after = edit(split, 'splice', -1,0,'X')
     assert.deepEqual(gaps(before), [0,2,3])
     assert.deepEqual(gaps(after), [0,1,3])
-    checkSequence(before, ['<E>', 'A', 'X', 'B'])
+    checkSequence(before, ['A', 'X', 'B', '<E>'])
     const middle = call(before, 'slice', 1,2)
     assert.equal(repair(middle), middle)
     assert.deepEqual(nativeExport(edit(middle, 'push', 'T')), ['X','T'])
     const other = repair(call(after, 'slice', 1,2))
-    checkSequence(edit(other, 'push', 'T'), ['<E>','X','T'])
+    checkSequence(edit(other, 'push', 'T'), ['X','<E>','T'])
     const clipped = call(before, 'slice', 0,3)
     assert.deepEqual(gaps(clipped), [0,2])
     expectErrors(call(clipped, 'slice', -1))
     expectErrors(call(before, 'slice', -1), E)
-    const corrected = edit(repair(before), 'splice', 0,1,'T')
-    assert.deepEqual(nativeExport(corrected), ['T','A','X','B'])
+    const corrected = edit(repair(before), 'splice', 3,1,'T')
+    assert.deepEqual(nativeExport(corrected), ['A','X','B','T'])
     expectErrors(edit(before, 'unshift', 'T'), E)
     expectErrors(split, E)
     // A cut partitions each token, and later expansion never rejoins it.
     const batch = run(split, 'splice', [0,1])
     assert.deepEqual(gaps(batch.result), [0])
     assert.deepEqual(gaps(batch.after), [0,1])
-    checkSequence(call(batch.result, 'concat', batch.after), ['<E>','A','<E>','B'])
+    checkSequence(call(batch.result, 'concat', batch.after), ['A','B','<E>'])
     const head = edit(edit(split, 'unshift','H'), 'push','T')
     const r = run(head, 'splice', [1,2])
     assert.deepEqual(gaps(r.result), [0,1])
     assert.deepEqual(gaps(r.after), [1])
-    checkSequence(repair(r.after), ['H','<E>','T'])
-    for (const [s, expected] of [[1,['H','M','<E>','T']], [-1,['H','<E>','M','T']]]) {
-        checkSequence(edit(r.after, 'splice', s,0,'M'), expected)
+    checkSequence(repair(r.after), ['H','T','<E>'])
+    for (const [s,gap] of [[1,2], [-1,1]]) {
+        const a = edit(r.after, 'splice', s,0,'M')
+        checkSequence(a, ['H','M','T','<E>'])
+        assert.equal(traversal(a).items.at(-1).source.errorPosition,gap)
     }
-    checkSequence(edit(head, 'splice', 1,2,'M'), ['H','M','<E>','T'])
+    checkSequence(edit(head, 'splice', 1,2,'M'), ['H','M','T','<E>'])
     // One insertion is fixed before a failed deletion is compressed.
     const long = edit(arr('A','B','C','D'), 'splice', E,0,'lost')
     for (const [start, image] of [[1,[0,2,3]],[-3,[0,1,2,3]]]) {
@@ -169,9 +171,9 @@ function transfers() {
         assert.deepEqual(gaps(out), [0,1])
         expectErrors(out, E,F)
     }
-    for (const out of [edit(x, 'reverse'), call(x,'toReversed')]) checkSequence(out, ['<F>','X','<E>'])
+    for (const out of [edit(x, 'reverse'), call(x,'toReversed')]) checkSequence(out, ['X','<E+F>'])
     const rejoined = call(call(split,'slice',0,1),'concat',call(split,'slice',1))
-    checkSequence(rejoined, ['<E>','A','<E>','B'])
+    checkSequence(rejoined, ['A','B','<E>'])
     expectErrors(edit(repair(rejoined), 'assign', 0,'T'), E)
 }
 
@@ -212,13 +214,13 @@ function searchAndText() {
     assert.equal(call(x,'at',-1), 'X')
     assert.equal(read(x,1), undefined)
     expectErrors(nativeExport(x), E,F)
-    const partial = repair(x, 2)
-    assert.deepEqual(countViews(partial), [3,3,'<F>'], 'stored Error is an ordinary member')
-    expectErrors(call(partial, 'indexOf','X'), E)
-    assert.equal(call(partial, 'lastIndexOf','X'), 1)
-    expectErrors(call(partial, 'join', G), G)
-    expectErrors(call(partial, 'join', ','), E,F)
-    checkSequence(call(x,'toSorted'), ['<E+F>','X'])
+    const stored = repair(x, 2)
+    assert.deepEqual(countViews(stored), [2,2,2], 'stored Error is an ordinary member')
+    assert.equal(call(stored, 'indexOf','X'), 0)
+    expectErrors(call(stored, 'lastIndexOf','X'), E,F)
+    expectErrors(call(stored, 'join', G), G)
+    expectErrors(call(stored, 'join', ','), E,F)
+    checkSequence(call(x,'toSorted'), ['X','<E+F>'])
     assert.equal(run(arr(x), 'toSorted', [ascending]).actions.length, 0)
     for (const args of [[],[ascending]]) {
         const result = run(arr(x,'A'), 'toSorted', args)
@@ -249,25 +251,23 @@ function localAndSort() {
     expectErrors(cut.result, E,F)
     expectErrors(call(edit(call(arr('A'),'concat',u),'splice',0,F), 'slice',1), E)
     expectErrors(call(edit(call(arr('A'),'concat',u),'splice',1,F), 'slice',1), E,F)
-    checkSequence(dirty, ['<E+F>','A'])
+    checkSequence(dirty, ['A','<E+F>'])
     expectErrors(call(edit(dirty,'sort'),'slice',0,1), E,F)
-    // Later overlap alone cannot coalesce two different first reports.
+    // The terminal deduplicates common leaves without changing later selection.
     for (const common of [false,true]) {
         const older = common ? E : H
         const base = edit(edit(old,'unshift','H'),'push','T')
         const second = edit(base,'splice',older,0,9)
         const end = edit(edit(second,'splice',3,F),'pop')
-        const groups = firstGroups(end.tokens)
-        assert.deepEqual(groups.map(g => g.gap), [0,1])
-        checkSequence(end, [common ? '<E+F>' : '<F+H>', 'H','<E>','A'])
+        checkSequence(end, ['H','A',common ? '<E+F>' : '<E+F+H>'])
         expectErrors(call(end,'slice',0,1), older)
         const sorted = edit(end,'sort')
         expectErrors(call(sorted,'slice',0,1), older,E,F)
-        assert.deepEqual(firstGroups(sorted.tokens).map(g => g.gap), [0])
+        assert.equal(traversal(sorted).items.at(-1).source.errorPosition,0)
     }
     const both = call(u, 'concat', arr('X'), u)
-    checkSequence(both, ['<E>','X','<E>'])
-    checkSequence(edit(both,'sort'), ['<E>','X'])
+    checkSequence(both, ['X','<E>'])
+    checkSequence(edit(both,'sort'), ['X','<E>'])
     const reverse = call(u,'concat',literal(Array(1)),v)
     const turned = edit(reverse,'reverse')
     assert.notEqual(turned, reverse)
@@ -285,10 +285,10 @@ function localAndSort() {
     expectErrors(call(three, 'slice', -2,2))
     const blocked = run(call(x,'concat',arr('A')), 'sort',[42])
     assert(blocked.after.status)
-    checkSequence(repair(blocked.after), ['<E>','X','<F>','A'])
-    assert.equal(loopLength(x), 3)
+    checkSequence(repair(blocked.after), ['X','A','<E+F>'])
+    assert.equal(loopLength(x), 2)
     assert.deepEqual(effects(traversal(x), {breakAt:1}).bodies.map(visibleValue =>
-        failed(visibleValue) ? sources(visibleValue).join() : visibleValue), ['E','X'])
+        failed(visibleValue) ? sources(visibleValue).join() : visibleValue), ['X','E,F'])
 }
 
 function sequential() {
@@ -319,19 +319,20 @@ function sequential() {
                 const source = call(call(view(arr(0),policy),'slice',0,K),'concat',u,arr('A'),tail,arr('B'))
                 const old = edit(call(source,'slice',1,2),'fill','X')
                 const fixed = repair(old)
-                return { old, fixed, out: edit(fixed,'assign',0,'T') }
+                return { old, fixed, out: edit(fixed,'assign',1,'T') }
             })
             if (tail === v) {
                 atOnce(grouping, r => !!query(r.old), 'error', true)
                 atOnce(grouping, r => r.old === r.fixed, 'identity', false)
                 atOnce(grouping, r => r.fixed.length, 'bounds', 2)
-                atOnce(grouping, r => nativeExport(r.out), 'relevance', ['T','X'])
+                atOnce(grouping, r => nativeExport(r.out), 'relevance', ['X','T'])
             } else {
                 uncertain(grouping, r => r.old === r.fixed)
                 uncertain(grouping, r => nativeExport(r.out))
             }
             uncertain(grouping, r => query(r.old))
-            uncertain(grouping, r => read(r.fixed,0))
+            atOnce(grouping, r => read(r.fixed,0), 'bounds', 'X')
+            uncertain(grouping, r => read(r.fixed,1))
         }
     }
 }
@@ -385,7 +386,7 @@ function continuedDamage(policy) {
     const input = view(literal([,'B']),policy)
     const flagged = command(input,[0],'flag',[G]).after
     const blocked = edit(base,'sort',throwing)
-    const partial = repair(view(specimen().x,policy),2)
+    const stored = repair(view(specimen().x,policy),2)
     const table = [
         // receiver, whole, whole copy, overwrite index 0, shallow repair
         [edit(base,'assign',2,9),['assign'],[],['assign'],[]],
@@ -394,7 +395,7 @@ function continuedDamage(policy) {
         [call(view(arr(),policy),'concat',F,arr('B')),[F],[F],[],[F]],
         [edit(base,'splice',H,0,'X'),[H],[H],[H],[H]],
         [blocked,['sort'],['sort'],['sort'],[]],
-        [partial,[E,F],[E,F],[F],[E,F]]
+        [stored,[E,F],[E,F],[E,F],[E,F]]
     ]
     for (const [a,whole,copied,replaced,restored] of table) {
         expectErrors(a,...whole)
@@ -418,53 +419,43 @@ function continuedDamage(policy) {
     const clean = command(flagged,[0],'repair').after
     assert.deepEqual(nativeExport(clean),[,'B'])
     assert.equal(repair(blocked),base)
-    assert.equal(repair(partial,2),partial)
-    assert.deepEqual(cells(repair(partial)),['<E>','X','<F>'])
+    assert.equal(repair(stored,2),stored)
+    assert.deepEqual(cells(repair(stored)),['X','<E+F>'])
     return table.length
 }
 
-// Two nested histories with ties at gaps 1 and 2. Two stored groups
-// consume the last two additions of a and only the last addition of b.
+// A repeated leaf and overlapping supports still require just one slot.
 function repairTies() {
     const a = version(arr('X','Y','Z'),{tokens:[
         ...occurrence('a0',E,2,3), ...occurrence('a1',F,1,2,3), ...occurrence('a2',G,0,1,2,3),
         ...occurrence('b0',H,3), ...occurrence('b1',W,2,3), ...occurrence('b2',E,1,2,3)
     ]})
-    const groups = x => firstGroups(x.tokens).map(g => [g.gap,...g.ids])
-    const b = repair(a,5)
-    expectErrors(read(b,0),G)
-    expectErrors(read(b,2),F,E)
-    assert.deepEqual(groups(b),[[4,'a0','b1'],[5,'b0']])
-    assert.deepEqual(cells(repair(b)),cells(repair(a)))
-    assert.deepEqual(groups(a),[[0,'a2'],[1,'a1','b2'],[2,'a0','b1'],[3,'b0']])
+    const b = repair(a,4)
+    assert.equal(b.length,4)
+    expectErrors(read(b,3),E,F,G,H,W)
+    assert.deepEqual(b.tokens,[])
+    assert.deepEqual(cells(b),cells(repair(a)))
+    assert.equal(repair(a,3),a)
+    assert.equal(a.tokens.length,15)
 }
 
-// Compare the proposed count law with explicit tokens, once per direction.
-// Only the second insertion sees a range of possible predecessor counts.
+// A rejection of the first insertion adds a terminal only if none was owed.
+// A successful insertion adds one indexed cell. Reversal preserves the count.
 function insertionCounts() {
-    const range = xs => xs.length ? [Math.min(...xs),Math.max(...xs)] : []
     const held = (a,e) => [...axis(a.length),e].map(k => edit(a,'splice',k,0,'X'))
-    function bounds(rows,rear) {
-        const counts = [[],[]]
-        for (const a of rows) {
-            const b = rear ? edit(a,'reverse') : a
-            counts[+b.tokens.some(t => t.gap === 0)].push(loopLength(b))
-        }
-        return counts.map(range)
-    }
     let comparisons = 0
     function check(rows,e) {
-        const next = rows.flatMap(a => held(a,e))
-        const empty = rows[0].length === 0
-        assert(rows.every(a => (a.length === 0) === empty))
-        for (const rear of [false,true]) {
-            const [free,occupied] = bounds(rows,rear)
-            const all = [...free,...occupied].map(c => c+1)
-            const kept = occupied.map(c => c+1)
-            // A failed start on an empty input never omits the insertion.
-            const failed = empty ? [] : [...free.map(c => c+1),...occupied]
-            assert.deepEqual(bounds(next,rear),[range(all),range([...kept,...failed])])
-            comparisons++
+        const next = []
+        for (const a of rows) {
+            const values = held(a,e)
+            for (const [i,b] of values.entries()) {
+                const growth = i < values.length-1 || !a.length || !a.tokens.length
+                const expected = loopLength(a) + Number(growth)
+                assert.equal(loopLength(b),expected)
+                assert.equal(loopLength(edit(b,'reverse')),expected)
+                comparisons++
+            }
+            next.push(...values)
         }
         return next
     }
@@ -493,10 +484,10 @@ function repeatedStarts() {
     let base = arr('X','X','X','X'), left = arr(one,one,zero,one), right = arr(one,zero,one,one)
     for (let n=1;n<=16;n*=2) {
         const first = layer(base,left)
-        for (const [mask,block] of [[left,['<E>','X','<E>','X','X','<E>','X']],
-            [right,['<E>','X','<E>','X','<E>','X','<E>','X']]]) {
+        for (const mask of [left,right]) {
             const a = layer(first,mask)
-            const expected = Array(n).fill(block).flat()
+            const expected = [...Array(4*n).fill('X'),'<E>']
+            assert.equal(new Set(gaps(a)).size,n*(mask===left ? 3 : 4))
             checkSequence(a,expected)
             expectErrors(a,E)
             assert.deepEqual(cells(repair(a)),expected)
@@ -507,10 +498,51 @@ function repeatedStarts() {
     }
 }
 
+// Extend a held cut beyond the pilot. The same source offset applies
+// to all three gaps, even after an insertion or contraction.
+function movingSuffix() {
+    const u = empty(E), v = empty(F), w = empty(G)
+    for (const [end, cause] of [[-Infinity,G],[-2,G],[-1,F],[0,G],[1,F],[2,E],[Infinity,E],[W,E]]) {
+        const head = call(arr(0,1), 'slice', 0, end)
+        const base = call(head, 'concat', u, arr('X'), v, arr('X'), w)
+        const a = edit(edit(base, 'growTo', 4), 'fill', 'X')
+        const b = edit(call(a, 'slice', 2), 'pop')
+        const c = call(b, 'slice', 0, 1)
+        assert.deepEqual(gaps(c), [0])
+        assert.deepEqual(cells(c), ['X'])
+        assert.equal(loopLength(c), 2)
+        assert.equal(repair(c).length, 2)
+        expectErrors(traversal(c).items[1].value, cause)
+        expectErrors(loopLength(view(c, 'complete')), cause)
+        const inserted = edit(a, 'splice', 1, 0, 'A')
+        const replaced = edit(inserted, 'splice', 1, 1, 'T')
+        checkSequence(replaced, ['X','T','X','X','X','<E+F+G>'])
+        expectErrors(read(repair(replaced),5), E,F,G)
+    }
+}
+
 export function gapChecks() {
+    // One structural payload, even when only one slot is free. The first
+    // gap describes the capture, independent of the report's loop rank.
+    const { x: pair } = specimen()
+    checkSequence(pair, ['X','<E+F>'])
+    const [item, terminal] = traversal(pair).items
+    assert.equal(item.source.index0, item.loop.index0)
+    assert.equal(terminal.source.errorPosition, 0)
+    assert.equal(terminal.loop.last, true)
+    assert.equal(terminal.source.index0, undefined)
+    assert.deepEqual(effects(traversal(pair), {breakAt:0}).bodies, ['X'])
+    assert.equal(repair(pair,1), pair)
+    const appended = repair(pair,2)
+    assert.equal(appended.cells[0],pair.cells[0])
+    assert.deepEqual(cells(appended), ['X','<E+F>'])
+    assert.equal(appended.tokens.length,0)
+    assert.equal(repair(appended),appended)
+    assert.equal(traversal(appended).items[1].source.errorPosition,undefined)
     nextEdit()
     repairTies()
     repeatedStarts()
+    movingSuffix()
     anchors()
     transfers()
     searchAndText()

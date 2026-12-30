@@ -1,7 +1,7 @@
 // A proof of independence from arbitrary host deliveries. Keep an opaque
-// payload as one cell. An open concat part can instead stand for any number
-// of cells and gaps, including none. A whole unknown layout can also
-// conceal a receiver rejection that follows later appends.
+// payload as one cell. A producer can emit any number of ordinary cells.
+// An unclassified concat input can also deliver a managed Array with
+// unplaced loss. A whole unknown layout can hide a rejection too.
 // Only run operations which transport those symbols without inspecting them.
 // Unsupported paths lose the proof. Concrete worlds still decide the answer.
 import { bracket } from '../points.mjs'
@@ -42,7 +42,7 @@ function retainTail(a,count) {
 }
 
 // Keep only the definite prefix of an edit before an open region.
-// The rest can contain an unknown number of cells, gaps and reports.
+// The rest can contain an unknown number of cells and unplaced losses.
 function retainHead(a,cells) {
     return call(copy(a,cells),'concat',open(a))
 }
@@ -89,11 +89,12 @@ function member(a,{byWorld}) {
 // receipt can change all later pull numbers.
 function reader(a,name,identified) {
     const last=a.cells.findLastIndex(gap)
-    const terminalKnown=!a.cells.some(c => c.data===layout)
+    const terminalKnown=a.tokens.length>0 || a.rejects.length>0 || !a.cells.some(c => c.data===layout)
     const fixed=last<0
     const definite=a.cells.flatMap((c,i) => gap(c) ? [] : [i])
-    const end=a.cells.findIndex(c => gap(c) || c.loss)
-    const first=Math.min(end<0 ? a.length : end,...a.tokens.map(t => t.gap))
+    const end=a.cells.findIndex(c => gap(c) || a.policy==='prefix' && c.loss)
+    const limit=end<0 ? a.length : end
+    const first=a.policy==='prefix' ? Math.min(limit,...a.tokens.map(t => t.gap)) : limit
     const known=complete(a)
     return (values,bound) => {
         const slots=[]
@@ -108,9 +109,9 @@ function reader(a,name,identified) {
             if (!fixed) {
                 if (a.policy!=='ordered' || slot===undefined) break
                 const before=definite.indexOf(slot), after=definite.length-before-1
-                // With m = M - after there are at most m-1 earlier
-                // indexed cells and m earlier reports, one per gap.
-                if (binding.first>before || binding.end<2*(M-after)) break
+                // The indexed rank cannot exceed M-after-1. All
+                // unplaced evidence follows the last indexed slot.
+                if (binding.first>before || binding.end<M-after) break
             }
             slots.push(slot)
         }
@@ -311,7 +312,7 @@ export function certificates(input,plan,known,policy,position,choice) {
                 result=search(base,op,args,comparable)
                 break
             case 'concat':
-                result=apply(base,op,args.map(v => v===opaque ? literal([part]) : v)).result
+                result=apply(base,op,args.map(v => v===opaque ? literal([layout]) : v)).result
                 break
             case 'at': result=point(base,k); break
             case 'slice':

@@ -165,6 +165,8 @@ for (const end of [1,2,3]) {
         assert.equal(cursor.request(),null)
         const rejected=inserts.find(r => r.controls.K===E)
         cursor.refine(id => id===rejected.id)
+        assert.equal(cursor.request().byWorld.get(rejected.id).value,'A')
+        cursor.grant(1,3)
         expectErrors(cursor.request().byWorld.get(rejected.id).value,E)
     } else {
         const first=cursor.request(items => items.find(xs => xs[0].value==='A'))

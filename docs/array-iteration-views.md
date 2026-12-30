@@ -1,6 +1,6 @@
 # Lazy Array iteration views
 
-**D33, plan v121, 18 December 2026.** [Delivery clarified 27 December](#fixed-slots-and-moving-occurrences). The [Array rewrite](array-rewrite-plan-claude.md#517-scatter-recovery-and-iteration-views) uses [Scatter recovery](array-scatter.md) for every logical Array. An edit, a repair and a structural copy each have one meaning. An iteration view selects which items a loop receives and when it can start. Current Chain modes remain the [incumbent kernel API](integration.md#array-modes) until cutover.
+**D33, plan v122, 30 December 2026.** The [Array rewrite](array-rewrite-plan-claude.md#517-scatter-recovery-and-iteration-views) uses [Scatter recovery](array-scatter.md) for every logical Array. An edit, repair or structural copy has one meaning. The view selects which items a loop receives and when it can start. Chain modes remain the [incumbent kernel API](integration.md#array-modes) until cutover.
 
 > [!IMPORTANT]
 > **A binding can arrive before its Error payload.** In this rewrite keep every cause the item owes and deliver its completed diagnostic. [Streaming compound Errors](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) will allow earlier inspection of confirmed children. Both phases use the same [report membership and independent deadlines](array-recovery.md#error-delivery-across-phases).
@@ -27,7 +27,7 @@ endeach
 
 | View | Sequence and admission | When work may start |
 | --- | --- | --- |
-| `ordered` (default) | All indexed occurrences and [first-gap reports](array-scatter.md#reporting-at-the-first-surviving-gap) in logical order. | Keep full Scatter progress. A guaranteed occurrence can start independent work with its rank still pending when all its possible ranks fit the grant. |
+| `ordered` (default) | Every indexed position in place, followed by [one terminal Error](array-scatter.md#one-terminal-report) if any unplaced loss or rejection survives. | A guaranteed occurrence can start independent work while its rank is pending if all possible ranks fit the grant. |
 | `prefix` | Consecutive structurally established positions from the front. At the first structural loss deliver one final Error item and end normally. | Bind each successive established indexed slot. Its payload may be pending. Later loss cannot retract a binding. |
 | `complete` | Require structural integrity of the entire selected outer sequence before any body or successful empty exhaustion. Refuse on structural loss. | On admission use the same Scatter delivery rules and logical order as `ordered`, including delivery with a pending rank. |
 
@@ -67,23 +67,23 @@ Use the selected version **after the preceding recoveries**. Structural integrit
 | --- | --- | --- | --- |
 | Payload Error, ordinary flag over an accounted-for slot or failed fixed-slot write | Bind the slot and continue | Admit | Bind the slot |
 | Indexed loss marker, including D11, uncertain splice deletion or other lost membership | End at this index with the terminal item | Refuse while its role survives | Bind this indexed slot and continue |
-| Unplaced contribution, including a singleton on zero cells | End at its earliest surviving gap with the terminal item | Refuse while any fragment survives | Report at the first gap of each occurrence, grouping equal starts |
-| [D30 rejection](array-scatter-assignment.md#iteration) only | One extra item at the end | Admit and include that item | Combine only at the terminal gap |
+| Unplaced contribution, including a singleton on zero cells | End at the earliest occupied gap or indexed loss | Refuse while any fragment survives | Collect all selected unplaced causes in one terminal |
+| [D30 rejection](array-scatter-assignment.md#iteration) only | One extra item at the end | Admit and include that item | One extra item at the end |
 
 A flag over a loss marker preserves its underlying role. A nested child's loss belongs to that child until actual expansion or other consumption. Preserve the role on selection, moving and copying an indexed position. A possible overwrite retains the role and its own structural causes if the marker can survive. A certain overwrite, deletion or exclusion removes that occurrence. Storing a projected Error as a new value creates an ordinary payload. Selecting a different view preserves all these distinctions.
 
-**Per decided outcome**, let n be the indexed count and G the distinct first gaps of the surviving structural occurrences. Find the earliest position f among G and the indexed loss markers. Distinguish no loss from a loss at gap n. A gap precedes the cell there. A tie with a marker contributes to just one prefix terminal item. Let R mean a surviving receiver rejection.
+**Per decided outcome**, let n be the indexed length, U the unplaced evidence and R the receiver rejection. Let f be the earliest occupied gap or indexed loss marker. A gap at n counts as loss. For prefix selection a gap precedes the cell there. A tied marker and gap contribute to the same prefix terminal.
 
 - With no structural loss, all views give n indexed items plus one final diagnostic if R. A rejection never supplies an indexed position.
 - With loss, `prefix` gives the first f indexed positions followed by **one synthetic Error at rank f**. A loop copy can retain this item as its only record of the omitted remainder. Include every cause owed there, including markers, unplaced evidence, member Errors anywhere in the suffix and R. Include no Error solely from a delivered position. Capture the omitted range directly. Apply [member visibility, demand and reflection](array-recovery.md#collecting-member-errors) to that capture. A flag contributes its own cause and hides its repair baseline. Independently include structural evidence owed by the omitted positions. Subtracting leaves of the prefix from a whole report can erase a shared leaf that is also owed in the suffix. End normally after delivery. A leading obstruction supplies a body and excludes `else`.
 - `complete` runs zero bodies on refusal and follows the ordinary loop failure route, including failure targets. The refusal and its targets owe just the structural causes that prevented traversal. An independent failed write, member failure, nested Error or R adds no refusal cause. Certainty of refusal can precede its exact Error. Only healthy natural empty exhaustion runs `else`.
-- `ordered` uses the [ordered projection](array-scatter.md#one-ordered-projection) on G with n added for traversal only if R. Deliver one report per distinct start and every indexed slot. A gap report and a marker at that index are separate items. Honor [report ordinal delivery](array-scatter.md#ordinal-delivery), independent credit and metadata. A later discovered earlier item can suppress effects from a branch scheduled first.
+- `ordered` uses the [ordered projection](array-scatter.md#one-ordered-projection). Deliver the n indexed items and, when U or R survives, a single synthetic Error for U and R. Indexed markers stay in their slots. [Terminal delivery](array-scatter.md#terminal-delivery) has its own credit and metadata. A break at any indexed item suppresses terminal effects.
 
 **D28.** `loopLength()` asks how many items a full traversal of this capture would deliver. Use it before a loop to choose a batch or emit its total. Inside the loop, `loop.length` gives that same count. The Array’s own `length` counts indexed positions. Ignore pacing and early exit. The observer opens no cursor, pulls no items and publishes no loop effects.
 
 | View | Result of `loopLength()` on structural loss |
 | --- | --- |
-| `ordered` | n plus the number of distinct gaps in G after adding n if R. |
+| `ordered` | n + 1 if U or R survives, otherwise n. Indexed loss alone adds no item. |
 | `prefix` | f + 1, including the terminal item. |
 | `complete` | The refusal Error with exactly the structural causes. No sequence is admitted. |
 
@@ -91,7 +91,7 @@ Without loss use n plus one if R in every view. An admitted empty traversal give
 
 On `a = [7,8]` issue `a.splice!(K,0,9)` with ordinary held K. A caller can use `a.loopLength() === 3` to release K before a loop with `of 1` obtains its first item. Both success and omission give three items, while `a.length` still depends on K. The indexed lengths are 3 and 2 respectively. The prefix counts are 3 and 1. The Complete result is 3 or the refusal Error. Repeat with two inserted items and the ordered count also needs K.
 
-Count a terminal item for `loop.length`, `last`, reverse fields and credit. Only an `ordered` report with an unplaced structural contribution has a [source Error position](#captured-source-metadata). A prefix terminal can summarize several groups and indexed slots.
+Count the terminal for `loop.length`, `last`, reverse fields and credit. Only an `ordered` terminal with unplaced evidence has a [source Error position](#captured-source-metadata). A prefix terminal also includes omitted indexed causes.
 
 **Pending facts.** Evaluate each still-possible outcome before combining bounds. Use the [early-answer rules](array-rewrite-plan-claude.md#516-early-answers-and-implementation-cost). For each `prefix` step establish the preceding positions, the captured output slot and that no earlier or tied loss can intervene. Release an established terminal binding even with its exact Error pending. For `complete`, prove admission as soon as no outcome can refuse, including under an open issuer with no remaining permission to omit output. A certain loss rules out all bodies before its location or causes need be known. Wait for exact structural causes only on a refusal that owes them. No reader drains a sibling or a source to answer metadata.
 
@@ -123,7 +123,7 @@ With K held, the saved slice can still contain a loss marker on ordinary rejecti
 - For `['A','C'].slice(I,I+1)` with I constrained to 0 or 1, the result’s only item can bind while the choice of A or C waits. Replacing A with a flagged hole or installing C through a prior assignment preserves that deadline.
 - For `[P,Q]` with two credits, offer both positions while their payloads are pending. With an ordinary host depth K, `[[7],3].flat(K)` gives `[[7],3]`, `[7,3]` or a structural Error followed by 3. In `ordered` offer both positions. The first value waits, 3 is available. The possible loss stops `prefix` at the first item and gates `complete` admission. In `[[[7]],3].flat(K)` the [two-level depth allowance](array-scatter.md#flattening-and-depth) still applies. An unbounded ordered reader can take 3 with its rank pending.
 
-**Moving occurrences.** In `ordered` and admitted `complete`, offer every guaranteed occurrence as soon as all its possible logical ranks fit the grant. This applies at any position and with any number of other items still pending. Match occurrences independently, even when they have equal payloads. Deliver once per occurrence on successive pulls. Rank, value, presence and other fields settle independently. Keep the next [synthetic report](array-scatter.md#ordinal-delivery) separate from indexed bindings.
+**Moving occurrences.** In `ordered` and admitted `complete`, offer every guaranteed occurrence as soon as all its possible logical ranks fit the grant. Match occurrences independently, even when they have equal payloads. Deliver once per occurrence on successive pulls. Rank, value, presence and other fields settle independently. An outstanding [terminal](array-scatter.md#terminal-delivery) has its own binding. A pending gap never shifts an indexed rank.
 
 For example, in `[].concat(K, ['C','D'], J)` let K and J be ordinary host inputs of unknown width. An unbounded `ordered` reader must offer C and D with their values ready even though neither a forward nor a reverse index is known. C already has `last = false` because D follows it. D has `first = false` because C precedes it. Both conclusions hold for `loop` and `loop.source`. A short grant can exclude both. A possible earlier structural loss can stop `prefix` and a possible loss anywhere gates `complete`.
 
@@ -153,7 +153,7 @@ The [guaranteed insertion](array-typed-thenables.md#required-progress) gives two
 
 `prefix` binds successive positions. With one credit, bind slot 0 immediately on captures both before and after the final edit. Every outcome establishes that position without an earlier or tied loss. Its payload can wait. Copies, effects and exit follow logical order in every view.
 
-Repeat with **bare I**. An ordinary failure omits X and contributes a report at gap 0. If J settles to 0 first, the corrected cell (1 or the hole) survives in every outcome. Its source index is 0, but its logical rank is 0 on success and 1 on omission. If J settles to 2 first, A survives with rank 0 or 1. In either case `ordered` must offer that survivor with two credits and must wait with one. Neither X nor the report is guaranteed. Closing the reader before I settles preserves only the delivered item and its outstanding metadata. The possible loss still gates `complete` and interrupts the start of `prefix`.
+Repeat with **bare I**. An ordinary failure omits X and contributes a terminal after A. If J settles to 0 first, the corrected cell (1 or the hole) survives in every outcome. Its source index and logical rank are 0. Bind it immediately with one credit. If J settles to 2 first, A survives with rank 0 or 1. Offer A with two credits and wait with one. A missed assignment ensures a rejection at the end. On omission it shares that terminal with the unplaced cause. A missed deletion adds no rejection. Closing the reader preserves issued items and their outstanding fields. The possible loss still gates `complete` and interrupts the start of `prefix`.
 
 ## Captured source metadata
 
@@ -171,19 +171,18 @@ The seven [loop fields](../iterate-plan.md#metadata-and-value-ready-batching) de
 | `errorPosition` | `undefined` | Number of indexed positions before the earliest possible interruption represented by this report | `undefined` |
 
 - A hole consumes one credit and has `present = false`. Explicit `undefined`, a stored Error and an indexed loss marker have `present = true`. An Array of two clean holes runs two bodies and excludes `else`. Reading or binding a hole never fills it. Pushing that binding into another Array stores present `undefined`.
-- [`loop.source.errorPosition`](array-scatter.md#report-metadata) describes the whole structural group. Count holes and skip synthetic items. Zero means before the first indexed position and n means after the last. The number identifies where the warning is placed. It gives no missing count, exact set of affected positions or safe write destination.
-- A [rejected write](array-scatter-assignment.md#iteration) alone has no structural position. In `ordered` a rejection combined with a structural report at n keeps that report’s `errorPosition = n`. An indexed Error, including a loss marker or a report stored by repair, has ordinary indexed fields. A prefix terminal has only the source length even when a gap or marker triggered it.
+- [`loop.source.errorPosition`](array-scatter.md#report-metadata) describes the earliest surviving gap in U. Zero means before the first indexed position and n means after the last. Count holes. The terminal always has rank n, even if its earliest gap is 0. This coordinate supplies neither an exact support nor a write destination.
+- A [rejected write](array-scatter-assignment.md#iteration) alone has no structural position. Combining it with U leaves U’s earliest position intact. An indexed Error, including a marker or a payload appended by repair, has ordinary indexed fields. A prefix terminal has only the source length.
 - Return each requested field as soon as proved, otherwise as its own guarded Promise. A pending index retains its numeric dependency. Reserve `undefined` for proved inapplicability. When [the report’s role is pending](array-scatter-assignment.md#iteration), `errorPosition` can be a Promise for a Number or `undefined` even with a known logical rank. No separate `hasIndex` field. Use an established rear offset directly. Presence can be known before either index, or can wait even with both indexes known. Apply D12 independently to each outstanding field after close. Metadata consumes no payload, pull or credit.
 
-**Distinguishing cases.** In the [two-report sequence](array-scatter.md#reporting-at-the-first-surviving-gap) E, X, F, the captured Array contains only X. All three bindings have `loop.length = 3` and `loop.source.length = 1`.
+**Distinguishing cases.** In [`u.concat(["X"],v)`](array-scatter.md#one-terminal-report) only X is indexed. The loop gives X and compound(E,F). Both bindings have `loop.length = 2` and `loop.source.length = 1`.
 
-| Binding | `loop.index0` | `loop.source.index0` | `loop.source.errorPosition` |
-| --- | --- | --- | --- |
-| E | 0 | `undefined` | 0 |
-| X | 1 | 0 | `undefined` |
-| F | 2 | `undefined` | 1 |
+| Binding | `loop.index0` | `loop.source.index0` | `loop.source.errorPosition` | `loop.last` | `loop.source.last` |
+| --- | --- | --- | --- | --- | --- |
+| X | 0 | 0 | `undefined` | false | true |
+| compound(E,F) | 1 | `undefined` | 0 | true | `undefined` |
 
-After full repair the same sequence has source length 3. F is present at index 2 with `loop.source.errorPosition` equal to `undefined`. Earlier captures keep their fields. In `["H"].concat(badE,["T"]) | prefix` the terminal has `loop.last = true`, `loop.length = 2`, `loop.source.length = 3` and no source position. Compare [a moving report](array-scatter.md#scheduling-with-held-inputs) where X’s source index is known first, and the held insertion in E6 where the footer’s logical rank is known first.
+After repair with room, source length is 2. The ordinary compound is present at 1 with `errorPosition` undefined. Earlier captures keep their fields. In `["H"].concat(badE,["T"]) | prefix` the terminal has `loop.last = true`, `loop.length = 2`, `loop.source.length = 3` and no source position. See [held positions and grants](array-scatter.md#scheduling-with-held-inputs).
 
 **Body writes.** On `["A","B","C"]`, let the first `each` body call `a.shift!()`. The second receives B, with source index 1 and source length 3. The live `a[1]` is C. Writing `a[loop.source.index0] = "X"` there replaces C, so the final owner holds `["B","X"]`. The third binding still delivers the captured C. Repeat with C pending through the write. Use ordinary [self-modifying iteration](../iterate-plan.md#self-modifying-iteration) for saved views, aliases and concurrent bodies. A source coordinate never follows a moved element.
 
@@ -195,12 +194,12 @@ Use ordinary failures unless explicitly typed. Run each on fresh captures, with 
 | --- | --- |
 | `["H"].concat(badE, ["T"])` vs `["H"].concat([badE], ["T"])` | Both give H, E, T in `ordered`. The unclassified missing part stops `prefix` at E and refuses `complete`. The payload gives all three items in every view. A failed established scalar `badE \| int` as the part also contributes one payload. |
 | `["H"].concat(badE,[P])` | The prefix count is 2 and both bindings are available while P is held. Both Complete traversal and its count refuse with E now. Only the traversal has failure targets. The terminal payload waits for E alone or E with F on rejection of P. With `[badF]` in place of the header, owe F on the terminal only if the omitted part independently owes it. |
-| `a = ["A","B"]` then `a.splice!(badE,0,"lost")`, `a.unshift!("H")`, `a.push!("T")` | Indexed H, A, B, T. Prefix H, E. Complete refuses. Ordered H, E, A, B, T. On that ordered report `loop.source.errorPosition = 1`. An independent rear `slice(-1)` selects T cleanly. Repair stores exactly that logical sequence. All views on the repaired owner can traverse it. Replacing its new slot 1 clears E there. Earlier views retain the unplaced loss. Two omitted items still give one stored report. |
+| `a = ["A","B"]` then `a.splice!(badE,0,"lost")`, `a.unshift!("H")`, `a.push!("T")` | Indexed H, A, B, T. Prefix H, E. Complete refuses. Ordered H, A, B, T, E. The terminal has `loop.source.errorPosition = 1` and rank 4. A rear `slice(-1)` selects T cleanly. Repair appends E at 4. All views can then traverse the five positions. Replacing slot 4 clears E there. Earlier views retain the unplaced loss. |
 | `["A","B"]` after `splice!(badE \| int,0,"lost")` | A D32 veto leaves A, B and a rejection. All views yield A, B, E. Repair removes only the rejection. Contrast an ordinary failed start or an indexed marker with the same leaf. |
 | `a = [1,2,3]`, `a.splice!(1,K)`, `a.length = 2` | Prefix can deliver 1 and count 2. Complete count waits for 2 or refusal E. Rejection leaves `[1,E]` with its deletion marker intact. Shallow repair preserves that marker. On a fresh run add `a[1] = "X"`. All outcomes now admit `[1,"X"]` and count 2 even before K settles. The earlier capture and direct splice result retain their own dependencies. |
 | `a = ["A"].slice(0,K).concat(["T"])`, `a[0] = "X"` | All outcomes now admit X at 0. A failed bound's sole marker has been overwritten. Repeat with a two-cell slice source. A second marker can survive and prevent admission. A gap instead survives an indexed overwrite. |
 | `a = ["A"]`, `a.splice!(K,0,"X")`, `a.push!("T")`, `old = a.slice(-1)`, `a[1] = "R"`, `tail = a.slice(-1)` | Every successful start leaves T last. On rejection the insertion was omitted, so R replaces T. The rear cut excludes the tied gap. Both selections admit, old contains T and tail contains R. While K is held old can supply T and tail must wait for its value. Use `setAt!(-2,"R")` as a control preserving T. |
 
-Apply [shallow repair](array-scatter.md#repair-and-capacity) to every view. Clear D30 first, materialize structural groups as ordinary payloads while space permits and keep the remaining groups. No repair silently consumes a suffix or reclassifies an indexed marker. The logical-sequence invariant across materialization belongs to `ordered` after setting R aside. Prefix and Complete can gain positions or admission. A full replacement, static reset, deletion, valid retry and repair retain their separate effects.
+Apply [shallow repair](array-scatter.md#repair-and-capacity) to every view. Clear D30 first. Append U as one ordinary payload if there is room, otherwise retain it intact. Keep every indexed marker and every suffix cell. After setting R aside, materialization preserves the ordered sequence. Prefix and Complete can gain positions or admission. A full replacement, static reset, deletion, valid retry and repair retain their separate effects.
 
 See [Cascada integration](integration.md#array-view-integration) for managed filter lowering, pacing, deferred metadata and the companion-engine checks.

@@ -1,6 +1,6 @@
 # Twelve additional logical Array methods
 
-**D31, revised 17 December 2026.** Part of [plan v121](array-rewrite-plan-claude.md#additional-array-methods). This is a rewrite target. The incumbent kernel keeps its current method table until integration.
+**D31, revised 30 December 2026.** Part of [plan v122](array-rewrite-plan-claude.md#additional-array-methods). This is a rewrite target. The incumbent kernel keeps its current method table until integration.
 
 ## Public surface
 
@@ -39,7 +39,7 @@ Use the static length conversion for n. After Cascada's numeric conversion requi
 For each input length L compute T from the public table. Forward `[0,min(L,T))`, discard the clipped tail and extend with clean **holes**. Complete any work still owed for discarded entries. Preserve sparsity, owner isolation and status on retained cells. Never read a discarded payload to compute length. A later growth cannot revive a discarded placement. Preserve the uncapped addition for D12. A held grow cannot shrink the prefix. A held trim cannot increase the upper bound. Observe those facts even while the direct result still owes the control's success.
 
 - Prescribe a length write exactly where T differs from L. A no-op keeps identity and every report. Static `length = n` and `splice!` retain their prescribed writes.
-- Extend **after** the old terminal gap. On trim map every old gap g to `min(g,T)`, including when T is zero. Keep each occurrence and its local causes. Recompute groups at coincident starts. Neither trim returns a removed Array. D30 rejections remain on the receiver. A successful [explicit `length = m`](array-scatter.md#explicit-length-writes) keeps only gaps below m, even at equal length. Only m = 0 resets D30 rejections too. Whole replacement still takes the replacement's state.
+- Extend **after** the old terminal gap. On trim map every old gap g to `min(g,T)`, including when T is zero. Keep each occurrence and its local causes. Neither trim returns a removed Array. D30 rejections remain on the receiver. A successful [explicit `length = m`](array-scatter.md#explicit-length-writes) keeps only gaps below m, even at equal length. Only m = 0 resets D30 rejections too. Whole replacement still takes the replacement's state.
 
 ### Failed resize
 
@@ -52,7 +52,7 @@ Use the direction of the request. First exclude irrelevant amounts. On a certain
 
 A failed growth creates no indexed cell. A failed truncation keeps the old count and marks every old position that could be discarded, including holes, with structural loss. On a nonempty ordinary Array that is every position. Each marker owes E and its own possible survivor's D9 evidence. Keep old gaps at their recovered coordinates. Use the static length failure rule for these marked cells. They remain loss markers through shallow repair. No extra gap, removed output or splice compression follows. Overwriting or dropping a marker removes that use. A growth gap follows ordinary [D26 selection and repair](array-scatter.md#repair-and-capacity). Keep independent receiver diagnostics.
 
-For example, on Scatter `["A","B"]` after `growBy!(badE)`, both reads are healthy and the terminal gap reports E. After `push!("T")` the report precedes T. The rear selection `sliceCount(-1,1)` takes T alone. On a fresh copy after `trimBy!(badE)` both positions are loss markers. Overwrite slot 0 and trim to one to remove both uses. The original direct failure and earlier capture still owe E.
+For example, on Scatter `["A","B"]` after `growBy!(badE)`, both reads are healthy and the terminal gap reports E. After `push!("T")` the gap stays before T and the terminal report follows T. The rear selection `sliceCount(-1,1)` takes T alone. On a fresh copy after `trimBy!(badE)` both positions are loss markers. Overwrite slot 0 and trim to one to remove both uses. The original direct failure and earlier capture still owe E.
 
 ## Signed points and scalar observations
 
@@ -137,7 +137,7 @@ Run fresh programs with all three views unless a view is explicit. Each `badE` s
 | `b = ["A","B","C"].sliceCount(K,1)` | `b[1]` is absent now. Rejection gives one loss marker. Verify each candidate's cause and the gap-only controls above. |
 | `a = [1]`, `a.growTo!(badE)`, `old = a`, `a.fill!(undefined,1)` | Both versions read `undefined` at 1, give false for `lengthAtLeast(2)` and `hasOwnAt(1)`, and retain E at gap 1. Repair a and slot 1 is now a present E. Contrast successful growth to 2 followed by the same fill. The old hole becomes present `undefined`. |
 | Use an indexed-empty source with G at gap 0, then `sliceCount(K,1)` | Indexed length 0 now. A start of 0 takes G. A start of 1 excludes it. A failed start E yields one report with G and E, on the existing occurrence. `lastOffsetOf(P)` on that result owes the obstruction without consuming P. A second `slice(-1,1)` retains the report. Compare a requested count of zero, which never selects a gap. |
-| Empty, sparse M−1 and full M Arrays | Pair each zero adjustment with a real change. Check D17, D23, direct-result identity, retained terminal groups, exact reset and actual versus possible D12 overflow. Use signed controls beyond 2⁵³ to check clipping before addition. |
+| Empty, sparse M−1 and full M Arrays | Pair each zero adjustment with a real change. Check D17, D23, direct-result identity, retained terminal gaps, exact reset and actual versus possible D12 overflow. Use signed controls beyond 2⁵³ to check clipping before addition. |
 | Use `lengthAtLeast(2.5)` on two and three slots. Compare `growBy!(2.5)` and `sliceCount(0,2.5)` | The predicate gives false and true. The resize amount is invalid. The count truncates to two. Check omitted count, `undefined`, −0, negative values, infinities, poisoned conversions and excess arguments. |
 
 ### Verification routes

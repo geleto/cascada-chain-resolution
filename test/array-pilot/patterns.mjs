@@ -1,54 +1,24 @@
-// D26. Distinct leading gaps through copy, expansion, ranking and repair.
-// Only this experiment knows the clauses. Scatter sees shared blocks.
+// D26. Independent compressed supports overlap without a distinct-gap
+// union. Check the same mask families at a point and as one terminal.
 import assert from "node:assert/strict"
-import { instrumentRuntime } from "../runtime-transform.js"
 import { survivors } from "./gc.mjs"
+import { plane, overlay, bits, range } from "./pattern-input.mjs"
+import * as S from "../../src/array/scatter.js"
 import * as R from "../../src/array/rope.js"
-import { contribution } from "../../src/array/evidence.js"
+import { fixed } from "../../src/array/layout.js"
+import { repaired } from "../../src/array/recovery.js"
+import { project } from "../../src/array/traversal.js"
+import { ORDERED } from "../../src/array/facts.js"
+import { contribution, visitEvidence } from "../../src/array/evidence.js"
 import { LIMIT } from "../../src/array/coordinates.js"
 
-const E=contribution(1,"E")
-// Inject the competing *cache*, leaving the descent and partial proofs
-// identical. Keep no switch or counters in the candidate.
-let trace
-globalThis.startTrace=() => trace
-const insert = (site,extra) => [site,site+"\n"+extra]
-const instrument=instrumentRuntime([["array/start-union.js",[
-    insert("function startUnion(inputs) {","const trace=globalThis.startTrace()"),
-    insert("const t = nodes[0]","trace?.touch('visits')"),
-    insert("for (const block of nodes) {","trace?.touch('proofs')"),
-    insert("for (const {block,ref} of inputs) {","trace?.touch('sources')"),
-    ["const left = [], right = [], mid = t.left.length",
-        "const key=lo===0 && hi===t.length && trace?.key(nodes)\n"+
-        "if(key && trace.memo.has(key)) {trace.touch('hits');return Math.min(cap,trace.memo.get(key))}\n"+
-        "const left = [], right = [], mid = t.left.length"],
-    ["return a+b","if(key && a+b<cap) trace.save(key,a+b)\nreturn a+b"]
-]]])
-const S=await import("../../src/array/scatter.js")
-instrument("aligned count comparison")
-function track(work,share) {
-    const memo=new Map(), ids=new Map()
-    return {
-        memo,
-        touch(k) { work[k]++ },
-        save(k,n) { memo.set(k,n); work.kept=memo.size },
-        key(nodes) {
-            if (!share) return
-            let key=""
-            for (const node of nodes) {
-                let id=ids.get(node)
-                if (id===undefined) ids.set(node,id=ids.size)
-                key+=id+","
-            }
-            work.keys+=nodes.length
-            return key
-        }
-    }
+const E=contribution(1,"E"), X={present:true,value:"X"}
+const view=part=>project({frames:[part]},ORDERED)
+const names=group=>{
+    const values=[]
+    visitEvidence(group,x=>values.push(x))
+    return values.sort()
 }
-const X={present:true,value:"X"}
-const zero=R.span(1,X), one={...zero, set:S.loss(undefined,1,E,0,0)}
-const range = n => Array.from({length:n},(_,i) => i)
-const counters = () => ({visits:0,proofs:0,hits:0,keys:0,kept:0,sources:0})
 function irregular(d) {
     let s=23
     const draw=() => s = Math.imul(s,1664525)+1013904223 >>> 0
@@ -62,231 +32,131 @@ function irregular(d) {
     })
 }
 const paired = d => range(d/2).flatMap(i => [[[i,0],[i+d/2,1]], [[i,1],[i+d/2,0]]])
-const bits = d => range(d).map(i => [[i,1]])
 
-// Independent count. Stop a branch as soon as a mask matches. Branch
-// low-bit first, the opposite order to index descent.
-function unmarked(d,clauses) {
-    const last = range(d).map(() => [])
-    for (const pairs of clauses) {
-        let want=0,mask=0,high=0
-        for (const [i,v] of pairs) {
-            want |= v<<i
-            mask |= 1<<i
-            high=Math.max(i,high)
-        }
-        last[high].push([mask,want])
-    }
-    function branch(i,b) {
-        if (i===d) return 1
-        let result=0
-        for (const k of [b,b|1<<i]) {
-            if (!last[i].some(([mask,value]) => (k & mask)===value)) result+=branch(i+1,k)
-        }
-        return result
-    }
-    return branch(0,0)
+function build(d,clauses,width,distinct) {
+    const n=width*2**d
+    let set
+    const refs=clauses.map((clause,i)=>{
+        const ref=distinct ? contribution(i,"E"+i) : E
+        const part=plane(d,width,width===1 ? 0 : i,clause,ref)
+        assert.equal(n,part.length)
+        assert(n+part.length<=LIMIT)
+        set=overlay(set,part)
+        return ref
+    })
+    return {set,refs,n}
 }
 
-function build(d,clauses,width) {
-    let joins=0,tiles=0
-    const pair = (a,b) => { joins++; return S.pair(a,b) }
-    const children=mask => {
-        tiles++
-        let columns=0
-        for (let i=0;i<width;i++) {
-            const child=mask & 1<<i ? one : zero
-            assert.equal(child.length,1)
-            if (child.set) columns |= 1<<i
-        }
-        return S.tile(width,columns)
-    }
-    const empty=[children(0)]
-    for (let i=1;i<=d;i++) empty.push(pair(empty.at(-1),empty.at(-1)))
-    const n = width*2**d, inputs=[]
-    let body=R.span(width,X)
-    for (let i=0;i<d;i++) body=R.join(body,body)
-    for (const pairs of clauses) {
-        let block=children(1<<(width>1?inputs.length:0))
-        const fields=new Map(pairs)
-        for (let i=0;i<d;i++) {
-            const bit=fields.get(i)
-            block=pair(bit===1 ? empty[i] : block,bit===0 ? empty[i] : block)
-        }
-        // Fused when every child emits one cell. Old gaps survive the
-        // overwrite. Prefix projection and expansion have identity offsets.
-        assert.equal(body.length,block.length)
-        assert(body.length+block.length<=LIMIT)
-        inputs.push({block,ref:E})
-    }
-    return {inputs,n,joins,tiles,body}
-}
-
-function measure(d,clauses,width,expected,share,walk) {
-    const {inputs,n,joins,tiles,body}=build(d,clauses,width)
-    const work=counters()
-    trace=track(work,share)
-    const range=S.aligned(inputs)
-    trace=undefined
-    const order=range(n)
-    const first=order.group(0,true)
-    assert.equal(first.refs,E)
-    assert.equal(order.count(n+1,1),1)
-    assert.equal(order.ordinal(first.gap),0)
-    assert.equal(work.visits,0)
+function measure(d,clauses,width,distinct) {
     const start=performance.now()
-    const k=order.count()
-    assert.equal(k,expected)
-    const ms=+(performance.now()-start).toFixed(2)
-    const cold={...work,ms}
-    assert.equal(order.count(),k)
-    const repeated=work.visits-cold.visits
-    // Reuse only the completed answer on the same immutable capture.
-    const cache=new WeakMap()
-    cache.set(order,k)
-    const before=work.visits
-    assert.equal(cache.get(order) ?? order.count(),k)
-    assert.equal(work.visits,before)
-    const sample=[]
-    if (walk) {
-        let j=0
-        for (let i=0;i<n;i++) {
-            const b=Math.floor(i/width)
-            const yes=clauses.some((c,col) => (width===1 || col===i%width) && c.every(([p,v]) => (b>>p & 1)===v))
-            if (yes) {
-                assert.equal(order.count(i),j)
-                sample.push(i)
-                j++
-            }
-        }
-        assert.equal(j,k)
+    const {set,n,refs}=build(d,clauses,width,distinct)
+    const created=performance.now()
+    const data=R.span(n,X)
+    const frame=fixed(data,set)
+    const q=view(frame)
+    assert.equal(q.count,n+1)
+    assert.equal(q.at(n-1).value(),X)
+    assert.equal(q.at(n-1).loop.last,false)
+    const terminal=q.at(n)
+    const first=Math.min(...clauses.map((mask,i)=>(width===1 ? 0 : i)+
+        width*mask.reduce((b,[p,v])=>b+v*2**p,0)))
+    assert.equal(terminal.source.errorPosition,first)
+    const expected=[...new Set(refs.map(x=>x.source))].sort()
+    assert.deepEqual(names(terminal.value().origins),expected)
+    const collected=performance.now()
+    const samples=d<=12 ? range(n) : [0,1,first,first+1,n/2,n-2,n-1]
+    const flipped=S.reflect(set,n)
+    for (const i of samples) {
+        const bits=Math.floor(i/width)
+        const at=clauses.flatMap((c,j)=>(width===1 || j===i%width) &&
+            c.every(([p,v])=>(bits>>p & 1)===v) ? [refs[j].source] : [])
+        const selected=[...new Set(at)].sort()
+        assert.deepEqual(names(S.summarize(set,i,i,true)),selected)
+        assert.deepEqual(names(S.summarize(flipped,n-i,n-i,true)),selected)
     }
-    if (width>1 || walk) {
-        const t=Math.floor(k/2), holes=LIMIT-n-t
-        assert.equal(Math.min(k,LIMIT-(n+holes)),t)
-        const split=order.group(t-1).gap
-        const residual=range(n+t,split+1,n,t)
-        assert.equal(residual.count(),k-t)
-        function cell(view,r,limit) {
-            const read=view.item(r,limit,true)
-            return read.report ? read.report.refs : read.index
-        }
-        function test(r,expected) {
-            const value=cell(order,r,k)
-            const restored=cell(residual,r,k-t)
-            assert.equal(restored===E ? E : cell(order,restored,t),value)
-            assert.equal(value,expected)
-            if (value!==E) assert.equal(R.at(body,value),X)
-        }
-        if (walk) {
-            const full=[],partial=[],restored=[]
-            order.visitCells(k,(r,i,ref) => full[r]=ref ?? i)
-            order.visitCells(t,(r,i,ref) => partial[r]=ref ?? i)
-            residual.visitCells(k-t,(r,i,ref) => restored[r]=ref ?? partial[i])
-            assert.deepEqual(restored,full)
-            assert.equal(full.length,n+k)
-            let j=0
-            for (let i=0;i<n;i++) {
-                if (sample[j]===i) assert.equal(full[i+j++],E)
-                assert.equal(full[i+j],i)
-            }
-            for (const r of [0,1,split+t-1,split+t,n+k-2,n+k-1])
-                test(r,full[r])
-        } else {
-            // Arithmetic prefix independent of the block implementation.
-            const prefix = i => {
-                const b=Math.floor(i/d),rest=i%d
-                let sum=0
-                for (let j=0;j<d;j++) {
-                    const half=2**j
-                    sum+=Math.floor(b/(2*half))*half+Math.max(0,b%(2*half)-half)
-                    if (j<rest && b & half) sum++
-                }
-                return sum
-            }
-            for (const i of [0,d,d+1,split,split+1,n/2,n-2,n-1]) {
-                const j=prefix(i)
-                if (prefix(i+1)>j) test(i+j,E)
-                test(i+prefix(i+1),i)
-            }
-            // pattern-spans.mjs drives the repaired layout through the
-            // evaluator, including publication and edits of this suffix.
-        }
-    }
-    return {d,n,k,share,joins,tiles,cold,repeated,all:work}
+    const result=repaired(frame,n+1)
+    assert.equal(result.gaps,undefined)
+    assert.equal(result.lo,n+1)
+    assert.equal(R.at(result.data,n-1),X)
+    assert.deepEqual(names(R.at(result.data,n).origins),expected)
+    const full=fixed(R.span(LIMIT,X),S.expand([{length:n,set},{length:LIMIT-n}],LIMIT))
+    assert.equal(view(full).count,LIMIT+1)
+    assert.equal(repaired(full),full)
+    return {d,n,width,distinct,causes:expected.length,first,checks:samples.length,
+        buildMs:+(created-start).toFixed(2),collectMs:+(collected-created).toFixed(2)}
 }
 
-export function small() {
-    for (const [a,b,text] of [[11,11,"EXEXXEX"],[11,13,"EXEXEXEX"],[0,0,"XXXX"]]) {
-        const order=S.aligned([a,b].map(columns => ({block:S.tile(4,columns),ref:E})))(4)
-        assert.equal(order.count()+4,text.length)
-        assert.equal(range(text.length).map(r => order.item(r,Infinity,true).report?.refs.source ?? "X").join(""),text)
+function small() {
+    for (const [a,b] of [[11,11],[11,13],[0,0]]) {
+        let set
+        for (const mask of [a,b]) {
+            let child
+            for (let i=0;i<4;i++) if (mask & 1<<i) child=S.loss(child,4,E,i,i)
+            set=overlay(set,{length:4,width:4,set:child})
+        }
+        const q=view(fixed(R.span(4,X),set))
+        assert.equal(q.count,a|b ? 5 : 4)
+        for (let i=0;i<4;i++) {
+            assert.equal(q.at(i).value(),X)
+            assert.equal(S.summarize(set,i,i,true),(a|b)&1<<i ? E : undefined)
+        }
+        if (set) assert.equal(q.at(4).value().origins,E)
     }
     let u=S.loss(undefined,0,E)
     for (let i=0;i<53;i++) {
         u=S.expand([{length:0,set:u},{length:0,set:u}],0)
-        assert.equal(S.order(u,0).count(),1)
-        assert.equal(S.order(u,0).group(0,true).refs,E)
+        assert.equal(S.first(u),0)
+        assert.equal(S.summarize(u,0,0,true),E)
         assert.equal(u.points.present,1)
         assert.equal(u.head,undefined)
     }
     let doubled=S.expand([{length:0,set:u},{length:1},{length:0,set:u}],1)
     for (let i=0;i<=31;i++) {
         const n=2**i
-        const q=S.order(doubled,n)
-        assert.equal(q.count(),n+1)
-        assert.equal(q.item(2*n,Infinity,true).report.refs,E)
+        const frame=fixed(R.span(n,X),doubled)
+        const q=view(frame)
+        assert.equal(q.count,n+1)
+        assert.equal(q.at(n).value().origins,E)
         if (i===31) {
-            assert.equal(q.count()+n,LIMIT+2)
-            assert.equal(q.count(n+1,LIMIT-n),n-1)
-            assert.equal(q.group(n-2).gap,n-2)
-            const {stored,left}=S.repair(doubled,n,LIMIT)
-            assert.equal(stored,n-1)
-            assert.equal(S.order(left,LIMIT).count(),2)
-            assert.equal(S.order(left,LIMIT).group(1).gap,LIMIT)
+            const result=repaired(frame)
+            assert.equal(result.lo,n+1)
+            assert.equal(result.gaps,undefined)
+            assert.equal(R.at(result.data,n).origins,E)
         }
-        if (i===10 || i===11) for (let r=0;r<=2*n;r++) {
-            const v=q.item(r,n+1,true)
-            if (r%2) assert.equal(v.index,(r-1)/2)
-            else assert.equal(v.report.gap,r/2)
+        if (i===10 || i===11) for (let r=0;r<n;r++) {
+            assert.equal(q.at(r).source.index0,r)
+            assert.equal(S.summarize(doubled,r,r,true),E)
         }
         const p={length:n,set:doubled}
         if (i<31) doubled=S.expand([p,p],n*2)
     }
 }
 
-export function patterns() {
+function patterns() {
     small()
     const rows=[]
-    for (const d of [2,4,8,12,26]) rows.push(measure(d,bits(d),d,d*2**(d-1),false,d<=12))
+    for (const d of [2,4,8,12,26]) rows.push(measure(d,bits(d),d,false))
     for (const d of [4,8,12,14,18,22,26,30]) {
         for (const formula of d<14 || d===30 ? [paired,bits,irregular] : [irregular]) {
-            const clauses=formula(d), count=formula===paired ? 2**(d/2) : formula===bits ? 1 : unmarked(d,clauses)
-            if (d>=14 && formula===irregular) assert.equal(count,[100,194,722,1422,10434][(d-14)/4])
-            for (const shared of [false,true]) {
-                const row=measure(d,clauses,1,2**d-count,shared,d<=12)
+            for (const distinct of [false,true]) {
+                const row=measure(d,formula(d),1,distinct)
                 rows.push({formula:formula.name,...row})
-                if (process.argv.includes("--progress")) console.error(d,formula.name,shared,row.cold)
+                if (process.argv.includes("--progress")) console.error(d,formula.name,distinct,row.collectMs)
             }
         }
     }
     return rows
 }
-function released(share) {
-    const {inputs,n}=build(14,irregular(14),1)
-    trace=track(counters(),share)
-    const order=S.aligned(inputs)(n)
-    const refs={input:new WeakRef(inputs.at(-1).block),memo:new WeakRef(trace.memo)}
-    trace=undefined
-    assert.equal(order.count(),n-100)
-    return {order,refs}
+
+function released() {
+    const {set,refs,n}=build(14,irregular(14),1,true)
+    const capture=repaired(fixed(R.span(n,X),set))
+    return {capture,weak:{points:new WeakRef(set.points),ref:new WeakRef(refs.at(-1))}}
 }
 if (import.meta.main) {
-    for (const share of [false,true]) {
-        const held=released(share)
-        assert.deepEqual(await survivors(held.refs),{input:1,memo:1})
-        held.order=undefined
-        assert.deepEqual(await survivors(held.refs),{input:0,memo:0})
-    }
+    const held=released()
+    assert.deepEqual(await survivors(held.weak),{points:0,ref:1})
+    held.capture=undefined
+    assert.deepEqual(await survivors(held.weak),{points:0,ref:0})
     console.log(JSON.stringify(patterns()))
 }

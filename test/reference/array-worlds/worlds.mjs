@@ -17,7 +17,7 @@ export const rules = Object.freeze({
     copy: '§5.6, point, span, copy-survival or erasure',
     role: 'D33, structural admission or established cut',
     count: 'D28, logical count inside each layout',
-    credit: 'D33, fixed slot, survivor or next report ordinal in credit',
+    credit: 'D33, fixed slot, survivor or terminal in credit',
     field: 'D33, independent captured field',
     authority: 'D24, known method mode before conversion',
     host: '§5.9, ordered host actions and D12 commitment',

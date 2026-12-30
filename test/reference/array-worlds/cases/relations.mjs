@@ -118,20 +118,20 @@ export function* evidencePrograms(policy) {
             }
             const list=traversal(view(out,'ordered'))
             const marks=list.items.filter(i => !i.cell)
-            sample.check('issue','head',sources(marks[0].value),shared ? ['F','G'] : ['G','W'])
-            sample.check('issue','second',sources(marks[1].value),shared ? ['E','F'] : ['E','F','W'])
+            sample.check('issue','terminal',sources(marks[0].value),shared ? ['E','F','G'] : ['E','F','G','W'])
+            sample.check('issue','reports',marks.length,1)
             sample.check('clip','local',sources(query(call(out,'slice',0,2))),['E','G'])
             sample.opposite('whole','full',sources(query(call(out,'slice'))),shared ? ['E','F','G'] : ['E','F','G','W'])
         }
         t.integration(2,'Build 1024 and 2048 remote local counts with shared and distinct causes.',
-            'Separate counting, first report, all bindings and all forced diagnostics. Check excluded-evidence release again in phase 5.',
+            'Separate counting, indexed delivery, terminal delivery and forcing the full diagnostic. Check excluded-evidence release again in phase 5.',
             'Retain the earlier capture through clipping and then release it.')
         yield t
     }
     {
         const t=new Trial('patterned',policy)
         const one=call(u,'concat',arr('X')), zero=arr('X')
-        for (const [other,count] of [[[0,1,3],7],[[0,2,3],8],[[],4]]) {
+        for (const [other,count] of [[[0,1,3],5],[[0,2,3],5],[[],4]]) {
             const sample=t.part('columns',other.join(',')||'none')
             let out=a('X','X','X','X')
             for (const bits of [other.length ? [0,1,3] : [],other]) {
@@ -143,10 +143,11 @@ export function* evidencePrograms(policy) {
             const ordered=view(out,'ordered')
             sample.check('issue','count',loopLength(ordered),count,'count')
             sample.check('repair','stored',repair(out).length,count)
-            const partial=repair(out,5)
-            sample.opposite('partial','retained',loopLength(view(partial,'ordered')),count)
-            sample.opposite('partial','identity',repair(partial,5)===partial,true)
-            sample.opposite('trim','uncharged',query(edit(partial,'length',0)),null)
+            const full=repair(out,4)
+            sample.opposite('capacity','retained',loopLength(view(full,'ordered')),count)
+            sample.opposite('capacity','identity',full===out,true)
+            sample.opposite('trim','uncharged',query(edit(full,'length',0)),null)
+            sample.check('one free','all stored',repair(out,5).tokens.length,0)
         }
         t.integration(2,'Build bit columns and paired masks at d=26, irregular overlaps at d=14,18,22,26,30 with seed 23.',
             'Measure counts, supports and repair separately before choosing storage. Repeat with incremental providers in phase 5.',

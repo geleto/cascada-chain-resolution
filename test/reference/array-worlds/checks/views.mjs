@@ -4,7 +4,7 @@ import { Sequence, cell, marker, hole, product, loopLength, traversal, effects,
     query, Inspection, worlds, evidence, Cursor, restrict } from '../index.mjs'
 import { E, F, G, W, R, arr, specimen, expectErrors, checkSequence, sequence, atOnce, uncertain } from './helpers.mjs'
 
-// A separate scan with no call to firstGroups, role summaries, metadata
+// A separate scan with no call to role summaries, metadata
 // helpers, diagnostic reduction or the evaluator. Structural and member
 // evidence are supplied independently by the finite alphabet below.
 function reference(cells, tokens, rejects, policy) {
@@ -12,7 +12,7 @@ function reference(cells, tokens, rejects, policy) {
     const items = []
     const structural = cells.flatMap(c => c.loss).concat(tokens.flatMap(t => t.why))
     if (policy === 'complete' && structural.length) return { items, refused: structural }
-    const seen = new Set()
+    let position
     let prefix = false
     for (let i = 0; i <= cells.length; i++) {
         const here = tokens.filter(t => t.gap === i)
@@ -22,15 +22,10 @@ function reference(cells, tokens, rejects, policy) {
             prefix = true
             break
         }
-        const causes = []
-        for (const t of here) {
-            if (seen.has(t.id)) continue
-            seen.add(t.id)
-            for (const other of tokens) if (other.id === t.id) causes.push(...other.why)
+        if (here.length) position ??= i
+        if (i === cells.length && (tokens.length || rejects.length)) {
+            items.push({ position, causes:[...tokens.flatMap(t => t.why),...rejects] })
         }
-        const position = causes.length ? i : undefined
-        if (i === cells.length) causes.push(...rejects)
-        if (causes.length) items.push({ position, causes })
         if (i < indexed.length) items.push(indexed[i])
     }
     return { items, prefix }
@@ -163,16 +158,15 @@ function filters() {
     }
     checkSequence(view(x,'prefix'), ['<E+F>'])
     checkSequence(view(x,'complete'), [], E,F)
-    checkSequence(view(repair(x),'complete'), ['<E>','X','<F>'])
+    checkSequence(view(repair(x),'complete'), ['X','<E+F>'])
     const limited = repair(x,2)
     assert.deepEqual(sequence(limited), sequence(x))
-    const [e,,f2] = traversal(limited).items
-    assert.equal(e.source.present,true)
-    assert.equal(e.source.errorPosition,undefined)
-    assert.equal(f2.source.errorPosition,2)
-    const two = traversal(x).items[2]
-    assert.equal(two.source.errorPosition,1)
-    assert.equal(two.loop.index0,2)
+    const stored = traversal(limited).items[1]
+    assert.equal(stored.source.present,true)
+    assert.equal(stored.source.errorPosition,undefined)
+    const terminal = traversal(x).items[1]
+    assert.equal(terminal.source.errorPosition,0)
+    assert.equal(terminal.loop.index0,1)
     // The marker and the pushed payload have the very same Error.
     const item = traversal(old).items[1]
     const payload = edit(view(arr(),'complete'),'push',item.value)
@@ -199,7 +193,7 @@ function membership() {
         call(u,'concat',call(arr('A'),'slice',0,J),call(arr('B'),'slice',0,K),v,arr('X')),
         'slice',-3,3))
     const bind = rows => {
-        const cursor = new Cursor(rows.map(r => r.result)).grant(0,3)
+        const cursor = new Cursor(rows.map(r => r.result)).grant(0,4)
         const first = cursor.request()
         assert(first.byWorld)
         cursor.close()
@@ -212,40 +206,37 @@ function membership() {
         assert.deepEqual(e.confirmed.map(l => l.source).sort(),certain)
         assert.deepEqual(e.possible.map(l => l.source).sort(),possible)
     }
-    check(result,first,['E'],['E','F'])
-    check(both,other,[],['E','F'])
-    uncertain(result,first)
+    check(result,first,['E','F'],['E','F'])
+    check(both,other,['F'],['E','F'])
+    atOnce(result,(a,r) => sources(first(a,r)), 'error', ['E','F'])
     uncertain(both,other)
     for (const r of result) {
-        const joined = r.controls.K === 0
-        const expected = joined ? ['E','F'] : ['E']
-        const next = edit(repair(r.result),'assign',0,'Y')
-        checkSequence(next, joined ? ['Y','X'] : ['Y','X','<F>'])
-        check([r],first,expected,expected)
-        expectErrors(first(null,r),...joined ? [E,F] : [E])
+        const next = edit(repair(r.result),'assign',1,'Y')
+        checkSequence(next, ['X','Y'])
+        expectErrors(first(null,r),E,F)
     }
     const choices = { J:[0,1,G], K:[0,1,W] }
     for (const id of ['J','K']) {
         for (const value of choices[id]) {
             const remaining = restrict(both,{[id]:value})
-            check(remaining,other,value === 0 ? ['E'] : [],['E','F'])
-            uncertain(remaining,other)
+            check(remaining,other,value === 0 ? ['E','F'] : ['F'],['E','F'])
+            if (value !== 0) uncertain(remaining,other)
             const next = id === 'J' ? 'K' : 'J'
             for (const v of choices[next]) {
                 // A failed one-slot slice contributes a marker, width one.
                 const widths = Number(v !== 0) + Number(value !== 0)
-                const expected = [['E','F'],['E'],['F']][widths]
+                const expected = [['E','F'],['E','F'],['F']][widths]
                 const settled = restrict(remaining,{[next]:v})
                 assert.equal(settled.length,1)
                 const [r] = settled
                 assert.equal(repair(r.result).tokens.length,0)
                 check(settled,other,expected,expected)
-                expectErrors(other(null,r),...[[E,F],[E],[F]][widths])
+                expectErrors(other(null,r),...[[E,F],[E,F],[F]][widths])
             }
         }
     }
     atOnce(result,a => sources(query(a)),'error',['E','F'])
-    uncertain(result,loopLength)
+    atOnce(result,loopLength,'count',2)
     for (const r of result) expectErrors(traversal(view(r.result,'prefix')).items[0].value,E,F)
     const inspection = new Inspection(new Error('member'))
     // Same source and kind on a carried diagnostic do not turn it into

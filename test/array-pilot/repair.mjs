@@ -16,7 +16,7 @@ const hooks=instrumentRuntime([
     ["array/evaluate.js",[tick("function repairPlacement(captured,description) {","visits"),
         ["return {placement:{...use,repair:description},changed:cleared || WAIT}",
             "{globalThis.repairWork().projections++; $&}"]]],
-    ["array/recovery.js",[tick("function repaired(frame,limit=LIMIT) {","edits")]],
+    ["array/recovery.js",[tick("function repaired(frame,limit=LIMIT,gaps=S.unplaced(frame)) {","edits")]],
     ["captured-identity.js",[tick("reserve(meta) {","identities")]],
     ["property-versions.js",[tick("function createVersionFromPlacement(placement) {","versions"),
         ["function continueCapturedPromiseVersion(promise, promiseVersion, operationContext, onValue, operation, project) {",
@@ -159,10 +159,10 @@ function edits() {
     const failure=apply(a,"sort",[bad(f)])
     assert.deepEqual(exact(failure.next),["F"])
     const recovered=apply(failure.next,L.repair)
-    assert.deepEqual(contents(recovered.next),["<E>",2,1])
+    assert.deepEqual(contents(recovered.next),[2,1,"<E>"])
     assert.equal(recovered.write.changed,true)
     const call=edit(recovered.next,"push",3)
-    assert.deepEqual(contents(call),["<E>",2,1,3])
+    assert.deepEqual(contents(call),[2,1,"<E>",3])
     assert.equal(E.repairPlacement(F.flag(HOLE,bad(e)),L.repair).placement.present,false)
     const typed=held(p,F.OK|F.SKIP,F.NUMBER)
     assert.equal(E.repairPlacement(typed,L.repair).changed,false)

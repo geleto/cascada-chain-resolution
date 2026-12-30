@@ -280,7 +280,7 @@ export function admission(rows,first=0,end=Infinity) {
     if (!offers.length) return {
         timing:UNSAFE, clause:rules.credit,
         obligation:cursor.rows.some(row => row.refused) ? 'admission can change' :
-            'no surviving indexed occurrence or next report is proved in this grant'
+            'no surviving indexed occurrence or terminal is proved in this grant'
     }
     const limits=rows[0].result.o?.method==='flat' && depthLimits(rows.map(r => r.result))
     const deliveries=offers.map(items => {

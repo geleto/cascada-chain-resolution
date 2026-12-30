@@ -75,7 +75,7 @@ for (const policy of views) {
         return {a,prefix,r:repair(prefix),copy:loopCopy(prefix,arr())}
     })
     atOnce(head,r => countViews(r.a),'count',[5,2,'<E>'])
-    atOnce(head,r => read(r.r,1).error,'error',E.error)
+    atOnce(head,r => read(r.r,4).error,'error',E.error)
     uncertain(head,r => sources(read(r.copy,1)))
     assert.equal(head[1].result.copy.length,2)
     expectErrors(read(head[1].result.copy,1),E,F)
@@ -88,9 +88,9 @@ for (const policy of views) {
     atOnce(moved,a => call(a,'at',-1),'bounds','T')
     const last=moved.at(-1).result
     checkSequence(last,['H','<E>'])
-    checkSequence(view(last,'ordered'),['H','<E>','A','B','T'])
+    checkSequence(view(last,'ordered'),['H','A','B','T','<E>'])
     checkSequence(edit(last,'reverse'),['T','<E>'])
-    assert.deepEqual(cells(repair(last)),['H','<E>','A','B','T'])
+    assert.deepEqual(cells(repair(last)),['H','A','B','T','<E>'])
     const inserted=edit(last,'splice',2,0,'M')
     expectErrors(call(inserted,'slice',-3,-2),E)
     assert.deepEqual(nativeExport(call(inserted,'slice',2,3)),['M'])
@@ -110,7 +110,7 @@ for (const cause of [F,E]) {
     for (const kept of [a,s,edit(a,'fill',0),edit(edit(a,'pop'),'pop')]) {
         const r=repair(kept)
         expectErrors(kept,E,cause)
-        expectErrors(read(r,0),E,cause)
+        expectErrors(read(r,kept.length),E,cause)
         assert.equal(repair(r),r)
         assert.equal(r.length,kept.length+1)
         if (cause===E) assert.equal(query(r).error,E.error)
@@ -133,8 +133,8 @@ for (const k of [0,1,E]) {
 const a=edit(arr(7,8),'splice',E,0,9)
 for (const v of [a,call(a,'slice',0),call(arr(7,8),'toSpliced',E,0,9)]) {
     const c=call(arr(),'concat',v,arr('Z'))
-    checkSequence(c,['<E>',7,8,'Z'])
-    checkSequence(call(c,'concat',v),['<E>',7,8,'Z','<E>',7,8])
+    checkSequence(c,[7,8,'Z','<E>'])
+    checkSequence(call(c,'concat',v),[7,8,'Z',7,8,'<E>'])
     expectErrors(c,E)
 }
 for (const [bounds,taken,remaining] of [[[0,1],[0],[0,1]],[[0,0],[],[0,1,2]],

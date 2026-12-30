@@ -2,13 +2,13 @@
 
 **D01 implementation.** The [incumbent](docs/integration.md#array-modes) clears exact-path status and discards failed managed native work before adoption. See [the implementation and evidence](docs/audit-report.md#d01---exact-path-status-repair-implemented).
 
-**Array rewrite target.** Apply [D3 and D30](docs/array-scatter-assignment.md#repair) in every [iteration view](docs/array-iteration-views.md). Shallow repair clears the selected status and receiver rejections, then materializes the first structural groups that fit. Indexed Errors, loss markers and child statuses survive. Preserve earlier captures and the selected policy.
+**Array rewrite target.** Apply [D3 and D30](docs/array-scatter-assignment.md#repair) in every [iteration view](docs/array-iteration-views.md). Shallow repair clears the selected status and receiver rejections, then appends one ordinary Error for all unplaced loss if space permits. Indexed Errors, loss markers and child statuses survive. Preserve earlier captures and the selected policy.
 
 The [Array policy](poison-policy-plan.md) uses the same repair in every view. Preserve each placement's current data, its separate status and any unsettled producer. A failed result or an Error payload grants no authority to repair a different placement.
 
 ## 1. Contract
 
-Repair clears the selected placement's own failure. For an Array, remove receiver rejections, then insert the first ordered structural groups that fit as ordinary Error payloads at their first gaps. Remove only the stored occurrences. Keep remaining exact supports translated past the inserted cells. Full capacity prevents storage, never status or rejection clearing. Retry after freeing room requires another explicit repair. Preserve indexed loss, independent causes and historical captures. [D3, D12 and D30](docs/array-scatter.md#repair-and-capacity)
+Repair clears the selected placement's own failure. For an Array, remove receiver rejections, then preserve every indexed position. If there is unplaced loss and room, append its combined Error at the old indexed length and consume all unplaced evidence. At capacity keep all exact gap supports while clearing status and rejections. Retry after freeing room requires another explicit repair. Preserve indexed loss, independent causes and historical captures. [D3, D12 and D30](docs/array-scatter.md#repair-and-capacity)
 
 | Selected state | Repair effect |
 | --- | --- |

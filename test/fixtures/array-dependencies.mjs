@@ -35,7 +35,6 @@ export const roles = new Map([
     ["array/edit.js", "indexed"],
     ["array/facts.js", "pure"],
     ["array/gap-points.js", "container"],
-    ["array/start-union.js", "container"],
     ["array/scatter.js", "scatter"],
     ["array/container.js", "container"],
     ["array/gap-runs.js", "container"],

@@ -80,12 +80,12 @@ function parkedAndFresh() {
         }
         const bare = worlds({ I:[0,1,E] }, ({I}) =>
             edit(edit(view(arr('A'),policy),'splice',I,0,'X'),command,0,1))
-        assert.equal(options(bare,0,1).request(),null)
+        assert.equal(!!options(bare,0,1).request(),policy === 'ordered')
         const ready = options(bare,0,2).request()
         if (policy !== 'ordered') assert.equal(ready,null)
         else {
             assert(ready.byWorld)
-            assert.deepEqual(get(ready,i => i.loop.index0),[0,0,1])
+            assert.deepEqual(get(ready,i => i.loop.index0),[0,0,0])
             assert(get(ready,i => i.source.index0).every(i => i === 0))
         }
         const missed = worlds({ I:[0,1,E] }, ({I}) =>
@@ -157,32 +157,35 @@ function heldDeletion() {
     }
 }
 
-function ordinals() {
+function terminalCredit() {
     const { u,v,w } = specimen()
     const rows = worlds({ K:[0,1,E] }, ({K}) =>
         call(edit(arr('A'),'splice',K,0,'X'),'concat',v))
     const wide = options(rows,0,3)
     const first = wide.request(firstReport)
-    assert.deepEqual(values(first),['<F>','<F>','<E>'])
-    assert.deepEqual(get(first,i => i.loop.index0),[2,2,0])
-    assert.deepEqual(get(first,i => i.loop.last),[true,true,false])
+    assert.deepEqual(values(first),['<F>','<F>','<E+F>'])
+    assert.deepEqual(get(first,i => i.loop.index0),[2,2,1])
+    assert.deepEqual(get(first,i => i.loop.last),[true,true,true])
     assert.deepEqual(values(wide.request()),['A','A','A'])
     assert.equal(wide.request(),null)
     wide.refine(id => id === 2)
-    assert.deepEqual(values(wide.request()),['<F>'])
     assert(wide.exhausted)
+    // The certified prefix already includes the terminal in one world.
     const jump = options(rows,2,3)
-    assert.deepEqual(values(jump.request()),['<F>','<F>','<F>'])
+    assert.equal(jump.request(),null)
+    jump.refine(id => id !== 2)
+    assert.deepEqual(values(jump.request()),['<F>','<F>'])
     assert(jump.exhausted)
     const group = worlds({ K:[0,1,G] }, ({K}) => call(u,'concat',
         run(edit(call(call(arr(0),'slice',0,K),'concat',v),'growTo',1),'assign',[0,'X'],{ordinal:4}).after))
     const one = options(group,0,1)
-    const bound = one.request()
-    assert.deepEqual(values(bound),['<E+F>','<E>','<E>'])
-    assert(get(bound,i => i.source.errorPosition).every(i => i === 0))
-    one.grant(0,3)
     assert.deepEqual(values(one.request()),['X','X','X'])
     assert.equal(one.request(),null)
+    one.grant(1,2)
+    const bound = one.request()
+    assert.deepEqual(values(bound),['<E+F>','<E+F>','<E+F>'])
+    assert(get(bound,i => i.source.errorPosition).every(i => i === 0))
+    assert(one.exhausted)
     const both = worlds({ J:[0,1,G], K:[0,1,W] }, ({J,K}) => {
         let s = call(call(call(arr(0),'slice',0,K),'concat',u,arr('A'),v,arr('B'),w,arr('C')),'slice',1,3)
         s = edit(s,'fill','X')
@@ -190,29 +193,26 @@ function ordinals() {
     })
     for (const end of [2,3,4]) {
         const fresh = options(both,0,end)
-        const b = fresh.request(firstReport)
-        assert(b.byWorld)
         assert.equal(fresh.offers().some(row => !row[0].cell),end === 4)
         fresh.grant(0,4)
-        const second = fresh.request(firstReport)
+        const b = fresh.request(firstReport)
         assert.deepEqual(get(b,i => i.source.errorPosition),[0,0,0,1,1,1,1,1,1])
-        assert.deepEqual(get(second,i => i.source.errorPosition),[1,1,1,2,2,2,2,2,2])
-        assert.deepEqual(values(b).slice(0,3),['<F>','<E>','<E>'])
-        assert.deepEqual(values(second).slice(0,3),['<G>','<F>','<F>'])
+        assert.deepEqual(get(b,i => i.loop.index0),[2,2,2,3,3,3,3,3,3])
+        assert.deepEqual(values(b).slice(0,3),['<F+G>','<E+F>','<E+F>'])
         assert(!fresh.offers().some(row => !row[0].cell))
         fresh.close()
-        assert.deepEqual(values(second).slice(0,3),['<G>','<F>','<F>'])
+        assert.deepEqual(values(b).slice(0,3),['<F+G>','<E+F>','<E+F>'])
     }
     const cut = worlds({J:[0,1],K:[0,1]},({J,K}) => call(call(u,'concat',
         call(arr('A'),'slice',0,J),call(arr('B'),'slice',0,K),v,arr('X')),'slice',-3,3))
     for (const key of ['J','K']) {
-        const c = options(cut,0,3)
+        const c = options(cut,0,4)
         const b = c.request(firstReport)
-        assert.deepEqual(values(b),['<E+F>','<E>','<E>','<F>'])
+        assert.deepEqual(values(b),['<E+F>','<E+F>','<E+F>','<F>'])
         c.refine(id => cut[id].controls[key] === (key === 'J' ? 1 : 0))
         c.refine(id => id === 2)
-        assert.equal(b.byWorld.get(2).value.error,E.error)
-        assert.deepEqual(values(c.request(firstReport)),['<F>'])
+        assert.equal(display(b.byWorld.get(2).value),'<E+F>')
+        assert(!c.offers().some(row => !row[0].cell))
     }
 }
 
@@ -222,31 +222,32 @@ function capturedAndPaced() {
         const x = edit(edit(call(call(arr(0),'slice',0,K),'concat',u),'growTo',1),'assign',0,'X')
         const before = traversal(x)
         const now = edit(x,'assign',0,'Y')
-        assert.deepEqual(sequence(now),K === 0 ? ['<E>','Y'] : ['Y','<E>'])
+        assert.deepEqual(sequence(now),['Y','<E>'])
         assert.equal(before.items.find(i => i.cell).value,'X')
     }
     const x = worlds({ K:[0,1,W] }, ({K}) =>
         run(edit(call(call(arr(0),'slice',0,K),'concat',u),'growTo',1),'assign',[0,'X'],{ordinal:4}).after)
     const c = options(x,0,1)
-    assert.equal(c.request(),null)
+    assert.deepEqual(labels(c),['X'])
     c.grant(0,2)
     assert.deepEqual(labels(c).sort(),['X','report'])
     const reader = options(x,0,2)
     const item = reader.request(offers => offers.find(row => row[0].cell))
     reader.close()
     assert(get(item,i => i.source.first && i.source.last && i.source.present).every(Boolean))
-    assert.deepEqual(get(item,i => i.loop.index0),[1,0,0])
+    assert.deepEqual(get(item,i => i.loop.index0),[0,0,0])
     const warning = c.request(firstReport)
     assert.deepEqual(get(warning,i => i.source.errorPosition),[0,1,1])
     assert.deepEqual(values(c.request()),['X','X','X'])
     for (const r of x) {
         const actual = effects(traversal(r.result), { breakAt:0 })
-        assert.equal(display(actual.bodies[0]),r.controls.K === 0 ? '<E>' : 'X')
+        assert.equal(display(actual.bodies[0]),'X')
         assert.equal(actual.bodies.length,1)
     }
     // A close does not cancel the sole outstanding request, even with no
     // earlier body ready to supply credit.
     const request = options(x,0,1)
+    assert.deepEqual(values(request.request()),['X','X','X'])
     assert.equal(request.request(),null)
     request.close()
     request.grant(0,2)
@@ -258,7 +259,7 @@ function capturedAndPaced() {
         return run(a,'assign',[2,'miss'],{source:'R'}).after
     })
     const terminal = options(tied,0,2).request(firstReport)
-    assert.deepEqual(values(terminal),['<F>','<R>','<R>'])
+    assert.deepEqual(values(terminal),['<F+R>','<R>','<R>'])
     assert.deepEqual(get(terminal,i => i.source.errorPosition),[0,undefined,undefined])
     const conditional = worlds({K:[0,1]},({K}) => {
         const kept = call(v,'slice',0,K)
@@ -332,22 +333,20 @@ function repeatedSurvivors() {
 }
 
 function repairedOccurrences() {
-    // Each repair stores a new indexed Error. The second report can
-    // land at the very same gap as the first, now shifted to its right.
+    // A new repair appends even if reversal put its gap before a stored Error.
     const first=repair(edit(arr(),'growBy',E))
     const second=edit(edit(first,'growBy',F),'reverse')
     for (const policy of views) {
         const a=run(view(second,policy),'repair').after
         const c=new Cursor([a])
-        assert.deepEqual(labels(c).sort(),policy==='prefix' ? ['<F>'] : ['<E>','<F>'])
+        assert.deepEqual(labels(c).sort(),policy==='prefix' ? ['<E>'] : ['<E>','<F>'])
         for (const rank of [0,1]) {
             const b=c.request(offers => offers.find(([x]) => x.loop.index0===rank))
-            assert.equal(b.byWorld.get(0).value.error,rank ? E.error : F.error)
+            assert.equal(b.byWorld.get(0).value.error,rank ? F.error : E.error)
         }
         assert(c.request().done)
     }
-    // A single stored report can also move. Its gap is a coordinate,
-    // just like its eventual rank, and can depend on a held cut.
+    // The appended cell can move with the indexed length of a held cut.
     const rows=[0,1].map(k => {
         const a=edit(call(arr('A'),'slice',0,k),'growBy',E)
         return run(a,'repair',[],{ordinal:3}).after
@@ -541,13 +540,13 @@ function selectedRoot() {
 export function creditChecks() {
     const orders = parkedAndFresh()
     heldDeletion()
-    ordinals()
+    terminalCredit()
     capturedAndPaced()
     repeatedSurvivors()
     repairedOccurrences()
     overlappingSelections()
     ambiguousSelections()
     gates()
-    return { orders, heldDeletion: true, ordinal: true, close: true, repeated: repeatedDestinations(), roots:selectedRoot() }
+    return { orders, heldDeletion: true, terminal: true, close: true, repeated: repeatedDestinations(), roots:selectedRoot() }
 }
 if (import.meta.main) console.log(creditChecks())

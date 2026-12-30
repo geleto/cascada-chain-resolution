@@ -35,7 +35,7 @@ function* common(policy,delivery) {
             assert.equal(x.error,E.error)
             assert.equal(query(b).error,E.error)
             const when=L===E ? 'reject' : 'L='+L
-            t.check(when,'repair',cells(repair(apply.after)),L===2 ? ['<E>','A','B'] : ['A','B'])
+            t.check(when,'repair',cells(repair(apply.after)),L===2 ? ['A','B','<E>'] : ['A','B'])
             t.check(when,'veto',apply.veto,L!==2)
             t.opposite(when,'old',splice(read(old,0)).veto,true)
         }
@@ -70,8 +70,8 @@ function* common(policy,delivery) {
             t.live('issue',field,copy,r => readField(r).error,'error',E.error)
             const end=r => cells(repair(edit(a('B'),'splice',readField(r),0,'Y')))
             if (field==='r') t.waits('issue','reuse',copy,end)
-            else t.live('issue','reuse '+field,copy,end,'type',field==='typed' ? ['B'] : ['<E>','B'])
-            t.opposite('ready','plain '+field,cells(repair(edit(a('B'),'splice',E,0,'Y'))),['<E>','B'])
+            else t.live('issue','reuse '+field,copy,end,'type',field==='typed' ? ['B'] : ['B','<E>'])
+            t.opposite('ready','plain '+field,cells(repair(edit(a('B'),'splice',E,0,'Y'))),['B','<E>'])
         }
         t.check('L=0','reuse',copy[0].result.record.r.skip,true)
         t.check('L=2','reuse',copy[2].result.record.r.skip,false)

@@ -20,20 +20,15 @@ export function singleton(length,i,refs) {
     return R.join(R.span(i),R.join(R.span(1,placement(refs)),R.span(length-i-1)))
 }
 
-export function qualify(t,i,ref) {
-    const cell = R.at(t,i)
-    if (cell) return put(t,i,i+1,R.span(1,placement(union(cell.refs,ref))))
-    return t
-}
-
-// Consecutive parts normally have disjoint interiors. Descend only over
-// overlaps, often just a seam. The patterned flat case supplies aligned
-// summaries instead of forcing the interleaved word at construction.
+// Coalesce a common seam. Overlapping interiors can encode independent
+// patterns on a shared rope. Keep those as separate blocks, since a
+// position-wise merge could visit every output gap.
 export function merge(a,b,cache) {
     if (!a?.present || a === b) return b
     if (!b?.present) return a
     const start = Math.max(R.presentAt(a,0).offset,R.presentAt(b,0).offset)
     const end = 1 + Math.min(R.presentAt(a,a.present-1).offset,R.presentAt(b,b.present-1).offset)
+    if (start+1<end) return
     if (start >= end) {
         if (R.occupied(b,end)) [a,b]=[b,a]
         return R.join(take(a,0,end),take(b,end,b.length))
@@ -74,9 +69,4 @@ export function map(t,n,pieces,split) {
         }
     }
     if (out.present) return R.join(out,R.span(n+1-out.length))
-}
-
-export function remove(t,gap,count) {
-    if (R.occupied(t,gap+1) < t.present)
-        return R.join(R.span(gap+1+count),take(t,gap+1,t.length))
 }

@@ -18,7 +18,6 @@ const ropeCounts = [
 ]
 function probes(original) {
     return ropeCounts.map(([s, t, n]) => {
-        if (!original && s==="function restrict(") return count("const width=node.length","cuts")
         const suffix = s.endsWith("(") ? (s.includes("join") ? original ? "left, right) {" : "a, b) {" :
             original ? "node, first, end) {" : "node, start, end) {") : ""
         return [s + suffix, t.replace(s, s + suffix), n]

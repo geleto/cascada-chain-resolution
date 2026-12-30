@@ -4,7 +4,7 @@
 // The payload may still vary at every position.
 import { M, cell, damage, entries, hole, occupied, visible } from './data.mjs'
 import { ARRAY, NUMBER, Site, asUse, failed, report } from './uses.mjs'
-import { firstGroups, occurrence, resizeTokens, union } from './tokens.mjs'
+import { occurrence, resizeTokens, union } from './tokens.mjs'
 import { extent, target } from './points.mjs'
 
 const blocked = a => failed(a) ? a : a.status
@@ -30,20 +30,19 @@ export function peek(a, i, limit = M) {
 
 export function sparseCount(a, policy = a.policy) {
     if (blocked(a)) return blocked(a)
-    const groups = firstGroups(a.tokens)
     if (policy !== 'ordered') {
-        const losses = groups.flatMap(g => g.causes)
-        let first = groups[0]?.gap
+        const losses = a.tokens.flatMap(t => t.causes)
+        let first = a.tokens.reduce((g, t) => Math.min(g, t.gap), a.length)
         for (const i of a.cuts.slice(0,-1)) {
             const { loss } = a.slot(i)
             if (loss) {
                 losses.push(loss)
-                first = Math.min(first ?? i,i)
+                first = Math.min(first,i)
             }
         }
         if (losses.length) return policy === 'prefix' ? first+1 : asUse(report(losses),NUMBER)
     }
-    return a.length + groups.length + Number(!!a.rejects.length && !groups.some(g => g.gap === a.length))
+    return a.length + Number(!!(a.tokens.length || a.rejects.length))
 }
 
 // D30 at the physical endpoint. A signed point may miss at M, even when
@@ -70,17 +69,11 @@ export function sparseWrite(a, raw, payload, { signed = false, dense = false, li
 export function sparseRepair(a, limit = M) {
     if (failed(a)) return a
     if (a.status) a = a.baseline
-    let b = a.rejects.length ? { ...a, rejects:[] } : a
-    while (b.length < limit && b.tokens.length) {
-        const old = b
-        const { gap:i, ids, causes } = firstGroups(old.tokens)[0]
-        const stored = report(causes)
-        b = { ...old, length:old.length+1,
-            cuts:boundaries(old.length+1,[i,i+1,...old.cuts.map(j => j < i ? j : j+1)]),
-            slot:j => j === i ? cell(stored,'repair') : old.slot(j < i ? j : j-1),
-            tokens:old.tokens.filter(t => !ids.includes(t.id)).map(t => ({...t,gap:t.gap+1})) }
-    }
-    return b
+    const n = a.length
+    if (n >= limit || !a.tokens.length) return a.rejects.length ? { ...a, rejects:[] } : a
+    const stored = cell(report(a.tokens.flatMap(t => t.causes)), 'repair')
+    return { ...a, length:n+1, cuts:[...a.cuts,n+1], slot:i => i === n ? stored : a.slot(i),
+        tokens:[], rejects:[] }
 }
 
 export function sparseReverse(a) {

@@ -75,7 +75,7 @@ function control() {
                     assert.equal(F.permission(r.cell),F.veto(taken))
                     assert.equal(rejected(after),F.veto(taken))
                     assert.deepEqual(exact(copy(after,"slice")),F.veto(taken) ? [] : ["E"])
-                    assert.deepEqual(contents(edit(after,L.repair)),F.veto(taken) ? ["B"] : ["<E>","B"])
+                    assert.deepEqual(contents(edit(after,L.repair)),F.veto(taken) ? ["B"] : ["B","<E>"])
                 }
                 assert.equal(F.compare(r.cell,cell("text")),
                     uncertain && F.keyOf(y)&F.STRING ? WAIT : F.keyOf(taken)&F.STRING ? e : false)

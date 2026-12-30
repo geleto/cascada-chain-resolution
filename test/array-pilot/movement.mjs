@@ -104,7 +104,7 @@ function test(add,policy,route,action,key,start,first) {
     add(last,"a.errors",exact(step.next))
     add(last,"a.data",exported(step.next))
     const bare=program(policy,route,action,held(),key)
-    add("bare","one credit",pull(bare.view,[],1))
+    add("bare","one credit",pull(bare.view,[],1)!==WAIT)
     add("bare","two credits",pull(bare.view,[],2)!==WAIT)
 }
 

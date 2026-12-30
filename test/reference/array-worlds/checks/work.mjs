@@ -34,7 +34,7 @@ function cuts() {
             assert.deepEqual(gaps(final), [points[k]])
             assert.deepEqual(gaps(capture), [k])
             assert.deepEqual(cells(capture), data.slice(0, k))
-            const step = traversal(final).items[points[k]]
+            const step = traversal(final).items[length]
             assert.equal(step.source.errorPosition, points[k])
             assert.equal(step.value.error, E.error)
         }
@@ -59,11 +59,11 @@ function repairSteps(policy) {
     for (const { controls: { K, P }, result: { a, b, result, retained } } of rows) {
         const list = []
         for (let i = 0; i < (K === G ? 8 : K); i++) {
-            if (!(i % 2)) list.push("<E>")
             if (K === G) list.push(i % 2 && P === F ? "<F+G>" : "<G>")
             else list.push(i % 2 ? P === F ? "<F>" : chunk[1] : chunk[0])
         }
-        assert.equal(result.length, K === G ? 12 : expected[K])
+        if (list.length) list.push("<E>")
+        assert.equal(result.length, K === G ? 9 : expected[K])
         assert.deepEqual(gaps(result), [])
         assert.deepEqual(cells(result), list)
         assert.equal(retained, result)
@@ -95,7 +95,7 @@ function distinct() {
             // the front. One new start per step regardless of the shared E.
             expected.add(i - 1)
             sum += i + 1
-            assert.equal(counts[i - 1], expected.size + i)
+            assert.equal(counts[i - 1], 1 + i)
             if (n <= 32) {
                 explicit = edit(edit(explicit, "unshift", "X"), "splice", E, 0, "lost")
                 assert.equal(loopLength(explicit), counts[i - 1])
@@ -103,9 +103,8 @@ function distinct() {
             }
         }
         assert.equal(sum, pairs)
-        const actual = []
-        for (const gap of expected) actual.push([actual.length + gap, gap])
-        assert.deepEqual(actual, positions)
+        assert.equal(expected.size,n)
+        assert.deepEqual(positions,[[n,0]])
         if (n > 32) {
             assert.equal(pairs, n === 1024 ? 525824 : 2100224)
             continue
@@ -114,7 +113,7 @@ function distinct() {
         assert.deepEqual(reports.map(x => [x.loop.index0, x.source.errorPosition]), positions)
         const reversed = edit(explicit, "reverse")
         assert.equal(loopLength(reversed), afterReverse)
-        assert.equal(traversal(reversed).items[0].source.errorPosition, 0)
+        assert.equal(traversal(reversed).items.at(-1).source.errorPosition, 0)
         expectErrors(query(reversed), E)
     }
 }
@@ -122,32 +121,26 @@ function distinct() {
 function doubling() {
     const { u } = specimen()
     let equal = u, many = call(u, "concat", arr("X"), u)
-    let n = 1, reports = 2
+    let n = 1
     const sameStart = new Set([0])
     for (let i = 0; i <= 53; i++) {
         if (i <= 6) {
             assert.equal(loopLength(equal), 1)
-            assert.equal(loopLength(many), n + reports)
+            assert.equal(loopLength(many), n + 1)
             const a = traversal(many).items
             const last = a.at(-1)
-            assert.equal(last.source.errorPosition, n)
+            assert.equal(last.source.errorPosition, 0)
             assert.equal(last.loop.revindex0, 0)
-            assert.equal(last.loop.index0, 2 * n)
+            assert.equal(last.loop.index0, n)
             assert.deepEqual(cells(repair(many)), a.map(x => x.cell ? "X" : "<E>"))
             equal = call(equal, "concat", equal)
             many = call(many, "concat", many)
         }
-        // Large, compact inputs have one group at a coincident seam. Do
-        // not materialize exponentially many expanded copies for this check.
-        if (i === 31) {
-            assert.equal(n + reports, M + 2)
-            const room = M - n
-            assert.equal(room, n - 1)
-            assert.equal(reports - room, 2)
-        }
+        // At 2^31 cells a full traversal and repair both fit.
+        if (i === 31) assert.equal(n + 1, (M + 1) / 2 + 1)
         // A copy of the marker-only operand also starts at zero.
         if (i < 53) for (const gap of [...sameStart]) sameStart.add(gap + u.length)
-        if (i < 31) { reports = 2 * reports - 1; n *= 2 }
+        if (i < 31) n *= 2
     }
     sameStart.add(u.length)
     assert.deepEqual([...sameStart], [0])

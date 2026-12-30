@@ -63,7 +63,7 @@ function* advance(state) {
 
 // An unsampled input supplies new rows instead of narrowing the old
 // table. Replay each earlier offer against *both* tables at its original
-// credit. This includes fixed slots, certified jumps and report ordinals.
+// credit. This includes fixed slots, certified jumps and the single terminal report.
 // A sampled prediction is not a commitment. If it no longer holds, leave
 // the unmatched requests outstanding for the actual delivery.
 function refine(state,live,name) {
@@ -120,7 +120,7 @@ function questions(name,state,live,instant,fields,phase) {
     } else if (count) {
         const waits=instant ? 'pull receipt after drain' :
             cursor.rows.some(row => row.refused) ? 'admission differs across live completions' :
-            'no fixed slot, survivor or next report established in credit'
+            'no fixed slot, survivor or terminal established in credit'
         answers[index]=pending(waits)
     }
     for (const [j,{byWorld:items}] of bound.entries()) {

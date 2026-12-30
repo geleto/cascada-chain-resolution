@@ -18,8 +18,10 @@ export function runTrial() {
             data.reverse()
             break
         case 2:
-            tree = G.residual(tree,value)
-            data = data.map(d => Math.min(d,value))
+            tree = G.prefixes(tree,hi-1,40)
+            for (let j=data.length-1, cap=40;j>=0;j--)
+                data[j]=cap=Math.min(data[j],cap)
+            data.length=hi
             break
         default: {
             const n = 1+draw(20)
@@ -30,22 +32,15 @@ export function runTrial() {
         assert.equal(tree.length,data.length)
         const gap = draw(tree.length+1)
         const limit = draw(45)
-        const decreases = (values,m) => {
-            const groups = []
-            for (const [j,x] of values.entries()) if (x < m) {
-                groups.push({gap:j,low:x,high:m})
-                m = x
-            }
-            return groups
+        for (const [part,t] of [[data,tree],[data.toReversed(),G.reflect(tree)]]) {
+            const first=part.findIndex(x=>x<limit)
+            assert.equal(t.low<limit,first!==-1)
+            if (first!==-1) assert.equal(G.first(t,limit),first)
+            checks+=first!==-1 ? 2 : 1
         }
-        const expected = decreases(data,limit)
-        assert.equal(G.drops(tree,limit),expected.length)
-        assert.equal(G.drops(tree,limit,true),decreases(data.toReversed(),limit).length)
-        assert.equal(G.before(tree,limit,gap),expected.filter(g => g.gap < gap).length)
         assert.equal(G.minimum(tree,0,gap),Math.min(...data.slice(0,gap)))
         assert.equal(G.minimum(tree,gap,tree.length),Math.min(...data.slice(gap)))
-        for (let j=0;j<expected.length;j++) assert.deepEqual(G.groupAt(tree,limit,j),expected[j])
-        checks += 5 + expected.length
+        checks+=2
     }
     return { seed:97231, checks }
 }

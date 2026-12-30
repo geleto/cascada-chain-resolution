@@ -23,9 +23,9 @@ Only a loop and its `loopLength()` test admission. Scan the selected outer struc
 <a id="stream-mode"></a>
 ### Prefix and ordered delivery
 
-Prefix binds successive positions up to the first structural interruption. It then binds one terminal Error for the omitted obligations, including members and rejections. A leading interruption therefore runs a body. Without interruption a rejection supplies a terminal item after the cells. Ordered binds every indexed position and one report at each distinct first surviving gap. Merge any terminal rejection after computing those positions. Keep occupied gaps after a first report for later edits. An actual loop copy stores the delivered Errors as payloads.
+Prefix binds successive positions up to the first structural interruption. It then binds one terminal Error for the omitted obligations, including members and rejections. A leading interruption therefore runs a body. Without interruption a rejection supplies a terminal item after the cells. Ordered keeps each indexed position at its own logical rank. If any unplaced loss or receiver rejection survives, combine those causes into one terminal Error at the indexed length. A single distinct cause keeps its identity. Preserve the exact occupied gaps for later edits. An actual loop copy stores the delivered Errors as payloads.
 
-An ordered pull can bind any guaranteed occurrence within logical credit. Track each report ordinal and each indexed obligation separately. A fixed slot can bind before its value and presence settle. Preserve captured source fields independently of logical rank. A terminal rejection alone has no `errorPosition`. [Delivery and metadata](docs/array-iteration-views.md#scheduling-after-admission)
+An ordered pull can bind any guaranteed occurrence within logical credit. Offer the terminal once when every remaining outcome includes it inside the grant. Its exact rank, position and diagnostic can settle independently. A fixed slot can bind before its value and presence settle. Preserve captured source fields independently of logical rank. A terminal rejection alone has no `errorPosition`. [Delivery and metadata](docs/array-iteration-views.md#scheduling-after-admission)
 
 <a id="whole-array-failure-in-stream-and-scatter"></a>
 ### Root access and payloads
@@ -128,7 +128,7 @@ Use entry publication, not iterator draining, to establish these dependencies. Q
 
 ## 5. Shallow repair
 
-[Repair](repair-simplification-plan.md) binds the ordered placement and commits its transition over that baseline, even if unresolved. A successful repair acknowledges `undefined`. Actual identity can remain conditional. Clear that placement's own status. At an Array remove rejections and store the earliest first-gap groups as ordinary indexed payloads while space remains. Erase every token of just the stored occurrences. Keep later groups in order and retry only by explicit repair after freeing space. Preserve indexed markers, ordinary Error cells, holes, child status and earlier captures. A failed repair preserves the old failure. Respect existing external authority and preflight repair-and-call before applying the committed repair once.
+[Repair](repair-simplification-plan.md) binds the ordered placement and commits its transition over that baseline, even if unresolved. A successful repair acknowledges `undefined`. Actual identity can remain conditional. Clear that placement's own status. At an Array remove rejections. With space, append a single ordinary payload containing all surviving unplaced causes, if any, and consume their evidence. At capacity keep the entire unplaced loss. Freeing space permits a later explicit repair. Preserve indexed markers, ordinary Error cells, holes, child status and earlier captures. A failed repair preserves the old failure. Respect existing external authority and preflight repair-and-call before applying the committed repair once.
 
 ## 6. Missing-output markers
 
@@ -150,7 +150,7 @@ An enabled missing append selects and validates its target at that reserved posi
 
 ### Structure and delivery
 
-Every view visits holes on an admitted full run up to any prefix terminal. A positioned loss still has a source coordinate. A report has no source cell. Its `loop.source.errorPosition` counts preceding indexed positions only when structural. `loopLength()` counts the traversal's logical items without running it. Complete refusal returns the structural Error. Retained metadata survives close and subsequent edits.
+Every view visits holes on an admitted full run up to any prefix terminal. A positioned loss still has a source coordinate. A report has no source cell. On an ordered terminal with unplaced loss, `loop.source.errorPosition` gives the earliest surviving gap in the capture. It is `undefined` on every other item. `loopLength()` counts the traversal's logical items without running it. Complete refusal returns the structural Error. Retained metadata survives close and subsequent edits.
 
 ### Open append contributions
 
@@ -172,6 +172,6 @@ Collection follows captured output membership and structural failure state, not 
 
 - Compare ready, synchronous, held and reversed settlements on both sides of selection, assignment, entry and capture. Check views, calls, positions, flags, D9 evidence, receiver rejections, source fields and logical credit separately.
 - Exercise narrow and broad comparator failures, veto versus ordinary failure, sort repair, preflight, direct and nested host failures, independent results and late capacity proof.
-- Compare a missing part and an expanded child, a marker and a pushed payload, first-gap grouping before and after repair, and separate whole, prefix and Complete collections. Use the [recovery controls](docs/array-iteration-views.md#recovery-controls).
+- Compare a missing part and an expanded child, a marker and a pushed payload, one terminal before repair and one appended payload after repair with space, and separate whole, prefix and Complete collections. Use the [recovery controls](docs/array-iteration-views.md#recovery-controls).
 - Self-modifying iteration, COW, aliases/cycles, retirement/re-entry, native isolation, and canonical metadata preserve ordering and last-use release.
 - Diagnostic work and retained history remain bounded under propagation, repeated failures, and fan-out.

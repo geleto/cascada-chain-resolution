@@ -101,8 +101,8 @@
     "work": 147
   },
   "programDigest": "c66501236a6f9a44ca898ceaa776fe8cd2e8e83a439665cc875a6bc74b3e58f6",
-  "guardDigest": "c3623a7e991dc0dffe728ee6b09a9f51de1d492926d9ec8eff78805e7f793eb9",
-  "ruleDigest": "15b3b95608d2222cce628c8ecc68935c6abf1b48c52ae7a52372940957f5f717",
+  "guardDigest": "f92dd32fd654cf5707ba00c4e5cfa665b732b57b916c06c225caaca6cb0bfabc",
+  "ruleDigest": "10e4e1026b873150587411144c0b16d12050e51e19f30cb1032f16890dd0e9f8",
   "examples": {
     "records": 187,
     "keys": [

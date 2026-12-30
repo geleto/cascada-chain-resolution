@@ -116,7 +116,7 @@ function runReaders(t,name,J,K,first,route) {
     if (J===0 && !assign) delete indexed[0]
     t.check(second,'a.data',display(nativeExport(out)),rejected ? '<edit>' : indexed)
     const bare=worlds({K:[0,1,E]},({K}) => edit(edit(view(arr('A'),policy),'splice',K,0,'X'),op,J,1))
-    t.parked('bare','one credit',grant(bare,1).request(),'survivor can be outside the grant',true)
+    t.opposite('bare','one credit',Boolean(grant(bare,1).request()),policy==='ordered' && J===0,'credit')
     t.opposite('bare','two credits',Boolean(grant(bare,2).request()),policy==='ordered','credit')
 }
 
@@ -146,7 +146,7 @@ export function* pacing(policy) {
     {
         const t=new Trial('ordinal',policy)
         t.integration(3,"Start with [0].slice(0,K). Add A, B and C with gaps E, F and G before them. Fill slice(1,3) with X. Prepend [p].slice(0,J), pull ordered in [0,2), widen to [0,4) and close.",
-            "Compare the eligible report ordinals before and after widening. Settle the prefix and inner selector separately, checking saved positions and causes.",
+            "Check the sole terminal before and after widening. Settle the prefix and inner selector separately, checking saved positions and causes.",
             "Resolve the prefix first and give a fresh reader three credits.")
         const rows=worlds({J:[0,1,G],K:[0,1,W]},({J,K}) => {
             const base=call(call(view(arr(0),policy),'slice',0,K),'concat',u,arr('A'),v,arr('B'),w,arr('C'))
@@ -154,26 +154,25 @@ export function* pacing(policy) {
             return view(call(call(arr('p'),'slice',0,J),'concat',clipped),'ordered')
         })
         const c=grant(rows,2)
-        const one=c.request(firstReport)
-        t.check('issue','first',Boolean(one),true,'credit')
-        t.check('issue','second eligible',c.offers().some(row => !row[0].cell),false,'credit')
-        const two=c.grant(0,4).request(firstReport)
-        t.check('widen','second',Boolean(two),true,'credit')
-        t.check('widen','exhausted ordinals',c.offers().some(row => !row[0].cell),false,'credit')
+        t.check('issue','terminal',c.offers().some(row => !row[0].cell),false,'credit')
+        t.check('issue','indexed',c.offers().some(row => !!row[0].cell),true,'credit')
+        const tail=c.grant(0,4).request(firstReport)
+        t.check('widen','terminal',Boolean(tail),true,'credit')
+        t.check('widen','duplicate',c.offers().some(row => !row[0].cell),false,'credit')
         c.close()
-        const position=(_,r) => two.byWorld.get(r.id).source.errorPosition
+        const position=(_,r) => tail.byWorld.get(r.id).source.errorPosition
         t.waits('close','retained position',rows,position)
+        t.live('close','last',rows,(_,r) => tail.byWorld.get(r.id).loop.last,'field',true)
+        t.waits('close','rank',rows,(_,r) => tail.byWorld.get(r.id).loop.index0)
         for (const j of [0,1,G]) {
             const sample=t.part('J',j===G?'G':j)
             const live=rows.filter(r => r.controls.J===j)
-            sample.live('J','position',live,position,'field',j===0 ? 1 : 2)
-            sample.waits('J','value',live,(_,r) => sources(two.byWorld.get(r.id).value))
-            const early=grant(live,3)
-            early.request(firstReport)
-            sample.opposite('J first','two in three credits',Boolean(early.offers().find(row => !row[0].cell)),j===0,'credit')
+            sample.live('J','position',live,position,'field',j===0 ? 0 : 1)
+            sample.waits('J','value',live,(_,r) => sources(tail.byWorld.get(r.id).value))
+            sample.opposite('J first','three credits',grant(live,3).offers().some(row => !row[0].cell),j===0,'credit')
         }
-        t.check('K','pairs',rows.slice(0,3).map(r => [one,two].map(b => display(b.byWorld.get(r.id).value))),
-            [['<F>','<G>'],['<E>','<F>'],['<E>','<F>']])
+        t.check('K','causes',rows.slice(0,3).map(r => display(tail.byWorld.get(r.id).value)),
+            ['<F+G>','<E+F>','<E+F>'])
         yield t
     }
     {

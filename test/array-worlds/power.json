@@ -9,16 +9,13 @@
   {
     "id": "zero-tie",
     "expected": [
-      "<E>",
-      "X"
+      0
     ],
     "altered": [
-      "X",
-      "<E>"
+      1
     ],
     "opposite": [
-      "X",
-      "<E>"
+      1
     ],
     "hits": 1
   },
@@ -133,29 +130,45 @@
     "regression": {
       "suite": "gaps",
       "checkpoint": "stored Error is an ordinary member",
-      "hits": 8
+      "hits": 20
     }
   },
   {
-    "id": "same-leaf",
-    "expected": 3,
-    "altered": 2,
-    "opposite": 3,
-    "hits": 2
+    "id": "repair-prepend",
+    "expected": [
+      "X",
+      "<E+F>"
+    ],
+    "altered": [
+      "<E+F>",
+      "X"
+    ],
+    "opposite": [
+      "<E>"
+    ],
+    "hits": 1
   },
   {
-    "id": "split-ordinal",
+    "id": "per-token-count",
     "expected": 3,
     "altered": 5,
-    "opposite": 3,
-    "hits": 3
+    "opposite": 1,
+    "hits": 1
   },
   {
-    "id": "same-leaf-group",
-    "expected": 3,
-    "altered": 2,
-    "opposite": 3,
-    "hits": 2
+    "id": "first-cause-only",
+    "expected": [
+      "X",
+      "<E+F>"
+    ],
+    "altered": [
+      "X",
+      "<E>"
+    ],
+    "opposite": [
+      "<E>"
+    ],
+    "hits": 1
   },
   {
     "id": "overwrite-cause",
@@ -241,7 +254,7 @@
   },
   {
     "id": "widen",
-    "expected": 2,
+    "expected": 1,
     "altered": 0,
     "opposite": 0,
     "hits": 6,
@@ -291,10 +304,10 @@
   },
   {
     "id": "gap-rank",
-    "expected": 1,
-    "altered": 2,
-    "opposite": 0,
-    "hits": 2
+    "expected": 0,
+    "altered": 1,
+    "opposite": 1,
+    "hits": 1
   },
   {
     "id": "earlier-write",
@@ -312,7 +325,7 @@
     "regression": {
       "suite": "credit",
       "checkpoint": "bind the unissued slots after moving survivors",
-      "hits": 7
+      "hits": 6
     }
   },
   {
@@ -507,7 +520,7 @@
     "regression": {
       "suite": "typing",
       "checkpoint": "equivalent repeated failures agree",
-      "hits": 18
+      "hits": 66
     }
   },
   {
@@ -519,7 +532,7 @@
     "regression": {
       "suite": "typing",
       "checkpoint": "shared reports preserve distinct origins",
-      "hits": 2
+      "hits": 14
     }
   },
   {

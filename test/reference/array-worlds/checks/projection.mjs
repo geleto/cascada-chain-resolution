@@ -274,7 +274,7 @@ function widths() {
 }
 
 function histories() {
-    let firstReports = 0, leaves = 0
+    let terminals = 0, leaves = 0
     for (const n of [1,2,3,7]) for (const shared of [false,true]) {
         let a = arr()
         const e = [], f = []
@@ -289,20 +289,16 @@ function histories() {
         const full = call(a,'slice')
         const positions = traversal(full).items.filter(o => !o.cell)
         const clipped = traversal(clip).items.filter(o => !o.cell)
-        assert.equal(loopLength(a), 2*n)
-        assert.equal(positions.length, n)
-        assert.equal(clipped.length, n)
-        let fCount = 0
-        for (let i = 0; i < n; i++) {
-            const g = n - 1 - i
-            expectErrors(positions[g].value, e[i], ...f.slice(i))
-            expectErrors(clipped[g].value, e[i])
-            assert.equal(positions[g].source.errorPosition, g)
-            assert.equal(positions[g].loop.index0, 2*g)
-            fCount += sources(positions[g].value).length - 1
-            firstReports++
-        }
-        assert.equal(fCount, shared ? n : n*(n+1)/2)
+        assert.equal(loopLength(a), n+1)
+        assert.equal(positions.length, 1)
+        assert.equal(clipped.length, 1)
+        expectErrors(positions[0].value,...e,...f)
+        expectErrors(clipped[0].value,...e)
+        assert.equal(positions[0].source.errorPosition,0)
+        assert.equal(positions[0].loop.index0,n)
+        const fCount = sources(positions[0].value).length - n
+        terminals++
+        assert.equal(fCount,shared ? 1 : n)
         assert.equal(sources(query(a)).length, n + (shared ? 1 : n))
         assert.equal(loopLength(edit(a,'reverse')), n+1)
         leaves += fCount
@@ -310,22 +306,23 @@ function histories() {
     const before = edit(arr('X'),'splice',E,0,'a')
     const after = edit(before,'splice',1,F)
     const mixed = edit(edit(after,'unshift','H'),'splice',G,0,'b')
-    checkSequence(mixed,['<G>','H','<E+F>','X'])
-    const partial = repair(mixed,3)
-    checkSequence(partial,['<G>','H','<E+F>','X'])
-    expectErrors(edit(partial,'assign',0,1), E,F)
+    checkSequence(mixed,['H','X','<E+F+G>'])
+    const appended = repair(mixed,3)
+    checkSequence(appended,['H','X','<E+F+G>'])
+    expectErrors(edit(appended,'assign',0,1), E,F,G)
+    expectErrors(edit(appended,'assign',2,1))
     expectErrors(call(edit(after,'sort'),'slice',0,1), E,F)
     const late = edit(edit(edit(before,'unshift','H'),'splice',G,0,'b'),'splice',2,F)
-    checkSequence(late,['<F+G>','H','<E+F>','X'])
+    checkSequence(late,['H','X','<E+F+G>'])
     for (const leaf of [E,G]) {
         const a = edit(edit(arr('A','B'),'splice',E,0,'lost'),'splice',2,F)
         const joined = call(edit(a,'push','C'),'concat',empty(leaf))
         const stored = repair(edit(joined,'pop'),3)
-        assert.deepEqual(gaps(stored), [3])
-        expectErrors(read(stored,0), E,F)
-        expectErrors(edit(stored,'assign',0,1), leaf)
+        assert.deepEqual(gaps(stored), [])
+        expectErrors(read(stored,2), E,F,leaf)
+        expectErrors(edit(stored,'assign',2,1))
     }
-    return { firstReports, leaves }
+    return { terminals, leaves }
 }
 
 export function projectionChecks() {

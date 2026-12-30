@@ -22,7 +22,7 @@ const kernel=new Set(["agreement","blocking","cycles","evidence","physical","rep
     "status","transport","rope","dense","width","width-kernel","public-healthy"])
 const moduleFor={
     "public-healthy":"array-invocation",coordinates:"coordinates",runs:"gap-runs",scatter:"scatter",
-    patterns:"start-union",stored:"recovery",ranks:"ranks",rope:"rope",dense:"transfer",
+    patterns:"container",stored:"recovery",ranks:"ranks",rope:"rope",dense:"transfer",
     width:"width","width-kernel":"width",credit:"traversal","capacity-work":"capacity",
     "structural-work":"container","pattern-spans":"adapter",cuts:"refine"
 }

@@ -126,9 +126,6 @@ function range(v,q,provider,work,take) {
                 if (ordered) return false
             } else emit(from+i,R.span(k,x))
             return !stopped
-        },0,false,(span,i)=>{
-            emit(from+i,span)
-            return !stopped
         })
     } else {
         const end=Math.min(to,hi)

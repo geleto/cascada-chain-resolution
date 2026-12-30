@@ -7,6 +7,12 @@ import { MISSING, scalar, failure, marker, sources, sourceBlockers, LOST, veto, 
     options, SKIP, held, placementBlockers } from "./facts.js"
 import { union, block, common, unresolved } from "./evidence.js"
 
+// Until classification, the part may expand a captured Array with
+// unplaced loss, even at zero width. Typed scalars never take this path.
+function unclassified(blockers) {
+    return {...variable(blockers),gapChoice:blockers}
+}
+
 function leaf(cell) {
     if (cell.ownFailure && !cell.structural) {
         const {origins,blockers}=cell.ownFailure
@@ -26,9 +32,10 @@ function leaf(cell) {
                 }
                 return value
             }
-            return variable(block(selector,block(a.blockers,b.blockers)))
+            const pending=block(selector,block(a.blockers,b.blockers))
+            return a.gapChoice || b.gapChoice ? unclassified(pending) : variable(pending)
         })
-        if (cell.blockers) return variable(cell.blockers)
+        if (cell.blockers) return unclassified(cell.blockers)
         if (failure(cell)) cell=marker(sources(cell),MISSING)
     }
     return fixed(R.span(1,cell))
@@ -45,7 +52,7 @@ export function spread(cell) {
     if (cell.array && !cell.ownFailure && !cell.structural) {
         const {frames,root}=cell.array
         if (!root) return frames.map(part => ({...part,rejection:undefined,mayReject:undefined,certainRejection:undefined}))
-        if (!failure(root)) return [variable(root.blockers)]
+        if (!failure(root)) return [unclassified(root.blockers)]
         return [leaf(root)]
     }
     return [leaf(cell)]
@@ -131,12 +138,12 @@ export function finiteShape(input,depth,limit=LIMIT,work) {
 export function flatten(input,control=payload(1),cycle,ancestry) {
     const {data,gaps}=input
     if (!data) return {frames:[variable(input.blockers)]}
-    if (control.value===0 && !control.blockers && !failure(control) && data.present===data.length)
-        return {frames:[{...input,rejection:undefined,certainRejection:undefined,mayReject:undefined}]}
     let needed=false
-    R.visitRuns(data,x=>{
+    if (control.value!==0 || control.blockers || failure(control)) R.visitRuns(data,x=>{
         if (sensitive(x)) {needed=true;return false}
     })
+    if (!needed && data.present===data.length)
+        return {frames:[{...input,rejection:undefined,certainRejection:undefined,mayReject:undefined}]}
     if (needed && veto(control)) return {root:control,frames:[]}
     if (needed && control.blockers) {
         const skeleton=data.present

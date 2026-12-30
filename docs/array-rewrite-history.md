@@ -32,6 +32,10 @@ The [width probe](../test/experiments/array-shrinking-history.mjs) reproduced th
 
 On 25 December the user chose the [current width measurements](array-rewrite-plan-claude.md#57-work-l2-indexes-and-collapse) as the comparison for E7. Keep the growth and work checks. Prefer simple shared code when a special case would buy only a small saving on rare inputs. The earlier 96.4% saving is historical. The [source import rule](array-rewrite-plan-claude.md#511-guardrails) prohibits new cycles and allows existing storage and kernel cycles to remain. A [previous attempt](runtime-evolution-plan.md#L444) to separate Array storage and publication added coordination without simplifying the operation. This decision leaves cyclic application data unchanged.
 
+## One ordered terminal in plan v122
+
+On 30 December 2026 [v122](array-rewrite-plan-claude.md#iteration-and-structural-repair) superseded the earlier grouping and ordinal rules. With E and F on opposite sides of X the ordered list is X then compound(E,F). Shallow repair with space stores that Error after X. A rejected write shares the terminal but clears on repair. Earlier indexed positions keep their coordinates. A caller that used one credit to see E first may need [a different grant or view](array-scatter.md#terminal-delivery). Correcting the appended payload now replaces all its causes together. The support still selects causes precisely before repair. Streaming the children remains [separate work](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered).
+
 ## Structural report position and evidence in plan v121
 
 On 18 December 2026 [D33](array-iteration-views.md#captured-source-metadata) kept one optional field, `loop.source.errorPosition`. An `ordered` report uses the first possible structural interruption in captured indexed coordinates. A [standalone rejected write](array-scatter-assignment.md#iteration) has no such position. With zero indexed cells the same E can accompany repair to `[]` or `[E]`. The position can therefore wait even when the rank is 0.
@@ -50,7 +54,7 @@ On 18 December 2026 v120 moved the start and extent of a report under `loop.sour
 
 On 18 December 2026 [D28](array-iteration-views.md#first-loss-and-admission) retained `loopLength()` so a caller can request a total before the first binding. It shares the calculation with `loop.length`. The previous Complete convention returned the prefix count even on refusal. With the recovery window retired there is no sequence of that length for a refused Complete traversal. Return the structural Error without triggering a loop's reserved effects.
 
-Keep the [full prefix terminal](array-iteration-views.md#first-loss-and-admission), including independent failures in the omitted suffix. An actual loop copy may be all the caller retains. Keep [separate ordered reports](array-scatter.md#reporting-at-the-first-surviving-gap) for independent correction after repair. The rewrite delivers completed diagnostics. The [later streaming phase](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) lets a confirmed child release a pending contributor without weakening either rule.
+Keep the [full prefix terminal](array-iteration-views.md#first-loss-and-admission), including independent failures in the omitted suffix. An actual loop copy may be all the caller retains. Keep [separate ordered reports](https://github.com/geleto/cascada-chain-resolution/blob/f8c130997324f4371b2a5fdf6e5296bf8df90029/docs/array-scatter.md#reporting-at-the-first-surviving-gap) for independent correction after repair. The rewrite delivers completed diagnostics. The [later streaming phase](streaming-compound-error-causes-plan.md#reports-in-prefix-and-ordered) lets a confirmed child release a pending contributor without weakening either rule.
 
 ## Iteration progress and source coordinates in plan v118
 

@@ -72,7 +72,7 @@ for (let i=0; i<80; i++) {
 assert.deepEqual(cells(accepted),['A',...Array.from({length:80},(_,i) => i)])
 assert.deepEqual(nativeExport(older),['A'])
 expectErrors(nativeExport(omitted),E)
-assert.deepEqual(cells(repair(omitted)),['<E>','A'])
+assert.deepEqual(cells(repair(omitted)),['A','<E>'])
 for (const existing of [false,true]) {
     const rows=worlds({P:['A',F],K:[0,1,E]},({P,K}) =>
         edit(arr(existing ? P : 'A'),'splice',K,0,existing ? 'X' : P))

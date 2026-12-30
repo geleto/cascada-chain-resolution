@@ -36,7 +36,7 @@ function decisions(p) {
         assert.equal(next.after.rejects.length,Number(skip))
         assert.deepEqual(gaps(next.after),skip ? [] : [0,1])
         assert.deepEqual(sources(query(call(next.after,'slice'))),skip ? [] : why)
-        assert.deepEqual(cells(repair(next.after)),skip ? ['B'] : ['<'+why.join('+')+'>','B'])
+        assert.deepEqual(cells(repair(next.after)),skip ? ['B'] : ['B','<'+why.join('+')+'>'])
         assert.deepEqual(cells(repair(first.after)),['A','B'])
         assert.deepEqual(sources(query(first.after)),why)
         const stored = arr(r,int(r),filter('int',r,0))
@@ -131,7 +131,7 @@ function conversion(p) {
             assert.equal(r.result.skip,skip)
             assert.deepEqual(sources(r.result),why)
             assert.deepEqual(gaps(r.after),skip ? [] : [0,1])
-            assert.deepEqual(cells(repair(r.after)),skip ? ['B'] : ['<'+why.join('+')+'>','B'])
+            assert.deepEqual(cells(repair(r.after)),skip ? ['B'] : ['B','<'+why.join('+')+'>'])
         }
         const direct = run(a,'splice',[...values.slice(0,2),'Y'])
         if (values.length > 1) assert(direct.veto)

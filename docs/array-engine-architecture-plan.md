@@ -17,7 +17,7 @@ The [runtime contract](data-limitations.md#logical-arrays) and [independent expe
 
 **Where to record a decision.** Imagine replacing a tree with a linear scan on a small input. The expected answers, effects, deadlines and release points stay the same. Describe those requirements and their counterexamples in the functional specification. Describe the structure, its interface, its invariants and how it meets the work bounds in the architecture. Keep the phase assignment with the corresponding check.
 
-For example, a cursor that advances past the first gap must never deliver the same interruption twice. A new slice can report it at a different gap. The [selection and reporting rules](array-scatter.md#reporting-at-the-first-surviving-gap) decide the answers. The [private Scatter operations](array-engine-architecture.md#scatter-range-container) explain how the engine distinguishes the two requests.
+For example, a cursor advancing past an occupied gap still owes the terminal once. A new slice can exclude that gap or change its position. The [selection and reporting rules](array-scatter.md#one-terminal-report) decide the answers. The [private Scatter operations](array-engine-architecture.md#scatter-range-container) explain how the engine distinguishes the two requests.
 
 Use the [contract revision process](array-rewrite-plan-claude.md#516-early-answers-and-implementation-cost) if a proposal would change observable behavior. Update the affected contract and independent expectation together. A different representation that preserves the contract needs only its design rationale and evidence.
 
@@ -62,7 +62,7 @@ Start with the smallest programs that could invalidate a shared interface. Work 
 
 | Risk | First check |
 | --- | --- |
-| Scatter composition | Can [two images of one gap](array-engine-scatter-storage.md#one-gap-with-two-images) stay separate for selection and still report once? Can the [existing projection handle a shift](array-engine-architecture.md#counting-groups-after-a-shift)? |
+| Scatter composition | Can [two images of one gap](array-engine-scatter-storage.md#one-gap-with-two-images) stay separate for selection and still report once? Can the [existing projection handle a shift](array-engine-architecture.md#shifting-and-reversal)? |
 | Coordinate reuse | Can a [reused block](array-rewrite-plan-claude.md#coordinate-composition-in-phase-2) preserve the answer and deadline when an earlier bound tightens? Identify the work needed to prove reuse safe. |
 | Typed handoff | Can a [ready Error](array-engine-architecture.md#typed-handoff) cross a temporary while its permission to veto remains undecided? |
 | Kernel dependencies | Can [conversion of an Array argument](array-engine-architecture.md#conversion-and-the-adapter) ask about its input and supply evidence to the invoking operation without a reverse import? |
@@ -106,7 +106,7 @@ Use the examples that challenge the current choice first. Each pair exposes a di
 | [A known Error with permission still pending](array-typed-thenables.md#answers-before-the-exact-type) | `["text"].includes(q)` for a Number result, then the [same search with a selected Number or String use](array-typed-thenables.md#selecting-a-use) | How the domain, diagnostic and permission travel independently, and which failure can veto an edit |
 | [Bounded assignment](array-scatter-assignment.md#required-progress) `a[K] = v` with K held | [Child mutation](array-rewrite-plan-claude.md#59-kernel-adapter) `a[0].n = 5` with one logical destination, then two possible children | Where selection, authority and publication have to agree |
 | `r = [].concat(K, ["T"])` and `r.at(-1)` before [proof of overflow](data-limitations.md#array-capacity) | A completed independent `r.length = 0` before proof, with an earlier capture kept | Which answers stand, what still depends on the producer and who applies a late proof |
-| [Repair of a captured Array](array-scatter.md#one-ordered-projection) | Interleaved groups, a placement with its own failure and a receiver rejection | How one publication clears the applicable status and rejection and stores the groups that fit |
+| [Repair of a captured Array](array-scatter.md#one-ordered-projection) | Losses on both sides of a cell, own failure and a receiver rejection | How one publication clears status and rejection and appends all unplaced causes if there is room |
 
 For example, sketch `flat(1)` first as a loop that appends values. Now give it a child with no cells and one gap. What has to cross the interface for the result to keep that gap? Use the same child twice. Which facts can be shared, and which depend on the output offset? Check failed depth and pending classification before generalizing the sketch.
 
@@ -127,7 +127,7 @@ Take the [held insertion](array-engine-architecture.md#one-edit-several-answers)
 | Shared operations | Search and traversal can share the proof that the original 7 survives. |
 | Cohesion | The splice definition owns the insertion request. The cursor owns which items it has delivered. |
 | Kernel integration | The cursor asks about its captured version through the adapter, even if the receiver has since been replaced. |
-| Semantic representations | The occurrence of 7, its value, its indexed position and its logical rank are different facts. |
+| Semantic representations | The occurrence of 7 and its value can be certain while its position is pending. Its indexed position and logical rank agree. |
 | Policies | A successful `includes` needs no cursor credit. An ordered pull needs credit. A Complete pull also needs admission. |
 | Lifetimes and state transitions | Deliver 7 once, keep a requested index alive after close and release the rest of that reader's work. |
 | Interchangeable implementations | A scan and an index must allow the same first delivery with two credits and the same wait with one. |
@@ -183,9 +183,9 @@ Use the [opening splice](array-engine-architecture.md#the-splice-from-issue-to-r
 | Program | What it can expose |
 | --- | --- |
 | [Two held insertions separated by an append, then a reversal](array-engine-architecture.md#two-pending-edits) | Which facts must survive the first edit? Can the second reader finish while the first still waits, without enumerating combinations of controls? |
-| [Shift on three equal cells](array-engine-architecture.md#counting-groups-after-a-shift) with starts at `{0,1,3}` or `{0,2,3}` | Derive 4 and 5 through the existing projection before proposing a new summary. Which information do endpoint counts lose? |
+| [Shift on three equal cells](array-engine-architecture.md#shifting-and-reversal) with starts at `{0,1,3}` or `{0,2,3}` | Derive three items after either shift. Which selection still distinguishes the two gap supports? |
 | [Array-valued numeric start](array-engine-architecture.md#conversion-and-the-adapter) | Trace conversion, evidence delivery and publication in order. Draw source imports separately. Check the [dependency graph](../test/fixtures/array-dependencies.mjs) before settling the adapter. |
-| [Restrict a gapped source, repair it and append a tail](array-scatter.md#pending-selections-and-release) | A structural count changes indexed coordinates. Can the rear reader reach the new tail while the earlier count is pending? |
+| [Restrict a gapped source, repair it and append a tail](array-scatter.md#pending-selections-and-release) | Repair can add one position after the existing cells. Can the rear reader reach the new tail while that append is conditional? |
 | [Sort with a comparator](array-method-specification.md#7-sort-and-tosorted) and ignore the returned value | Who still performs the required host action? Can a known span escape before whole-result validity is settled? |
 
 Use the [earlier audit](array-architecture-audit.md#what-has-grown) to challenge the result. Look for two components deciding the same fact, a component collecting unrelated responsibilities, or a layer forwarding information it should never need to understand. Try moving one decision and deleting two abstractions. Check where the displaced work went.
@@ -256,10 +256,10 @@ Use the [Phase 2 checklist](array-rewrite-plan-claude.md#prompt-2-engine-design-
 | Steps 1–4, caller, component and dependency boundaries | [Method definitions](array-engine-architecture.md#method-definitions), [shared cut](array-engine-architecture.md#one-cut-two-outputs), [conversion and module trace](array-engine-architecture.md#conversion-and-the-adapter) and [guardrails](../test/array-dependencies.test.js). | Bind the actual operation before inspection and test ordered dispatch and resumption in Phase 3. |
 | Step 5, law and counterexample | [Invariants](array-engine-architecture.md#architectural-laws), [composition](array-engine-architecture.md#checks-on-composed-operations) and [opposing controls](../test/array-pilot/README.md#coverage-map) exercise versions, occurrence multiplicity, uncertainty, validity and independent release. | Preserve across provider replacement, wakeup, collapse and integrated COW. |
 | Step 6, availability and last use | [Per-output bindings](array-engine-architecture.md#input-lifetimes), [frontiers](array-engine-architecture.md#partial-answers-and-independent-readers), [typed uses](array-engine-architecture.md#typed-handoff) and [healthy measurements](../test/array-pilot/MEASUREMENTS.md). | Measure real installations, first delivery, remaining uses, actions, release and repeated access in Phases 3, 5 and 6. |
-| Step 7, whole-operation traces | [Splice and closure](array-engine-architecture.md#the-splice-from-issue-to-release), [shift](array-engine-architecture.md#counting-groups-after-a-shift), [two edits](array-engine-architecture.md#two-pending-edits), [repair](array-engine-architecture.md#counts-and-rank-lookup), [Sort](array-engine-architecture.md#method-sort) and [publication](array-engine-architecture.md#publishing-a-version). | [Live probes](array-engine-handoff.md#executable-scope) cover the limited routes, including E8. Full command integration is Phase 6. |
+| Step 7, whole-operation traces | [Splice and closure](array-engine-architecture.md#the-splice-from-issue-to-release), [shift](array-engine-architecture.md#shifting-and-reversal), [two edits](array-engine-architecture.md#two-pending-edits), [repair](array-engine-architecture.md#counts-and-rank-lookup), [Sort](array-engine-architecture.md#method-sort) and [publication](array-engine-architecture.md#publishing-a-version). | [Live probes](array-engine-handoff.md#executable-scope) cover the limited routes, including E8. Full command integration is Phase 6. |
 | Step 8, simpler alternatives and change rehearsal | [Change boundaries](array-engine-architecture.md#where-a-change-should-land), [questions resolved](array-engine-architecture.md#open-design-questions) and [costs](array-engine-architecture.md#contract-costs). Keep rear 9 without length and preserve the wait at −2. | E10 after Gate A. Provider parity, performance and release repeated through 10,000 edits, then full public acceptance. |
 
-Use the [independent review and run record](array-engine-decisions.md#phase-2-design-and-pilot) for findings and corrections. The [case index](../test/array-worlds/README.md#follow-one-id) distinguishes a design answer, a pilot decision and an outstanding execution check.
+Use the [independent review and run record](array-engine-decisions.md#phase-2-design-and-pilot) and the [v122 re-review](array-engine-decisions.md#v122-terminal-and-repair-verification) for findings and corrections. The [case index](../test/array-worlds/README.md#follow-one-id) distinguishes a design answer, a pilot decision and an outstanding execution check.
 
 ## What Prompt 2 delivers
 

@@ -34,11 +34,11 @@ export function pendingCut(n) {
 }
 
 export const pendingRepair = {
-    copies: 4, chunk: ["A", "B"], expected: [0, 2, 3, 5, 6, 8, 9, 11, 12],
+    copies: 4, chunk: ["A", "B"], expected: [0, 2, 3, 4, 5, 6, 7, 8, 9],
 }
 export function growingStarts(n) {
-    return { n, counts: Array.from({ length: n }, (_, j) => 2 * (j + 1)),
-        positions: Array.from({ length: n }, (_, j) => [2 * j, j]),
+    return { n, counts: Array.from({ length: n }, (_, j) => j + 2),
+        positions: [[n,0]],
         afterReverse: n + 1, pairs: n * (n + 3) / 2 }
 }
 

@@ -157,6 +157,19 @@ for (const value of ['not-a-sample',0]) {
     due(values.tail,'F')
 }
 
+// The last indexed member survives either input. A managed part can
+// bring an unplaced loss, even if every sampled host part was clean.
+for (const value of [[7],ref('b')]) {
+    const m=program({a:[],b:[1]},[['w','splice!','b',E,0,'lost'],
+        ['c','concat','a',K,['T']],['r','open','c'],['p','pull','r']],{K:held(value)})
+    const path=new Map(m.readers.r[0]), before=path.get('drained')
+    due(before['r.0.value'],'T')
+    due(before['r.0.source.last'],true)
+    due(before['r.0.source.revindex0'],0)
+    assert.equal(before['r.0.last'].coverage,SAMPLE)
+    due(path.get('K')['r.0.last'],Array.isArray(value))
+}
+
 // A pending diagnostic has a fixed role. In an open producer, only the
 // unconditional push can be used until the choice of a second push.
 {
@@ -273,7 +286,7 @@ for (const flagged of [true,false]) {
         ...flagged ? [['mask','flag','a','x',E]] : [],
         ['old','capture','a'],['fix','repair','a','x'],['after','capture','a'],
         ['again','repair','a','x'],['repeated','same','a',ref('after')],
-        ['same','same','a',ref('old')],['sibling','read','a','y'],['first','read','a','x',0]
+        ['same','same','a',ref('old')],['sibling','read','a','y'],['first','read','a','x',0],['tail','read','a','x',1]
     ]
     const m=program({a:{x:K,y:P},u:[]},commands,{K:held(ref('child')),P:never})
     const t=m.timeline[0].values
@@ -286,7 +299,8 @@ for (const flagged of [true,false]) {
     } else waits(t.same)
     const settled=m.timeline.at(-1).values
     due(settled.same,false)
-    assert.equal(forRuntime(settled.first).value.error,'E')
+    due(settled.first,9)
+    assert.equal(forRuntime(settled.tail).value.error,'E')
     waits(settled.sibling)
 }
 

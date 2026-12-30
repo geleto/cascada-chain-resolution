@@ -97,7 +97,7 @@ function filters() {
     assert.equal(getErrors(reentered,[],ctx),E)
     const splice=x=>apply(array("B"),"splice",[transfer(ctx,x),0,"Y"]).next
     assert.deepEqual(contents(edit(splice(t),L.repair)),["B"])
-    assert.deepEqual(contents(edit(splice(getErrors(reentered,[],ctx)),L.repair)),["<E>","B"])
+    assert.deepEqual(contents(edit(splice(getErrors(reentered,[],ctx)),L.repair)),["B","<E>"])
     return {transforms:4,groups:6,fields:3}
 }
 
@@ -377,7 +377,7 @@ function reentry(reverse,end) {
             if (name==="ordinary") assert.deepEqual(refs(find(array("text"),use)),["E"])
             const next=edit(array("B"),"splice",use,0,"Y")
             assert.deepEqual(exact(copy(next,"slice")),skip===WAIT ? WAIT : skip ? [] : ["E"])
-            assert.deepEqual(contents(edit(next,L.repair)),skip===WAIT ? WAIT : skip ? ["B"] : ["<E>","B"])
+            assert.deepEqual(contents(edit(next,L.repair)),skip===WAIT ? WAIT : skip ? ["B"] : ["B","<E>"])
         }
         assert.equal(getErrors(holder,[],ctx),E)
     }

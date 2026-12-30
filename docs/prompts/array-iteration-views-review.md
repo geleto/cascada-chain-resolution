@@ -57,7 +57,7 @@ Apply a positional edit after a failure, including one issued while the failure 
 
 Contrast an unplaced gap on zero cells, an indexed loss marker, a payload Error and a rejected write with no changed cell. Reuse the same Error leaf in several roles. For each view derive item bindings, the first obstruction, terminal outcome, `else`, loop metadata, exact causes, output mutations and what a retry can correct. Can a diagnostic create a body without a source position, disappear as healthy exhaustion or make a clean prefix wait for an unrelated suffix? Compare whole-Array reporting with failure of this particular traversal. Ask for `loopLength()` before starting a loop. Separate the structural Error of a refused Complete count from the target effects of an actual refusal.
 
-Compare a standalone rejection with a coalesced structural group at the same terminal rank. Can `loop.source.errorPosition` settle independently, including a choice between 0 and `undefined` after close? On `prefix` separate the work of binding from inspecting the omitted members. Contrast a branch-local reflection failure with the query’s own failure and keep a terminal copy through owner replacement.
+Compare a standalone rejection with a terminal combining a rejection and unplaced losses at different gaps. Can `loop.source.errorPosition` settle independently, including a choice between 0 and `undefined` after close? On `prefix` separate the work of binding from inspecting the omitted members. Contrast a branch-local reflection failure with the query’s own failure and keep a terminal copy through owner replacement.
 
 ### Which work may start?
 
@@ -74,7 +74,7 @@ Trace one pending edit through both outputs, recovery, publication, cursor deliv
 
 ### What could cleanup accidentally remove?
 
-Use the recent [v115 and v116 evidence](../array-rewrite-history.md) as controls. Check patterned starts through `flat` and partial repair, including irregular overlapping masks, causes away from a group's first gap, and the early Phase 2 comparison of coordinate composition under changing bounds. Distinguish uncertainty about a live input from a failed operation's settled recovery. Compare fresh and parked readers through collapse. In Gate A check the same Error leaf with different typed uses and a retired parent's deep Error counters on re-entry, including settlement during retirement. Preserve the discriminating observations when replacing old window fixtures. Report only material gaps in the revised checks.
+Use the recent [v115 and v116 evidence](../array-rewrite-history.md) as controls. Check patterned supports through `flat` and repair with one free slot or none, including irregular overlapping masks, causes away from the earliest gap, and the early Phase 2 comparison of coordinate composition under changing bounds. Distinguish uncertainty about a live input from a failed operation's settled recovery. Compare fresh and parked readers through collapse. In Gate A check the same Error leaf with different typed uses and a retired parent's deep Error counters on re-entry, including settlement during retirement. Preserve the discriminating observations when replacing old window fixtures. Report only material gaps in the revised checks.
 
 ## Optional final challenge if resolution order is proposed
 

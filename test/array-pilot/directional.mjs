@@ -203,7 +203,7 @@ function slices(n,op,count) {
     assert.equal(slot(a,0).cell.origins.size,n+2)
     assert.equal(slot(a,-1).cell.origins.size,n+1)
     for (let gap=0;gap<=width;gap++) assert.equal(S.summarize(gaps,gap,gap,true),gap<=2?k:undefined)
-    assert.equal(S.order(gaps,width).count(),1)
+    assert.equal(S.first(gaps),0)
     return {op,n,width,issue}
 }
 

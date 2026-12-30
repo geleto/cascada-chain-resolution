@@ -19,7 +19,7 @@ const receipt=instrumentRuntime([["array/evidence.js",[
     tick("group.add(input)","cached"),
     tick("const next = todo.pop()","visited")
 ]],["array/rope.js",[
-    tick("const width=node.length","cuts"),
+    tick("function restrict(node, start, end) {","cuts"),
     tick("function read(part, rear) {","nodes"),
     tick("function span(length, placement) {","spans"),
     ["else result = measure.run(part.placement, part.length)",

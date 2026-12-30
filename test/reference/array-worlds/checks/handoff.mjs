@@ -226,7 +226,7 @@ function move(p,q) {
     const left = act(tracked,['list'],'push',['L'])
     const right = act(fix(tracked,'list'),['list'],'push',['R'])
     assert.deepEqual(cells(left.list),[1,'L'])
-    assert.deepEqual(cells(right.list),['<E>',1,'R'])
+    assert.deepEqual(cells(right.list),[1,'<E>','R'])
     assert.deepEqual(gaps(tracked.list),[0])
 }
 

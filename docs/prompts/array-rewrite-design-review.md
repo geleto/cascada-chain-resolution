@@ -98,14 +98,14 @@ Design a credible alternative **even if the proposal is correct**. For the most 
 Trace a difficult operation from its issued edit to kernel publication. Follow the relevant questions (`Shape`, `Range`, `Members`, `ErrorBound`) through private Scatter operations and incremental evaluation. Identify who knows each fact first, who owns it and who needs it last.
 
 - Can one edit describe both outputs, recovery and effects without clients normalizing controls again?
-- Can `add`, `project`, `combine`, `summarize` and `reports` keep fragments, grouping and occurrence filtering private through partial repair? Can the kernel publish and retire versions without understanding fragments or duplicating selection policy?
+- Can `add`, `project`, `combine`, `summarize` and `first` keep fragments and local evidence private through selection, terminal delivery and repair at capacity? Can the kernel publish and retire versions without understanding fragments or duplicating selection policy?
 - Can one evaluator serve fresh and incremental execution while the kernel retains mutation authority, host actions, graph ownership and Error collection? Does any client have to decide the same question again?
 
 For each distinction you would remove, seek the smallest continuation that needs it. Compare the strongest versions of both designs on the same healthy, failed, pending and repaired programs. Name the state, transitions, coupling and work that disappear **and** what replaces them. Count cost moved to other layers. State any loss of behavior, precision or concurrency explicitly. Distinguish a simplification that preserves the contract from a proposed policy change.
 
 ### 4. Test whether the work bounds are achievable
 
-Construct a growing family with small inputs or observations relative to the work you suspect. Try independent histories joined and split repeatedly, shared causes with many distinct starts, repeated zero-cell expansions, a bounded query after many pending edits, or readers that release different versions at different times.
+Construct a growing family with small inputs or observations relative to the work you suspect. Try independent histories joined and split repeatedly, shared causes with many distinct supports, repeated zero-cell expansions, a bounded query after many pending edits, or readers that release different versions at different times.
 
 Separate logical output and required retained versions from visits, copies, subscriptions, wakeups and retained history. Check the healthy path too. Use an argument or measurements at increasing sizes. A slow naive implementation proves little. Try a better implementation behind the same interface. Account for compressed runs and sharing before claiming work proportional to logical width. Identify the exact promise, representation or ownership decision that still forces the cost, or the substantial work a different design would avoid.
 
