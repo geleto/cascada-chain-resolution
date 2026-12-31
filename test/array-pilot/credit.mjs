@@ -3,6 +3,8 @@
 // captured terminal or occurrence, independently of further pulls.
 import assert from "node:assert/strict"
 import * as O from "../reference/array-worlds/index.mjs"
+import {Cursor} from "../reference/array-worlds/traversal.mjs"
+import {version} from "../../src/array/transfer.js"
 import { arr,E,F,sequence } from "../reference/array-worlds/checks/helpers.mjs"
 import * as S from "../../src/array/scatter.js"
 import * as R from "../../src/array/rope.js"
@@ -291,6 +293,52 @@ function jump() {
     return 3
 }
 
-console.log(JSON.stringify({grants:grants(),repeated:repeatedMember(),admitted:afterAdmission(),footer:[footer(1),footer(2)],counts:counts(),
+function residuals() {
+    const source=arr(..."ABCDEFG")
+    const rows=[0,2].map(i=>O.call(source,"slice",i,i+5))
+    const values=["ABCDE","CDEFG"].map(s=>array(...[...s].map(token)))
+    const alternatives=xs=>version(xs.map(a=>a.frames[0]),k)
+    let queries=0
+    for (const policy of [ORDERED,COMPLETE]) {
+        const live=project(alternatives(values),policy)
+        const finals=values.map(v=>project(v,policy))
+        function visit(first,end,sent) {
+            const oracle=new Cursor(rows).grant(first,end)
+            const ranks=x=>finals.map(v=>v.inspect(x.binding).rank)
+            const key=items=>items.map(x=>x.loop.index0).join()
+            for (const binding of sent) {
+                const chosen=ranks({binding}).join()
+                oracle.request(xs=>xs.find(xs=>key(xs)===chosen))
+            }
+            const actual=eligible(live,first,end,sent)
+            const expected=oracle.offers().map(key).sort()
+            assert.deepEqual(actual.map(x=>ranks(x).join()).sort(),expected)
+            queries++
+            for (const hit of actual) {
+                assert.equal(hit.source.present,true)
+                assert.equal(hit.loop.length,5)
+                const [a,b]=ranks(hit)
+                assert.equal(hit.loop.index0,a===b ? a : WAIT)
+                assert.equal(hit.loop.revindex0,a===b ? 4-a : WAIT)
+                visit(first,end,[...sent,hit.binding])
+            }
+        }
+        for (let end=1;end<=5;end++) for (let from=0;from<end;from++) visit(from,end,[])
+        const missing=alternatives(["BC","AC","AB"].map(s=>array(...[...s].map(token))))
+        assert.equal(pull(project(missing,policy),[],2),WAIT)
+        // A no-write reversal preserves the original hole at zero.
+        const reverse=x=>project(edit(edit(array({present:false,token:"hole"},token(7)),L.deletion,x),"reverse"),policy)
+        const uncertain=reverse(held())
+        assert.equal(pull(uncertain,[],1),WAIT)
+        const sent=[],hole=pull(uncertain,sent,2)
+        assert.equal(hole.source.present,false)
+        assert.equal(hole.loop.index0,WAIT)
+        assert.equal(reverse(1).inspect(hole.binding).rank,0)
+        assert.equal(reverse(0).inspect(hole.binding).rank,1)
+    }
+    return queries
+}
+
+console.log(JSON.stringify({residuals:residuals(),grants:grants(),repeated:repeatedMember(),admitted:afterAdmission(),footer:[footer(1),footer(2)],counts:counts(),
     consecutive:consecutive(),stacked:[1000,5000,10000].map(stacked),
     handoff:handoff(),jumps:jump()}))

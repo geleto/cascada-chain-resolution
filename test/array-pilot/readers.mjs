@@ -5,6 +5,7 @@ import { WAIT } from '../../src/array/facts.js'
 import { diagnosis, valueOf } from './program.mjs'
 
 const encode=x=>x===undefined ? {$:'undefined'} : x
+export const allFields=["index0","index","revindex0","revindex","length","first","last"]
 
 function alternatives(view,state) {
     if (state.done || !state.pending) return [state]

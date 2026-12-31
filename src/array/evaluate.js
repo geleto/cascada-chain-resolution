@@ -44,7 +44,7 @@ export function repairPlacement(captured,description) {
 }
 
 const controls=(description,inputs)=>inputs.map((x,i)=>description.roles[i]===D.ITEM ? undefined : x)
-const plainWidth=q=>q?.kind===D.SHAPE && !q.cursor && !q.policy
+export const plainWidth=q=>q?.kind===D.SHAPE && !q.cursor && !q.policy
 
 // A shape query can skip a width-preserving tail. After crossing
 // the first edit which needs other facts, resolve all of its suppliers.
@@ -57,9 +57,25 @@ function widthSource(link,provider,work) {
     }
 }
 
-// A parked reader can drop the entire width-preserving tail. Construct
-// this private binding only after the question actually has to wait.
+// A residual owns only its remaining placements. Keep the original
+// coordinate system with empty spans so subsequent restrictions compose.
+function retainedRange(link,q,provider) {
+    const node=provider.resolve(link)
+    if (node.kind!==D.ROPE) return link
+    const {value:v,view}=node.projection ?? node
+    if (v.root || v.local || v.inputs || v.frames.some(f=>!f.data || f.movement)) return link
+    const {from=0,to=from+1,rear}=q
+    const frames=v.frames.map(({data})=>{
+        const n=data.length,a=Math.min(n,from),b=Math.min(n,to)
+        const lo=rear ? n-b : a,hi=rear ? n-a : b
+        return fixed(R.join(R.join(R.span(lo),R.restrict(data,lo,hi)),R.span(n-hi)))
+    })
+    return provider.link({kind:D.ROPE,value:version(frames,v.selector,undefined,v.producer),view})
+}
+
+// A parked width reader can drop the entire width-preserving tail.
 export function retained(link,q,provider) {
+    if (q.kind===D.RANGE) return retainedRange(link,q,provider)
     if (!plainWidth(q)) return link
     link=widthSource(link,provider)
     const cuts=[]
@@ -137,71 +153,78 @@ function substitutions(provider) {
     return capture
 }
 
-// Follow the captured predecessor and linked arguments in postorder.
-// Only a shared argument needs a remembered version. Ordinary linear
-// history releases its intermediates on the way back up.
+// Discover a dependency before evaluating either side of a fork. A
+// linked operand and the receiver may reach the same predecessor even
+// if neither is itself the other's input. Share that job at this
+// checkpoint only. A linear history needs no table of versions.
 export function read(link,provider=scan,work,demand) {
     if (plainWidth(demand)) link=widthSource(link,provider,work)
-    const stack=[],shared=new Map()
+    const stack=[],order=[]
     const capture=substitutions(provider)
+    let shared
     function visit(target) {
-        while (!shared.get(target)) {
-            const node=provider.resolve(target)
-            if (node.kind===D.ROPE) {
-                if (work) work.nodes[D.ROPE]++
-                const result=node.projection ?? {value:capture(node.value),view:node.view}
-                if (shared.has(target)) shared.set(target,result)
-                return result
-            }
+        const found=shared?.get(target)
+        if (found) return found
+        const node=provider.resolve(target)
+        const job={target,node}
+        if (node.kind===D.ROPE) {
+            if (work) work.nodes[D.ROPE]++
+            job.result=node.projection ?? {value:capture(node.value),view:node.view}
+        } else {
             const {description,inputs}=node
-            const bindings=inputs.map((x,i)=>{
+            job.bindings=inputs.map((x,i)=>{
                 if (x===undefined) return
                 const input=provider.use(x,description.roles[i])
-                if (input.link && !shared.has(input.link)) shared.set(input.link,undefined)
+                if (input.link) shared ??= new Map()
                 return input
             })
-            stack.push({node,target,bindings,index:0})
-            target=node.predecessor
+            job.index=0
+            stack.push(job)
         }
-        return shared.get(target)
+        shared?.set(target,job)
+        return job
     }
-    let result=visit(link)
+    const root=visit(link)
     while (stack.length) {
         const job=stack.at(-1)
-        const {node,target,bindings}=job
-        const {description,context,port}=node
-        job.source ??= result
-        const input=bindings[job.index]
-        if (job.index<bindings.length) {
-            if (input?.link) {
-                const child=shared.get(input.link)
-                if (!child) {
-                    result=visit(input.link)
-                    continue
-                }
-                bindings[job.index]={...input,array:child.value}
-            } else if (input && provider.slot!==scan.slot) {
-                bindings[job.index]=input.choices ? reduceUses(input,x=>nested(x,capture),choice) :
-                    nested(input,capture)
-            }
-            job.index++
+        if (!job.source) {
+            job.source=visit(job.node.predecessor)
             continue
         }
+        if (job.index<job.bindings.length) {
+            const i=job.index++,input=job.bindings[i]
+            if (input?.link) (job.children ??= [])[i]=visit(input.link)
+            else if (input && provider.slot!==scan.slot)
+                job.bindings[i]=input.choices ? reduceUses(input,x=>nested(x,capture),choice) : nested(input,capture)
+            continue
+        }
+        order.push(stack.pop())
+    }
+    shared=undefined
+    for (let j=0;j<order.length;j++) {
+        const job=order[j]
+        order[j]=undefined
+        const {node,target,bindings,children}=job
+        const {description,context,port}=node
+        if (children) children.forEach((child,i)=>{
+            bindings[i]={...bindings[i],array:child.result.value}
+        })
         if (work) {
             work.nodes[description.kind]++
             work.inputs+=bindings.length
         }
-        const {value,view}=job.source
+        const source=job.source.result
+        const {value,view}=source
         const supplied=provider.context(context)
         const step=transfer(value,description,bindings,supplied,provider.summary,node.shared)
         const out=port===D.RESULT ? step.direct : step.next
-        result={value:provider.project?.(out,port===D.RECEIVER ? value : undefined) ?? out,view,
+        job.result={value:provider.project?.(out,port===D.RECEIVER ? value : undefined) ?? out,view,
             action:step.action,write:step.write,plan:step.plan,item:step.item}
-        provider.adopt?.(target,job.source,bindings,supplied,result)
-        if (shared.has(target)) shared.set(target,result)
-        stack.pop()
+        provider.adopt?.(target,source,bindings,supplied,job.result)
+        // Only unconsumed edges keep an intermediate result alive.
+        job.source=job.children=job.bindings=undefined
     }
-    return result
+    return root.result
 }
 
 function at(v,i,rear,work) {
@@ -224,7 +247,7 @@ function range(v,q,work,take) {
     let blockers,stopped=false,residual
     // A settled destination can publish a pending payload. Only the
     // unresolved placement itself leaves an interval for another read.
-    function send(i,n,x) {
+    function send(i,n,x,span) {
         if (!q.placements && needsSelection(x)) {
             const needed=placementBlockers(x),last=ordered ? to : i+n
             blockers=block(blockers,needed)
@@ -235,13 +258,15 @@ function range(v,q,work,take) {
         }
         if (x.outside) return true
         if (work) work.parts++
-        stopped=take(i,R.opaque(R.span(n,x)))===false
+        stopped=take(i,R.opaque(span ?? R.span(n,x)))===false
         return !stopped
     }
     const single=v.frames.length===1 && v.frames[0]
     if (single?.data && !single.movement) {
         const input=rear ? R.reverse(single.data) : single.data
-        R.visitRuns(R.restrict(input,from,end),(x,n,i)=>send(from+i,n,x ?? HOLE))
+        const data=R.restrict(input,from,end)
+        R.visitRuns(data,(x,n,i,step)=>send(from+i,n,x ?? HOLE,
+            step && n>1 ? R.restrict(data,i,i+n) : undefined))
     } else for (let i=from;i<end;) {
         let n=end-i
         for (const f of v.frames) n=Math.min(n,extent(f,i,rear))

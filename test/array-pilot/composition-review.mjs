@@ -10,7 +10,7 @@ import * as R from "../../src/array/rope.js"
 import {project} from "../../src/array/traversal.js"
 import {LIMIT} from "../../src/array/coordinates.js"
 import {version} from "../../src/array/transfer.js"
-import {array,node,edit,apply,copy,part,cell,held,bad,HOLE,WAIT,ORDERED,COMPLETE,
+import {array,node,edit,apply,copy,part,cell,held,bad,HOLE,WAIT,ORDERED,COMPLETE,PREFIX,pull,
     e,f,g,k,j,shape,slot,read,contents,exact,bound,names} from "./fixture.mjs"
 
 function overwrite() {
@@ -276,6 +276,72 @@ function controls() {
     }
 }
 
+function signedCuts() {
+    const anchors=[-Infinity,-10,-6,-4,-3,-2,-1,-0,0,1,2,3,4,6,10,Infinity]
+    const base=n=>array(...Array(n).fill(3))
+    let checks=0
+    for (let lo=0;lo<=6;lo++) for (let hi=lo;hi<=8;hi++) {
+        const suffix=copy(base(hi-lo),"slice",0,held(k,F.OK))
+        const input=copy(base(lo),"concat",part(suffix))
+        for (const op of ["slice","sliceCount"]) for (const a of anchors) for (const b of anchors) {
+            const lengths=Array.from({length:hi-lo+1},(_,i)=>{
+                const data=Array(lo+i)
+                return op==="slice" ? data.slice(a,b).length :
+                    data.slice(a).slice(0,Math.max(b,0)).length
+            })
+            const actual=shape(copy(input,op,a,b))
+            assert.equal(actual.lo,Math.min(...lengths))
+            assert.equal(actual.hi,Math.max(...lengths))
+            checks++
+        }
+    }
+    return checks
+}
+
+function dependencies() {
+    const a=array(1),start=held(k),typed=held(j,F.OK|F.SKIP,F.NUMBER)
+    const prefix=copy(a,"slice",0,start)
+    const veto=F.expected(bad(f),F.NUMBER)
+    assert.equal(bound(copy(prefix,"slice",veto)).has,WAIT)
+    assert.equal(shape(copy(copy(a,"slice",0,0),"slice",veto)).length,0)
+    assert.equal(bound(edit(copy(a,"with",typed,bad(e)),L.lengthWrite,0)).has,WAIT)
+    const removed=apply(a,"splice",[typed,1]).direct
+    assert.equal(apply(removed,"push",[9]).write.changed,WAIT)
+    for (const failure of [bad(f),veto]) {
+        assert.equal(bound(apply(prefix,"trimBy",[failure]).direct).has,WAIT)
+        assert.equal(bound(copy(array(start),"flat",failure)).has,WAIT)
+    }
+    let resized=prefix
+    for (let i=0;i<2;i++) {
+        resized=edit(resized,L.lengthWrite,1)
+        assert.equal(shape(resized).length,1)
+        assert.equal(shape(resized,COMPLETE).admission,WAIT)
+        assert.equal(pull(project(resized,PREFIX)),WAIT)
+    }
+    const inserted=edit(prefix,"splice",held(j),0,9)
+    assert.equal(shape(inserted,ORDERED).count,WAIT)
+    assert.equal(shape(edit(inserted,L.repair)).length,WAIT)
+    assert.equal(shape(copy(edit(a,"splice",start,bad(f)),"slice",1,-1)).length,0)
+    const maybe=edit(array(1,2),"splice",0,start)
+    assert.equal(bound(edit(maybe,L.assignment,0,bad(e))).has,true)
+    assert.equal(shape(copy(edit(array(1,2),L.assignment,start,6),"flat",1)).length,2)
+    assert.equal(apply(copy(array(1,2),"slice",0,start),"sort").write.changed,WAIT)
+
+    const gap=edit(a,"splice",bad(e),0,8)
+    const short=edit(edit(gap,"splice",start,1),"pop")
+    assert.deepEqual(exact(short),["E"])
+    assert.equal(shape(short,ORDERED).count,1)
+    const reverse=edit(edit(gap,"growTo",start),"reverse")
+    assert.equal(bound(edit(reverse,L.lengthWrite,1)).has,WAIT)
+    const empty=edit(array(),L.lengthWrite,bad(e))
+    assert.equal(bound(copy(edit(empty,"splice",start,0,9),"slice",1)).has,WAIT)
+    const deleted=edit(copy(array(),"concat",bad(e)),L.deletion,start)
+    assert.equal(project(copy(deleted,"slice",bad(f)),COMPLETE).evidence(),WAIT)
+    const reading=pull(project(edit(copy(a,"concat",bad(e),9),L.deletion,start),PREFIX))
+    assert.equal(reading.loop.revindex0,WAIT)
+    assert.equal(reading.source.revindex0,2)
+}
+
 function growth() {
     const base=node(R.span(2,cell(1)),S.loss(undefined,2,e))
     for (const method of ["growTo","growBy","concat"]) {
@@ -347,6 +413,8 @@ repeated()
 choices()
 controls()
 openWidth()
+dependencies()
 growth()
 capacity()
-console.log(JSON.stringify({tested:["overwrite","moving","sparse","structural","expanded","repeated","choices","controls","openWidth","growth","capacity"]}))
+console.log(JSON.stringify({signedCuts:signedCuts(),tested:["overwrite","moving","sparse","structural",
+    "expanded","repeated","choices","controls","openWidth","dependencies","growth","capacity"]}))

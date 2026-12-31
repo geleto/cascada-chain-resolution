@@ -34,7 +34,7 @@ show("\n## Healthy calls")
 show("\nEach cell gives microseconds / sampled bytes per execution. The last columns list all five elapsed samples and all three allocation samples for the standalone pilot. The pilot constructs the pure input and evaluates held cases at both checkpoints. The public pair includes execution, reception, ownership and publication. See the [method and limits](../../docs/array-engine-architecture.md#healthy-path-budget).")
 show("\nMedian slowest / fastest spread in time and allocation respectively was",split(baseline.rows).join(" and "),"for the calibration,",split(paired.rows).join(" and "),"for the repeat and",split(healthy.rows).join(" and "),"for the pilot.")
 head("Case","N","Calibration","Public repeat","Ceiling","Pilot","Time samples","Byte samples")
-let over=0,publicTime=0,publicBytes=0
+let over=0,publicTime=0,publicBytes=0,pairedTime=0,pairedBytes=0
 const relative=[],drift=[]
 for (const {name,form,samples} of healthy.rows) {
     const base=paired.rows.filter(r=>r.name===name && r.form===form)
@@ -48,6 +48,8 @@ for (const {name,form,samples} of healthy.rows) {
         const time=value("us"),allocation=value("allocated")
         if (time>maxUs) publicTime++
         if (allocation>maxBytes) publicBytes++
+        if (s.us>time*maxUs/us) pairedTime++
+        if (s.allocated>allocation*maxBytes/bytes) pairedBytes++
         drift.push([ratio(time,us),ratio(allocation,bytes)])
         relative.push([ratio(s.us,time),ratio(s.allocated,allocation)])
         row(name+" "+form,s.n,pair(us,bytes),pair(value("us"),value("allocated")),
@@ -61,6 +63,8 @@ show("\nOf",relative.length,"matched rows,",over,"exceeded a fixed limit in the 
 show("\nMedian ratios across matched rows for elapsed time / sampled allocation were",
     middle(drift),"for the public repeat relative to calibration and",middle(relative),
     "for the standalone pilot relative to the public repeat. These are separate processes in one run.",
+    "Applying the same multipliers to the public repeat for comparison gives",pairedTime,
+    "pilot time excesses and",pairedBytes,"allocation excesses. The fixed limits still govern.",
     "The public repeat measures session drift. The standalone pilot omits kernel work.",
     "An alternating comparison of both complete public routes remains due at integration.")
 show("\n### Work and growth")
@@ -139,13 +143,28 @@ for (const s of dense.rows) row(s.job,s.mode,pair(s.initial.elapsed,s.initial.cp
 show("\n## Composed edits and retained captures")
 show("\n[Review trials](README.md#composed-edits-and-retained-captures) exercise the pure engine outside the frozen cases. Each run includes all issued checkpoints. Each order counts one legal reader history. A matching sample earns no timing credit.")
 show("\nRefinement counts each follow-up as a separate program and each policy as a run.",
-    "Interleavings uses 392 edit sequences. Its IDs include the outcome pair and delivery order, giving six runs per sequence.")
+    "Interleavings uses 392 edit sequences with six combinations of outcomes and delivery order per sequence, plus 138 checks of arity and control conversion.")
 head("Controls","Program IDs","Runs","Reader orders","Effects","Exact questions","Required waits","Sample matches","Sample waits")
 for (const name of ["refinement","interleavings"]) {
     const {ids,variants,orders,effects,questions:q}=load(name)
     row("["+name+"]("+name+".mjs)",ids,variants,orders,effects,q.exact,q.requiredWait,q.sampleMatch,q.sampleWait ?? 0)
 }
 const overwrite=load("overwrite")
+const checkpoints=load("checkpoints"),suppliers=load("suppliers"),credit=load("credit")
+show("\n[Checkpoint refinement](checkpoints.mjs) compared",checkpoints.programs,
+    "composed histories against independent completions at",checkpoints.comparisons,
+    "checkpoints. The samples can disprove early answers. Separate tests establish deadlines.",
+    "[Selection bounds](composition-review.mjs) covered",load("composition-review").signedCuts,
+    "width intervals and signed cuts.",
+    "[Credit](credit.mjs) compared",credit.residuals,
+    "alternative selections and residual grants with the independent cursor.")
+show("\n[Supplier checks](suppliers.mjs) visited",suppliers.reads,
+    "placement on a dense 100,000-cell pending write including one point read.",
+    "A graph with 64 shared forks required",suppliers.diamond,
+    "edit evaluations. In",suppliers.retained,
+    "range cases, the pending reader released all unrequested and delivered slots before the next wake.",
+    "In",suppliers.widths,"length cases, the reader released the original Array and spent inputs",
+    "while another input stayed pending. Both completion and cancellation released the final input.")
 show("\n[Overwrite](overwrite.mjs) checked",overwrite.trials,"literal cases and",overwrite.pairs,
     "pairs of equivalent literal and compressed layouts, including sparse write destinations. It also checked",
     overwrite.intervals,"intervals against native writes across all feasible widths.")
@@ -162,6 +181,18 @@ show("\n[Parked readers](supply.mjs) followed",b.schedules,"schedules through",b
     "port checkpoints. They compared",b.fields,"scalar fields and",b.intervals,
     "ranges against the issued scan. The live evaluator collapsed",b.collapsed,
     "ports. These checks cover delivery given a changed input. The public kernel must still supply those notifications.")
+const widthsLive=load("live-widths")
+show("\n[Installed length readers](live-widths.mjs) use one chain of prefix cuts shared by 32 readers or one reader per retained prefix. Install the readers in the stated order before delivering any inputs. Input reads include installation. Updates count shared block edges. Checks count reconsidered groups of readers.")
+head("Edit","N","Install","Deliver","Readers","Registrations","Input reads","Block joins","Updates","Checks","Deliveries")
+for (const x of widthsLive.rows)
+    row(x.operation,x.n,x.newest ? "newest" : x.operation==="concat" ? "oldest" : "shared",
+        x.reverse ? "reverse" : "forward",x.readers,x.registrations,x.reads,x.joins,
+        x.updates,x.checks,x.deliveries)
+show("\nAfter one cancellation and a zero-width proof, all other wakes left the input read count at",
+    widthsLive.release+".",widthsLive.agreement,
+    "checkpoint comparisons included negative ends, failure, zero-width parts and overflow.",
+    widthsLive.selected,"further checks distinguished a selected producer from a received failure.",
+    "Closing and reopening readers exercised",widthsLive.reopen,"more prefix checks.")
 show("\nThe retained port visited",a.provider.cold,"issued links cold and",a.provider.resumed,
     "after automatic collapse. The history test used",a.history,"held writes interleaved with appends.")
 head("Source length","Point workload including early stop, slot reads","Narrow width and point workload, slot reads")

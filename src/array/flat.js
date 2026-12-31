@@ -21,8 +21,10 @@ function leaf(cell) {
         return fixed(R.span(1,loss))
     }
     if (!scalar(cell) && !cell.structural) {
-        if (cell.blockers) return unclassified(cell.blockers)
-        if (failure(cell)) cell=marker(sources(cell),MISSING)
+        if (failure(cell)) {
+            const refs=sources(cell)
+            cell={...marker(refs,MISSING,unresolved(refs,cell.blockers)),blockers:cell.blockers}
+        } else if (cell.blockers) return unclassified(cell.blockers)
     }
     return fixed(R.span(1,cell))
 }
@@ -72,6 +74,21 @@ function spread(cell) {
     return {frames:[leaf(cell)]}
 }
 
+// The scalar provider consumes precisely the same contribution as a
+// full join. Keep no payload or child layout after measuring the bounds.
+export function contributionWidth(cell) {
+    const {frames,selector,producers}=spread(cell)
+    let low=Infinity,high=0,blockers=selector
+    for (const frame of frames) {
+        low=Math.min(low,frame.lo)
+        high=Math.max(high,frame.hi)
+        blockers=block(blockers,frame.blockers)
+    }
+    // One spread selects at most one unconditional producer. A failed
+    // operand received as data contributes a marker without that edge.
+    return {low,high,blockers,producer:producers?.values().next().value}
+}
+
 // Every included contribution is required. Only alternatives within
 // one contribution take the intersection of producer edges (above).
 function expansion(selector) {
@@ -112,7 +129,11 @@ function sensitive(x) {
         (x.ownFailure || !scalar(x) && (x.array || x.blockers || failure(x)))
 }
 
-// Captured pre-import graph, with fixed membership. Keep classification
+// A still unclassified payload may be a scalar. Its successful
+// classification can eliminate depth conversion, even after failure.
+const requiredDepth=x=>!!sensitive(x) && !x.mayMark && !!(x.array || x.ownFailure || failure(x)) && !!x.present
+
+// Captured graph with fixed membership. Keep classification
 // separate from the boundary cell: a failed P at the boundary remains
 // payload and a positive remaining depth makes the same P a marker.
 function alphabet(input,depth,skipped) {
@@ -124,10 +145,22 @@ function alphabet(input,depth,skipped) {
     const start=intern(input,skipped)
     // Insertion order visits the shortest path to a shared node first.
     for (const [part,node] of symbols) {
-        R.visitRuns(part.data,(cell,count)=>{
+        let offset=0
+        function seam(i) {
+            // Holes emit nothing. Their gaps meet at the same prefix.
+            const gap=S.summarize(part.gaps,offset,i,true)
+            if (!gap) return
+            const term={target:{gap},count:1}
+            node.boundary.push(term)
+            if (node.level<depth) node.rule.push(term)
+        }
+        R.visitRuns(part.data,(cell,count,i)=>{
             if (!cell?.present) return
+            if (part.gaps) seam(i)
+            offset=i+count
+            const interior=count>1 && S.select(part.gaps,{i,j:offset,first:i+1,last:offset-1})
             const use={cell}
-            node.boundary.push({target:use,count})
+            node.boundary.push({target:use,count,interior})
             if (node.level>=depth) return
             let target=use
             if (sensitive(cell)) {
@@ -137,8 +170,9 @@ function alphabet(input,depth,skipped) {
                     target=outcome.data ? {cell:R.at(outcome.data,0)} : {pending:outcome.blockers}
                 }
             }
-            node.rule.push({target,count})
+            node.rule.push({target,count,interior})
         })
+        if (part.gaps) seam(part.data.length)
     }
     return start
 }
@@ -146,9 +180,10 @@ function alphabet(input,depth,skipped) {
 function countShape(start,depth,limit,work,skipped) {
     const cap=limit+1
     const emitted=counts(start,depth,cap,work,skipped)
-    let lo=0,hi=0,marked=0,blockers,structural
-    for (const [{cell,pending},n] of emitted) {
-        if (pending) {
+    let lo=0,hi=0,marked=0,blockers,structural,surviving
+    for (const [{cell,pending,gap},n] of emitted) {
+        if (gap) surviving=union(surviving,gap)
+        else if (pending) {
             blockers=block(blockers,pending)
             hi=cap
         } else {
@@ -160,41 +195,55 @@ function countShape(start,depth,limit,work,skipped) {
             }
         }
     }
-    return {lo,hi,marked,structural,blockers,overflow:lo>limit,emitted}
+    return {lo,hi,marked,structural,surviving,blockers,overflow:lo>limit,emitted}
 }
 
 export function finiteShape(input,depth,limit=LIMIT,work) {
     return countShape(alphabet(input,depth,0),depth,limit,work,0)
 }
 
-// Only imported graphs can have back edges. Their indexed membership
-// is fixed. Ordinary edits refer to older versions, never to themselves.
+// Feedback through a late input can revisit a version with existing gaps.
+// A gap is an absorbing zero-width symbol. Within a repeated run, keep
+// the support on the original ranks until its unit has an emitted width.
 // Determine capacity before building ordered powers. A transient symbol
 // can vanish at the boundary, so cap repetitions separately per symbol.
 function finiteCycle(input,depth,skipped) {
     const root=alphabet(input,depth,skipped)
     const shape=countShape(root,depth,LIMIT,undefined,skipped)
     if (shape.overflow) return variable(undefined,shape.lo,shape.hi)
-    if (shape.blockers) return {...variable(shape.blockers,shape.lo,shape.hi),gapChoice:shape.blockers}
+    if (shape.blockers) return {...variable(shape.blockers,shape.lo,shape.hi),
+        gapChoice:shape.blockers,surviving:shape.surviving}
     function build(entries) {
         const out=new R.Builder()
-        for (const {target,count} of entries) out.append(R.span(count,target))
+        for (const {target,count,interior} of entries) out.append(interior ?
+            R.span(1,{unit:R.span(1,target),width:count,interior}) : R.span(count,target))
         return out.finish()
     }
-    function step(word,rules) {
+    function step(word,rules,memo=new Map()) {
         return R.fold(word,{
             empty:R.span(0), combine:R.join,
             run(symbol,k) {
+                if (symbol.interior) return R.span(k,{...symbol,unit:step(symbol.unit,rules,memo)})
                 const unit=rules?.get(symbol) ?? (rules ? R.span(1,symbol) :
                     symbol.boundary ? build(symbol.boundary) : R.span(1,symbol))
                 return R.repeat(unit,Math.min(LIMIT+1,k))
             }
-        })
+        },memo)
     }
     const word=substitute(root,depth,skipped,build,step)
-    return fixed(R.fold(step(word),{
-        empty:R.span(0),combine:R.join,run:(use,k)=>R.span(k,use.cell)
-    }))
+    const memo=new Map()
+    function emit(word) {
+        return R.fold(word,{empty:fixed(R.span(0)),combine:join,run(use,k) {
+            if (use.gap) return fixed(R.span(0),S.loss(undefined,0,use.gap))
+            if (!use.interior) return fixed(R.span(k,use.cell))
+            const {width,interior,unit}=use
+            const part=R.repeat(emit(unit),width,join)
+            const gaps=S.flatten(interior,[{width,length:part.lo,set:part.gaps}],part.lo)
+            return R.repeat(fixed(part.data,gaps),k,join)
+        }},memo)
+    }
+    function join(a,b) { return compose([a,b]) }
+    return emit(step(word))
 }
 
 // A failed scalar can change role at depth one but can never
@@ -279,11 +328,13 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
         let pending
         const required=R.visitRuns(data,x=>{
             if (!sensitive(x)) return
-            if (x.choices ? reduceUses(x,sensitive,(a,b)=>a&&b) : x.present) return false
+            if (reduceUses(x,requiredDepth,(a,b)=>a&&b)) return false
             pending=block(pending,placementBlockers(x))
         })===false
         if (required) return {root:control,frames:[]}
-        return {root:held(pending),frames:[copied(input)]}
+        // In the accessible case no element needed depth. Flat still
+        // omits every hole in that case, including a conditional one.
+        return {...flatten(input,payload(0)),root:held(pending)}
     }
     if (needed && control.blockers) {
         const skeleton=data.present
@@ -307,8 +358,6 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
         // A child loss is a member at zero, a gap on expansion and a
         // member of the failed skeleton marker. It needn't refuse a loop.
         const output=variable(control.blockers,lo,hi)
-        if (gaps) output.surviving=S.summarize(gaps,0,data.length,true)
-        if (gaps || positive.some(p=>p.gaps || p.gapChoice)) output.gapChoice=control.blockers
         let left=data.length,right=0
         R.visitRuns(data,(x,k,i)=>{
             if (!x?.present || sensitive(x)) {
@@ -327,6 +376,17 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
         const paid=left+data.length-right
         if (paid) output.terms=[fixed(R.restrict(data,0,left)),
             variable(control.blockers,lo-paid,hi-paid),fixed(R.restrict(data,right,data.length))]
+        // Only the middle can acquire gaps. Keep both distances so
+        // either fixed end can be read without deciding the depth.
+        const possible=positive.some(p=>S.unplaced(p).possible)
+        if (gaps || possible) {
+            const bounds={lo:left,hi:hi-data.length+right,rear:data.length-right,far:hi-left,
+                blockers:control.blockers}
+            output.frontier=[]
+            if (gaps) output.frontier.push({...bounds,refs:S.summarize(gaps,0,data.length,true)})
+            if (possible) output.frontier.push({...S.possibleLoss(hi,control.blockers),...bounds})
+        }
+        if (S.moving(input)) return {frames:[keepLoss(input,output)],root}
         return {frames:[output],root}
     }
     const depth=needed && !failure(control) ? Math.max(0,control.value) : 0
@@ -350,7 +410,8 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
             const loss=marker(refs,LOST,control.origins)
             const pending=sourceBlockers(x)
             if (pending) loss.blockers=pending
-            return {frames:[fixed(R.span(k,loss))]}
+            const value=requiredDepth(x) ? loss : choice(x,loss,placementBlockers(x))
+            return {frames:[fixed(R.span(k,value))]}
         }
         if (!depth || !sensitive(x)) return {frames:[fixed(R.span(k,x))]}
         const expanded=!x.ownFailure && x.array

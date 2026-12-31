@@ -6,12 +6,56 @@ import * as Edit from "./edit.js"
 import { fixed, copied, variable, region, compose, segments, endSpan, members, insertAnywhere, coveredGaps, inside, dropFront, crop,
     selectionBands, insertionBands, replacementBands } from "./layout.js"
 import { counted, selection, LIMIT } from "./coordinates.js"
-import { failed,failure,marker,payload,unresolvedSlot,LOST,sources,sourceBlockers,options,ORDINARY,SKIP } from "./facts.js"
+import { project as applyWidth, resize } from "./width.js"
+import { failed,failure,marker,payload,unresolvedSlot,LOST,sources,sourceBlockers,placementBlockers,options,ORDINARY,SKIP } from "./facts.js"
 import { union, block, common, unresolved } from "./evidence.js"
 
 const zero=payload(0), through=payload(Infinity)
 const ready=x => !x.blockers && !failure(x)
 const REMAINDER=1,BATCH=2
+
+// A prefix on an accessible input can only shorten it. An ordinary
+// failure keeps its full skeleton. A held end can also take zero.
+export function prefixWidth(end,byCount) {
+    if (end.blockers || failure(end)) return resize(false,false,LIMIT)
+    return end.value<0 && !byCount ? resize(false,true,Math.min(LIMIT,-end.value)) :
+        resize(false,false,Math.max(0,end.value))
+}
+
+// For fixed anchors the size is nondecreasing except when a rear
+// start meets a front end. Then it rises, plateaus and falls. The
+// first width reaching the rear distance is on that plateau.
+function selectionBounds({lo,hi},a,b,byCount) {
+    const start=ready(a) ? a.value : 0
+    if (!start) {
+        const map=prefixWidth(b,byCount)
+        return {low:applyWidth(map,lo),high:applyWidth(map,hi)}
+    }
+    const end=ready(b) ? b.value : Infinity
+    const cut=byCount ? counted : selection
+    const size=n=>{
+        const {i,j}=cut(n,start,end)
+        return j-i
+    }
+    if (!byCount && start<0 && end>=0)
+        return {low:Math.min(size(lo),size(hi)),high:size(Math.max(lo,Math.min(hi,-start)))}
+    return {low:size(lo),high:size(hi)}
+}
+
+// A selectable cell makes a failed slice control relevant. Otherwise
+// the other endpoint, an earlier width or a gap tie can still eliminate
+// the entire selection.
+export function sliceRelevance(frame,inputs,byCount) {
+    const [a=zero,b=byCount ? zero : through]=inputs
+    let key
+    if (!selectionBounds(frame,a,b,byCount).low)
+        key=block(frame.blockers,block(frame.gapChoice,frame.selector))
+    if (!ready(a) && !ready(b)) {
+        if (!failure(a)) key=block(key,a.blockers)
+        if (!failure(b)) key=block(key,b.blockers)
+    }
+    return key
+}
 
 export function spliceControls(frame,inputs,k) {
     let [start=zero,count=inputs.length ? through : zero]=inputs
@@ -20,24 +64,28 @@ export function spliceControls(frame,inputs,k) {
     const cut=ready(start) && counted(n,start.value,0)
     // The deletion cannot reach an indexed position. Only a before-tie
     // at an occupied terminal gap can still make its count relevant.
-    const terminal=frame.mayLose || frame.gapChoice || frame.surviving ||
-        (frame.gaps || frame.frontier) && S.evidenceAt(frame,n,n)
+    const terminal=(frame.gaps || S.moving(frame)) && S.evidenceAt(frame,n,n)
     if (cut && cut.i===n && !(terminal && cut.first===n) || !n && !terminal) count=zero
     if ((!n && !terminal) || !k && ready(count) && count.value<=0) start=zero
     // At a smaller delivered width a failure can become irrelevant.
     // The original control remains on the issue, never on its clipped cut.
-    const blocked=frame.blockers ?? frame.gapChoice
+    const blocked=block(frame.blockers,frame.gapChoice)
     const atEnd=ready(start) && counted(frame.lo,start.value,0).i===frame.lo
-    const conditional=(!frame.data && (!frame.lo || atEnd) || !n && frame.gapChoice) &&
+    const conditional=(!frame.data && (!frame.lo || atEnd) ||
+        terminal && !terminal.certain && (!n || atEnd)) &&
         (failure(start) || failure(count)) ? blocked :
         failure(count) && !(start.maximum<frame.lo) ? start.blockers :
         failure(start) && !k ? count.blockers : undefined
-    return {start,count,conditional}
+    return {start,count,conditional,terminal}
 }
 
+// Recovery can make a new marker certain without settling which old
+// structural roles it absorbed. Keep those dependencies separate from
+// ordinary payload causes, which never contribute to a refusal.
+const structural=x=>x?.mayMark ? unresolved(x.structural,placementBlockers(x)) : x?.structural
 const obligations={
     empty:{},
-    run:x=>x ? {origins:sources(x),structural:x.structural,blockers:sourceBlockers(x)} : {},
+    run:x=>x ? {origins:sources(x),structural:structural(x),blockers:sourceBlockers(x)} : {},
     combine:(a,b)=>({origins:union(a.origins,b.origins),structural:union(a.structural,b.structural),
         blockers:block(a.blockers,b.blockers)})
 }
@@ -70,8 +118,13 @@ function survivingTie(frame,kept,start,count,k,pending) {
     const all=S.summarize(frame.gaps,0,frame.lo,true)
     const known=!failure(count) && !k && refs && refs.size===all.size && !all.blockers && !S.moving(frame)
     const surviving=known ? refs : unresolved(refs,blockers)
-    if (known) kept.gapChoice=undefined
-    if (!k) kept.gaps=S.loss(kept.gaps,kept.lo,surviving,0,0)
+    if (known) {
+        kept.gapChoice=undefined
+        // The front tie is fixed but a second occurrence can remain at
+        // the far end. Only its membership, not its cause, is unknown.
+        kept.frontier=[S.possibleLoss(kept.hi,blockers,all)]
+    }
+    if (!k) (kept.frontier ??= []).push({lo:0,hi:0,rear:kept.lo,far:kept.hi,refs:surviving,blockers})
     else kept.surviving=surviving
 }
 
@@ -119,9 +172,18 @@ function widths(frame,start,count,k,pending) {
         const tail=known && last.data && !last.movement ? Math.min(last.lo,lo-j) : 0
         const width=front+tail
         if (width) {
+            const head=front && endSpan(frame,front,false),end=tail && endSpan(frame,tail,true)
             kept.terms=[variable(pending,min-width,max-width)]
-            if (front) kept.terms.unshift(endSpan(first,front,false))
-            if (tail) kept.terms.push(endSpan(last,tail,true))
+            if (front) kept.terms.unshift(head || fixed(R.restrict(first.data,0,front)))
+            if (tail) kept.terms.push(end || fixed(R.restrict(last.data,last.lo-tail,last.lo)))
+            // A decided cut cannot move an interior tie into either
+            // untouched end. Check the enclosing support, since even a
+            // fixed term may have acquired a tie in an earlier edit.
+            if (known && kept.gapChoice && (head || end)) {
+                const left=head ? front : 0,right=end ? tail : 0
+                kept.frontier=[{...S.possibleLoss(max,pending),lo:left,hi:max-right,rear:right,far:max-left}]
+                kept.gapChoice=undefined
+            }
         }
     }
 
@@ -164,18 +226,24 @@ function widths(frame,start,count,k,pending) {
 // for a very long insertion. A failed anchor can keep *both* images of
 // the same occurrence. Never spread it over the intervening gaps.
 function emptyTies(frame,start,count,items,pending) {
-    const {gaps}=frame,k=items.length
+    const k=items.length
+    const moving=S.moving(frame)
+    const refs=moving && S.evidenceAt(frame)
+    const gaps=refs ? S.loss(undefined,0,unresolved(refs.certain,refs.blockers)) : frame.gaps
     const before=!ready(start) || start.value<=0, after=!ready(start) || start.value>0
     const transfer=before && !failure(start) && !failure(count) && (!ready(count) || count.value>0)
     const cases=[]
-    if (transfer) cases.push(fixed(items))
-    if (after && !failure(start)) cases.push(fixed(items,gaps))
+    if (transfer || moving && !S.unplaced(frame).certain) cases.push(fixed(items))
+    if (after && !failure(start)) cases.push(fixed(items,S.emptySplice(gaps,k,false,0)))
     const uncertain=x=>options(x)&ORDINARY ? unresolved(x.origins,x.blockers) : undefined
     const retain=!ready(count) || count.value<=0
     if (before && retain && !failure(start))
         cases.push(fixed(items,S.emptySplice(gaps,k,true,0,undefined,uncertain(count))))
-    if (options(start)&ORDINARY)
-        cases.push(fixed(items,S.emptySplice(gaps,k,true,retain ? 0 : 1,uncertain(start),uncertain(count))))
+    if (options(start)&ORDINARY) {
+        const conditional=!k && count.blockers && !failure(count)
+        const error=conditional ? unresolved(undefined,pending) : uncertain(start)
+        cases.push(fixed(items,S.emptySplice(gaps,k,true,retain && !conditional ? 0 : 1,error,uncertain(count))))
+    }
     const removed=fixed(R.span(0))
     if (transfer) removed.gapChoice=pending
     return {kept:cases[0],cases,removed,pending}
@@ -189,7 +257,8 @@ export function replace(frame,controls,items,summary=R.fold) {
     if (!data && !k && ready(count) && count.value<=0)
         return {kept:{...frame},removed:fixed(R.span(0))}
     if (!data) return widths(frame,start,count,k,block(frame.blockers,pending))
-    if (pending && !n && gaps) return emptyTies(frame,start,count,items,pending)
+    if (!n && (pending && gaps || S.moving(frame)))
+        return emptyTies(frame,start,count,items,block(pending,block(frame.gapChoice,frame.blockers)))
     if (failure(start) && !ready(count) && !failure(count) ||
         failure(count) && !ready(start) && !failure(start))
         return widths(frame,start,count,k,pending)
@@ -275,7 +344,6 @@ export function replace(frame,controls,items,summary=R.fold) {
     let set,tree
     if (end===i) {
         set=S.replace(gaps,n,cut,supplied.length)
-        if (badCount) set=S.annotate(set,n+supplied.length,i+supplied.length,countError)
         tree=Edit.replace(data,i,i,supplied)
     } else {
         const affected=R.restrict(data,i,end)
@@ -288,6 +356,7 @@ export function replace(frame,controls,items,summary=R.fold) {
     const kept=fixed(tree,set)
     if (i===end) insertionBands(frame,kept,i,supplied)
     S.spliceFrontier(frame,kept,cut,supplied.length)
+    if (badCount && i===end) S.chargeEnd(kept,controls.terminal,countError)
     return {kept,refs,omitted:badStart && k>0,loss:{i,end}}
 }
 
@@ -313,13 +382,13 @@ function suffixLoss(data,width,refs) {
     const forward=new WeakMap(),backward=new WeakMap()
     function project(lo,hi) {
         const tail=R.fold(R.restrict(data,hi,data.length),obligations,forward,backward)
-        let all=union(refs,tail.origins),structural=union(refs,tail.structural),pending=tail.blockers
+        let all=union(refs,tail.origins),loss=union(refs,tail.structural),pending=tail.blockers
         const chunks=[]
         R.visitRuns(R.restrict(data,lo,hi),(x,k)=>{
             all=union(all,x && sources(x))
-            structural=union(structural,x?.structural)
+            loss=union(loss,structural(x))
             pending=block(pending,x && sourceBlockers(x))
-            const value=marker(all,LOST,structural)
+            const value=marker(all,LOST,loss)
             if (pending) value.blockers=pending
             chunks.push(R.span(k,value))
         },0,true)
@@ -342,7 +411,7 @@ export function slice(frame,inputs,byCount) {
     const cut=project(n,ready(a)?a.value:0,ready(b)?b.value:Infinity)
     if (!data && frame.frontier && !byCount && ready(a) && ready(b) &&
         (!a.value || a.value<=-frame.hi) && b.value>=frame.hi)
-        return {...frame,gaps:S.select(gaps,cut),frontier:S.restrictSeam(frame,a.value,b.value)}
+        return {...S.restrictSeam(frame,a.value,b.value),gaps:S.select(gaps,cut)}
     if (!data) {
         if (!byCount && ready(a) && ready(b) && (a.value>=0 || a.value<=-frame.hi) &&
             (b.value>=frame.hi || b.value<0) && !frame.frontier) {
@@ -368,9 +437,10 @@ export function slice(frame,inputs,byCount) {
             const tail=dropFront(frame,a.value)
             if (tail) return tail
         }
-        const upper=ready(a) && ready(b) && a.value>=0 && b.value===Infinity ?
-            Math.max(0,frame.hi-a.value) : frame.hi
-        return region(frame,block(a.blockers,b.blockers),0,upper)
+        const {low,high}=selectionBounds(frame,a,b,byCount)
+        if (!high && !S.unplaced(frame).possible) return fixed(R.span(0))
+        const pending=block(a.blockers,b.blockers)
+        return region(frame,pending,pending ? 0 : low,high)
     }
     const startUnknown=!ready(a)
     const last=byCount && startUnknown ? n : cut.last

@@ -12,8 +12,8 @@ const receipt=instrumentRuntime([
     ["array/rope.js",[
         tick("function span(length, placement) {","spans"),
         tick("function join(a, b) {","joins"),
-        ["else result = measure.run(part.placement, part.length)",
-            "else {globalThis.boundedWork('reads'); result = measure.run(part.placement, part.length)}"]
+        ["else result = measure.run(part.placement, part.length,offset)",
+            "else {globalThis.boundedWork('reads'); result = measure.run(part.placement, part.length,offset)}"]
     ]],
     ["array/facts.js",[tick("function choice(a,b,selector) {","decisions")]],
     ["array/edit.js",[tick("function assign(tree,key,value,remove,signed) {","assignments")]],

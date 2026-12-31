@@ -19,13 +19,15 @@ class Deferred {
     #summary
     get deferred() { return true }
     get totals() {
-        if (!this.#summary) this.#summary=this.left ? totals(this.left,this.right) : materialize(this)
+        // Keep scalar counts only. A pointwise map must not pin a
+        // second, fully materialized copy of the captured selection.
+        if (!this.#summary) this.#summary=this.left ? totals(this.left,this.right) : fold(this,counts)
         return this.#summary
     }
-    get marked() { return this.totals.marked }
-    get mayMark() { return this.totals.mayMark }
-    get conditional() { return this.totals.conditional }
-    get present() { return this.totals.present }
+    get marked() { return this.known?.unmarked ? 0 : this.totals.marked }
+    get mayMark() { return !this.known?.unmarked && this.totals.mayMark }
+    get conditional() { return !this.known?.stable && this.totals.conditional }
+    get present() { return this.known?.packed ? this.length : this.totals.present }
 }
 
 function totals(left,right) {
@@ -33,7 +35,16 @@ function totals(left,right) {
         mayMark:left.mayMark || right.mayMark,conditional:left.conditional || right.conditional}
 }
 
-function mapped(source,steps,stamp) {
+const counts={empty,combine:totals,run:(x,k)=>totals(empty,span(k,x))}
+
+// These universal properties hold on every restriction. An unknown
+// property falls through to the ordinary fold when it is requested.
+export function uniform(node) {
+    if (node.deferred) return node.known ?? {}
+    return {packed:node.present===node.length,stable:!node.conditional,unmarked:!node.marked && !node.mayMark}
+}
+
+function mapped(source,steps,stamp,known) {
     // Preserve height through a deferred map. Otherwise alternating
     // appends and maps hide an unbalanced command chain in one leaf.
     if (source.steps) {
@@ -41,40 +52,41 @@ function mapped(source,steps,stamp) {
         steps={before:source.steps,after:steps}
         source=source.source
     }
-    return Object.assign(new Deferred(),{source,steps,stamp,length:source.length,
+    return Object.assign(new Deferred(),{source,steps,stamp,known,length:source.length,
         height:source.height,displaced:source.displaced})
 }
 
-export function transform(node,apply,lazy=false) {
+export function transform(node,apply,lazy=false,known) {
     if (!node.length) return node
     if (!lazy && !node.left && !node.deferred) return span(node.length,apply(node.placement))
-    return mapped(node,{apply})
+    return mapped(node,{apply},undefined,known)
 }
 
 // A fixed write labels an interval by its original destination. Carry
 // that coordinate through cuts and reflection without splitting a run.
 // Other maps preserve it. A new publication replaces it at the same layer.
 export function stamp(node,apply,start) {
-    return mapped(node,{apply},{start,step:1})
+    const write={apply}
+    return mapped(node,write,{write,start,step:1},uniform(node))
 }
 
 function origin(node,offset,step=1) {
     const tag=node.stamp
-    if (tag) return {start:tag.start+tag.step*offset,step:tag.step*step}
+    if (tag) return {write:tag.write,start:tag.start+tag.step*offset,step:tag.step*step}
 }
 
 function mappedUse(x,node,index) {
-    const value=transformUse(x,node.steps)
-    if (!node.stamp) return value
-    return {...value,coordinate:node.stamp.start+index*node.stamp.step}
-}
-
-function transformUse(x,steps) {
-    if (steps.apply) return steps.apply(x)
+    const {steps,stamp}=node
+    if (steps.apply && !stamp) return steps.apply(x)
     const todo=[steps]
     while (todo.length) {
         const s=todo.pop()
-        if (s.apply) x=s.apply(x)
+        if (s.apply) {
+            x=s.apply(x)
+            // Attach the destination to the written placement before
+            // a subsequent edit can hide it inside a choice.
+            if (s===stamp?.write) x={...x,coordinate:stamp.start+index*stamp.step}
+        }
         else todo.push(s.after,s.before)
     }
     return x
@@ -82,7 +94,7 @@ function transformUse(x,steps) {
 
 function materialize(node) {
     if (node.steps) return fold(node.source,{
-        empty,combine:join,run:(x,k)=>span(k,transformUse(x,node.steps))
+        empty,combine:join,run:(x,k,i)=>span(k,mappedUse(x,node,i))
     })
     const image=node.project(node.start,node.start+node.length)
     return node.reversed ? reverse(image) : image
@@ -107,7 +119,7 @@ function branch(left, right) {
 }
 
 export function reverse(node) {
-    if (node.steps) return mapped(reverse(node.source),node.steps,origin(node,node.length-1,-1))
+    if (node.steps) return mapped(reverse(node.source),node.steps,origin(node,node.length-1,-1),node.known)
     if (node.project) return projected(node.start,node.length,node.project,node.extent,!node.reversed)
     if (!node.left) return node
     if (node.deferred) return Object.assign(new Deferred(),node,{
@@ -115,9 +127,9 @@ export function reverse(node) {
     return { ...node, left:node.right, right:node.left, reversed:!node.reversed }
 }
 
-const first = node => node.steps ? mapped(first(node.source),node.steps,node.stamp) :
+const first = node => node.steps ? mapped(first(node.source),node.steps,node.stamp,node.known) :
     node.reversed ? reverse(node.left) : node.left
-const last = node => node.steps ? mapped(last(node.source),node.steps,origin(node,node.source.left.length)) :
+const last = node => node.steps ? mapped(last(node.source),node.steps,origin(node,node.source.left.length),node.known) :
     node.reversed ? reverse(node.right) : node.right
 
 function balanced(a, b) {
@@ -174,7 +186,7 @@ export class Builder {
 export function restrict(node, start, end) {
     if (start===0 && end===node.length) return node
     if (start>=end) return empty
-    if (node.steps) return mapped(restrict(node.source,start,end),node.steps,origin(node,start))
+    if (node.steps) return mapped(restrict(node.source,start,end),node.steps,origin(node,start),node.known)
     if (node.project) return projected(node.start+(node.reversed ? node.length-end : start),
         end-start,node.project,node.extent,node.reversed)
     if (!node.left) return span(end-start,node.placement)
@@ -225,7 +237,7 @@ export function firstMarked(node,rear=false,possible=false,skip=0) {
         if (a.marked>skip || possible && a.mayMark) node=a
         else {offset+=a.length;skip-=a.marked;node=b}
     }
-    if (node.deferred) return offset+firstMarked(node.totals,rear,possible,skip)
+    if (node.deferred) return offset+firstMarked(materialize(node),rear,possible,skip)
     return offset+skip
 }
 
@@ -235,8 +247,8 @@ export function occupied(node, end) {
     let count = 0, rear = false
     while (end > 0 && node.present) {
         if (end >= node.length) return count + node.present
-        if (!node.left) return count+(node.deferred ?
-            occupied(rear ? reverse(node.totals) : node.totals,end) : end)
+        if (!node.left) return count+(node.deferred && node.present!==node.length ?
+            occupied(restrict(rear ? reverse(node) : node,0,end),end) : end)
         const a = rear ? node.right : node.left, b = rear ? node.left : node.right
         rear = rear !== node.reversed
         if (end <= a.length) node = a
@@ -270,16 +282,18 @@ function atRank(node,index,count) {
         }
     }
     if (node.deferred) {
-        const hit=atRank(rear ? reverse(node.totals) : node.totals,index,count)
-        return {offset:offset+hit.offset,placement:hit.placement}
+        const data=rear ? reverse(node) : node
+        const i=count(node)===node.length ? index : atRank(materialize(data),index,count).offset
+        return {offset:offset+i,placement:at(data,i)}
     }
     return {offset:offset+index, placement:node.placement}
 }
 
 export function visitRuns(node,take,offset=0,rear=false) {
     if (!node.length) return true
-    if (node.steps) return visitRuns(node.source,(x,k,i)=>take(mappedUse(x,node,
-        rear ? node.length-1-(i-offset) : i-offset),k,i),offset,rear)
+    if (node.steps) return visitRuns(node.source,(x,k,i,step)=>take(mappedUse(x,node,
+        rear ? node.length-1-(i-offset) : i-offset),k,i,
+        node.stamp ? (rear ? -1 : 1)*node.stamp.step : step),offset,rear)
     if (node.project) {
         for (let i=0;i<node.length;) {
             const k=remaining(node,i,rear)
@@ -299,26 +313,32 @@ export function visitRuns(node,take,offset=0,rear=false) {
 // contributes at its own position, including on a repeated DAG.
 
 export function fold(node, measure, forward = new Map(), backward = new Map()) {
-    function read(part, rear) {
+    function read(part, rear, offset) {
         const memo=rear ? backward : forward
         if (memo.has(part)) return memo.get(part)
         let result
         if (!part.length) result=measure.empty
         else if (part.left) {
             const back=rear!==part.reversed
-            result=measure.combine(read(rear ? part.right : part.left,back),
-                read(rear ? part.left : part.right,back))
-        } else if (part.deferred) result=read(part.totals,rear)
-        else result = measure.run(part.placement, part.length)
+            const first=rear ? part.right : part.left
+            result=measure.combine(read(first,back,offset),
+                read(rear ? part.left : part.right,back,offset+first.length))
+        } else if (part.steps) {
+            const value=rear ? reverse(part) : part
+            result=fold(value.source,{empty:measure.empty,combine:measure.combine,
+                run:(x,k,i)=>measure.run(mappedUse(x,value,i),k,offset+i)})
+        } else if (part.project) result=read(materialize(part),rear,offset)
+        else result = measure.run(part.placement, part.length,offset)
         memo.set(part,result)
         return result
     }
-    return read(node,false)
+    return read(node,false,0)
 }
 
 export function opaque(node) {
     return {
         length: node.length,
+        at: i => at(node,i),
         visitRuns: take => visitRuns(node, take),
         fold: measure => fold(node, measure)
     }

@@ -173,6 +173,22 @@ function protectedEnds() {
             checks++
         }
     }
+    // One end can already owe a tie. Its opposite end stays readable
+    // independently of both that tie and the held contribution.
+    for (const front of [true,false]) {
+        const a=array(1,2),b=array(8,9)
+        const head=front ? copy(u,"concat",part(a)) : a
+        const tail=front ? b : copy(b,"concat",part(u))
+        for (const input of [held(p),part(array()),part(u),part(array(7))]) {
+            const next=edit(copy(head,"concat",input,part(tail)),"splice",1,1)
+            const left=copy(next,"slice",0,1),right=copy(next,"slice",-1)
+            const clean=front ? right : left,owed=exact(front ? left : right)
+            assert.deepEqual(contents(clean),[front ? 9 : 1])
+            assert.deepEqual(exact(clean),[])
+            if (owed!==WAIT || !input.blockers) assert.deepEqual(owed,names(e))
+            checks++
+        }
+    }
     for (const n of [1,2,3,4,5]) {
         const a=array(...Array(n).fill(1))
         const unknown=edit(a,"splice",bad(f),held(k),"X")

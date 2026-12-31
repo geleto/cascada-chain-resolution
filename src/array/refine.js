@@ -39,16 +39,21 @@ export function map(source,rule) {
     return result
 }
 
+// A known width can still supply a validity change to an unfinished
+// enclosing calculation. A guard never delays a decided length.
+const open=node=>node.low!==node.high || node.guarded
+
 // Equal-rank append blocks have two operands. The same width can occur
 // twice and contribute twice while needing only one reverse link.
 function sum(left,right) {
-    const {low,high}=plus(left,right)
-    const result=input(low,high)
-    if (low!==high) {
+    const bounds=(left.combine ?? plus)(left,right)
+    const {low,high}=bounds
+    const result=Object.assign(input(low,high),bounds)
+    if (open(result)) {
         result.source=left
         result.other=right
-        if (left.low!==left.high) (left.users ??= new Set()).add(result)
-        if (right.low!==right.high) (right.users ??= new Set()).add(result)
+        if (open(left)) (left.users ??= new Set()).add(result)
+        if (open(right)) (right.users ??= new Set()).add(result)
     }
     return result
 }
@@ -74,6 +79,21 @@ export function releaseHead(head) {
     }
 }
 
+// An index can remember a prefix without owning it. A later request
+// may borrow the same blocks from a longer active prefix. Never revive
+// an unresolved supplier after its last use was disconnected.
+export function acquire(head) {
+    for (let h=head;h && !h.uses;h=h.rest) {
+        const p=h.part
+        if (open(p) && !p.uses && !p.users?.size && !p.readers?.size) return
+    }
+    for (let h=head;h;h=h.rest) {
+        if (h.uses++) break
+        retain(h.part)
+    }
+    return head
+}
+
 export function total(head) {
     let low=0,high=0
     for (let h=head;h;h=h.rest) {
@@ -92,7 +112,13 @@ function prune(node) {
     const todo=[node]
     while (todo.length) {
         node=todo.pop()
-        if (node.uses || node.users?.size || node.readers?.size || !node.source) continue
+        if (node.uses || node.users?.size || node.readers?.size) continue
+        if (open(node) && node.combine) node.blockers=node.proof=undefined
+        if (!node.source) {
+            node.cancel?.()
+            node.cancel=undefined
+            continue
+        }
         const previous=node.source
         previous.users?.delete(node)
         todo.push(previous)
@@ -110,7 +136,7 @@ export function release(node) {
 }
 
 export function park(node,reader) {
-    if (node.low===node.high) return node.low
+    if (!open(node)) return node.low
     ;(node.readers ??= new Set()).add(reader)
 }
 
@@ -122,8 +148,15 @@ export function drop(node,reader) {
 // First install all proofs. A synchronous reader can then query any
 // affected fork or withdraw another use. The kernel owns its FIFO turns.
 export function resolve(root,n,deliver) {
+    refine(root,{low:n,high:n},deliver)
+}
+
+// The same balanced dependency graph can combine ordered scalar maps.
+// A map can narrow without deciding the whole block. Report the change
+// after propagation, even when the two outer bounds alone did not move.
+export function refine(root,bounds,deliver,changed) {
     const work=[root]
-    root.low=root.high=n
+    Object.assign(root,bounds)
     for (let i=0;i<work.length;i++) {
         const node=work[i]
         if (!node.users) continue
@@ -131,28 +164,33 @@ export function resolve(root,n,deliver) {
             if (!user.source) continue
             const a=user.low,b=user.high
             if (user.other) {
-                user.low=user.source.low+user.other.low
-                user.high=user.source.high+user.other.high
+                Object.assign(user,(user.combine ?? plus)(user.source,user.other))
             } else {
                 user.low=projectScalar(user.rule,node.low)
                 user.high=node.low===node.high ? user.low : projectScalar(user.rule,node.high)
             }
-            if (a===user.low && b===user.high) continue
-            if (user.low===user.high) {
+            if (!user.combine && a===user.low && b===user.high) continue
+            if (!open(user)) {
+                const sibling=user.source===node ? user.other : user.source
                 user.source=user.rule=undefined
                 user.other=undefined
                 node.users.delete(user)
+                if (sibling && sibling!==node) {
+                    sibling.users?.delete(user)
+                    prune(sibling)
+                }
             }
             if (!user.queued) {work.push(user);user.queued=true}
         }
-        if (node.low===node.high || !node.users.size) node.users=undefined
+        if (!open(node) || !node.users.size) node.users=undefined
         node.queued=false
     }
     for (let i=0;i<work.length;i++) {
         const node=work[i]
         work[i]=undefined
         node.queued=false
-        if (!node.readers || node.low!==node.high) continue
+        changed?.(node)
+        if (!node.readers || open(node)) continue
         for (const reader of node.readers) {
             node.readers.delete(reader)
             deliver(reader,node.low)

@@ -7,6 +7,8 @@ import { lower } from "./lower.js"
 
 function questions(link,provider,work) {
     const ask=(q,take)=>E.evaluate(link,q,provider,work,take)
+    if (provider.link) ask.project=(q,index)=>E.plainWidth(q) && q.threshold===undefined &&
+        index(link,provider,work)
     if (provider.link) ask.retain=q=>{
         const target=E.retained(link,q,provider)
         return target===link ? ask : questions(target,provider,work)

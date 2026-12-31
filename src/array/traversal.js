@@ -7,6 +7,7 @@ import { terminal } from "./scatter.js"
 import { LIMIT } from "./coordinates.js"
 import { traversalFacts, errorBound, STRUCTURE } from "./observe.js"
 import { members, cellAt } from "./layout.js"
+import { available, exclude } from "./ranks.js"
 import * as R from "./rope.js"
 
 export const SLOT=1, REAR=2, MEMBER=3, REPORT=4, TERMINAL=5, REMAINING=6
@@ -25,7 +26,7 @@ function indexed(part,projection,cell,lo,hi,rear,far) {
     const last=count!==WAIT && index!==WAIT ? index===count-1 :
         rear || terminal===true ? false : terminal===WAIT ? WAIT : edge(rear,far)
     const back=count!==WAIT && index!==WAIT ? count-index-1 :
-        rear===far && terminal!==WAIT ? rear+Number(terminal) : WAIT
+        !projection.interrupted && rear===far && terminal!==WAIT ? rear+Number(terminal) : WAIT
     return {cell,rank:lo,end:hi,loop:positions(count,index,back,first,last),
         source:{...positions(exact(part.lo,part.hi),index,exact(rear,far),first,edge(rear,far)),
             present:cell.present ?? WAIT,errorPosition:undefined}}
@@ -64,6 +65,15 @@ function ordinal(offsets,cell) {
 
 function locate(part,projection,binding,lookup,view) {
     const {kind,i}=binding
+    if (kind===REMAINING && binding.crossed) {
+        // Keep the grant and the earlier receipts, never the concrete
+        // alternative or its cells. Resolve each original rank in order
+        // when the reader returns for a field after refinement.
+        const slots=unissued(part,projection,binding.crossed,lookup,view)
+        const rank=slots && original(i,binding.crossed.from,slots)
+        if (rank===undefined) return
+        return locate(part,projection,{kind:SLOT,i:rank},lookup,view)
+    }
     if (kind===REMAINING) {
         // Crossing out every delivered survivor leaves one indexed
         // occurrence. Its identity and rank can still differ per layout.
@@ -173,6 +183,101 @@ function pinned(frames,i) {
     },true))
 }
 
+function original(i,from,slots) {
+    return R.presentAt(slots,R.occupied(slots,from)+i)?.offset
+}
+
+// A grant can expose several residual slots. Compute their shared
+// exclusions once per frame at this checkpoint. Only the receipts
+// themselves survive refinement. Walk long receipt chains iteratively.
+function unissued(part,projection,cut,lookup,view) {
+    const memo=projection.exclusions ??= new WeakMap()
+    const todo=[]
+    while (cut && !memo.has(cut)) {
+        todo.push(cut)
+        cut=cut.previous?.crossed
+    }
+    let slots=cut ? memo.get(cut) : available(part.lo)
+    while (todo.length) {
+        const next=todo.pop(),b=next.previous
+        if (b) slots=exclude(slots,original(b.i,b.crossed.from,slots))
+        for (const prior of next.entries) {
+            const hit=locate(part,projection,prior,lookup,view)
+            if (!hit || hit.rank!==hit.end) return
+            slots=exclude(slots,hit.rank)
+        }
+        memo.set(next,slots)
+    }
+    return slots
+}
+
+// Compare the actual fixed selections, including their out-of-credit
+// occupants. The second pass uses the same test after crossing off
+// earlier receipts. It never pairs arbitrary occupants by count.
+function fixedOffers(frames,projections,lookup,view,from,end,issued,send) {
+    const last=issued.findLastIndex(b=>b.crossed)
+    const crossed={from,previous:issued[last],entries:issued.slice(last+1).filter(b=>b.kind!==REPORT)}
+    const free=frames.map((f,j)=>unissued(f,projections[j],crossed,lookup,view))
+    if (free.some(x=>!x)) return
+    const position=(j,i,remaining)=>{
+        if (!remaining) return i
+        if (i<from || !R.at(free[j],i)) return
+        return R.occupied(free[j],i)-R.occupied(free[j],from)
+    }
+    // The ordinal counts earlier uses of the *same* placement.
+    // A stamped run has at most one such coordinate.
+    function identity(part,i) {
+        const {token,coordinate}=R.at(part.data,i) ?? HOLE
+        if (token===undefined) return
+        let ordinal=0
+        R.visitRuns(R.restrict(part.data,0,i),(x,k,j,step)=>{
+            if (x?.token!==token) return
+            if (step) {
+                const d=(coordinate-x.coordinate)/step
+                if (d>=0 && d<k) ordinal++
+            } else if (coordinate===x.coordinate) ordinal+=k
+        })
+        return {token,coordinate,ordinal}
+    }
+    function fixed(part,i,at,remaining) {
+        const id=identity(part,i)
+        if (!id) return true
+        return frames.every((f,j)=>{
+            const x=lookup(f,id.token,id.ordinal,id.coordinate)
+            if (!x) return true
+            const other=position(j,x.lo,remaining)
+            return other===undefined || other===at
+        })
+    }
+    const limit=Math.min(end,frames[0].lo)
+    let offered=false
+    for (let i=from;i<limit;i++) {
+        if (!R.at(free[0],i)) continue
+        let hit
+        if (frames.every((f,j)=>i<f.lo && R.at(free[j],i) && fixed(f,i,i,false)))
+            hit=send(SLOT,i)
+        else {
+            const id=identity(frames[0],i)
+            if (id && frames.every((f,j)=>{
+                const x=lookup(f,id.token,id.ordinal,id.coordinate)
+                return x && R.at(free[j],x.lo)
+            })) hit=send(MEMBER,id.token,id.ordinal,id.coordinate)
+        }
+        if (hit===false) return false
+        if (hit) offered=true
+    }
+    if (offered || !from && last<0 && !crossed.entries.length) return
+    for (let i=0;i<limit-from;i++) {
+        let pinned=true
+        for (const [j,part] of frames.entries()) {
+            const rank=original(i,from,free[j])
+            if (rank===undefined || rank>=end) return
+            if (!fixed(part,rank,i,true)) pinned=false
+        }
+        if (pinned && send(REMAINING,i,undefined,undefined,crossed)===false) return false
+    }
+}
+
 export function project(v,view,lookup=occurrence) {
     if (v.root) return failure(v.root) ?
         {refused:true,evidence:()=>v.root.blockers ? WAIT : v.root.origins} : WAIT
@@ -207,15 +312,16 @@ export function project(v,view,lookup=occurrence) {
         const seen=issued.map(inspect)
         const reserved=new Set(seen.filter(x=>x.rank===x.end).map(x=>x.rank))
         let offered=false
-        function send(kind,i,ordinal,coordinate) {
-            if (issued.some(x=>x.kind===kind && x.i===i && x.ordinal===ordinal && x.coordinate===coordinate)) return
+        function send(kind,i,ordinal,coordinate,crossed) {
+            if (!crossed && issued.some(x=>x.kind===kind && x.i===i && x.ordinal===ordinal && x.coordinate===coordinate)) return
             const binding={kind,i}
+            if (crossed) binding.crossed=crossed
             if (ordinal!==undefined) binding.ordinal=ordinal
             if (coordinate!==undefined) binding.coordinate=coordinate
             const hit=inspect(binding)
             if (!hit || hit.rank<from || hit.end>=end || reserved.has(hit.rank) && hit.rank===hit.end) return
             offered=true
-            return take(hit)
+            return take(hit)!==false
         }
         if (from>=end) return
         if (view===PREFIX) {
@@ -232,6 +338,9 @@ export function project(v,view,lookup=occurrence) {
         const index=frames.findIndex(f=>!f.data || f.movement && (frames.length>1 ||
             f.movement.some(b=>b.lo!==b.hi && (b.left===undefined || f.lo-b.left-b.right>1))))
         if (index<0) {
+            if (frames.length>1 && frames.some(f=>f.data!==frames[0].data) &&
+                frames.every(f=>!f.movement))
+                return fixedOffers(frames,projections,lookup,view,from,end,issued,send)
             const high=Math.min(end,...frames.map(f=>f.lo))
             for (let i=from;i<high;i++) if (send(SLOT,i)===false) break
             return

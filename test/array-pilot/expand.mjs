@@ -64,10 +64,16 @@ function skeletons() {
     assert.deepEqual(exact(old),["F","G"])
     assert.deepEqual(exact(edit(old,"fill",1)),[])
     assert.deepEqual(exact(old),["F","G"])
-    const p=copy(array(held()),"flat",bad(f))
-    assert.equal(bound(p).has,true)
-    assert.equal(exact(p),WAIT)
-    assert.deepEqual(list(p,COMPLETE),["F"])
+    // A held value may settle to a scalar. Even a failed depth can
+    // turn out to be irrelevant, in which case admission must succeed.
+    for (const d of [bad(f),rejected]) {
+        const p=copy(array(held()),"flat",d)
+        assert.equal(bound(p).has,WAIT)
+        assert.equal(exact(p),WAIT)
+        assert.equal(list(p,COMPLETE),WAIT)
+        assert.deepEqual(list(copy(array(7),"flat",d),COMPLETE),[7])
+    }
+    compare(array(7),arr(7))
     const n=U.expected(bad(f),U.NUMBER)
     const typed=copy(array(n),"flat",rejected)
     assert.equal(slot(typed,0).use,n)
@@ -155,7 +161,40 @@ function clipped() {
     assert.equal(read(out,-1),10)
     assert.equal(read(out,-2),9)
 }
+
+// A late delivery can close a cycle through a result which already
+// holds structural loss. Check the location after each flattening.
+function feedback() {
+    for (const op of ["push","unshift"]) {
+        const a={},b={}
+        Object.assign(a,edit(edit(u,op,7),"push",part(a)))
+        Object.assign(b,edit(u,op,part(b)))
+        for (const d of [0,1,2,3,11]) {
+            const out=copy(a,"flat",d)
+            assert.equal(shape(out).length,d+2)
+            for (let i=0;i<d+2;i++) {
+                const at=op==="push" ? i : i-1
+                assert.deepEqual(exact(copy(out,"slice",i,i+1)),at>=0 && at<=d ? ["E"] : [])
+            }
+        }
+        const one=copy(b,"flat",1e300)
+        assert.equal(shape(one).length,1)
+        assert.equal(shape(one,PREFIX).first,op==="push" ? 0 : 1)
+        assert.equal(shape(one,ORDERED).count,2)
+    }
+    // Identical children share one indexed run, with a gap between
+    // them. The emitted width gives the stride of every inner gap.
+    const pair={},link=part(pair)
+    Object.assign(pair,edit(edit(u,"unshift",link),"push",link))
+    for (const d of [1,3,29]) {
+        const out=copy(pair,"flat",d),n=2**(d+1)
+        assert.equal(shape(out).length,n)
+        for (const i of [0,1,n/2-1,n/2,n-1])
+            assert.deepEqual(exact(copy(out,"slice",i,i+1)),i ? ["E"] : [])
+    }
+}
 skeletons()
 gaps()
 clipped()
+feedback()
 console.log(JSON.stringify({checks,depths:controls.length,views:3}))

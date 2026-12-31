@@ -20,6 +20,7 @@ export const roles = new Map([
     ["array/ranks.js", "pure"],
     ["array/overwrite.js", "indexed"],
     ["array/refine.js", "incremental"],
+    ["array/width-index.js", "incremental"],
     ["array/incremental.js", "incremental"],
     ["array/capacity.js", "incremental"],
     ["array/traversal.js", "pure"],

@@ -7,10 +7,10 @@ import { writeFileSync } from "node:fs"
 import { run } from "./routes.mjs"
 
 const trials=[
-    "gate","composition-review","demand","supply","consumers","refinement","interleavings","coordinates","runs","scatter","stored","leaves","reports","agreement",
+    "gate","composition-review","demand","supply","suppliers","consumers","refinement","interleavings","checkpoints","coordinates","runs","scatter","stored","leaves","reports","agreement",
     "decisions-l0","composition","validity","replacement","blocking","transport","physical","status","expand","compact","cycles",
     "credit","members","capacity-work","overwrite","directional","repair",
-    "writes","ranks","cuts","views","evidence","typing-work","ownership",
+    "writes","ranks","cuts","live-widths","views","evidence","typing-work","ownership",
     "structural-work","patterns","pattern-spans","histories","depth","width --counts","healthy --counts",
     "rope","dense","width","width-kernel","public-healthy","healthy",
 ]

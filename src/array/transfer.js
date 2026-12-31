@@ -13,7 +13,7 @@ import { LIMIT, counted, selection } from "./coordinates.js"
 import { mayCover, overwrite, writtenSlots, occupiedSlots } from "./overwrite.js"
 import { project, resize } from "./width.js"
 import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, denseCopy, compose, variable, members, fixedFront, insertBand, crop, cellAt, selectionBands, unordered, resized } from "./layout.js"
-import { agree, failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker,
+import { agree, failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker, placementBlockers,
     MISSING, LOST, HOLE, WAIT, OTHER, payload, choice } from "./facts.js"
 import { union, block, alternative, evidence, unresolved } from "./evidence.js"
 
@@ -35,6 +35,18 @@ export function inheritsWidth({description,port}) {
 // for a plain width request. Neither classification nor value evidence
 // enters this projection. Use the same transfer on the retained shape.
 export const widthCut=({description})=>description.operation===D.SELECT || description.operation===D.REPLACE
+
+// Project only a closed scalar algebra. Earlier access, linked operands
+// and a possible veto still require the full transfer. No payload or
+// receiver reference belongs to the retained scalar operation.
+export function widthOperand({description:desc,inputs,context}) {
+    const [a,b]=inputs
+    if (desc.operation===D.SELECT && b && !a.blockers && !a.link && a.value===0 &&
+        !b.link && !(options(b)&SKIP) && !b.choices && !(b.blockers && failure(b)))
+        return {role:D.CONTROL,input:b,counted:desc.counted}
+    if (desc.operation===D.JOIN && inputs.length===1 && !a.link && !a.array && !a.choices &&
+        !context?.producer) return {role:D.PART,input:a,capacity:context?.capacity}
+}
 
 export function cutSource(v,start) {
     const [part]=v.frames
@@ -162,7 +174,7 @@ function lostWidth(frame,control,staticWrite) {
     const next=variable(blockers,lo,hi)
     S.relocate(frame,next)
     if (lo) {
-        const failedCell=marker(refs,LOST)
+        const failedCell=marker(refs,LOST,mayMark(frame) ? unresolved(refs,blockers) : refs)
         failedCell.blockers=block(blockers,control.blockers)
         next.terms=[fixed(R.span(lo,failedCell)),variable(blockers,0,hi-lo)]
     } else if (staticWrite) next.gapChoice=blockers
@@ -180,10 +192,19 @@ function failedGrowth(frame,control) {
 function directional(frame,grow,relative,control) {
     const {lo:n,hi,data,gaps}=frame
     if (grow ? n===LIMIT && !relative : !hi) return {frames:[frame],write:unchanged}
-    if (veto(control)) return skipped(frame,control,false)
+    const optional=grow ? !relative && hi>=LIMIT : !n
+    const direct=optional && options(control)!==OK ?
+        held(block(frame.blockers,control.blockers),OTHER,OK|options(control)) : control
+    if (veto(control)) {
+        if (!optional) return skipped(frame,control,false)
+        return {frames:[{...frame,rejection:report(control.origins,direct.blockers,false)}],
+            direct,write:pending(WAIT)}
+    }
     if (failure(control)) {
         const next=grow ? failedGrowth(frame,control) : lostWidth(frame,control,false)
-        return {frames:[next],write:grow ? writes(GAP) : data ? writes(0,0,n) : pending(n ? true : WAIT),direct:control}
+        if (optional && grow) return {frames:[frame,next],selector:frame.blockers,direct,write:pending(WAIT)}
+        return {frames:[next],write:grow ? data ? writes(GAP,n,n) : pending(true) :
+            data ? writes(LOSS,0,n) : pending(n ? true : WAIT),direct}
     }
     const unknown=control.blockers,rule=resize(grow,relative,control.value)
     const low=unknown ? grow ? n : 0 : project(rule,n)
@@ -215,7 +236,7 @@ function directional(frame,grow,relative,control) {
         frames.push(grow ? failedGrowth(frame,control) : lostWidth(frame,control,false))
     if (unknown && options(control)&SKIP) frames.push(reject(frame,control))
     return {frames,selector:unknown,write:certain?writes(LENGTH):pending(WAIT),
-        direct:unknown && options(control)!==OK ? control : undefined}
+        direct:unknown && options(control)!==OK ? direct : undefined}
 }
 
 function skipped(frame,control,copy) {
@@ -231,8 +252,9 @@ function positional(frame,desc,inputs,ctx) {
     // a placement or own status. Either can depend on an earlier write.
     let optionalFailure
     if (remove && !frame.hi) return {frames:[frame],write:unchanged}
-    if (remove && frame.data && (key.blockers || failure(key))) {
-        const active=!failure(key) && frame.data.conditional || occupiedSlots(frame.data)
+    if (remove && (key.blockers || failure(key))) {
+        const active=frame.data ? !failure(key) && frame.data.conditional || occupiedSlots(frame.data) :
+            frame.lo && frame.packed ? true : frame.blockers
         if (!active) return {frames:[frame],write:unchanged}
         if (active!==true && failure(key)) {
             optionalFailure=held(active,OTHER,OK|options(key))
@@ -284,6 +306,7 @@ function positional(frame,desc,inputs,ctx) {
                 }
                 const next=hiddenCells(frame)
                 next.rejection=report(undefined,frame.blockers,false)
+                if (failure(value)) next.rejection.orStored=true
                 if (edge?.data && edge.lo<=n) {
                     const rest=variable(frame.blockers,n-edge.lo,frame.hi-edge.lo,next.mayLose)
                     next.terms=rear ? [rest,edge] : [edge,rest]
@@ -306,7 +329,7 @@ function positional(frame,desc,inputs,ctx) {
         const uncertain=hiddenCells(frame,key.blockers)
         if (!remove && failure(key)) uncertain.rejection=report(key.origins,key.blockers)
         else if (!remove || options(key)&SKIP) uncertain.rejection=report(undefined,uncertain.blockers,!remove && !frame.hi)
-        return {frames:[uncertain],write:pending(remove?WAIT:true),root,direct:failure(key)?key:result}
+        return {frames:[uncertain],write:pending(remove?WAIT:true),root,direct:optionalFailure ?? (failure(key)?key:result)}
     }
     const change=Edit.assign(frame.data,key,value,remove,desc.signed)
     const tree=change.tree
@@ -315,12 +338,12 @@ function positional(frame,desc,inputs,ctx) {
     if (change.possible || optionalFailure) return {frames:[next],direct:optionalFailure,write:pending(WAIT)}
     if (change.conditional) {
         next.erasure={data:frame.data,amount:1}
-        if (!remove && failure(value)) next.erasure.rejectedOrInserted=true
         // Movement might cease if this is a hit. Neither a survivor
         // nor a fixed destination is established by that possibility.
         if (frame.movement) next.movingControl=key.blockers
         if ((!remove && (n<LIMIT || desc.signed)) || options(key)&SKIP)
             next.rejection=report(undefined,key.blockers,!n && !remove)
+        if (next.rejection && !remove && failure(value)) next.rejection.orStored=true
         if (!n && !remove) {
             return {frames:[next],write:writes(REJECTION),root,direct:result}
         }
@@ -457,11 +480,16 @@ function update(frame,desc,inputs,ctx,split,summary) {
         const part=Recovery.slice(frame,inputs,desc.counted)
         const frames=part.cases ?? [part]
         const selector=part.cases && part.selector
-        const relevant=part.hi || part.gaps || part.gapChoice || part.frontier || part.cases
-        if (relevant) {
+        if (part.hi || S.unplaced(part).possible || part.cases) {
             const {vetoed,vetoBlockers,result}=failures(inputs)
-            if (vetoed) return skipped(frame,result,true)
-            if (vetoBlockers) return {frames,selector,root:held(vetoBlockers)}
+            if (vetoed || vetoBlockers) {
+                const relevance=Recovery.sliceRelevance(frame,inputs,desc.counted)
+                if (vetoed && !relevance) return skipped(frame,result,true)
+                // A veto that can cease to apply leaves only the empty
+                // selection on success. Retain every way to establish it.
+                return {frames:vetoed ? [empty()] : frames,selector,
+                    root:held(block(relevance,vetoBlockers),OTHER,OK|SKIP)}
+            }
         }
         return {frames,selector}
     }
@@ -478,6 +506,13 @@ function update(frame,desc,inputs,ctx,split,summary) {
             frame.surviving)
         const write=unresolved ? pending(slots===true || moves ? true : WAIT) :
             writes(moves ? GAP : 0,0,slots ? n : 0)
+        if (slots===WAIT && !moves && data && !frame.movement) {
+            // When the last movable occupant can disappear, reversal
+            // may publish no write. A retained hole then keeps its old
+            // occurrence instead of acquiring its reflected rank.
+            const selector=R.fold(data,{run:x=>x && placementBlockers(x),combine:block})
+            if (selector) return {frames:[next,frame],selector,write}
+        }
         if (slots && !unresolved) write.spans=writtenSlots(data,next.data,n%2 ? (n-1)/2 : -1)
         return {frames:[next],write}
     }
@@ -506,7 +541,9 @@ function update(frame,desc,inputs,ctx,split,summary) {
             if (!next.data && frame.packed) next.packed=true
             if (n && frame.omission) next.omission=true
             if (frame.uniform) next.uniform=frame.uniform
-            S.relocate(frame,next,0,frame.hi,rear ? undefined : g=>Math.max(0,g-1))
+            const before=S.relativeSupport(frame)
+            if (before.gaps) next.gaps=S.contract(before.gaps,n,i,i+1)
+            S.relocate(before,next,0,frame.hi,rear ? undefined : g=>Math.max(0,g-1))
             return {frames:[next],item,write}
         }
         const body=Edit.replace(data,i,i+1,R.span(0))
@@ -533,7 +570,7 @@ function update(frame,desc,inputs,ctx,split,summary) {
         if (veto(a)) return skipped(frame,a,false)
         if (failure(a)) {
             const next=lostWidth(frame,a,true)
-            return {frames:[next],write:!frame.hi ? writes(GAP) : data ? writes(0,0,n) : pending(true)}
+            return {frames:[next],write:!frame.hi ? writes(GAP) : data ? writes(LOSS,0,n) : pending(true)}
         }
         if (a.blockers) {
             const next=variable(block(a.blockers,frame.blockers))
@@ -623,7 +660,7 @@ function update(frame,desc,inputs,ctx,split,summary) {
         if (step.root) {
             const success=desc.dense ? copied(frame) : frame
             return {frames:[success],root:step.root,action:step.action,
-                write:failure(step.root)?writes(STATUS):pending(true)}
+                write:failure(step.root)?writes(STATUS):pending(data?.present ? true : WAIT)}
         }
         const write=step.writes===WAIT ? pending(WAIT) : step.writes ? writes(0,0,n) : unchanged
         if (!desc.dense && step.writes===true) write.spans=writtenSlots(data,step.result.data,-1,x=>x?.present)
@@ -661,8 +698,25 @@ function capacity(v,ctx,producers,owed,canGrow=true,shared) {
 // A producer dependency can cross an otherwise empty copy. A direct
 // result that never existed has no dependency on a hypothetical output.
 export function transfer(source,desc,inputs,ctx={},summary,shared) {
-    if (source.root && !(desc.operation===D.REPAIR && source.baseline))
-        return {next:source,direct:version([],source.selector,source.root,source.producer),write:unchanged}
+    if (source.root && !(desc.operation===D.REPAIR && source.baseline)) {
+        const {root,frames,selector,producer}=source
+        if (failure(root) || !frames.length)
+            return {next:source,direct:version([],selector,root,producer),write:failure(root) ? unchanged : pending(WAIT)}
+        // The failure path does no work. On success it is the *new*
+        // projection that can agree with failure on a positive Error
+        // query. Never publish its actions or writes before access.
+        const success=version(source.permutation ? frames.map(p=>unordered(p,root.blockers)) : frames,selector,undefined,producer)
+        const step=transfer(success,desc,inputs,ctx,summary,shared)
+        const key=block(root.blockers,selector)
+        function guarded(v) {
+            const access=v.root ? choice({...root,outcomes:options(root)&~OK},v.root,key) : root
+            return version(v.frames,block(selector,v.selector),access,v.producer)
+        }
+        const direct=guarded(step.direct)
+        if (!step.next) return {direct}
+        return {next:step.next===success ? source : guarded(step.next),direct,
+            write:step.write.changed===false ? unchanged : pending(WAIT)}
+    }
     if (inputs.length>desc.roles.length) inputs=inputs.slice(0,desc.roles.length)
     // An unrestricted copy can forward the captured suppliers themselves,
     // including unresolved placements. Never forward a receiver rejection
@@ -683,9 +737,9 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
         // These are single-edit proofs about the preceding destinations.
         // They cannot justify a bound after a new overwrite.
         let f=reset ? part : copied(part)
-        if (!preserves && (f.erasure || f.survivor)) {
-            const {erasure,survivor,...current}=f
-            f=desc.operation===D.REFLECT && erasure ? {...current,erasure} : current
+        if (!preserves && (f.erasure || f.survivor || f.deep)) {
+            const {erasure,survivor,deep,...current}=f
+            f=op===D.REFLECT ? {...current,erasure,deep} : current
         }
         const row=update(f,desc,inputs,ctx,base.frames.length>1,summary)
         if (f.prefix && !preserves) row.frames=row.frames.map(next=>{

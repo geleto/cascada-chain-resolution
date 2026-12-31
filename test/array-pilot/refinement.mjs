@@ -3,6 +3,7 @@
 // identity, point reads, deep questions and every reader history at each step.
 import assert from "node:assert/strict"
 import { check, stats } from "./compare.mjs"
+import { allFields } from "./readers.mjs"
 
 const error={error:"B"}
 const loss={error:"G"}
@@ -45,7 +46,7 @@ function observe(name,end) {
     return [
         ["n","read",name,"length"],["has","has",name],["errors","errors",name],["export","export",name],
         ["first","at",name,0],["next","at",name,1],["last","at",name,-1],
-        ["reader","open",name,{end}],["pull","pull","reader",8]
+        ["reader","open",name,{end,fields:allFields}],["pull","pull","reader",8]
     ]
 }
 
@@ -85,4 +86,21 @@ function matrix() {
     return result
 }
 
-if (import.meta.main) console.log(JSON.stringify(matrix()))
+// Exercise additional actual deliveries independently of the catalogue
+// and of the settled-completion comparisons in checkpoints.mjs.
+function deliveries() {
+    const result=stats()
+    for (const p of programs()) {
+        const [key]=Object.keys(p.controls)
+        const values=key==="K" ? [1,3,{error:"Z"}] : [0,{error:"Z"}]
+        for (const value of values) {
+            result.ids++
+            const controls={[key]:{delivery:"held",value}}
+            check({...p,id:p.id+" "+JSON.stringify(value),controls},"Scatter","direct",result)
+        }
+    }
+    assert.equal(result.variants,27900)
+    return result
+}
+
+if (import.meta.main) console.log(JSON.stringify(process.argv.includes("--deliveries") ? deliveries() : matrix()))

@@ -1,18 +1,24 @@
-// E6. A suffix of fixed-width insertions in final indexed coordinates.
-// Each present position is still available to the predecessor. A gap in
-// this rope is occupied by a newer insertion. No cell or cursor is retained.
+// Free indexed ranks for a credit grant or a suffix of fixed-width
+// insertions. A hole marks a delivered rank or a newer insertion.
+// No cell or cursor is retained.
 import { span, join, restrict, presentAt } from "./rope.js"
 
 const open={present:true}
+export const available=n=>span(n,open)
+
+export function exclude(slots,from,end=from+1) {
+    return join(join(restrict(slots,0,from),span(end-from)),restrict(slots,end,slots.length))
+}
+
 export function remaining(n) {
-    const slots=span(n,open)
+    const slots=available(n)
     return {early:slots,late:slots}
 }
 
 function reserve(slots,start,width) {
     const from=presentAt(slots,start).offset
     const end=width===1 ? from+1 : presentAt(slots,start+width-1).offset+1
-    return join(join(restrict(slots,0,from),span(end-from)),restrict(slots,end,slots.length))
+    return exclude(slots,from,end)
 }
 
 // Newest first. Inserting as late as possible gives each preceding

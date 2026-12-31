@@ -155,7 +155,7 @@ export function sourceBlockers(cell) {
 export function choice(a,b,selector) {
     if (a===b) return a
     if (a.present===b.present && a.outside===b.outside && a.ownFailure===b.ownFailure && a.members===b.members &&
-        a.role===b.role && a.structural===b.structural && agrees(a,b)) return a
+        a.role===b.role && a.structural===b.structural && a.mayMark===b.mayMark && agrees(a,b)) return a
     const x=a.agreed ?? visible(a), y=b.agreed ?? visible(b)
     const markedA=a.marked ?? !!a.structural, markedB=b.marked ?? !!b.structural
     const commonUse=agrees(x,y)
@@ -271,9 +271,9 @@ export function evidenceOf(cell) {
 export function compare(cell,needle,strict=false) {
     if (strict && cell.present===false) return false
     const use=cell.agreed ?? visible(cell)
-    if (!cell.structural && !cell.ownFailure && !(keyOf(use)&keyOf(needle))) return false
+    if (!cell.choices && !cell.structural && !cell.ownFailure && !(keyOf(use)&keyOf(needle))) return false
     if (strict && cell.present===undefined && !cell.choices) return WAIT
-    const left=cell.choices && (!cell.agreed || strict && cell.present===undefined)
+    const left=cell.choices
     if (needle.agreed) needle=needle.agreed
     // An unresolved selection on both sides can still require their
     // correlation. Never form a product of two independent supplier sets.

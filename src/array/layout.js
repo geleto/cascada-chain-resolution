@@ -40,7 +40,10 @@ export function copied(part) {
 export function onReceiver(before,part) {
     const prior=before.rejection,added=part.rejection
     if (!prior || prior===added) return part
-    const rejection=added ? {...combine(prior,added),required:prior.required || added.required} : prior
+    // Only this write can prove that a missing rejection implies a
+    // stored Error. A later overwrite may keep just the rejection.
+    const rejection=added ? {...combine(prior,added),required:prior.required || added.required,
+        orStored:added.orStored} : prior.orStored ? {...prior,orStored:false} : prior
     return {...part,rejection}
 }
 
@@ -107,6 +110,7 @@ export function alternatives(parts,selector) {
     }
     const part=same ? fixed(first.data) : variable(blockers,lo,hi,structural)
     if (possible) {
+        part.blockers=blockers
         part.gapChoice=blockers
         if (certain) part.surviving=unresolved(undefined,blockers)
     }
@@ -166,7 +170,7 @@ export function compose(parts) {
     if (decided.length) terms.push(compose(decided))
     const value={lo,hi,terms,blockers,mayLose}
     if (structural || moving) S.seam(parts,value,moving ? undefined : terms)
-    if (moving && !structural && parts.every(p=>p.omission || !p.gaps && !S.moving(p)))
+    if (moving && !structural && parts.every(p=>p.omission || p.lo===p.hi && !p.gaps && !S.moving(p)))
         value.omission=true
     // Expose the two fixed ends for the next edit. Join an unresolved
     // interior by reference. Appending a new choice never copies all the
@@ -260,6 +264,7 @@ export function mapLayout(part,map,slot) {
 
 export function backwards(part,alternatives=false) {
     if (part.pieces) return {...part,flipped:!part.flipped}
+    part=S.relativeSupport(part)
     const output={...part}
     if (part.data) output.data=R.reverse(part.data)
     if (part.erasure) {
@@ -343,6 +348,10 @@ export function replacementBands(before,after,from,to) {
 // The indexed rope supplies the exact inserted positions between them.
 export function insertionBands(part,out,i,items) {
     if (!part.movement) return
+    if (part.mayLose) {
+        out.mayLose=true
+        out.blockers=part.blockers
+    }
     const k=items.length
     out.selector=part.selector
     if (!k) {out.movement=part.movement;return}
@@ -442,7 +451,8 @@ export function insertBand(part,items,selector,omit,at,veto) {
     // When every possible gap is an omitted insertion, a gap excludes
     // maximum width, and minimum width implies a gap. Each insertion
     // supplies at least one cell. None introduces an indexed marker.
-    if (part.omission || omit && k && !S.unplaced(part).possible) next.omission=true
+    if (!veto && (part.omission || omit && k && part.lo && part.lo===part.hi &&
+        !S.unplaced(part).possible)) next.omission=true
     next.movement=[]
     members(part,b=>{
         next.movement.push({...b,hi:b.hi+k,far:b.far+k})
@@ -526,7 +536,7 @@ export function cellAt(part,i,rear=false) {
                 return i<part.lo ? cell : choice(ABSENT,cell,selector)
             }
         }
-        add(unresolvedSlot(selector,part.packed))
+        add(unresolvedSlot(selector,part.packed,part.mayLose))
         const result=fromBands(part,i,rear,selector,answer)
         return part.packed && i<part.lo ? dense(result) : result
     } else {
@@ -536,13 +546,14 @@ export function cellAt(part,i,rear=false) {
             if (t.data) add(candidates(rear ? R.reverse(t.data) : t.data,i,lo,hi,selector))
             else if (t.uniform && i<hi+t.hi) add(t.uniform)
             else if (i<hi+t.hi) {
-                add(unresolvedSlot(t.blockers,!rear && i===lo && lo===hi && t.prefix?.present))
+                add(unresolvedSlot(t.blockers,!rear && i===lo && lo===hi && t.prefix?.present,
+                    t.mayLose))
             }
             lo+=t.lo
             hi+=t.hi
         }
     }
-    if (part.packed && i<part.lo) return dense(answer ?? unresolvedSlot(selector))
+    if (part.packed && i<part.lo) return dense(answer ?? unresolvedSlot(selector,true,part.mayLose))
     return answer ?? ABSENT
 }
 
@@ -574,20 +585,27 @@ export function fixedFront(part,lo,hi,cell) {
 
 export function endSpan(part,k,rear) {
     if (k<0) return
+    if (part.surviving || part.gapChoice || !part.data && part.gaps) return
+    if (part.frontier) for (const p of part.frontier) if ((rear ? p.rear : p.lo)<k) return
     if (part.data) {
         const i=rear ? part.lo-k : 0,j=i+k
         const gaps=S.select(part.gaps,{i,j,first:i+Number(rear),last:j-Number(!rear)})
         return fixed(R.restrict(part.data,i,j),gaps)
     }
     const first=rear ? part.terms?.at(-1) : part.terms?.[0]
-    if (first?.data && k<=first.lo) return endSpan(first,k,rear)
+    if (first?.data && k<=first.lo) {
+        // The enclosing layout owns the support. Terms can predate a
+        // cut that excluded one of their original boundary occurrences.
+        const i=rear ? first.lo-k : 0
+        return fixed(R.restrict(first.data,i,i+k))
+    }
 }
 
 // A fixed prefix/suffix crop does not need the width of the intervening
 // contributions. Keep that interior shared, including its own blockers.
 // Endpoints with structural obligations need the ordinary cut projection.
 export function crop(part,left,right) {
-    if (!part.terms || part.frontier || part.gapChoice || part.movement) return
+    if (!part.terms || left+right>part.lo || part.gaps || S.moving(part) || part.movement) return
     const terms=part.terms.slice()
     const n=terms.length-1,a=terms[0],b=terms[n]
     if (a?.gaps || b?.gaps || a?.movement || b?.movement) return
@@ -648,32 +666,18 @@ export function resized(part,n,gaps,last=part.hi) {
     const head=part.data ?? materialize(part,0,Math.min(part.hi,n),
         i=>reduceUses(cellAt(part,i),c=>c.outside ? HOLE : c,choice))
     const result=fixed(resize(head,n),gaps)
-    if (n && !part.data && part.mayLose) {
-        result.mayLose=true
-        result.blockers=part.blockers
-    }
     return S.relocate(part,result,0,last)
 }
 
 export function inside(part,from,to) {
-    const result=fixed(materialize(part,from,to))
-    let lo=0,hi=0
-    for (const piece of segments(part)) {
-        if (piece.gaps || piece.gapChoice) result.gapChoice=part.blockers
-        if (piece.mayLose && hi+piece.hi>from && lo<to) {
-            result.mayLose=true
-            result.blockers=part.blockers
-        }
-        lo+=piece.lo
-        hi+=piece.hi
-    }
-    return result
+    const set=S.select(part.gaps,{i:from,j:to,first:from,last:to-1})
+    return S.relocate(part,fixed(materialize(part,from,to),set),from,to-1,g=>g-from)
 }
 
 // Drop a known prefix across one unsettled boundary. The uncertainty
 // belongs to the cropped piece only. A guaranteed tail remains a range.
 export function dropFront(part,k) {
-    if (!part.terms || k>part.lo) return
+    if (!part.terms || k>part.lo || S.moving(part) || part.gaps) return
     const pieces=[...segments(part)]
     let lo=0,hi=0
     for (const [i,piece] of pieces.entries()) {

@@ -2,6 +2,7 @@
 // Neither system learns the delivery order when creating a receipt.
 import assert from "node:assert/strict"
 import {check,stats} from "./compare.mjs"
+import {allFields} from "./readers.mjs"
 
 const K={control:"K"},J={control:"J"},B={error:"B"}
 const earlier=[
@@ -25,7 +26,7 @@ function build(a,b,c,schedule,k,j) {
     issue("z",c)
     commands.push(["n","read",name,"length"],["h","has",name],["e","errors",name],
         ["out","export",name],["front","at",name,0],["back","at",name,-1],
-        ["match","includes",name,1],["o","open",name],["pull","pull","o",8])
+        ["match","includes",name,1],["o","open",name,{fields:allFields}],["pull","pull","o",8])
     return {id:[a[0],b[0],c[0],schedule.join(""),k.error??k,j.error??j].join("."),initial:{a:[1,2]},
         commands,checks:[],controls:{K:{delivery:"held",value:k},J:{delivery:"held",value:j}},schedule}
 }
@@ -44,4 +45,19 @@ for (const a of earlier) for (const b of later) run(a,b,[])
 const tails=[["pop!"],["shift!"],["reverse!"],["repair"],["flat",0],["set","length",1],["toReversed"]]
 for (const a of earlier) for (const b of later) for (const c of tails) run(a,b,c)
 assert.equal(result.variants,294+2058)
+// Check arity separately from delivery. A missing payload still stores
+// undefined, and a failed directional control has its own write footprint.
+const observations=["at","hasOwnAt","lengthAtLeast","indexOf","lastIndexOf","lastOffsetOf","includes"]
+for (const op of ["slice","sliceCount","splice!","toSpliced","fill!","fillCount!","copyWithin!",
+    "copyWithinCount!","setAt!","with","deleteAt!","growTo!","trimTo!","trimBy!","growBy!","flat",...observations]) {
+    for (const args of [[],[0],[undefined],[1,undefined],[1,0,undefined],[B]]) {
+        const name=op.endsWith("!") ? "a" : "r"
+        const commands=[["r",op,"a",...args]]
+        if (!observations.includes(op))
+            commands.push(["out","export",name],["h","has",name],["n","read",name,"length"])
+        const id=JSON.stringify([op,...args])
+        result.ids++
+        check({id,initial:{a:[1,2]},commands,checks:[],controls:{},schedule:[]},"Scatter","direct",result)
+    }
+}
 console.log(JSON.stringify(result))

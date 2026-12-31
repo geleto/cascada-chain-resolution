@@ -14,7 +14,7 @@ import {survivors} from "./gc.mjs"
 import {array,tree,part,cell,held,bad,visible,names,k,j,p,e,f,g,WAIT,ORDERED,PREFIX,COMPLETE} from "./fixture.mjs"
 
 const width={kind:D.SHAPE,threshold:2},deep={kind:D.ERROR_BOUND}
-const checks=[[width,"length"],[width,"enough"],[deep,"has"],[deep,"exact"]]
+const checks=[[{kind:D.SHAPE},"length"],[width,"length"],[width,"enough"],[deep,"has"],[deep,"exact"]]
 for (const policy of [ORDERED,PREFIX,COMPLETE]) for (const field of ["count","first","admission"])
     checks.push([{kind:D.SHAPE,policy},field])
 
@@ -58,7 +58,7 @@ function compare(index,old,fresh,label) {
                 for (let d=0;d<n;d++) {
                     const key=i+offset+d
                     assert(!map.has(key),label+" duplicate "+key)
-                    const item=placement(x)
+                    const item=placement(d ? span.at(offset+d) : x)
                     map.set(key,item)
                     // Range grants the captured slot once. A pending
                     // payload has a separate value demand at that slot.
@@ -277,6 +277,33 @@ function paired() {
     assert.equal(stats.schedules-before,3600)
 }
 
+function mixedControls() {
+    const start=held(k),end=held(j,F.OK|F.SKIP,F.NUMBER)
+    const zero=cell(0),one=cell(1)
+    for (const left of [zero,one,bad(e)]) for (const right of [zero,one,bad(f)])
+        for (const reverse of [false,true]) {
+            const base=E.literal(tree([1]))
+            const small=issue(base,"slice",[zero,start]).result
+            const root=issue(base,"with",[end,bad(e)]).result
+            const resized=issue(small,L.lengthWrite,[one]).output
+            const insert=issue(small,"splice",[end,zero,cell(9)]).output
+            const loss=issue(base,"splice",[bad(e),zero,cell(9)]).output
+            const backwards=issue(issue(loss,"growTo",[start]).output,"reverse").output
+            const removed=issue(base,"splice",[end,one]).result
+            const order=[[start,left],[end,F.expected(right,F.NUMBER)]]
+            const label=[visible(left),visible(right),reverse].join("/")
+            run("mixed "+label,{
+                cut:issue(small,"slice",[end]).result,
+                trim:issue(small,"trimBy",[end]).result,
+                resized,again:issue(resized,L.lengthWrite,[one]).output,
+                clear:issue(root,L.lengthWrite,[zero]).output,
+                append:issue(removed,"push",[one]).output,
+                insert,repaired:issue(insert,L.repair).output,
+                clip:issue(backwards,L.lengthWrite,[one]).output
+            },reverse ? order.reverse() : order)
+        }
+}
+
 function directions() {
     const start=held(k,F.OK),end=held(j,F.OK)
     const source=E.literal(tree([7]))
@@ -467,6 +494,7 @@ async function release() {
 
 parity()
 paired()
+mixedControls()
 directions()
 console.log(JSON.stringify({...stats,resumedSlots:disjoint(),inline:inline(),narrow:narrow(),
     selected:selectedProducers(),capacity:capacity(),closing:closing(),unused:await unused(),restrictions:await restrictions(),release:await release()}))

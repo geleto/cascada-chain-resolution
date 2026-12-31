@@ -14,7 +14,7 @@ const receipt=instrumentRuntime([
         tick("function restrict(node, start, end) {","cuts"),
         tick("function at(node, index, rear = false) {","seeks"),
         tick("function opaque(node) {","published"),
-        tick("function read(part, rear) {","folds")
+        tick("function read(part, rear, offset) {","folds")
     ]],
     ["array/container.js",[
         tick("function expand(parts,n,cache) {","expansions"),

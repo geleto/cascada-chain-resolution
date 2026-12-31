@@ -11,7 +11,7 @@ const tick=(s,key)=>[s,s+"\n    globalThis.overwriteWork('"+key+"')"]
 const receipt=instrumentRuntime([
     ["array/overwrite.js",[tick("for (let i=lo;i<hi;) {","sweeps")]],
     ["array/rope.js",[tick("function span(length, placement) {","spans"),
-        tick("function read(part, rear) {","visits")]]
+        tick("function read(part, rear, offset) {","visits")]]
 ])
 work={sweeps:0,spans:0,visits:0}
 const R=await import("../../src/array/rope.js")

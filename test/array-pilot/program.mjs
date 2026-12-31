@@ -38,6 +38,28 @@ const point=(i)=>({kind:D.RANGE,from:i<0?-i-1:i,rear:i<0})
 const deep={kind:D.ERROR_BOUND}
 const length={kind:D.SHAPE}
 
+// Supply the converted controls the pilot accepts. The arity already
+// encodes optional endpoints (splice(i) differs from splice(i,undefined)).
+// Required payloads omitted by a caller are present undefined values.
+function prepare(desc,uses,arg,ctx) {
+    const {operation:op,counted}=desc
+    return desc.roles.map((role,i)=>{
+        const x=uses[i] ?? arg(undefined,i)
+        if (role!==D.CONTROL || x.blockers || F.failure(x)) return x
+        const raw=x.value
+        if (op===D.LENGTH || op===D.TRIM || op===D.GROW) {
+            const n=Number(raw)
+            return Number.isInteger(n) && n>=0 && n<=2**32-1 ? F.payload(n) : F.failed(ctx.capacity)
+        }
+        if (raw===undefined) {
+            if (op===D.EXPAND) return F.payload(1)
+            if (!counted && (op===D.SELECT && i===1 || (op===D.FILL || op===D.COPY) && i===2))
+                return F.payload(Infinity)
+        }
+        return F.payload(Math.trunc(raw) || 0)
+    })
+}
+
 function query(x,kind) {
     if (x===WAIT) return WAIT
     const bool=kind==="has"
@@ -50,11 +72,11 @@ function query(x,kind) {
         }
         return bool ? false : refs
     }
-    if (x.array && !x.array.root) {
+    if (x.array) {
         const info=x.ask(deep)
         return bool ? info.has : info.exact
     }
-    const cell=x.array?.root ?? x
+    const cell=x
     if (bool && F.failure(cell)) return true
     if (cell.blockers) return WAIT
     return bool ? !!F.sources(cell) : F.sources(cell)
@@ -90,12 +112,13 @@ function writeList(step,id,index,operation) {
     if (flags&W.MISSING_WRITE) list.push("marker")
     const cut=step.write.remove ?? step.plan?.cut
     if (cut) for (let i=cut.i;i<cut.j;i++) list.push("remove:"+i)
-    if (flags&W.LOSS) for (let i=from;i<end;i++) list.push("loss:"+i)
+    if (flags&W.LOSS) for (let i=from;i<end;i++)
+        list.push(operation===D.REPLACE ? "loss:"+i : id+"#"+index+":trim-loss."+i)
     if (flags&(W.INSERT|W.EXTEND)) {
         const field=flags&W.INSERT ? "insert." : "append."
         for (let i=0;i<count;i++) list.push(id+"#"+index+":"+field+i)
     }
-    if (flags&W.GAP && operation!==D.REFLECT) list.push(flags&W.LENGTH ? "evidence" : "gap:0")
+    if (flags&W.GAP && operation!==D.REFLECT) list.push(flags&W.LENGTH ? "evidence" : "gap:"+from)
     if (!(flags&W.LOSS)) for (const [lo,hi] of step.write.spans ?? [[from,end]])
         for (let i=lo;i<hi;i++) list.push("slot:"+i)
     if (flags&W.GAP && operation===D.REFLECT) list.push("reverse-gaps")
@@ -168,6 +191,7 @@ function step(p,mode,route,known,commands,work) {
             return {...F.failed(ref(info)),token:id}
         }
         if (item?.$==="hole") return {...HOLE,token:id}
+        if (item?.$==="undefined") return {...F.payload(undefined),token:id}
         if (item && typeof item==="object" && !item.compare) return {record:{},id}
         return {...F.payload(item),token:id}
     }
@@ -283,6 +307,7 @@ function step(p,mode,route,known,commands,work) {
         } else if (op==="repair") desc=L.repair
         else if (op==="missing") desc=L.missing
         else desc=L.lower(op.endsWith("!") ? op.slice(0,-1) : op,args.length)
+        uses=prepare(desc,uses,arg,ctx)
         const {output,result}=E.issue(desc,x.link,uses,ctx)
         let issued=E.read(output,E.scan,work)
         if (issued.action?.kind===COMPARE && !uses[0]?.blockers && (!uses[0] || !F.failure(uses[0]))) {

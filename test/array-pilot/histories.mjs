@@ -14,12 +14,12 @@ globalThis.countHistory=key=>work[key]++
 const tick=(s,k)=>[s,s+"\n    globalThis.countHistory('"+k+"')"]
 const receipt=instrumentRuntime([
     ["array/refine.js",[tick("function input(low,high) {","inputs"),tick("function sum(left,right) {","joins"),
-        tick("function append(head,width) {","heads"),tick("for (let h=head;h;h=h.rest) {","blocks"),
+        tick("function append(head,width) {","heads"),tick("low+=h.part.low","blocks"),
         tick("for (const user of node.users) {","updates"),tick("node.readers.delete(reader)","wakes"),
         tick("node.source=node.rule=node.other=undefined","drops"),tick("release(head.part)","released")]],
     ["array/rope.js",[tick("function span(length, placement) {","spans"),
         tick("function branch(left, right) {","rope"),
-        tick("function read(part, rear) {","reads"),tick("function at(node, index, rear = false) {","placements")]],
+        tick("function read(part, rear, offset) {","reads"),tick("function at(node, index, rear = false) {","placements")]],
     ["array/transfer.js",[tick("function version(frames,selector,root,producer) {","versions")]]
 ])
 const T=await import("../../src/array/refine.js")

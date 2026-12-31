@@ -104,7 +104,8 @@ export function mapSlots(tree,read) {
 }
 
 export function densify(tree) {
-    return !tree.deferred && tree.length===tree.present ? tree : R.transform(tree,(x=HOLE)=>dense(x))
+    const {packed,unmarked}=R.uniform(tree)
+    return packed ? tree : R.transform(tree,(x=HOLE)=>dense(x),false,{packed:true,stable:true,unmarked})
 }
 
 export function replace(tree,i,j,items) {
@@ -180,6 +181,9 @@ export function lose(tree,refs) {
 export function assign(tree,key,value,remove,signed) {
     if (key.blockers && !failure(key)) {
         const selected=remove ? HOLE : value
+        const prior=R.uniform(tree)
+        const packed=prior.packed && selected.present
+        const unmarked=prior.unmarked && !selected.structural && !selected.marked && !selected.mayMark
         const result=R.transform(tree,(x=HOLE)=>{
             if (remove && x.present===false && !x.ownFailure && !x.choices) return x
             const hit=choice(x,selected,key.blockers)
@@ -188,7 +192,7 @@ export function assign(tree,key,value,remove,signed) {
             const failure=failed.ownFailure ?? failed
             failure.blockers=block(failure.blockers,key.blockers)
             return choice(hit,failed,key.blockers)
-        })
+        },false,{packed,stable:packed,unmarked})
         return {tree:result,conditional:key.blockers}
     }
     if (failure(key)) return {tree:failedWriteSpan(tree,key.origins,remove),all:true}

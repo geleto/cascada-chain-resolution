@@ -1,0 +1,184 @@
+// Cross-check materialized summaries, points and clipped runs. An
+// occurrence is identified by its destination, even after a later edit
+// has made that destination one alternative of a conditional write.
+import assert from "node:assert/strict"
+import * as D from "../../src/array/describe.js"
+import * as E from "../../src/array/evaluate.js"
+import * as F from "../../src/array/facts.js"
+import * as R from "../../src/array/rope.js"
+import * as L from "../../src/array/lower.js"
+import {live,subscriptions} from "../../src/array/incremental.js"
+import {handle} from "../../src/array/adapter.js"
+import {survivors} from "./gc.mjs"
+import {array,node,cell,tree,held,copy,edit,apply,shape,read,slot,part,source,e,k,WAIT,HOLE,COMPLETE,ORDERED} from "./fixture.mjs"
+
+function destinations() {
+    const a=apply(array(1,2,3,4),"fill",[7],{token:42}).next
+    const b=copy(edit(a,"reverse"),"slice",1,4)
+    for (const rear of [true,false]) {
+        const got=[],steps=[]
+        E.ask(b,{kind:D.RANGE,from:0,to:3,rear},E.scan,null,(i,span)=>{
+            span.visitRuns((x,n,j,step)=>{
+                steps.push(step)
+                for (let d=0;d<n;d++) {
+                    const y=span.at(j+d)
+                    assert.equal(x.coordinate+d*step,y.coordinate)
+                    got.push(y.coordinate)
+                }
+            })
+            assert.equal(span.fold({run:x=>x.coordinate}),span.at(0).coordinate)
+        })
+        assert.deepEqual(got,rear ? [0,1,2] : [2,1,0])
+        assert.deepEqual(steps,rear ? [1] : [-1])
+    }
+    const data=b.frames[0].data
+    const assigned=edit(b,L.assignment,held(),8)
+    const sparse=R.stamp(R.span(4,HOLE),x=>({...x,token:43}),3)
+    for (let i=0;i<3;i++) {
+        assert.equal(R.presentAt(data,i).placement.coordinate,2-i)
+        assert.equal(R.absentAt(R.reverse(sparse),i).placement.coordinate,6-i)
+        const x=slot(assigned,i).cell
+        const coords=F.reduceUses(x,use=>use.token===42 ? [use.coordinate] : [],(a,b)=>a.concat(b))
+        assert.deepEqual(coords,[2-i])
+    }
+    return 6
+}
+
+function counts(n) {
+    let visits=0
+    const before=tree(Array.from({length:n},(_,i)=>cell(i)))
+    const base=node(R.stamp(before,x=>{visits++;return {...x,token:1}},0))
+    const v=edit(base,L.assignment,held(),7)
+    assert.equal(shape(v,ORDERED).admission,true)
+    // The missing-key rejection may add a terminal without affecting
+    // admission or the number of indexed positions.
+    assert.equal(shape(v,COMPLETE).count,WAIT)
+    assert.equal(shape(edit(v,"reverse")).length,n)
+    assert.equal(shape(copy(v,"flat",0)).length,n)
+    assert.equal(shape(edit(v,L.deletion,held())).length,n)
+    assert.equal(shape(edit(v,"splice",0,1)).length,n-1)
+    assert.equal(visits,0)
+    assert.equal(read(v,0),WAIT)
+    assert.equal(visits,1)
+    return visits
+}
+
+function placements() {
+    const original={...held(),present:undefined}
+    let current=original
+    const provider=live({slot:x=>x===original ? current : x,settled:()=>true})
+    const h=handle(E.literal(R.span(1,original)),COMPLETE,provider).issue(L.lower("push",1),[cell(9)]).output
+    assert.equal(h.traversal().admission,WAIT)
+    assert.equal(h.ask({kind:D.ERROR_BOUND}).has,WAIT)
+    current=F.marker(e,F.MISSING)
+    assert.equal(h.traversal().admission,false)
+    assert.equal(h.cursor().evidence(),e)
+    assert.equal(h.ask({kind:D.ERROR_BOUND}).exact,e)
+    const flagged=F.flag(cell(1),F.failed(e,F.NUMBER))
+    const choice=F.choice(flagged,cell(2),k)
+    for (const strict of [false,true]) {
+        assert.equal(F.compare(choice,cell("text"),strict),WAIT)
+        assert.equal(F.compare(F.choice(cell(1),cell(2),k),cell("text"),strict),false)
+    }
+    return 2
+}
+
+function diamond(n) {
+    let root=E.literal(tree([0]))
+    const append=L.lower("push",1),join=L.lower("concat",1),cut=L.lower("slice",2)
+    for (let i=0;i<n;i++) {
+        const a=E.issue(append,root,[cell(1)]).output,b=E.issue(append,root,[cell(2)]).output
+        const c=E.issue(join,a,[{present:true,link:b}]).output
+        root=E.issue(cut,c,[cell(0),cell(1)]).output
+    }
+    for (const provider of [E.scan,live()]) {
+        const work=E.counters()
+        assert.equal(read(E.read(root,provider,work).value,0),0)
+        assert.equal(work.nodes[D.ROPE],1)
+        assert.equal(work.nodes[D.EDIT],4*n)
+    }
+    return 4*n
+}
+
+function pending(rear,ordered) {
+    const index=subscriptions(),received=[]
+    let ready=false
+    const provider=live({slot:x=>x.blockers && ready ? cell(7) : x})
+    const uses=[cell({}),cell({}),{...held(),present:undefined},cell({}),cell({})]
+    const data=(rear ? uses.toReversed() : uses).map(x=>R.span(1,x)).reduce(R.join)
+    const ask=handle(provider.link(E.literal(data).issued),ORDERED,provider).ask
+    const owner=index.watch(ask,{kind:D.RANGE,from:1,to:4,ordered,rear},{
+        take(i,span) {received.push([i,typeof span.at(0).value])}
+    })
+    const refs=Object.fromEntries(uses.map((x,i)=>[i,new WeakRef(x)]))
+    function resume() {
+        ready=true
+        index.wake(k)
+        assert(!owner.reader)
+        assert.deepEqual(received,ordered ? [[1,"object"],[2,"number"],[3,"object"]] :
+            [[1,"object"],[3,"object"],[2,"number"]])
+    }
+    return {refs,resume}
+}
+
+async function retained() {
+    for (const rear of [false,true]) for (const ordered of [false,true]) {
+        const {refs,resume}=pending(rear,ordered)
+        assert.deepEqual(await survivors(refs),{0:0,1:0,2:1,3:+ordered,4:0})
+        resume()
+        assert.deepEqual(await survivors(refs),{0:0,1:0,2:0,3:0,4:0})
+    }
+    return 4
+}
+
+function widthReader(op) {
+    const index=subscriptions(),values=new Map(),seen=[]
+    const provider=live({use:x=>values.get(x.blockers) ?? x})
+    const signals=[source(44,"A"),source(45,"B")]
+    const add=op==="concat",desc=L.lower(op,add ? 1 : 2)
+    const value={},first=held(signals[0]),second=held(signals[1])
+    const issue=(h,x)=>h.issue(desc,add ? [x] : [cell(0),x]).output
+    const raw=E.literal(R.span(1,cell(value)))
+    const base=handle(provider.link(raw.issued),ORDERED,provider)
+    const h=issue(issue(base,first),second)
+    const owner=index.watch(h.ask,{kind:D.SHAPE},{ready:x=>x.length!==WAIT,done:x=>seen.push(x.length)})
+    function deliver(i) {
+        const v=add ? part(array({})) : cell(1)
+        values.set(signals[i],v)
+        index.wake(signals[i])
+        values.delete(signals[i])
+        return new WeakRef(v)
+    }
+    return {index,owner,deliver,seen,refs:{base:new WeakRef(value),ask:new WeakRef(h.ask),
+        first:new WeakRef(first),second:new WeakRef(second)}}
+}
+
+async function widths() {
+    for (const op of ["concat","slice"]) for (const stop of [false,true]) {
+        const {index,owner,deliver,seen,refs}=widthReader(op)
+        assert.deepEqual(await survivors(refs),{base:0,ask:0,first:1,second:1})
+        refs.delivered=deliver(0)
+        assert.deepEqual(await survivors(refs),{base:0,ask:0,first:0,second:1,delivered:0})
+        if (stop) index.close(owner)
+        else deliver(1)
+        assert.deepEqual(seen,stop ? [] : [op==="concat" ? 3 : 1])
+        assert.deepEqual(await survivors(refs),{base:0,ask:0,first:0,second:0,delivered:0})
+        assert(!owner.reader)
+    }
+    return 4
+}
+
+function reentrant() {
+    const a=subscriptions()
+    let ready=false,delivered=false
+    const ask=()=>ready ? {} : {pending:k}
+    const error=new Error()
+    assert.throws(()=>a.watch(()=>({}),{},{done(){throw error}}),x=>x===error)
+    a.watch(ask,{},{done(){delivered=true}})
+    ready=true
+    a.wake(k)
+    assert(delivered)
+    return 1
+}
+console.log(JSON.stringify({destinations:destinations(),placements:placements(),reads:counts(100000),
+    diamond:diamond(64),retained:await retained(),widths:await widths(),reentrant:reentrant()}))

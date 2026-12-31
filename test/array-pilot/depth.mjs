@@ -19,6 +19,7 @@ const receipt=instrumentRuntime([
     ["array/transfer.js",[tick("function transfer(source,desc,inputs,ctx={},summary,shared) {","steps")]]
 ])
 const E=await import("../../src/array/evaluate.js")
+const R=await import("../../src/array/rope.js")
 const D=await import("../../src/array/describe.js")
 const L=await import("../../src/array/lower.js")
 const {visitEvidence}=await import("../../src/array/evidence.js")
@@ -74,6 +75,13 @@ function selector(n,op,irregular) {
     assert(attachment.edges<50*n)
     assert(building.watches+building.unions<50*n)
     assert(query.watches+query.unions<60*n)
+    reset()
+    assert.equal(shape(x,PREFIX).length,3)
+    assert.equal(read(x,1),WAIT)
+    const clipped=R.restrict(x.frames[0].data,1,3)
+    let visited=0
+    R.visitRuns(clipped,(_,k)=>{visited+=k})
+    assert.equal(visited,2)
     return {n,op,irregular,building,query,attachment}
 }
 

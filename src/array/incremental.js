@@ -6,6 +6,7 @@ import { cutSource } from "./transfer.js"
 import { scan } from "./evaluate.js"
 import { current,receiver } from "./capacity.js"
 import { visitEvidence } from "./evidence.js"
+import { widths } from "./width-index.js"
 
 const link=live=>({live})
 
@@ -34,11 +35,14 @@ export function live(facts=scan) {
             target.live=prior
             return
         }
+        // Lazy slot substitution belongs to this checkpoint. Even an
+        // edit with final arguments can still contain a placement whose
+        // role, value or nested capture changes at the next delivery.
+        if (facts.slot && facts.slot!==scan.slot) return
         // Once an edit proves it did nothing, an unused argument can
         // stay pending forever. Keep its write receipt, not its inputs.
         const unchanged=result.value===source.value && !source.value.root &&
-            result.write?.changed===false && !result.action && !result.item && !result.plan &&
-            (prior.projection || !facts.slot || facts.slot===scan.slot)
+            result.write?.changed===false && !result.action && !result.item && !result.plan
         if (!unchanged && facts!==scan && !facts.settled?.(node,bindings,context)) {
             if (node.port===RESULT && node.description.port===BOTH && bindings[0]) {
                 const before=prior.projection ?? prior
@@ -57,9 +61,10 @@ export function live(facts=scan) {
 // The same id can occur in two intervals or in more than one reader.
 export function subscriptions() {
     const users=new Map()
+    const index=widths(listen)
     let changes
     function remove(part) {
-        part.owner.parts.delete(part)
+        part.owner?.parts.delete(part)
         for (const id of part.keys) {
             const bucket=users.get(id)
             bucket.delete(part)
@@ -68,31 +73,49 @@ export function subscriptions() {
     }
     function close(owner) {
         for (const part of owner.parts) remove(part)
-        owner.ask=owner.reader=undefined
+        owner.drop?.()
+        owner.drop=undefined
+        owner.reader=undefined
     }
-    function retain(owner,q,blockers) {
-        const part={owner,q,keys:new Set()}
+    function register(part,blockers) {
         visitEvidence(blockers,(_,id)=>{
             if (part.keys.has(id)) return
             part.keys.add(id)
             if (!users.has(id)) users.set(id,new Set())
             users.get(id).add(part)
         })
+    }
+    function listen(blockers,advance) {
+        const part={advance,keys:new Set()}
+        register(part,blockers)
+        return ()=>remove(part)
+    }
+    function retain(owner,ask,q,blockers) {
+        const part={owner,ask:ask.retain ? ask.retain(q) : ask,q,keys:new Set()}
+        register(part,blockers)
         owner.parts.add(part)
     }
-    function evaluate(owner,q) {
-        const {reader,ask}=owner
+    function width(owner,projection) {
+        const {ready,done}=owner.reader
+        function finish(answer) {
+            close(owner)
+            done?.(answer)
+        }
+        owner.drop=projection.subscribe?.(finish)
+        if (ready(projection.result)) finish(projection.result)
+    }
+    function evaluate(owner,ask,q) {
+        const {reader}=owner
         const {ready,take,done}=reader
         const answer=ask(q,take && ((i,span)=>take(i,span,owner)!==false && !!owner.reader))
         const wait=ready ? !ready(answer) : answer.pending
         if (!owner.reader) return
         if (wait) {
-            if (ask.retain) owner.ask=ask.retain(q)
-            return retain(owner,q,answer.pending ?? answer.blockers ?? answer.refs?.blockers ?? answer.invalid?.blockers)
+            return retain(owner,ask,q,answer.pending ?? answer.blockers ?? answer.refs?.blockers ?? answer.invalid?.blockers)
         }
         if (answer.stopped || answer.invalid) close(owner)
         else if (answer.residual) {
-            for (const part of answer.residual) retain(owner,part,part.blockers)
+            for (const part of answer.residual) retain(owner,ask,part,part.blockers)
             return
         } else if (owner.parts.size) return
         else close(owner)
@@ -107,25 +130,38 @@ export function subscriptions() {
             const bucket=users.get(id)
             if (bucket) for (const part of [...bucket]) {
                 if (!bucket.has(part)) continue
+                if (part.advance) {
+                    part.advance()
+                    continue
+                }
                 remove(part)
-                evaluate(part.owner,part.q)
+                evaluate(part.owner,part.ask,part.q)
             }
+            index.flush()
         }
-        changes=undefined
     }
     function watch(ask,q,reader) {
-        const owner={ask,reader,parts:new Set()}
+        const owner={reader,parts:new Set()}
         const outer=!changes
         changes ??= new Set()
-        evaluate(owner,q)
-        if (outer) drain()
+        try {
+            const projection=reader.ready && !reader.take && ask.project?.(q,index.capture)
+            if (projection) width(owner,projection)
+            else evaluate(owner,ask,q)
+            if (outer) drain()
+        } catch (error) {
+            close(owner)
+            throw error
+        } finally {
+            if (outer) changes=undefined
+        }
         return owner
     }
     function wake({id}) {
         if (changes) changes.add(id)
         else {
             changes=new Set([id])
-            drain()
+            try { drain() } finally { changes=undefined }
         }
     }
     return {watch,wake,close}

@@ -15,7 +15,7 @@ const receipt=instrumentRuntime([
         tick("function compare(cell,needle,strict=false) {","comparisons"),
         tick("function expected(input,domain,fallback) {","typing")]],
     ["array/rope.js",[tick("function span(length, placement) {","spans"),
-        tick("function read(part, rear) {","scans")]],
+        tick("function read(part, rear, offset) {","scans")]],
     ["array/evidence.js",[tick("function common(a, b) {","intersections"),
         tick("function union(a, b, cache) {","joins"),tick("function identities(group) {","proofs")]],
     ["error.js",[tick("function addLeaf(error) {","diagnostics")]]

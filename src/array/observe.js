@@ -46,7 +46,8 @@ function traversal(part,policy) {
         else if (policy===ORDERED && !rejection && part.omission && lo+1===hi)
             count=hi
     } else if (policy===PREFIX && !hi && rejected) count=1
-    return {admission,count,first,safe:Math.min(low,safe),terminal,position}
+    return {admission,count,first,safe:Math.min(low,safe),terminal,position,
+        interrupted:policy===PREFIX && admission!==true}
 }
 
 // Shape and a cursor must agree on every policy field at this checkpoint.
@@ -65,7 +66,8 @@ export function shape(v,policy,threshold) {
     if (threshold!==undefined) answer.enough=lo>=threshold ? true : hi<threshold || Number.isNaN(threshold) ? false : WAIT
     if (policy) traversalFacts(v.frames,policy,answer)
     if (lo!==hi || policy && [answer.count,answer.admission,answer.first].includes(WAIT))
-        answer.blockers=v.frames.reduce((a,f)=>block(a,block(f.blockers,block(f.gapChoice,f.rejection?.blockers))),v.selector)
+        answer.blockers=v.frames.reduce((a,f)=>block(a,block(block(f.blockers,f.selector),
+            block(f.gapChoice,f.rejection?.blockers))),v.selector)
     // A selector can live solely on a placement after a conditional
     // write. It may settle admission even while a later edit still moves
     // that placement. Keep those selectors on the shape question.
@@ -89,7 +91,7 @@ function leaf(x,k,observer) {
     if (x.choices) return reduceUses(x,cell=>leaf(cell,k,observer),across)
     if (observer===STRUCTURE) {
         if (x.structural) return {lo:k,hi:k,refs:evidence(x.structural)}
-        return x.mayMark ? {lo:0,hi:k,refs:evidence(undefined,undefined,x.blockers)} : {lo:0,hi:0}
+        return x.mayMark ? {lo:0,hi:k,refs:evidence(undefined,undefined,placementBlockers(x))} : {lo:0,hi:0}
     }
     if (observer===TEXT && typeof x.value==="symbol") return {lo:k,hi:k}
     const refs=observer===TEXT ? evidenceOf(x.ownFailure ?? {...x,members:undefined}) : evidenceOf(x)
@@ -132,8 +134,11 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
             })
         }
         const possible=fold(slice)
-        if (low>b.lo || high<b.hi+b.data.length) {
-            const i=Math.max(0,low-b.lo),j=Math.min(b.data.length,high-b.hi)
+        // A possible assignment past the shortest extent can be absent
+        // even in a whole-array query. Require room at both ends.
+        const guaranteed=b.data.length+Math.min(0,b.rear-(b.right ?? 0))
+        if (low>b.lo || high<b.hi+b.data.length || guaranteed<b.data.length) {
+            const i=Math.max(0,low-b.lo),j=Math.min(guaranteed,high-b.hi)
             const certain=i<j ? fold(R.restrict(b.data,i,j)) : zero
             possible.lo=certain.lo
             if (possible.refs) possible.refs=alternative(certain.refs,possible.refs,part.selector ?? part.blockers)
@@ -174,7 +179,7 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
         }
     }
     if (whole && observer===DEEP && part.rejection) {
-        if (!from && to>=part.hi && part.erasure?.rejectedOrInserted) answer.lo=Math.min(cap,Math.max(answer.lo,1))
+        if (!from && to>=part.hi && part.rejection.orStored) answer.lo=Math.min(cap,Math.max(answer.lo,1))
         answer=add(answer,{lo:+part.rejection.required,hi:1,refs:part.rejection})
     }
     return answer

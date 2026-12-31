@@ -483,6 +483,20 @@ export function possibleLoss(width,choice,refs=unresolved(undefined,choice)) {
     return {lo:0,hi:width,rear:0,far:width,choice,refs,blockers:choice}
 }
 
+// A failed count anchored immediately before the end can affect the
+// terminal tie even when no cell can move. Its cause follows membership
+// of that tie, including when an earlier edit still determines it.
+export function chargeEnd(part,terminal,refs) {
+    const n=part.lo
+    if (!terminal) return
+    if (terminal.certain) part.gaps=gaps.add(part.gaps,n,refs,n,n)
+    else {
+        const p={...possibleLoss(0,terminal.blockers,refs),lo:n,hi:n}
+        part.frontier=[...part.frontier ?? [],p]
+        part.blockers=block(part.blockers,p.blockers)
+    }
+}
+
 // A changing width translates the entire gap collection once. Group
 // the previous entries by reference, including their local coordinate
 // bounds. Never copy a growing prefix on each append.
@@ -518,7 +532,7 @@ export function seam(parts,value,terms) {
             if (entries instanceof Frontier) blockers=block(blockers,entries.blockers)
             else for (const p of entries) blockers=block(blockers,p.blockers)
             points ??= new Frontier()
-            points.groups.push({entries,lo,hi,rear,far,shift:lo===hi ? undefined : blockers})
+            points.groups.push({entries,lo,hi,rear,far,shift:lo===hi && rear===far ? undefined : blockers})
         }
         if (piece.surviving) {
             value.surviving=union(value.surviving,piece.surviving)
@@ -549,10 +563,20 @@ export function seam(parts,value,terms) {
     if (blockers) value.blockers=blockers
 }
 
+// A fixed front coordinate on an open extent has a varying rear
+// coordinate. Promote those ties before consuming the changing end.
+export function relativeSupport(part) {
+    if (!part.gaps || part.lo===part.hi) return part
+    const {gaps,...result}=part
+    seam([{lo:part.lo,hi:part.lo,gaps,frontier:undefined}],result)
+    if (part.frontier) result.frontier=[...part.frontier,...result.frontier]
+    return result
+}
+
 // An indexed identity can still drop either endpoint. The distance from
 // the opposite end can prove an interior position independent of width.
 export function restrictSeam(part,start,end) {
-    if ((!start || start< -part.hi) && end>part.hi) return part.frontier
+    if ((!start || start< -part.hi) && end>part.hi) return part
     const kept=[]
     function take(p) {
         const selected=restrictPoint(p,start,end,part.blockers)
@@ -569,7 +593,8 @@ export function restrictSeam(part,start,end) {
             else take(edge)
         }
     }
-    return kept.length ? kept : undefined
+    return {...part,frontier:kept.length ? kept : undefined,surviving:undefined,
+        gapChoice:part.surviving ? block(part.blockers,part.gapChoice) : part.gapChoice}
 }
 
 // Only a tie at an outside gap can change an indexed identity cut.

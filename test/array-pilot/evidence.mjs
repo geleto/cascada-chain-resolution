@@ -20,10 +20,10 @@ const receipt=instrumentRuntime([["array/evidence.js",[
     tick("const next = todo.pop()","visited")
 ]],["array/rope.js",[
     tick("function restrict(node, start, end) {","cuts"),
-    tick("function read(part, rear) {","nodes"),
+    tick("function read(part, rear, offset) {","nodes"),
     tick("function span(length, placement) {","spans"),
-    ["else result = measure.run(part.placement, part.length)",
-        "else {globalThis.touchEvidence('leaves'); result = measure.run(part.placement, part.length)}"]
+    ["else result = measure.run(part.placement, part.length,offset)",
+        "else {globalThis.touchEvidence('leaves'); result = measure.run(part.placement, part.length,offset)}"]
 ]]])
 const {contribution,union,common,visitEvidence,alternative,evidence,combine} = await import("../../src/array/evidence.js")
 const E=await import("../../src/array/evaluate.js")
