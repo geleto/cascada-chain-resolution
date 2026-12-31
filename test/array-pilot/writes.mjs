@@ -37,6 +37,19 @@ const repair=v=>edit(v,L.repair)
 const slices=(v,view)=>shape(v,view).count
 
 function controls() {
+    // When just the last slot is optional, a miss supplies one rejection
+    // and a hit supplies that slot. A structural copy and a repair both
+    // remove the rejection. Neither can inherit the old loop count.
+    for (const n of [0,1]) for (const end of [held(k,F.OK),0,1]) {
+        const part=copy(array("x"),"slice",0,end)
+        const a=n ? copy(array("A"),"concat",{present:true,array:part}) : part
+        const hit=write(a,n).next
+        for (const view of Object.values(policies)) {
+            assert.equal(slices(hit,view),n+1)
+            for (const cleared of [copy(hit,"slice"),repair(hit),copy(hit,"toReversed")])
+                assert.equal(slices(cleared,view),end.blockers ? WAIT : n+end)
+        }
+    }
     const filled=edit(array("A","B"),L.assignment,held(),9)
     const old=edit(array("A","B"),L.deletion,held())
     for (const x of [old,filled]) {
@@ -197,7 +210,7 @@ function history(n,mode) {
     if (heldKey) {
         assert.equal(first.has,WAIT)
         assert.equal(names(last.refs.blockers).length,n)
-        assert.equal(names(a.frames[0].mayReject).length,n)
+        assert.equal(names(a.frames[0].rejection.blockers).length,n)
         assert.equal(F.compare(slot(a,0).cell,cell(0)),WAIT)
     } else if (clean) {
         assert.equal(last.has,false)

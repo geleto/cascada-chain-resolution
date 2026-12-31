@@ -34,19 +34,35 @@ show("\n## Healthy calls")
 show("\nEach cell gives microseconds / sampled bytes per execution. The last columns list all five elapsed samples and all three allocation samples for the standalone pilot. The pilot constructs the pure input and evaluates held cases at both checkpoints. The public pair includes execution, reception, ownership and publication. See the [method and limits](../../docs/array-engine-architecture.md#healthy-path-budget).")
 show("\nMedian slowest / fastest spread in time and allocation respectively was",split(baseline.rows).join(" and "),"for the calibration,",split(paired.rows).join(" and "),"for the repeat and",split(healthy.rows).join(" and "),"for the pilot.")
 head("Case","N","Calibration","Public repeat","Ceiling","Pilot","Time samples","Byte samples")
-let over=0
+let over=0,publicTime=0,publicBytes=0
+const relative=[],drift=[]
 for (const {name,form,samples} of healthy.rows) {
     const base=paired.rows.filter(r=>r.name===name && r.form===form)
     for (const [i,s] of samples.entries()) {
         const {us,bytes,maxUs,maxBytes}=budget(name,form,s.n)
         assert.deepEqual(s.limit,{us,bytes,maxUs,maxBytes})
         const value=key=>median(base.map(r=>r.samples[i][key]))
+        assert.equal(base.length,3)
+        assert(base.every(r=>r.samples[i].n===s.n))
         if (s.over) over++
+        const time=value("us"),allocation=value("allocated")
+        if (time>maxUs) publicTime++
+        if (allocation>maxBytes) publicBytes++
+        drift.push([ratio(time,us),ratio(allocation,bytes)])
+        relative.push([ratio(s.us,time),ratio(s.allocated,allocation)])
         row(name+" "+form,s.n,pair(us,bytes),pair(value("us"),value("allocated")),
             pair(maxUs,maxBytes),pair(s.us,s.allocated),s.micros.join(" "),s.bytes.join(" "))
     }
 }
-show("\nStandalone medians over a limit total",over,"of 45. A public pass remains due at integration.")
+const middle=list=>[0,1].map(i=>median(list.map(x=>x[i]))).join(" / ")
+show("\nOf",relative.length,"matched rows,",over,"exceeded a fixed limit in the standalone pilot.",
+    "For the unchanged public repeat,",publicTime,"exceeded a time limit and",publicBytes,
+    "exceeded an allocation limit.")
+show("\nMedian ratios across matched rows for elapsed time / sampled allocation were",
+    middle(drift),"for the public repeat relative to calibration and",middle(relative),
+    "for the standalone pilot relative to the public repeat. These are separate processes in one run.",
+    "The public repeat measures session drift. The standalone pilot omits kernel work.",
+    "An alternating comparison of both complete public routes remains due at integration.")
 show("\n### Work and growth")
 show("\nGrowth is pilot time / bytes at 16 cells relative to 4. The remaining columns give pilot work at 8, including initial construction. A held case includes one shared input contribution. Projection work and open questions count even when the input later succeeds. No trial constructs a structural set, marker, view projection, cursor or capacity monitor, or parks a reader on the pure scan.")
 head("Case","Growth","Spans / branches","Transfers / links","Point / Shape","Blockers / choices","Ready at issue","Tail at issue")
@@ -119,3 +135,43 @@ show("\nThe 100,000-cell public harness uses an untimed route check followed by 
 head("Job","Mode","Incumbent","Mapping","Elapsed ratio","CPU ratio")
 for (const s of dense.rows) row(s.job,s.mode,pair(s.initial.elapsed,s.initial.cpu),
     pair(s.candidate.elapsed,s.candidate.cpu),s.elapsedRatio,s.cpuRatio)
+
+show("\n## Composed edits and retained captures")
+show("\n[Review trials](README.md#composed-edits-and-retained-captures) exercise the pure engine outside the frozen cases. Each run includes all issued checkpoints. Each order counts one legal reader history. A matching sample earns no timing credit.")
+show("\nRefinement counts each follow-up as a separate program and each policy as a run.",
+    "Interleavings uses 392 edit sequences. Its IDs include the outcome pair and delivery order, giving six runs per sequence.")
+head("Controls","Program IDs","Runs","Reader orders","Effects","Exact questions","Required waits","Sample matches","Sample waits")
+for (const name of ["refinement","interleavings"]) {
+    const {ids,variants,orders,effects,questions:q}=load(name)
+    row("["+name+"]("+name+".mjs)",ids,variants,orders,effects,q.exact,q.requiredWait,q.sampleMatch,q.sampleWait ?? 0)
+}
+const overwrite=load("overwrite")
+show("\n[Overwrite](overwrite.mjs) checked",overwrite.trials,"literal cases and",overwrite.pairs,
+    "pairs of equivalent literal and compressed layouts, including sparse write destinations. It also checked",
+    overwrite.intervals,"intervals against native writes across all feasible widths.")
+const consumers=load("consumers"), a=load("demand"), compact=load("compact")
+show("\nThe scalar and view driver made",consumers.comparisons,"all-ready comparisons plus",consumers.aliases,
+    "alias checks. The compact test used up to",Math.max(...compact.strides),"repetitions and",
+    Math.max(...compact.patterns),"pattern entries. It also checked",compact.finite,"finite cycle expansions.")
+const [distinct,repeated]=load("reports").offsets
+show("\n[Moving gaps](reports.mjs) checked",distinct,"edit and cut combinations with distinct leaves and",repeated,
+    "with one repeated leaf. Each comparison uses all possible prefix widths and the failed endpoint.",
+    "The compact contraction and insertion control used",compact.translated,"source cells.")
+const b=load("supply")
+show("\n[Parked readers](supply.mjs) followed",b.schedules,"schedules through",b.checkpoints,
+    "port checkpoints. They compared",b.fields,"scalar fields and",b.intervals,
+    "ranges against the issued scan. The live evaluator collapsed",b.collapsed,
+    "ports. These checks cover delivery given a changed input. The public kernel must still supply those notifications.")
+show("\nThe retained port visited",a.provider.cold,"issued links cold and",a.provider.resumed,
+    "after automatic collapse. The history test used",a.history,"held writes interleaved with appends.")
+head("Source length","Point workload including early stop, slot reads","Narrow width and point workload, slot reads")
+for (const [i,r] of a.points.entries()) {
+    assert.equal(r.n,a.narrow[i].n)
+    row(r.n,r.slots,a.narrow[i].slots)
+}
+show("\nDistinct reachable choice records after visiting every destination of a copy with a held source start")
+head("Input length","Choice records")
+for (const {n,choices} of a.choices) row(n,choices)
+show("\nReachable weak targets on the removed splice port. Length and range readers share the live capture. The range can still select the second cell. The first cell and the inserted argument are already unreachable while the count is held. The same handle survives settlement.")
+head("Stage","Argument","Excluded","Selected","Original edit binding")
+for (const [stage,r] of Object.entries(a.lifetime)) row(stage,r.argument,r.excluded,r.selected,r.binding)

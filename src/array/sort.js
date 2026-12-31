@@ -2,8 +2,8 @@
 // demand and applies an already supplied stable permutation.
 import * as R from "./rope.js"
 import * as S from "./scatter.js"
-import { fixed } from "./layout.js"
-import { HOLE, failure, veto, held, dense, visible, scalar, options, failed, SKIP, OTHER } from "./facts.js"
+import { fixed, denseCopy } from "./layout.js"
+import { HOLE, WAIT, placementBlockers, failure, veto, held, dense, visible, scalar, options, failed, SKIP, OTHER } from "./facts.js"
 import { block } from "./evidence.js"
 
 export const IGNORE=0, COMPARE=1, CONDITIONAL=2
@@ -11,7 +11,7 @@ export const IGNORE=0, COMPARE=1, CONDITIONAL=2
 export function demand(tree) {
     let low=0,high=0,blockers,obstruction
     R.visitRuns(tree,(x,k)=>{
-        if (!x?.present && !x?.choices) return
+        if (!x || x.present===false) return
         const use=visible(x)
         if (x.present===undefined || use.blockers && !failure(use) && !scalar(use)) {
             high+=k
@@ -28,10 +28,35 @@ export function demand(tree) {
 }
 
 export function sort(input,comparator,host,copy) {
-    const {data,gaps,rejection,lo:n}=input
+    const {data,gaps,lo:n}=input
+    if (!data) {
+        if (input.hi<2) return {result:copy ? denseCopy(input) : input,
+            action:{kind:IGNORE},writes:input.hi ? WAIT : false}
+        return {action:{kind:CONDITIONAL,blockers:input.blockers},root:held(input.blockers)}
+    }
     const action=demand(data)
     const required=action.kind===COMPARE
     if (action.kind===CONDITIONAL) return {action,root:held(action.blockers)}
+    if (data.conditional) {
+        // A conditional deletion may leave one sortable occurrence. Its
+        // presence still determines the write and the sparse partition.
+        let count=0, candidate, blockers, flags=false, uncertain=false
+        R.visitRuns(data,(x,k)=>{
+            flags ||= !!x?.ownFailure || x?.present===false && !!x.choices
+            if (!x || x.present===false) return
+            uncertain ||= x.present===undefined
+            count+=k
+            candidate=x
+            blockers=block(blockers,placementBlockers(x))
+        })
+        if (uncertain && count===1 && !flags && !gaps && !S.moving(input)) {
+            const first=copy ? dense(candidate) : candidate
+            const tail=R.span(n-1,copy ? dense(HOLE) : HOLE)
+            return {action,result:fixed(R.join(R.span(1,first),tail)),
+                writes:copy ? true : WAIT}
+        }
+        if (uncertain) return {action,root:held(blockers)}
+    }
     if (required && comparator) {
         if (failure(comparator)) return {action,root:comparator,veto:veto(comparator)}
         if (comparator.blockers) {
@@ -58,5 +83,5 @@ export function sort(input,comparator,host,copy) {
     if (root) return {action,root}
     const result=R.join(R.join(sorted.finish(),trailing.finish()),holes.finish())
     const writes=copy ? n>0 : data.present>0
-    return {action,result:fixed(result,writes ? S.sorted(gaps,n) : gaps,copy ? undefined : rejection),writes}
+    return {action,result:writes ? S.sorted(input,fixed(result)) : input,writes}
 }

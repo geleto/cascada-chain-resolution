@@ -16,6 +16,7 @@ const receipt=instrumentRuntime([
 work={sweeps:0,spans:0,visits:0}
 const R=await import("../../src/array/rope.js")
 const U=await import("../../src/array/facts.js")
+const {mayCover}=await import("../../src/array/overwrite.js")
 const {find}=await import("./typed.mjs")
 const {bad,held,e,k,f,g,array,apply,edit,node,shape,slot,exact,read,source,
     WAIT,HOLE,COMPLETE,cell,bound,names}=await import("./fixture.mjs")
@@ -23,8 +24,8 @@ receipt("copy intervals")
 const values=new Map([[L0.hole,HOLE],[E,bad(e)],[F,bad(f)],[G,bad(g)]])
 const asCell=x=>values.get(x) ?? x
 const point=(a,i)=>bound(a,{from:i,to:i+1,gaps:false,whole:false})
-function check(data,op,inputs) {
-    const a=L0.literal(data), candidate=array(...data.map(asCell))
+function check(data,op,inputs,candidate=array(...data.map(asCell))) {
+    const a=L0.literal(data)
     const expected=L0.run(a,op,inputs), step=apply(candidate,op,inputs.map(asCell))
     const actual=step.next
     const label=[data.map(x=>values.get(x)?.origins?.source ?? (x===L0.hole?"_":x)).join(""),op,
@@ -33,6 +34,10 @@ function check(data,op,inputs) {
     const got=Array.from({length:data.length},(_,i)=>slot(actual,i).cell.present ? read(actual,i):L0.hole)
     assert.deepEqual(got,accepted,label)
     assert.equal(step.write.changed,expected.changed,label)
+    const {from,end,spans}=step.write
+    const writes=[]
+    for (const [lo,hi] of spans ?? [[from,end]]) for (let i=lo;i<hi;i++) writes.push("slot:"+i)
+    assert.deepEqual(writes,expected.writes,label)
     assert.equal(step.next!==candidate,expected.changed,label)
     assert.equal(!!step.direct.root,L0.failed(expected.result),label)
     if (step.direct.root) assert.deepEqual(exact(step.direct),L0.sources(expected.result),label)
@@ -57,6 +62,35 @@ function small() {
         }
     }
     return trials
+}
+
+// The same logical values can arrive as individual placements or one
+// stamped span. Move the span next to a hole and an Error, in either
+// direction. Both layouts owe the model's writes, even on a failed cut.
+function compressed() {
+    let pairs=0
+    for (let width=2;width<=6;width++) for (const border of [0,1]) {
+        const n=width+2*border
+        const base=Array(n).fill(L0.hole)
+        if (border) base[n-1]=F
+        const filled=apply(array(...base.map(asCell)),"fill",["x",border,n-border],{token:1}).next
+        base.fill("x",border,n-border)
+        for (const reverse of [false,true]) {
+            const data=reverse ? base.toReversed() : base
+            const run=reverse ? edit(filled,"reverse") : filled
+            const separate=array(...data.map(asCell))
+            for (const op of ["copyWithin","copyWithinCount"]) {
+                for (let i=0;i<=n;i++) for (let j=0;j<=n;j++) {
+                    for (const args of [[E,i,j],[i,E,j],[i,j,E],[i,j,n]]) {
+                        check(data,op,args,separate)
+                        check(data,op,args,run)
+                        pairs++
+                    }
+                }
+            }
+        }
+    }
+    return pairs
 }
 
 function unresolved() {
@@ -97,6 +131,38 @@ function unresolved() {
     return {joint:diagnostics,production:"allowed wait"}
 }
 
+// Dense, distinct slots make every non-self write observable. Try
+// every normalized position for an unknown control and every width
+// inside the interval. Use native clipping independently of the pilot.
+function intervals() {
+    const keys=[-Infinity,-6,-3,-1,0,1,2,4,6,Infinity,undefined]
+    const positions=Array.from({length:7},(_,i)=>i)
+    const control=x=>x===undefined ? held() : cell(x)
+    const choices=x=>x===undefined ? positions : [x]
+    let checks=0
+    for (const fill of [true,false]) for (const count of [true,false])
+        for (const a of fill ? [0] : keys) for (const b of keys) for (const c of keys) {
+            const inputs=[a,b,c].map(control)
+            const effects=positions.map(n=>{
+                const data=positions.slice(0,n)
+                for (const target of choices(a)) for (const start of choices(b)) for (const stop of choices(c)) {
+                    const end=count ? n-data.slice(start).length+Math.max(stop,0) : stop
+                    const after=data.slice()
+                    if (fill) after.fill(-1,start,end)
+                    else after.copyWithin(target,start,end)
+                    if (after.some((x,i)=>x!==i)) return true
+                }
+                return false
+            })
+            for (const lo of positions) for (let hi=lo;hi<=6;hi++) {
+                assert.equal(mayCover(lo,hi,inputs,fill,count),effects.slice(lo,hi+1).some(Boolean),
+                    [fill,count,a,b,c,lo,hi].join("/"))
+                checks++
+            }
+        }
+    return checks
+}
+
 function bulk(n,marker) {
     const old=marker ? U.marker(e,U.LOST) : bad(e)
     const data=R.join(R.span(n,old),R.span(1,cell("B")))
@@ -122,5 +188,5 @@ function overlap() {
     return {affected:64,union:129,listed:66*64}
 }
 
-console.log(JSON.stringify({trials:small(),proofs:unresolved(),overlap:overlap(),
+console.log(JSON.stringify({trials:small(),intervals:intervals(),pairs:compressed(),proofs:unresolved(),overlap:overlap(),
     bulk:[1,1e3,1e6,1e9].flatMap(n=>[bulk(n,false),bulk(n,true)])}))

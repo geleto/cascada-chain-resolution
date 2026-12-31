@@ -113,13 +113,15 @@ export function project(set, n, pieces) {
             for (const p of pieces) {
                 const lo=Math.max(offset,p.lo),hi=Math.min(offset+width+1,p.hi)
                 if (lo<hi) local.push({lo:lo-offset,hi:hi-offset,repeat:p.repeat,
-                    at:p.at+(p.repeat ? 0 : lo-p.lo)})
+                    stride:p.stride,at:p.at+(p.repeat ? 0 : (lo-p.lo)*(p.stride ?? 1))})
             }
             if (!local.length) return
             const p=local[0]
-            if (local.length===1 && !p.lo && p.hi===width+1 && !p.repeat)
-                parts.push(repeat(child,width,copies,p.at))
-            else {
+            if (local.length===1 && !p.lo && p.hi===width+1 && !p.repeat) {
+                const span=width*(p.stride ?? 1)
+                const mapped=span===width ? child : project(child,span,[{...p,at:0}])
+                parts.push(repeat(mapped,span,copies,p.at))
+            } else {
                 // Multiple complete copies collapsed onto the same image
                 // have identical supports and local uses. Keep one.
                 parts.push(project(child,n,local))

@@ -1,8 +1,8 @@
 import * as F from "../../src/array/facts.js"
 import * as L from "../../src/array/lower.js"
-import * as D from "../../src/array/describe.js"
 import * as E from "../../src/array/evaluate.js"
 import * as R from "../../src/array/rope.js"
+import { observe } from "../../src/array/readers.js"
 import { LIMIT as M } from "../../src/array/coordinates.js"
 import { union } from "../../src/array/evidence.js"
 import { compareTrials } from "./decisions.mjs"
@@ -38,48 +38,9 @@ function diagnostic(x) {
     return F.failure(x) ? error(refs(x)) : x.value
 }
 
-// Use the search's own comparison and select the producer's failure
-// permission only if the comparison actually consumes it.
-function compare(candidate,needle,directional) {
-    const test=F.compare(candidate,needle,directional)
-    if (typeof test==="boolean" || test===WAIT) return test
-    const result=converted([F.visible(candidate),needle],directional ? F.NUMBER : F.BOOLEAN)
-    result.origins=test
-    return result
-}
-
 export function find(a,value,directional=false,reverse=false) {
-    if (a.root) return a.root
-    const needle=cell(value)
-    if (!directional) {
-        const hits=new Set()
-        E.ask(a,{kind:D.MEMBERS,survival:true},E.scan,undefined,(index,b)=>{
-            b.span.visitRuns(x=>{
-                if (F.compare(x ?? HOLE,needle)===true) {
-                    hits.add(index)
-                    return false
-                }
-            })
-        })
-        if (hits.size===a.frames.length) return cell(true)
-    }
-    const n=shape(a).length
-    if (n===WAIT) return WAIT
-    let causes=[],pending=false
-    for (let j=0;j<n;j++) {
-        const i=reverse ? n-j-1 : j
-        const result=compare(slot(a,i).cell,needle,directional)
-        if (result===true) return cell(directional ? i : true)
-        if (result===WAIT) {
-            if (directional) return WAIT
-            pending=true
-        } else if (result!==false) {
-            if (directional) return result
-            causes.push(result)
-        }
-    }
-    if (pending) return WAIT
-    return causes.length ? converted(causes,F.BOOLEAN) : cell(directional ? -1 : false)
+    const name=directional ? reverse ? "lastIndexOf" : "indexOf" : "includes"
+    return observe((q,take)=>E.ask(a,q,E.scan,undefined,take),ORDERED,L.lower(name,1),[cell(value)])
 }
 
 function schedules(delivered,ask) {
@@ -360,7 +321,7 @@ function deletion({add}) {
     return schedules(2,K=>{
         const r=command(L.assignment,K),d=command(L.deletion,K)
         return {written:r.write.changed,deleted:d.write.changed,tail:read(edit(d.next,"push","T"),-1),
-            n:shape(r.next).length,veto:K.blockers ? r.next.frames[0].mayReject ? WAIT : false :
+            n:shape(r.next).length,veto:K.blockers ? r.next.frames[0].rejection?.blockers ? WAIT : false :
                 !!(r.write.flags&16 && F.veto(scalar(K)))}
     })
 }

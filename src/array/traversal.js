@@ -1,15 +1,15 @@
 // Candidate delivery at one checkpoint. The caller owns credit, pull
 // receipts and the issued bindings. The same locators answer fields after
 // a grant or close. No index of possible permutations or queue of bodies.
-import { WAIT, COMPLETE, PREFIX, HOLE, choice, failure, failed, evidenceOf } from "./facts.js"
+import { agree, WAIT, COMPLETE, PREFIX, HOLE, choice, held, failure, failed, evidenceOf } from "./facts.js"
 import { alternative } from "./evidence.js"
 import { terminal } from "./scatter.js"
 import { LIMIT } from "./coordinates.js"
-import { traversal, agree, errorBound, STRUCTURE } from "./observe.js"
+import { traversalFacts, errorBound, STRUCTURE } from "./observe.js"
 import { members, cellAt } from "./layout.js"
 import * as R from "./rope.js"
 
-export const SLOT=1, REAR=2, MEMBER=3, REPORT=4, TERMINAL=5
+export const SLOT=1, REAR=2, MEMBER=3, REPORT=4, TERMINAL=5, REMAINING=6
 
 const exact=(lo,hi)=>lo===hi ? lo : WAIT
 const edge=(lo,hi)=>lo>0 ? false : hi===0 ? true : WAIT
@@ -45,8 +45,53 @@ function member(b,i) {
     return {lo,hi,rear:b.rear+offset,far:b.far+offset,cell:R.at(b.data,i) ?? HOLE}
 }
 
+// A repeated placement and distinct destinations of a single write
+// are independent dimensions. Preserve the ordinal only among occurrences
+// of that exact supplier, including after a cut has removed a neighbour.
+function uses(table,token) {
+    let group=table.get(token)
+    if (!group) table.set(token,group=new Map())
+    return group
+}
+
+function ordinal(offsets,cell) {
+    if (cell.token===undefined) return 0
+    const keys=uses(offsets,cell.token)
+    const n=keys.get(cell.coordinate) ?? 0
+    keys.set(cell.coordinate,n+1)
+    return n
+}
+
 function locate(part,projection,binding,lookup,view) {
     const {kind,i}=binding
+    if (kind===REMAINING) {
+        // Crossing out every delivered survivor leaves one indexed
+        // occurrence. Its identity and rank can still differ per layout.
+        const offsets=new Map(),fixed=new Set()
+        let last
+        members(part,b=>{
+            for (let j=0;j<b.data.length;j++) {
+                const x=member(b,j)
+                const {token,coordinate}=x.cell
+                if (binding.sent.get(token)?.get(coordinate)?.has(ordinal(offsets,x.cell))) {
+                    if (x.lo===x.hi) fixed.add(x.lo)
+                } else {
+                    if (last) { last=undefined;return false }
+                    last=x
+                }
+            }
+        })
+        if (last) return indexed(part,projection,last.cell,last.lo,last.hi,last.rear,last.far)
+        // No particular unissued supplier is guaranteed. The number of
+        // unissued positions is still exactly one. Keep its original rank
+        // bounds and presence independently of the payload.
+        let lo=0,hi=part.lo-1
+        while (fixed.has(lo)) lo++
+        while (fixed.has(hi)) hi--
+        const cell=lo===hi ? cellAt(part,lo) : {...held(part.selector ?? part.blockers),
+            present:part.data.present===part.lo ? true : undefined}
+        return indexed(part,projection,cell,lo,hi,part.lo-1-hi,part.lo-1-lo)
+    }
     if (kind===REPORT) {
         if (projection.terminal!==true) return
         // A possible overflow cannot add a successful rank beyond M.
@@ -59,7 +104,7 @@ function locate(part,projection,binding,lookup,view) {
             errorBound({frames:[part]},{from:i,whole:true}).refs)
     }
     if (kind===MEMBER) {
-        const block=lookup(part,i,binding.ordinal)
+        const block=lookup(part,i,binding.ordinal,binding.coordinate)
         if (!block) return
         const {cell,lo,hi,rear,far}=block
         return indexed(part,projection,cell,lo,hi,rear,far)
@@ -77,13 +122,19 @@ function fields(entries) {
     return Object.fromEntries(Object.keys(first).map(name=>[name,agree(entries.map(p=>p[name]))]))
 }
 
-export function occurrence(part,id,ordinal=0) {
+export function occurrence(part,id,ordinal=0,coordinate) {
     let result
     members(part,b=>{
         const found=R.visitRuns(b.data,(x,k,j)=>{
             if (x?.token===id) {
-                if (k<=ordinal) {ordinal-=k;return}
-                result=member(b,j+ordinal)
+                if (coordinate!==undefined) {
+                    const d=Math.abs(x.coordinate-coordinate)
+                    if (!(d<k) || R.at(b.data,j+d)?.coordinate!==coordinate || ordinal-- > 0) return
+                    result=member(b,j+d)
+                } else {
+                    if (k<=ordinal) {ordinal-=k;return}
+                    result=member(b,j+ordinal)
+                }
                 return false
             }
         })
@@ -92,27 +143,56 @@ export function occurrence(part,id,ordinal=0) {
     return result
 }
 
+// A cut can leave several alternative suppliers pinned to the very
+// same slot. It can bind by rank only when none of those occurrences
+// can reappear elsewhere in another alternative. Test the clipped ranks
+// only, using run summaries for the exclusion proof.
+function pinned(frames,i) {
+    const keys=new Set()
+    const collect={empty:true,run:x=>{
+        if (x?.token===undefined) return false
+        keys.add(x.token)
+        return true
+    },combine:(a,b)=>a&&b}
+    const clear={empty:true,run:x=>!keys.has(x?.token),combine:collect.combine}
+    for (const f of frames) {
+        if (!f.data || i>=f.lo) return false
+        if (!members(f,b=>{
+            const lo=Math.max(b.lo,b.left ?? 0),hi=Math.min(b.hi+b.data.length,f.lo-(b.right ?? 0))
+            if (i<lo || i>=hi) return
+            if (b.lo===b.hi) return collect.run(R.at(b.data,i-b.lo))
+            return lo===i && hi===i+1 && R.fold(b.data,collect)
+        },true)) return false
+    }
+    return keys.size && frames.every(f=>members(f,b=>{
+        if (b.lo===b.hi && i>=b.lo && i<b.lo+b.data.length)
+            return R.fold(R.restrict(b.data,0,i-b.lo),clear) &&
+                R.fold(R.restrict(b.data,i-b.lo+1,b.data.length),clear)
+        if (b.left===i && f.lo-b.right===i+1) return
+        return R.fold(b.data,clear)
+    },true))
+}
+
 export function project(v,view,lookup=occurrence) {
     if (v.root) return failure(v.root) ?
         {refused:true,evidence:()=>v.root.blockers ? WAIT : v.root.origins} : WAIT
-    const frames=v.frames, projections=frames.map(x=>traversal(x,view))
+    const frames=v.frames, summary={}
+    const projections=traversalFacts(frames,view,summary)
+    const {admission,count,safe}=summary
     if (view===COMPLETE) {
-        const admission=agree(projections.map(q=>q.admission))
         if (admission===WAIT) return WAIT
         if (!admission) {
             const refusal=()=>errorBound(v,{observer:STRUCTURE})
             return {refused:true,evidence:()=>refusal().exact,partial:()=>refusal().refs}
         }
     }
-    const count=agree(projections.map(q=>q.count))
-    const safe=Math.min(...projections.map(q=>q.safe))
     function inspect(binding) {
         const entries=frames.map((x,j)=>locate(x,projections[j],binding,lookup,view))
         if (entries.some(x=>!x)) return
         const rank=Math.min(...entries.map(x=>x.rank)),end=Math.max(...entries.map(x=>x.end))
         function partial() {
             return entries.map(x=>x.diagnostics ? x.diagnostics() : evidenceOf(x.cell))
-                .reduce((x,y)=>x || y ? alternative(x,y,v.selector) : undefined)
+                .reduce((x,y)=>alternative(x,y,v.selector))
         }
         function value() {
             if (!entries[0].diagnostics) return entries.map(x=>x.cell).reduce((x,y)=>choice(x,y,v.selector))
@@ -126,12 +206,15 @@ export function project(v,view,lookup=occurrence) {
     function offer(from,end,issued,take) {
         const seen=issued.map(inspect)
         const reserved=new Set(seen.filter(x=>x.rank===x.end).map(x=>x.rank))
-        function send(kind,i,ordinal) {
-            if (issued.some(x=>x.kind===kind && x.i===i && x.ordinal===ordinal)) return
+        let offered=false
+        function send(kind,i,ordinal,coordinate) {
+            if (issued.some(x=>x.kind===kind && x.i===i && x.ordinal===ordinal && x.coordinate===coordinate)) return
             const binding={kind,i}
             if (ordinal!==undefined) binding.ordinal=ordinal
+            if (coordinate!==undefined) binding.coordinate=coordinate
             const hit=inspect(binding)
             if (!hit || hit.rank<from || hit.end>=end || reserved.has(hit.rank) && hit.rank===hit.end) return
+            offered=true
             return take(hit)
         }
         if (from>=end) return
@@ -143,7 +226,11 @@ export function project(v,view,lookup=occurrence) {
         }
         if (send(REPORT)===false) return
         if (frames.some(f=>f.movingControl)) return
-        const index=frames.findIndex(f=>f.movement || !f.data)
+        // A cut can pin every surviving supplier to a single rank
+        // without settling its value. Across independent alternatives
+        // the same occurrence can still have different fixed ranks.
+        const index=frames.findIndex(f=>!f.data || f.movement && (frames.length>1 ||
+            f.movement.some(b=>b.lo!==b.hi && (b.left===undefined || f.lo-b.left-b.right>1))))
         if (index<0) {
             const high=Math.min(end,...frames.map(f=>f.lo))
             for (let i=from;i<high;i++) if (send(SLOT,i)===false) break
@@ -152,17 +239,38 @@ export function project(v,view,lookup=occurrence) {
         // A shared placement can occur more than once, even in one
         // repeated span. Distinguish its ordered uses at this grant.
         const offsets=new Map()
-        members(frames[index],b=>{
+        const open=members(frames[index],b=>{
             for (let j=0;j<b.data.length && b.hi+j<end;j++) {
                 const {lo,hi,rear,far,cell}=member(b,j)
-                const id=cell.token, ordinal=offsets.get(id) ?? 0
-                if (id!==undefined) offsets.set(id,ordinal+1)
-                const stop=lo===hi && (rear!==far || frames.length===1) ? send(SLOT,lo) :
-                    rear===far ? send(REAR,rear) :
-                    id!==undefined ? send(MEMBER,id,ordinal) : undefined
+                const id=cell.token, at=ordinal(offsets,cell)
+                const stop=frames.length>1 && b.fromRear && rear===far ? send(REAR,rear) :
+                    frames.length>1 && id!==undefined && lo===hi && rear===far ? send(MEMBER,id,at,cell.coordinate) :
+                    lo===hi && (id===undefined || rear!==far || frames.length===1) ? send(SLOT,lo) :
+                    rear===far && (id!==undefined || !cell.blockers) ? send(REAR,rear) :
+                    id!==undefined ? send(MEMBER,id,at,cell.coordinate) : undefined
                 if (stop===false) return false
             }
         })
+        if (open===false) return
+        if (frames.length>1) {
+            const slots=new Set()
+            for (const f of frames) for (const b of f.movement ?? [])
+                if (b.lo!==b.hi && b.left>=from && b.left<end && b.left+b.right+1===f.lo)
+                    slots.add(b.left)
+            for (const i of slots) if (pinned(frames,i) && send(SLOT,i)===false) return
+        }
+        if (!offered && !from && count===issued.length+1 && issued.length && end>=count &&
+            issued.every(x=>x.kind===MEMBER) && projections.every(x=>x.terminal===false) &&
+            frames.every(f=>f.data && f.lo===count)) {
+            const sent=new Map()
+            for (const {i,ordinal,coordinate} of issued) {
+                const keys=uses(sent,i)
+                if (!keys.has(coordinate)) keys.set(coordinate,new Set())
+                keys.get(coordinate).add(ordinal)
+            }
+            const hit=inspect({kind:REMAINING,sent})
+            if (hit) return take(hit)
+        }
     }
     // A decided traversal needs only its next logical rank. A caller can
     // discard a completed prefix without retaining one receipt per item.

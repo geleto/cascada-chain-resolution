@@ -136,7 +136,7 @@ function repair() {
         assert.equal(shape(pending.next).hi,9)
         assert.equal(read(edit(pending.next,"push","T"),-1),"T")
         const input=A.input(0,8)
-        const rule=A.storePrefix(before.frames[0].prefixGap)
+        const rule=A.storePrefix(before.frames[0].prefix.gap)
         const count=A.map(input,rule)
         A.park(count,p)
         assert.equal(count.high,9)

@@ -3,28 +3,122 @@
 // A caller checks produced width *before* handing an output to storage.
 export function span(length, placement) {
     return { length, placement, height: 1,
-        marked: placement?.structural ? length : 0,
+        marked: placement?.structural || placement?.marked ? length : 0,
+        mayMark: !!placement?.mayMark,
+        // Underlying presence or own status can still change.
+        conditional: !!placement && !placement.present && !!(placement.choices || placement.blockers),
         present: placement?.present ? length : 0 }
 }
 
 const empty = span(0)
 
+// A pointwise edit keeps the indexed geometry of its input. Descend
+// through the relevant slices before applying its placement function.
+// Whole-span measures are shared only for this captured set of facts.
+class Deferred {
+    #summary
+    get deferred() { return true }
+    get totals() {
+        if (!this.#summary) this.#summary=this.left ? totals(this.left,this.right) : materialize(this)
+        return this.#summary
+    }
+    get marked() { return this.totals.marked }
+    get mayMark() { return this.totals.mayMark }
+    get conditional() { return this.totals.conditional }
+    get present() { return this.totals.present }
+}
+
+function totals(left,right) {
+    return {marked:left.marked+right.marked,present:left.present+right.present,
+        mayMark:left.mayMark || right.mayMark,conditional:left.conditional || right.conditional}
+}
+
+function mapped(source,steps,stamp) {
+    // Preserve height through a deferred map. Otherwise alternating
+    // appends and maps hide an unbalanced command chain in one leaf.
+    if (source.steps) {
+        stamp ??= source.stamp
+        steps={before:source.steps,after:steps}
+        source=source.source
+    }
+    return Object.assign(new Deferred(),{source,steps,stamp,length:source.length,
+        height:source.height,displaced:source.displaced})
+}
+
+export function transform(node,apply,lazy=false) {
+    if (!node.length) return node
+    if (!lazy && !node.left && !node.deferred) return span(node.length,apply(node.placement))
+    return mapped(node,{apply})
+}
+
+// A fixed write labels an interval by its original destination. Carry
+// that coordinate through cuts and reflection without splitting a run.
+// Other maps preserve it. A new publication replaces it at the same layer.
+export function stamp(node,apply,start) {
+    return mapped(node,{apply},{start,step:1})
+}
+
+function origin(node,offset,step=1) {
+    const tag=node.stamp
+    if (tag) return {start:tag.start+tag.step*offset,step:tag.step*step}
+}
+
+function mappedUse(x,node,index) {
+    const value=transformUse(x,node.steps)
+    if (!node.stamp) return value
+    return {...value,coordinate:node.stamp.start+index*node.stamp.step}
+}
+
+function transformUse(x,steps) {
+    if (steps.apply) return steps.apply(x)
+    const todo=[steps]
+    while (todo.length) {
+        const s=todo.pop()
+        if (s.apply) x=s.apply(x)
+        else todo.push(s.after,s.before)
+    }
+    return x
+}
+
+function materialize(node) {
+    if (node.steps) return fold(node.source,{
+        empty,combine:join,run:(x,k)=>span(k,transformUse(x,node.steps))
+    })
+    const image=node.project(node.start,node.start+node.length)
+    return node.reversed ? reverse(image) : image
+}
+
+// A displaced edit has its own run boundaries. Supply a clipped image
+// on demand, using coordinates in the original destination interval.
+export function projected(start,length,project,extent,reversed=false) {
+    return Object.assign(new Deferred(),{start,length,project,extent,height:1,reversed,displaced:true})
+}
+
 function branch(left, right) {
-    if (!left.left && !right.left && left.placement === right.placement)
+    if (!left.deferred && !right.deferred && !left.left && !right.left && left.placement === right.placement)
         return span(left.length + right.length, left.placement)
+    if (left.deferred || right.deferred)
+        return Object.assign(new Deferred(),{left,right,length:left.length+right.length,
+            displaced:left.displaced || right.displaced,height:1+Math.max(left.height,right.height),reversed:false})
     return { left, right, length: left.length + right.length,
         height: 1 + Math.max(left.height, right.height), reversed: false,
-        marked: left.marked + right.marked, present: left.present + right.present }
+        marked: left.marked + right.marked, present: left.present + right.present,
+        mayMark: left.mayMark || right.mayMark, conditional: left.conditional || right.conditional }
 }
 
 export function reverse(node) {
+    if (node.steps) return mapped(reverse(node.source),node.steps,origin(node,node.length-1,-1))
+    if (node.project) return projected(node.start,node.length,node.project,node.extent,!node.reversed)
     if (!node.left) return node
-    return { left: node.right, right: node.left, length: node.length, height: node.height,
-        reversed: !node.reversed, marked: node.marked, present: node.present }
+    if (node.deferred) return Object.assign(new Deferred(),node,{
+        left:node.right,right:node.left,reversed:!node.reversed})
+    return { ...node, left:node.right, right:node.left, reversed:!node.reversed }
 }
 
-const first = node => node.reversed ? reverse(node.left) : node.left
-const last = node => node.reversed ? reverse(node.right) : node.right
+const first = node => node.steps ? mapped(first(node.source),node.steps,node.stamp) :
+    node.reversed ? reverse(node.left) : node.left
+const last = node => node.steps ? mapped(last(node.source),node.steps,origin(node,node.source.left.length)) :
+    node.reversed ? reverse(node.right) : node.right
 
 function balanced(a, b) {
     if (a.height > b.height + 1) {
@@ -45,6 +139,18 @@ export function join(a, b) {
     if (a.height > b.height + 1) return balanced(first(a), join(last(a), b))
     if (b.height > a.height + 1) return balanced(join(a, first(b)), last(b))
     return branch(a, b)
+}
+
+// Ordered repetition by doubling. The same operation also repeats a
+// complete gap pattern or a classified expansion without visiting copies.
+export function repeat(unit,count,combine=join) {
+    let output
+    while (count>0) {
+        if (count%2) output=output ? combine(output,unit) : unit
+        count=Math.floor(count/2)
+        if (count) unit=combine(unit,unit)
+    }
+    return output
 }
 
 export class Builder {
@@ -68,6 +174,9 @@ export class Builder {
 export function restrict(node, start, end) {
     if (start===0 && end===node.length) return node
     if (start>=end) return empty
+    if (node.steps) return mapped(restrict(node.source,start,end),node.steps,origin(node,start))
+    if (node.project) return projected(node.start+(node.reversed ? node.length-end : start),
+        end-start,node.project,node.extent,node.reversed)
     if (!node.left) return span(end-start,node.placement)
     const mid=node.left.length
     if (end<=mid) return restrict(first(node),start,end)
@@ -82,6 +191,11 @@ export function at(node, index, rear = false) {
         if (index<a.length) node=a
         else { index-=a.length; node=b }
     }
+    if (node.steps) return mappedUse(at(node.source,index,rear),node,rear ? node.length-1-index : index)
+    if (node.project) {
+        const i=node.start+(rear!==node.reversed ? node.length-index-1 : index)
+        return at(node.project(i,i+1),0)
+    }
     return node.placement
 }
 
@@ -93,21 +207,26 @@ export function remaining(node,index,rear=false) {
         if (index<a.length) node=a
         else {index-=a.length;node=b}
     }
-    return index>=node.length ? Infinity : node.length-index
+    if (index>=node.length) return Infinity
+    if (node.steps) return remaining(node.source,index,rear)
+    if (!node.project) return node.length-index
+    const reverseRun=rear!==node.reversed
+    return Math.min(node.length-index,node.extent(node.start+(reverseRun ? node.length-index-1 : index),reverseRun))
 }
 
 // The prefix terminal is a rank, including on a repeated DAG. A distant
 // interruption costs one descent, not a walk of all the healthy leaves.
-export function firstMarked(node,rear=false) {
-    if (!node?.marked) return Infinity
+export function firstMarked(node,rear=false,possible=false,skip=0) {
+    if (!(node?.marked>skip) && !(possible && node?.mayMark)) return Infinity
     let offset=0
     while (node.left) {
         const a=rear ? node.right : node.left, b=rear ? node.left : node.right
         rear=rear!==node.reversed
-        if (a.marked) node=a
-        else {offset+=a.length;node=b}
+        if (a.marked>skip || possible && a.mayMark) node=a
+        else {offset+=a.length;skip-=a.marked;node=b}
     }
-    return offset
+    if (node.deferred) return offset+firstMarked(node.totals,rear,possible,skip)
+    return offset+skip
 }
 
 // Count and locate present placements without visiting intervening holes.
@@ -116,7 +235,8 @@ export function occupied(node, end) {
     let count = 0, rear = false
     while (end > 0 && node.present) {
         if (end >= node.length) return count + node.present
-        if (!node.left) return count + end
+        if (!node.left) return count+(node.deferred ?
+            occupied(rear ? reverse(node.totals) : node.totals,end) : end)
         const a = rear ? node.right : node.left, b = rear ? node.left : node.right
         rear = rear !== node.reversed
         if (end <= a.length) node = a
@@ -129,24 +249,45 @@ export function occupied(node, end) {
     return count
 }
 
-export function presentAt(node, index) {
+// Complement ranks are used on the decided token sequence for gaps.
+const present=node=>node.present
+const absent=node=>node.length-node.present
+export const presentAt=(node,index)=>atRank(node,index,present)
+export const absentAt=(node,index)=>atRank(node,index,absent)
+
+function atRank(node,index,count) {
     let offset = 0, rear = false
-    if (index >= node.present) return
+    if (index >= count(node)) return
     while (node.left) {
         const a = rear ? node.right : node.left, b = rear ? node.left : node.right
         rear = rear !== node.reversed
-        if (index < a.present) node = a
+        const size=count(a)
+        if (index < size) node = a
         else {
             offset += a.length
-            index -= a.present
+            index -= size
             node = b
         }
+    }
+    if (node.deferred) {
+        const hit=atRank(rear ? reverse(node.totals) : node.totals,index,count)
+        return {offset:offset+hit.offset,placement:hit.placement}
     }
     return {offset:offset+index, placement:node.placement}
 }
 
 export function visitRuns(node,take,offset=0,rear=false) {
     if (!node.length) return true
+    if (node.steps) return visitRuns(node.source,(x,k,i)=>take(mappedUse(x,node,
+        rear ? node.length-1-(i-offset) : i-offset),k,i),offset,rear)
+    if (node.project) {
+        for (let i=0;i<node.length;) {
+            const k=remaining(node,i,rear)
+            if (take(at(node,i,rear),k,offset+i)===false) return false
+            i+=k
+        }
+        return true
+    }
     if (!node.left) return take(node.placement,node.length,offset)!==false
     const a=rear ? node.right : node.left, b=rear ? node.left : node.right
     const back=rear!==node.reversed
@@ -167,7 +308,8 @@ export function fold(node, measure, forward = new Map(), backward = new Map()) {
             const back=rear!==part.reversed
             result=measure.combine(read(rear ? part.right : part.left,back),
                 read(rear ? part.left : part.right,back))
-        } else result = measure.run(part.placement, part.length)
+        } else if (part.deferred) result=read(part.totals,rear)
+        else result = measure.run(part.placement, part.length)
         memo.set(part,result)
         return result
     }

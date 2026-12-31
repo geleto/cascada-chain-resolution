@@ -2,7 +2,8 @@
 // confirmed subset and the unresolved duty independently of the cursor.
 import assert from "node:assert/strict"
 import * as O from "../reference/array-worlds/index.mjs"
-import { G,W,arr,specimen,sequence } from "../reference/array-worlds/checks/helpers.mjs"
+import { isDeepStrictEqual } from "node:util"
+import { E,F,G,W,arr,empty,gaps,specimen,sequence } from "../reference/array-worlds/checks/helpers.mjs"
 import * as S from "../../src/array/scatter.js"
 import * as R from "../../src/array/rope.js"
 import * as L from "../../src/array/lower.js"
@@ -295,6 +296,89 @@ function incoming() {
     return 2
 }
 
+// The only possible prefix widths are 0, 1 and 2. Failure also gives
+// width 2. The subsequent fill consumes every indexed marker. A gap
+// selection therefore has a finite independent expectation at each cut.
+function sharedOffsets(repeated) {
+    const [u,v,w]=(repeated ? [e,e,e] : [e,f,g]).map(gap)
+    const [a,b,c]=(repeated ? [E,E,E] : [E,F,G]).map(empty)
+    const worlds=[0,1,2,W].map(end=>{
+        const head=O.call(arr(0,1),"slice",0,end)
+        const joined=O.call(head,"concat",a,arr("X"),b,arr("X"),c)
+        return O.edit(O.edit(joined,"growTo",4),"fill","X")
+    })
+    const head=copy(array(0,1),"slice",0,held())
+    const joined=copy(head,"concat",part(u),part(array("X")),part(v),part(array("X")),part(w))
+    const start=[edit(edit(joined,"growTo",4),"fill","X"),worlds,[]]
+
+    // A clean gap at each outer edge keeps its own exclusion proof.
+    // Grouping this sparse suffix as a fully occupied window loses it.
+    const x=part(array("X"))
+    const sparse=copy(head,"concat",x,part(u),x,part(v),x,part(w),x)
+    const inserted=edit(edit(edit(sparse,"growTo",6),"fill","X"),"splice",2,0,"A")
+    assert.equal(shape(copy(inserted,"slice",0,1),ORDERED).count,1)
+    assert.deepEqual(exact(copy(inserted,"slice",0,7)),repeated ? ["E"] : ["E","F","G"])
+    function step([value,models,path],...op) {
+        const [apply,run]=op[0]==="slice" ? [copy,O.call] : [edit,O.edit]
+        return [apply(value,...op),models.map(x=>run(x,...op)),[...path,op]]
+    }
+    const leaves=x=>x.tokens.length ? O.sources(O.query(x)) : []
+    let checked=0
+    function compare([value,models,path]) {
+        const label=JSON.stringify(path)
+        function agree(read) {
+            const first=read(models[0])
+            return models.every(x=>isDeepStrictEqual(read(x),first)) ? first : WAIT
+        }
+        const ordered=shape(value,ORDERED)
+        assert.equal(ordered.count,agree(x=>O.loopLength(x)),label)
+        assert.equal(ordered.first,agree(x=>gaps(x)[0] ?? Infinity),label)
+        assert.equal(shape(value,COMPLETE).admission,agree(x=>!x.tokens.length),label)
+        assert.deepEqual(exact(value),agree(leaves),label)
+        assert.equal(shape(edit(value,L.repair)).length,agree(x=>O.repair(x).length),label)
+        checked++
+    }
+    function cuts(sample) {
+        compare(sample)
+        const n=sample[1][0].length
+        for (let i=0;i<=n;i++) for (let j=i;j<=n+1;j++) compare(step(sample,"slice",i,j))
+    }
+    for (const base of [start,step(start,"slice",2),step(start,"slice",1,4),step(start,"slice",0,3)]) {
+        const n=base[1][0].length
+        const edits=[["pop"],["shift"],["reverse"]]
+        for (let i=0;i<n;i++) edits.push(["trimTo",i])
+        for (let i=0;i<=n;i++) edits.push(["splice",i,0,"A"],["splice",i-n-1,0,"A","B"])
+        for (const op of edits) {
+            const one=step(base,...op)
+            cuts(one)
+            for (const more of [["reverse"],["pop"],["shift"],["splice",1,0,"T"]]) cuts(step(one,...more))
+            if (op[0]==="splice") cuts(step(one,"splice",1,1,"T"))
+        }
+    }
+
+    // Even when every source coalesces at a single gap, refinement of
+    // the selected diagnostic must consume its full original interval.
+    const tail=step(start,"slice",2)
+    const [clipped]=step(step(tail,"pop"),"slice",0,1)
+    assert.equal(project(clipped,ORDERED).inspect({kind:REPORT}).source.errorPosition,0)
+    assert(project(clipped,COMPLETE).refused)
+    const [replaced]=step(step(start,"splice",1,0,"A"),"splice",1,1,"T")
+    const terminal=project(replaced,ORDERED).inspect({kind:REPORT})
+    assert.equal(terminal.source.errorPosition,WAIT)
+    assert.equal(visible(terminal.value()),repeated ? "<E>" : "<E+F+G>")
+    assert.equal(visible(slot(edit(replaced,L.repair),-1).use),visible(terminal.value()))
+    for (const op of [["shift"],["pop"],["trimTo",0]]) {
+        const [value,models]=step(tail,...op)
+        const capture=S.evidenceAt(value.frames[0],0,models[0].length)
+        for (let i=0;i<=2;i++) {
+            const ready=capture.residual ? S.refineSelection(capture,()=>({lo:2-i,hi:2-i})) : capture
+            assert.deepEqual(names(ready.certain),leaves(models[i]))
+            assert.equal(ready.blockers,undefined)
+        }
+    }
+    return checked
+}
+
 // Selecting two adjacent gaps through a moving prefix always includes
 // the middle diagnostic. A later prefix changes only the rank and position.
 function windows() {
@@ -513,4 +597,5 @@ async function lifetime() {
 
 console.log(JSON.stringify({ordered:ordered(),combined:combined(),payload:payload(),dependent:dependent(),
     regions:regions(),recut:recut(),incoming:incoming(),windows:windows(),deletion:deletion(),
+    offsets:[false,true].map(sharedOffsets),
     fixedWidth:fixedWidth(),insertions:insertions(),capacity:capacity(),gc:await lifetime()}))

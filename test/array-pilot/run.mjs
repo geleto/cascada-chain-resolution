@@ -7,8 +7,8 @@ import { writeFileSync } from "node:fs"
 import { run } from "./routes.mjs"
 
 const trials=[
-    "gate","coordinates","runs","scatter","stored","leaves","reports","agreement",
-    "decisions-l0","composition","validity","replacement","blocking","transport","physical","status","expand","cycles",
+    "gate","composition-review","demand","supply","consumers","refinement","interleavings","coordinates","runs","scatter","stored","leaves","reports","agreement",
+    "decisions-l0","composition","validity","replacement","blocking","transport","physical","status","expand","compact","cycles",
     "credit","members","capacity-work","overwrite","directional","repair",
     "writes","ranks","cuts","views","evidence","typing-work","ownership",
     "structural-work","patterns","pattern-spans","histories","depth","width --counts","healthy --counts",
@@ -21,6 +21,7 @@ const trials=[
 const kernel=new Set(["agreement","blocking","cycles","evidence","physical","repair","ownership",
     "status","transport","rope","dense","width","width-kernel","public-healthy"])
 const moduleFor={
+    supply:"incremental",
     "public-healthy":"array-invocation",coordinates:"coordinates",runs:"gap-runs",scatter:"scatter",
     patterns:"container",stored:"recovery",ranks:"ranks",rope:"rope",dense:"transfer",
     width:"width","width-kernel":"width",credit:"traversal","capacity-work":"capacity",
@@ -41,7 +42,8 @@ for (const spec of trials) {
     const start=performance.now()
     const required=name==="gate" ? ["lower","transfer","evaluate","project"] : [
         (moduleFor[name] ?? "evaluate")+".js"]
-    const flags=name==="ownership" ? ["--max-old-space-size=128"] : []
+    const flags=name==="ownership" ? ["--max-old-space-size=128"] :
+        name==="members" || name==="compact" ? ["--max-old-space-size=256"] : []
     const {output,records}=name==="public-healthy" ?
         run("../array-cases/run.mjs",["--healthy"],tag,required,flags,true) :
         run("./"+name+".mjs",args,tag,required,flags,kernel.has(name))

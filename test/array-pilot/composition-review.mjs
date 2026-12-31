@@ -1,0 +1,352 @@
+// Small counterexamples where following an edit can invalidate a proof
+// about the previous capture. Check the two ports and the reader separately.
+import assert from "node:assert/strict"
+import * as C from "../../src/array/capacity.js"
+import * as E from "../../src/array/evaluate.js"
+import * as F from "../../src/array/facts.js"
+import * as L from "../../src/array/lower.js"
+import * as S from "../../src/array/scatter.js"
+import * as R from "../../src/array/rope.js"
+import {project} from "../../src/array/traversal.js"
+import {LIMIT} from "../../src/array/coordinates.js"
+import {version} from "../../src/array/transfer.js"
+import {array,node,edit,apply,copy,part,cell,held,bad,HOLE,WAIT,ORDERED,COMPLETE,
+    e,f,g,k,j,shape,slot,read,contents,exact,bound,names} from "./fixture.mjs"
+
+function overwrite() {
+    for (const start of [held(),held(k,F.OK),0,1,bad(e)]) {
+        const a=edit(array(7),"splice",start,0,7)
+        const b=edit(a,"fill",5)
+        assert.equal(read(b,0),5)
+        assert.equal(read(b,-1),5)
+        assert.equal(read(a,0),7)
+    }
+    for (const name of ["copyWithin","copyWithinCount"]) {
+        for (const a of [array(7,7),edit(array(0,0),"fill",7)])
+            assert.deepEqual(contents(edit(a,name,0,bad(f),2)),["<F>",7])
+    }
+    for (const name of ["growTo","growBy"]) {
+        for (const width of [held(),0,10,11]) {
+            const b=edit(edit(array(),name,width),"setAt",9,6)
+            assert.equal(read(b,-1),width===10 ? 6 : typeof width==="number" ? undefined : WAIT)
+        }
+    }
+}
+
+function moving() {
+    const open=copy(array("X"),"concat",held())
+    for (const a of [edit(open,"splice",0,0,"Y"),
+        edit(edit(array(bad(e)),"splice",held(k,F.OK),0,9),"splice",held(j,F.OK),0,8)]) {
+        assert.equal(read(edit(a,L.assignment,0,"Q"),0),"Q")
+        assert.equal(read(edit(a,"fill","Q",0,1),0),"Q")
+        assert.equal(read(edit(a,"fill","Q",0,2),1),"Q")
+        assert.equal(slot(edit(a,"deleteAt",0),0).cell.present,false)
+    }
+    const a=edit(copy(array(bad(e)),"concat",held()),"splice",0,0,"Y")
+    assert.equal(bound(edit(a,"fill",5)).has,WAIT)
+    for (const c of [held(),held(k,F.OK),0,1]) {
+        const base=edit(edit(array(bad(e)),"splice",c,0,9),"splice",c===0 ? 1 :
+            typeof c==="number" ? 0 : held(j,F.options(c)),0,8)
+        const b=edit(base,"fill",5)
+        assert.equal(read(b,0),5)
+        assert.equal(bound(b).has,F.options(cell(c))===F.OK ? false : WAIT)
+    }
+    const end=copy(open,"concat",part(array(HOLE)))
+    for (const i of [0,Infinity]) assert.equal(slot(copy(end,"with",i,7),-1).cell.present,true)
+    assert.equal(slot(edit(end,"setAt",0,7),-1).cell.present,false)
+}
+
+function sparse() {
+    for (const key of [held(k,F.OK),0,1]) {
+        const a=edit(array(7,HOLE),L.deletion,key)
+        const active=key===0 ? false : key===1 ? true : WAIT
+        for (const name of ["copyWithin","copyWithinCount"]) {
+            const actual=apply(a,name,[1,0,1])
+            assert.equal(actual.write.changed,active)
+            assert.equal(read(actual.next,1),key===0 ? undefined : key===1 ? 7 : WAIT)
+            for (const control of [bad(e),F.expected(bad(e),F.NUMBER)]) {
+                const {write,direct,next}=apply(a,name,[1,control,1])
+                assert.equal(write.changed,active)
+                assert.equal(bound(next).has,active)
+                if (active===WAIT) assert.equal(F.options(direct.root),F.OK|F.options(control))
+                const expected=active===WAIT ? WAIT : 2+Number(active)
+                assert.equal(shape(next,ORDERED).count,F.veto(control) ? expected : 2)
+            }
+        }
+        const b=edit(copy(array(),"concat",bad(e)),"deleteAt",key)
+        const changed=edit(b,"fill",5,bad(f))
+        assert.equal(shape(changed,COMPLETE).admission,key===0 ? true : key===1 ? false : WAIT)
+        assert.equal(bound(changed).has,true)
+        const t=edit(b,"splice",held(j,F.OK),0,9)
+        for (const v of [copy(t,"slice",0,1),edit(t,"pop"),edit(t,L.assignment,1,7)]) {
+            const access=shape(v,COMPLETE)
+            assert.equal(access.admission,key===0 ? true : WAIT)
+            if (key.blockers) assert.deepEqual(names(access.blockers),["J","K"])
+        }
+    }
+}
+
+function structural() {
+    const loss=node(R.span(0),S.loss(undefined,0,e))
+    const both=copy(loss,"concat",part(array("x","y")),part(loss))
+    assert.deepEqual(contents(edit(both,L.repair)),["x","y","<E>"])
+    assert.deepEqual(contents(edit(copy(both,"slice",-2,2),L.repair)),["x","y"])
+    for (const width of [held(k,F.OK),0,1]) {
+        const a=copy(copy(array(0),"slice",0,width),"concat",part(loss))
+        const b=copy(a,"slice",1)
+        const changed=width===0 ? false : width===1 ? true : WAIT
+        assert.equal(apply(b,L.repair).write.changed,changed)
+        const after=edit(edit(b,"growTo",1),"fill","X")
+        assert.equal(shape(after,ORDERED).count,changed===WAIT ? WAIT : 1+Number(changed))
+        const occupied=edit(edit(a,"growTo",1),L.assignment,0,"X")
+        for (const sorted of [edit(occupied,"sort"),copy(occupied,"toSorted")]) {
+            assert.equal(shape(sorted,ORDERED).count,2)
+            assert.equal(shape(sorted,COMPLETE).admission,false)
+            assert.deepEqual(exact(sorted),["E"])
+            for (const i of [0,1]) assert.deepEqual(names(S.evidenceAt(sorted.frames[0],i,i).certain),["E"])
+        }
+    }
+    const open=copy(array(1),"concat",held(k),part(array(9)))
+    const repaired=edit(edit(open,"sort"),L.repair)
+    assert.equal(shape(repaired,ORDERED).length,WAIT)
+    assert.equal(read(repaired,0),WAIT)
+    const mixed=F.choice(F.expected(bad(e),F.NUMBER),bad(e),k)
+    const {write,next,direct}=apply(array(2,1),"sort",[mixed])
+    assert.equal(write.changed,true)
+    assert.equal(write.flags,WAIT)
+    assert.equal(shape(next,ORDERED).pending,k)
+    assert.deepEqual(exact(direct),["E"])
+    const reset=apply(next,L.repair)
+    assert.equal(reset.write.changed,true)
+    assert.deepEqual(contents(reset.next),[2,1])
+    assert.equal(read(edit(array(2),"sort",mixed),0),2)
+}
+
+function expanded() {
+    const child=part(array(1,2))
+    const a=array(child)
+    for (const key of [held(k,F.OK),0,1]) {
+        const deleted=copy(edit(a,L.deletion,key),"flat",1)
+        assert.equal(read(deleted,1),key===0 ? undefined : key===1 ? 2 : WAIT)
+        const assigned=edit(a,L.assignment,key,part(array(3,4)))
+        assert.equal(shape(copy(assigned,"flat",1)).length,2)
+        const inserted=edit(a,"splice",key,0,part(array(3,4)))
+        assert.equal(shape(copy(inserted,"flat",1)).length,4)
+        const marker=edit(copy(array(),"concat",bad(e)),"deleteAt",key)
+        const admission=key===0 ? true : key===1 ? false : WAIT
+        assert.equal(shape(copy(marker,"flat",0),COMPLETE).admission,admission)
+        assert.equal(shape(copy(marker,"flat",1),COMPLETE).admission,admission)
+    }
+    const producer=C.producer()
+    const withTicket=items=>part(version(array(...items).frames,undefined,undefined,producer))
+    const selected=F.choice(withTicket([1,2]),withTicket([3,4]),k)
+    const optional=F.choice(withTicket([1,2]),child,k)
+    const required=copy(array(selected),"flat",1)
+    const conditional=copy(array(optional),"flat",1)
+    assert.equal(required.producer,producer)
+    assert.equal(conditional.producer,undefined)
+    const joined=copy(array(),"concat",selected)
+    const choice=copy(array(),"concat",optional)
+    assert.equal(joined.producer,producer)
+    assert.equal(choice.producer,undefined)
+    C.prove(producer,bad(f))
+    assert.deepEqual(exact(C.current(joined)),["F"])
+    assert.deepEqual(exact(C.current(required)),["F"])
+    assert.equal(shape(C.current(conditional)).length,2)
+}
+
+function repeated() {
+    const filled=apply(array(0,0,0,0),"fill",[7],{token:1}).next
+    const middle=copy(edit(filled,"reverse"),"slice",1,3)
+    const twice=copy(middle,"concat",part(middle))
+    const view=key=>project(edit(twice,"splice",key,0,{...cell(9),token:2}),ORDERED)
+    const sent=[]
+    view(held()).offer(0,5,[],hit=>sent.push(hit.binding))
+    assert.equal(sent.length,4)
+    for (const key of [0,1,3,4,bad(e)]) {
+        const ready=view(key)
+        const ranks=sent.map(receipt=>ready.inspect(receipt).rank)
+        assert.deepEqual(ranks,[0,1,2,3].map(i=>i+Number(typeof key==="number" && i>=key)))
+    }
+    const large=apply(node(R.span(1e9,HOLE)),"fill",[7],{token:1}).next
+    const end=copy(copy(large,"toReversed"),"slice",2,4)
+    assert.equal(slot(end,0).cell.coordinate,1e9-3)
+    assert.equal(slot(end,1).cell.coordinate,1e9-4)
+}
+
+function choices() {
+    const v=copy(edit(array(),L.lengthWrite,bad(e)),"slice",0,held())
+    assert.equal(v.frames.length,2)
+    for (const base of [v,version(v.frames.toReversed(),v.selector)]) {
+        const a=edit(base,"push",9)
+        const both=copy(a,"concat",part(a))
+        assert.equal(shape(both).length,2)
+        assert.equal(read(both,1),9)
+        assert.equal(shape(both,COMPLETE).admission,WAIT)
+        const {direct,next}=apply(base,"splice",[0,bad(g)])
+        assert.equal(F.options(direct.root),F.OK|F.ORDINARY)
+        assert.equal(read(direct,0),WAIT)
+        assert.equal(shape(next).length,0)
+    }
+    const deleted=edit(copy(array(),"concat",bad(e)),"deleteAt",held())
+    assert.equal(shape(deleted,COMPLETE).admission,WAIT)
+    assert.deepEqual(names(shape(deleted,COMPLETE).blockers),["K"])
+    assert.equal(project(deleted,COMPLETE),WAIT)
+    const flagged=edit(array(F.flag(HOLE,bad(f))),L.deletion,held(k,F.OK))
+    assert.equal(slot(flagged,0).cell.present,false)
+    const remove=apply(flagged,L.deletion,[0])
+    assert.equal(remove.write.changed,WAIT)
+    assert.equal(bound(remove.next).has,false)
+    for (const failed of [bad(e),F.expected(bad(e),F.NUMBER)]) {
+        const step=apply(flagged,"deleteAt",[failed])
+        assert.equal(step.write.changed,WAIT)
+        assert.equal(bound(step.next).has,WAIT)
+        assert.equal(F.options(step.direct.root),F.OK|F.options(failed))
+    }
+    const once=edit(array(7),L.deletion,held())
+    const twice=apply(once,L.deletion,[0])
+    assert.equal(twice.write.changed,WAIT)
+    assert.equal(slot(twice.next,0).cell.present,false)
+    const sorted=apply(edit(array(HOLE,7),L.deletion,held()),"sort")
+    assert.equal(sorted.write.changed,WAIT)
+    assert.equal(read(sorted.next,0),WAIT)
+    const marked=copy(array(1,2),"slice",0,bad(e))
+    const one=edit(marked,L.assignment,held(),9)
+    assert.equal(shape(one,COMPLETE).admission,false)
+    assert(project(one,COMPLETE).refused)
+}
+
+function openWidth() {
+    const optional=copy(array(3),"slice",0,held(k,F.OK))
+    for (const control of [bad(e),F.expected(bad(e),F.NUMBER),held(j),1]) {
+        for (const [name,...args] of [["fill",9,1,control],["fillCount",9,control,0],
+            ["copyWithin",control,1],["copyWithinCount",0,control,1]]) {
+            const step=apply(optional,name,args)
+            assert.equal(step.next,optional,name)
+            assert.equal(step.direct,optional,name)
+            assert.equal(step.write.changed,false,name)
+        }
+    }
+    // Both endpoints can miss. At width 1 the fill touches index 0,
+    // at width 2 the copy moves the second item to the first.
+    const input=copy(array(1,2,3),"slice",0,held(k,F.OK))
+    for (const [op,...args] of [["fill",9,-1,1],["copyWithin",-2,1]]) {
+        assert.equal(apply(input,op,args).write.changed,WAIT)
+        const effects=[0,1,2,3].map(n=>apply(copy(array(1,2,3),"slice",0,n),op,args).write.changed)
+        assert.deepEqual(effects,[false,op==="fill",op!=="fill",false])
+    }
+    // A structural marker in a known head cannot disappear just because
+    // an uncertain overwrite hides the membership proof for that head.
+    const a=edit(array(F.marker(e,F.LOST)),"growBy",held(k,F.OK))
+    for (const [op,...args] of [["fill",9,held(j)],["copyWithin",1,0],[L.assignment,held(j),9]]) {
+        const updated=edit(a,op,...args)
+        assert.notEqual(shape(updated,COMPLETE).admission,true)
+        assert.notEqual(bound(updated).has,false)
+    }
+    assert.equal(shape(edit(a,"fill",9),COMPLETE).admission,true)
+}
+
+function controls() {
+    const a=array(1)
+    assert.equal(bound(edit(a,"fill",7,bad(f),held())).has,WAIT)
+    assert.equal(bound(edit(a,"fill",7,bad(f),0)).has,false)
+    assert.equal(bound(edit(a,"fill",7,bad(f),1)).has,true)
+    const typed=held(k,F.OK|F.SKIP,F.NUMBER)
+    const filled=edit(a,"fill",7,typed)
+    assert.equal(shape(filled,ORDERED).count,WAIT)
+    assert.equal(bound(filled).has,WAIT)
+    assert.equal(read(copy(a,"slice",bad(f),typed),5),WAIT)
+    const mixed=F.choice(F.expected(bad(e),F.NUMBER),bad(e),k)
+    assert.equal(mixed.blockers,undefined)
+    for (const [op,...args] of [["fill",7,mixed],["setAt",mixed,9],["deleteAt",mixed],["trimTo",mixed]]) {
+        const {next,direct,write}=apply(a,op,args)
+        assert.equal(read(next,0),WAIT,op)
+        assert.equal(write.changed,true,op)
+        assert.deepEqual(exact(next),["E"],op)
+        assert.deepEqual(exact(direct),["E"],op)
+    }
+    for (const [op,...args] of [["slice",0,1],["copyWithin",0,0,1],["fill",7,0,1],["flat",0],
+        ["reverse"],["toReversed"],["trimBy",0],["deleteAt",1],["with",0,9]]) {
+        const expected=apply(a,op,args)
+        const more=apply(a,op,[...args,F.expected(bad(e),F.NUMBER)])
+        assert.deepEqual(contents(more.direct),contents(expected.direct),op)
+        assert.deepEqual(more.write,expected.write,op)
+        const {output}=E.issue(L.lower(op,args.length+1),E.snapshot(a),[...args.map(cell),held()])
+        assert.equal(output.issued.inputs.length,args.length)
+    }
+}
+
+function growth() {
+    const base=node(R.span(2,cell(1)),S.loss(undefined,2,e))
+    for (const method of ["growTo","growBy","concat"]) {
+        const grown=(width)=>{
+            const extra=width-2
+            const input=width===WAIT ? held() : method==="concat" ? part(node(R.span(extra,HOLE))) :
+                method==="growBy" ? extra : width
+            const result=apply(base,method,[input])
+            return edit(method==="concat" ? result.direct : result.next,L.repair)
+        }
+        const open=project(grown(WAIT),ORDERED)
+        const sent=[]
+        open.offer(0,Infinity,[],item=>sent.push(item.binding))
+        assert.equal(sent.length,2)
+        for (const width of [LIMIT-1,LIMIT]) {
+            const decided=grown(width),reader=project(decided,ORDERED)
+            assert.equal(reader.count,width===LIMIT ? LIMIT+1 : LIMIT)
+            for (const binding of sent) assert.equal(reader.inspect(binding).value().value,1)
+            assert.equal(read(decided,-1),width===LIMIT ? undefined : "<E>")
+            assert.equal(shape(decided,COMPLETE).admission,width!==LIMIT)
+        }
+    }
+}
+
+function capacity() {
+    // Repeated direct operands and nested expansion share the same
+    // success dependency. One input can be forwarded without a new ticket.
+    for (const count of [1,2,3]) {
+        const tickets=Array.from({length:count},()=>C.producer())
+        const parts=tickets.flatMap(producer=>Array(2).fill(part({...array(1),producer})))
+        for (const v of [copy(array(),"concat",...parts),copy(array(...parts),"flat",1)]) {
+            assert.equal(v.producer,count===1 ? tickets[0] : undefined)
+            assert.deepEqual(v.inputs,count===1 ? undefined : tickets)
+        }
+    }
+    const full=node(R.span(LIMIT,HOLE))
+    for (const first of [true,false]) for (const options of [F.OK,F.OK|F.ORDINARY]) {
+        const capture=E.issue(L.lower("splice",3),E.snapshot(full),
+            [cell(LIMIT-1),held(k,options),cell(9)],{capacity:e})
+        const take=port=>C.adopt(E.read(port).value)
+        const [x,y]=first ? [take(capture.output),take(capture.result)] :
+            [take(capture.result),take(capture.output)]
+        const batch=first ? y : x
+        assert(x.producer)
+        assert.equal(x.producer,y.producer)
+        const saved=copy(batch,"slice",0,0)
+        if (options===F.OK) assert.equal(shape(saved).length,0)
+        else assert.equal(read(saved,0),WAIT)
+        C.prove(x.producer,bad(e))
+        assert.deepEqual(exact(C.current(saved)),["E"])
+    }
+    const forced=apply(full,"splice",[LIMIT-1,held(),9,10],{capacity:e})
+    assert.equal(bound(forced.next).has,true)
+    assert.equal(exact(forced.next),WAIT)
+    assert.deepEqual(names(forced.next.root.blockers),["K"])
+    const dependency=C.producer()
+    const pending=version(array(8).frames,j,held(j),dependency)
+    const child=C.adopt(copy(array(),"concat",part(pending)))
+    C.prove(dependency,bad(g))
+    assert.deepEqual(exact(C.current(child)),["G"])
+}
+
+overwrite()
+moving()
+sparse()
+structural()
+expanded()
+repeated()
+choices()
+controls()
+openWidth()
+growth()
+capacity()
+console.log(JSON.stringify({tested:["overwrite","moving","sparse","structural","expanded","repeated","choices","controls","openWidth","growth","capacity"]}))

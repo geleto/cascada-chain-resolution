@@ -21,7 +21,7 @@ Use the existing [phases and exit criteria](../array-rewrite-plan-claude.md#7-ph
 
 - **Phases 0–1.** Phase 0 is complete. Prompt 1 creates `array-engine` from `main` and starts L0. The incumbent trace records what happened. L0 independently specifies what should happen, including recovery, concurrency and timing. Reopen a semantic decision only for a concrete new consequence.
 - **Phase 2.** The whole-engine design is the natural place for the architecture review in step 4. Use §§5.11–5.12 for ownership and dependency direction. The [coordinate comparison](../array-rewrite-plan-claude.md#coordinate-composition-in-phase-2) informs the coordinate and cache interfaces before they are frozen. Implementation covers the pilot evaluator and focused experiments, including E7.
-- **Phase 3.** Integrate the [seven Gate A groups](../array-rewrite-plan-claude.md#gate-a-checklist) with the real kernel in the agreed time box, starting with groups 1 and 2. I decide whether to continue, revise or stop.
+- **Phase 3.** Integrate the [seven Gate A groups](../array-rewrite-plan-claude.md#gate-a-checklist) with the real kernel under the agreed stop rules, starting with groups 1 and 2. I decide whether to continue, revise or stop.
 - **Phases 4–7.** If approved, extend the pilot in place through L1 and L2, integrate all routes on the branch, retire the remaining old paths, audit and cut over to `main`.
 
 Allow for stages when much of the existing suite cannot run on `array-engine`. Early restructuring may support only dependency checks and design review. New component tests can reuse scenarios and workloads before integration makes the existing public tests runnable again. Preserve what each test proves. Gate A still requires all seven groups through the real kernel.

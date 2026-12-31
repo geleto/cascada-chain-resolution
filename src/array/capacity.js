@@ -112,6 +112,7 @@ function closeCycle(g,source) {
         if (cone.has(other)) join.add(other)
     join.delete(g)
     for (const next of join) g=combine(g,next)
+    if (!g.local && !g.needs.size) settle(g,FIT)
 }
 
 export function depend(ticket,input,feedback=false) {
@@ -126,12 +127,16 @@ export function depend(ticket,input,feedback=false) {
 // Applied at adoption or before asking through a collapsed link. A
 // pending proof adds no wait, and a completed local fit has no further
 // role unless an input can still fail.
-export function current(v) {
-    if (!v.producer) return v
-    const g=status(v.producer)
+export function current(v,selected=false) {
+    // Inside a selected expansion the ticket distinguishes a late
+    // producer failure from a failed operand received at classification.
+    const ticket=selected && v.inputs?.find(x=>status(x).state===FAILED) || v.producer
+    if (!ticket) return v
+    const g=status(ticket)
     if (g.state===OPEN) return v
     if (g.state===FAILED) {
-        const value=version([],undefined,g.reason)
+        if (selected && v.root===g.reason && !v.frames.length) return v
+        const value=version([],undefined,g.reason,selected ? ticket : undefined)
         // Keep repair authority on the placement. A captured value, a
         // different producer and a bounded copy cannot create authority.
         for (let prior=v.recovery;prior;prior=prior.before.recovery) {
@@ -149,7 +154,10 @@ export function current(v) {
 export function adopt(v) {
     if (!v.local && !v.inputs) return v
     const {local,inputs,...value}=v
-    const ticket=value.producer ??= producer()
+    // Only the incremental owner installs the ticket. A splice's two
+    // output ports share the decision in either order of adoption.
+    const shared=local && local!==true
+    const ticket=value.producer ??= shared ? local.ticket ??= producer() : producer()
     if (inputs) for (const input of inputs) depend(ticket,input)
     if (!local) prove(ticket)
     return current(value)

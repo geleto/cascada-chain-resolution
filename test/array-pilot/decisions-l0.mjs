@@ -55,6 +55,11 @@ function sorts() {
                 assert(!r.next)
             } else {
                 assert.equal(r.write.changed,ref.changed)
+                const {spans,from,end}=r.write
+                const written=[]
+                for (const [lo,hi] of spans ?? [[from,end]])
+                    for (let i=lo;i<hi;i++) written.push("slot:"+i)
+                assert.deepEqual(written,ref.writes.filter(key=>key.startsWith("slot:")))
                 if (r.write.changed) checks.write++
                 else {assert.equal(r.next,sourceArray);checks.noWrite++}
                 if (ref.after.status) {

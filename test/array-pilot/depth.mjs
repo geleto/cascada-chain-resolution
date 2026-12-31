@@ -16,7 +16,7 @@ const receipt=instrumentRuntime([
         tick("const node=stack.at(-1)","decisions")]],
     ["array/rope.js",[tick("function at(node, index, rear = false) {","placements")]],
     ["array/describe.js",[tick("function link(issued) {","links")]],
-    ["array/transfer.js",[tick("function transfer(source,desc,inputs,ctx={},summary) {","steps")]]
+    ["array/transfer.js",[tick("function transfer(source,desc,inputs,ctx={},summary,shared) {","steps")]]
 ])
 const E=await import("../../src/array/evaluate.js")
 const D=await import("../../src/array/describe.js")

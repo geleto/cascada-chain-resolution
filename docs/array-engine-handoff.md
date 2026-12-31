@@ -1,27 +1,36 @@
 # Array engine handoff
 
-This is a proposal for a separate, user-approved [Phase 3](array-rewrite-plan-claude.md#prompt-3-kernel-spike-and-gate-a) on `array-engine`. No time box is open. The [Phase 2 results](array-engine-decisions.md#phase-2-design-and-pilot) cover pure decisions and isolated boundary tests. Every candidate **public** observation below is outstanding.
+This handoff covers [Phase 3](array-rewrite-plan-claude.md#prompt-3-kernel-spike-and-gate-a) on `array-engine`. The kernel work has not started. The [Phase 2 results](array-engine-decisions.md#phase-2-design-and-pilot) cover pure decisions and isolated boundary tests. Every candidate **public** observation below is outstanding.
 
-## Time box
+**After the [provider checks](array-engine-decisions.md#preflight-for-the-kernel-spike).** The pure evaluator now supports a bounded test of parked readers, selective delivery and automatic collapse. The [core estimate](array-engine-architecture.md#component-budgets) is already consumed. The largest remaining risks are missed notifications, retained data and lost receiver authority when an issued answer crosses the kernel. Use the same seven groups and the existing delivery deadlines. Before starting, record the [freeze revision](#freeze-baseline) after the user has reviewed the separate fix and it has landed on `main`.
 
-Allow **160 active engineering hours**, including implementation, experiments, verification, triage and review. Count work against one budget from starting the freeze merge to issuing the spike report. Report actual time by row. Work serially through 1 then 2, then 3–7. The estimates include fixing small discrepancies and capturing the opposing outcomes, without reducing any deadline or verification duty.
+## Scope and checkpoints
 
-| Work in Phase 3 | Implementation hours | Verification and review hours | Scope and risk |
-| --- | ---: | ---: | --- |
-| Common permanent work | 18 | 4 | Merge the independently recorded freeze, wire the opaque shape handle, issuer, publication, retained versions and early evidence. High risk around admission before dispatch. |
-| Temporary coexistence | 12 | 8 | Bind both routes, isolate the single producer bridge, add trace and fault controls. See [costs](#coexistence). |
-| 1 · 3 IDs, 27 model variants | 4 | 2 | Reflected edge, same-version questions. Medium risk of losing a positive proof. |
-| 2 · 101 IDs, 837 variants | 17 | 7 | Two destinations, corrections, moving edits, typed controls and D3. High risk of lost authority or a feedback wait. |
-| 3 · 30 IDs, 228 variants | 13 | 6 | Pull, credit, admission, independent fields and omitted causes. High risk of duplicate delivery or early inspection. |
-| 4 · 20 IDs, 174 variants | 5 | 3 | Pending cuts and collapse. Medium risk of losing gaps on a fixed-width result. |
-| 5 · 50 IDs, 54 variants | 4 | 5 | Independent binding release and nested COW. High risk of accidental retention. |
-| 6 · 35 IDs, 139 variants | 13 | 7 | Real actions, mixed dispatch, typed transport and blocking. High risk of repeated host work or lost proof. |
-| 7 · 11 IDs, 87 variants | 10 | 5 | Parent counters, feedback and late failure. High risk of stale evidence or a self-wait. |
-| Additional controls, reruns | 2 | 5 | Exercise support cases below and compare unchanged incumbent behavior on its own routes. |
-| Code review and report | 0 | 10 | Reachable production calls, purity, guardrails, cleanup, progress, actual work, gaps and next cost. |
-| **Total** | **98** | **62** | **250 IDs, 1,546 model variants**. The counts size the comparisons, they do not count live passes. |
+The [user decision in §10.6](array-rewrite-plan-claude.md#10-decisions-for-you) sets the scope by the evidence needed at Gate A. Complete the seven groups and their controls. Fix local defects and rerun affected checks. Bring a design problem to the user with a reduced case, its impact and alternatives. The user decides whether to continue at Gate A.
 
-The estimate assumes a shared implementation per boundary and the existing [catalogue](../test/array-worlds/phases.mjs), fixtures and verdicts. Pilot code remains in place. The greatest uncertainty is around the handful of mixed ingress points and the lifetime of a closed consumer. Re-evaluate the [stop rules](#stop-rules) after groups 1 and 2, then at every new public boundary. At expiry stop and report. Under [§10.6](array-rewrite-plan-claude.md#10-decisions-for-you), a local failure shown with its fix or passing but unfinished coverage gets one window of **at most 80 hours**. Never assume an extension for a design defect. Further time and the decision to continue, revise or stop belong to the user.
+| Work in Phase 3 | Scope and evidence |
+| --- | --- |
+| Common permanent work | Merge the recorded freeze. Bind the opaque handle, issuer, publication, retained versions and early evidence before dispatch. Include the fixed expander's additional callers in the baseline. |
+| Provider and removal of duplicate decisions | Replace the pilot's explicit wake and settlement inputs with the selected kernel transitions. Share demand narrowing, transfer and collapse with the scan. Count affected and unrelated probes. Check a previously queried port against an untouched one and remove superseded paths. |
+| Temporary coexistence | Bind both routes, isolate the single producer bridge, add trace and fault controls. See [costs](#coexistence). |
+| 1 · 3 IDs, 27 model variants | Reflected edge and same-version positive proof. Verify first delivery and both follow-up reads. |
+| 2 · 101 IDs, 837 variants | Both destinations, corrections, moving edits, typed controls and D3. Check rejection and repair after an uncertain final write. Exercise narrowing that makes a later control irrelevant. |
+| 3 · 30 IDs, 228 variants | Pull, credit, admission, independent fields, omitted causes and closure. Prove a blocked payload can finish after its placement without a second grant. |
+| 4 · 20 IDs, 174 variants | Pending cuts and collapse. Compare zero-width support and fixed-width outputs before and after the link changes. |
+| 5 · 50 IDs, 54 variants | Prove release with real COW, leases and backing, including independent ends of several cuts, sibling delivery and owner disposal. |
+| 6 · 35 IDs, 139 variants | Real actions, mixed dispatch, typed transport and blocking. Check shared outcomes with cold and already read captures. |
+| 7 · 11 IDs, 87 variants | Parent counters, feedback, late proof, independent reset and receiver-only repair. Check propagation before any affected continuation. |
+| Additional controls and reruns | Exercise support cases below and compare unchanged incumbent behavior on its own routes. |
+| Code review and report | Inspect reachable production calls, purity, guardrails, cleanup, progress, measured work, gaps and remaining risks. |
+| **Total** | **250 IDs, 1,546 model variants**. These size the comparisons. All public observations remain due. |
+
+Implement delivery and detachment once in the common provider. Each group checks its own obligations on those transitions. The standalone [supplier](../src/array/incremental.js) already demonstrates the mechanism against the scan. Kernel selection, ordering, retirement, real release and adoption are still outstanding. Only wire the threshold, credit and membership operations those groups need. The complete indexes, the full provider comparison, E10, exhaustive expansion and the [later campaigns](#later-acceptance) retain their assigned phases. Keep existing incumbent paths until their last caller migrates.
+
+Start with group 1, then group 2, then 3–7. Review independent decision sites, retained state, ordinary-path work and [stop rules](#stop-rules) after each of the first two groups and at every new public boundary. Report passed, failed and unrun obligations separately. All seven groups must pass before recommending continuation.
+
+## Freeze baseline
+
+The [freeze policy](array-rewrite-plan-claude.md#10-decisions-for-you) requires a runnable revision of `main` containing the verified finite cyclic `flat` fix. The base inspected for preflight is `036764fd3bee860261230be0ca8acc9e97e231fc`. It reproduces the failure and is **not** an eligible baseline. The [separate candidate](array-engine-decisions.md#incumbent-freeze-candidate) on local `fix/finite-cyclic-flat` (`98cf1c5` for code, `7f86ddc` for the policy clarification) preserves incumbent overflow behavior by user decision. Await review before moving `main`. Record the landed revision here afterward. Keep it separate from the historical replay at `4699554`, the design measurements and the rewrite branch. The merge belongs to Prompt 3.
 
 ## Executable scope
 
@@ -144,6 +153,8 @@ authority-true host-managed-nested host-external-nested authority-false host-man
 
 ### 7 · Capacity
 
+Keep [full D12 through Gate A](array-engine-architecture.md#cost-limit-for-late-overflow). Compare healthy calls, held fit and held overflow. Report capacity-only allocations, active producer edges, proof work and last use separately from positioning and publication. List any special cases needed in ordinary reads, exports, mutations or iteration. If the cost is material, bring the fixed-slice counterexample and measured impact to the user for a decision on transitive failure. Retain the existing test expectations.
+
 Project fixed selection through the real producer into indexed parents and imported Records. Log threshold proofs, group membership and edges, publication updates to counters, delivery, retirement and restoration. Let the independent feedback reader release the input. Repeat with another open producer. Capture the one-cell footer, prove the early answer, collapse, then supply M or M − 1. Check parent updates before dependent readers, fresh child Error with original capacity cause on export versus continued success, and committed answers in both cases. Prepare deep counters, drop the holder and establish retirement. Re-enter before proof or settle while retired and re-enter after proof. Require false while still healthy, true only on overflow. Compare subscription, host inspection and producer counts to exclude replay. Check typed comparison, extraction before and after proof and scalar contribution on both widths.
 
 ~~~text
@@ -230,22 +241,15 @@ Replace `LengthState.minimum/maximum` by Shape bounds, `answer/currentAnswer/res
 
 ### Cost comparison
 
-These are estimates in active hours **only for temporary support**, with the same coverage, timings, route proof and deletion gates. No kernel changes have been made. The 25 names require four kinds of contact, not 25 new adapter methods. Reuse normal placement, handle and evidence operations. Group unrelated changes only when they use the same boundary. Recount actual diff and live callers at each move.
+Compare both options with the same coverage, delivery deadlines, route evidence and deletion gates. The 25 names require four kinds of contact. Reuse normal placement, handle and evidence operations. Group changes only when they use the same boundary. Recount actual production changes, live callers, retained owners and removal work at each move.
 
-| Option and work | Build | Verify | Remove after last use | Risk |
-| --- | ---: | ---: | ---: | --- |
-| Keep. Issuance choice, deferred dispatch and positive route recording | 4 | 2 | 2 | Early evidence before dispatch. Retire on the last Phase 6 coordinated switch. |
-| Keep. Incumbent → candidate evidence and returned handle | 5 | 4 | 2 | Version, policy and validity across both Group 6 crossings. Retire after both Phase 6 repeats. |
-| Keep. Separate recovery, private controls, hit, child and negative instrumentation | 3 | 2 | 1 | Hidden fallback. Keep before-throw receipts until the last stub goes. |
-| **Keep, in the proposed Phase 3 budget** | **12** | **8** | **5 later** | No old test needs a candidate compatibility path. |
-| Keep. Reverse outward facet, remaining mixed consumers and their checks, by Phase 6 | 7 | 5 | 3 | Use an earlier implementation only where a remaining caller already needs this direction. |
-| **Keep through cutover** | **19** | **13** | **8** | Includes Phase 3. |
-| Isolate early. Same selector, trace, forward and reverse crossings | 16 | 11 | 7 | Must still keep both genuine endpoints. |
-| Isolate early. Partition old evidence, dispatch, shape/region, counters, readers and ready snapshots until both versions cross | 19 | 14 | 6 | Two temporary owner lifetimes, risk of reimplementing selection or retaining a delivered argument. |
-| Isolate early. Split test setup and private hooks solely to preserve old verification | 5 | 7 | 2 | Extra loader and lifetime checks. |
-| **Early isolation through cutover** | **40** | **32** | **15** | Of that roughly 28 build and 21 verification hours would land in Phase 3. |
+| Choice | Temporary work | Last use and risk |
+| --- | --- | --- |
+| Keep the incumbent while routes migrate | Select at issuance, record deferred dispatch and positive route evidence. Maintain separate recovery, private controls, child-process checks and before-throw receipts. | Remove hooks with their last dependency. Keep the selector until the coordinated switch. A swallowed fallback invalidates the run. |
+| Keep a shared producer handle | Exercise incumbent-to-candidate evidence and the returned handle in Group 6. Preserve version, policy and validity across both crossings. Add the reverse direction for Phase 6. | Remove each direction after its final mixed consumer and repeated live checks. A detached replay alone cannot test a shared Promise. |
+| Isolate the incumbent early | Retain both endpoints and the same selector, trace and crossings. Also split evidence, dispatch, region ownership, counters, readers, ready snapshots and private verification. | Adds a second owner lifetime and another set of test hooks until the last migration. It risks duplicating selection or retaining a delivered argument. |
 
-The retained option avoids a second round of changes to still-live instrumentation. A detached replay alone cannot test a shared Promise. Rewriting old callers to understand new structural recovery would invalidate the comparison. The retained option assumes two evidence directions and a shared producer handle. If the real implementation needs a family of shims, apply the [stop rules](#stop-rules). Costs for permanent integration are separate. The proposed spike includes 86 build hours beyond temporary support and 54 verification hours beyond its checks. Phase 6 deletion of actual superseded code, distinct from these temporary removals, is estimated at 24 hours of source and test cleanup and 24 hours of focused verification, plus the mandatory independent acceptance campaigns below. This includes no acceleration of deletion.
+**Keep the incumbent while routes migrate.** This avoids a second round of changes to still-live instrumentation. Rewriting old callers to understand new structural recovery would invalidate the comparison. If a family of shims becomes necessary, apply the [stop rules](#stop-rules). Track permanent integration separately from temporary support and both separately from Phase 6 removal of superseded production and test code. Keep the independent acceptance campaigns below.
 
 ## Removal and coverage
 
@@ -285,14 +289,14 @@ Recheck all callers at the change, including indirect readers, loader strings, c
 
 The [§9 review](array-rewrite-plan-claude.md#9-risks-and-stop-rules) found no need for a second method interpreter, new node or question, relaxed deadline, imitation region, delegated consumer selection or changed deletion rule. The [coordinate comparison](array-engine-architecture.md#reusing-work-after-a-bound-changes) and [width checks](array-engine-architecture.md#extracted-structures) give one viable strategy at pilot sizes. The cap, retained roles and shared cut remain visible on their original output. No L2 parity or live mixed result is claimed.
 
-Stop and re-plan on an exception outside shared transfers, inability to match progress or work, an expanding set of route exceptions, failure to support the required crossings, reachable fallback, copied region API or inability to remove a migrated projection. Keep those conditions distinct from a local implementation failure with a demonstrated fix. Report any lost or changed answer, effect, identity, snapshot, deadline, fatal, missing trace and every unrun obligation. Require the candidate itself to show `true true`, all three splice choices and a two-output publication, then every assigned group and control with no unadjudicated early loss. Review the carried code for quality and the actual paths, measurements, lifetimes and gaps. Apply [§10.6](array-rewrite-plan-claude.md#10-decisions-for-you). The user decides whether to proceed, revise or stop.
+Stop and re-plan on an exception outside shared transfers, inability to match progress or work, an expanding set of route exceptions, failure to support the required crossings, reachable fallback, copied region API or inability to remove a migrated projection. Apply the [capacity cost review](#7--capacity) before adding widespread exceptions for late failure. Keep those conditions distinct from a local implementation failure with a demonstrated fix. Report any lost or changed answer, effect, identity, snapshot, deadline, fatal, missing trace and every unrun obligation. Require the candidate itself to show `true true`, all three splice choices and a two-output publication, then every assigned group and control with no unadjudicated early loss. Review the carried code for quality and the actual paths, measurements, lifetimes and gaps. Apply [§10.6](array-rewrite-plan-claude.md#10-decisions-for-you). The user decides whether to proceed, revise or stop.
 
 ## Later acceptance
 
 Keep the complete [programs and campaigns](array-rewrite-plan-claude.md#acceptance-after-gate-a) separate from the proposed spike. All seven pilot routes stay live throughout later phases.
 
 - **Phase 4** extends the same evaluator to all pure inputs, completes every client, transfer, Flat depth and D32 use, runs E10, the broad oracle, precision report, composition cases and rule faults. Include the remaining flat body case, full handoff, all six acceptance programs and independent schedules, beyond the assigned observations.
-  - **Moving gaps after a second cut.** Carry a common source offset through contractions and insertions. Use the [independent `movingSuffix` checks](../test/reference/array-worlds/checks/gaps.mjs) with gap-only u, v, w carrying E, F, G. Let `a = [0,1].slice(0,K).concat(u,["X"],v,["X"],w)`, then grow to four and fill with X. The three gaps start at `s, s+1, s+2` where the prefix length s is 0, 1 or 2. A failed end also gives s = 2. Check these two held cases beyond the pilot groups.
+  - **Moving gaps after a second cut.** Carry a common source offset through contractions and insertions. Use the [independent `movingSuffix` checks](../test/reference/array-worlds/checks/gaps.mjs) with gap-only u, v, w carrying E, F, G. Let `a = [0,1].slice(0,K).concat(u,["X"],v,["X"],w)`, then grow to four and fill with X. The three gaps start at `s, s+1, s+2` where the prefix length s is 0, 1 or 2. A failed end also gives s = 2. Both examples now pass the [focused pure comparisons](../test/array-pilot/reports.mjs) using [one shared offset](array-engine-architecture.md#a-shared-offset-through-another-cut). Repeat them in the broader composition and provider checks.
     1. Take `b = a.slice(2)`, pop one cell from b, then take `c = b.slice(0,1)`. The selected gap at 0 always survives. Require ordered count 2, terminal position 0, Complete refusal and repaired length 2 before K. Only the cause G, F or E respectively depends on s.
     2. On a fresh copy of a, insert A at 1, then replace it by T with `splice!(1,1,"T")`. No gap lies inside the replacement. Require all three leaves in the terminal and the repaired value before K. Its original gap position still depends on K.
 - **Phase 5** measures the complete provider at 10,000 edits, all historical and retained forms, at least 100k parity programs, incremental faults, memory without shadow, true wake counts, release, sensitive probes, extraction and line budgets, and E8 under shadow. Restore full workload coverage at the producer.

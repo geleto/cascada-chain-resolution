@@ -35,7 +35,7 @@ const numeric=x=>F.expected(x,F.NUMBER)
 const prep=(n,control)=>copy(node(R.span(n,cell(1))),"slice",0,control)
 const withTail=(n,tail,control=held())=>edit(prep(n,control),"push",...tail)
 const consume=x=>apply(array("B"),"splice",[x,0,"Y"])
-const rejected=a=>a.frames.every(x=>!!x.rejection || !!x.certainRejection)
+const rejected=a=>a.frames.every(x=>!!x.rejection?.required)
 const same=(a,b)=>assert(F.agrees(a,b))
 
 function relevance() {

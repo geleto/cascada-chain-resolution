@@ -1,14 +1,13 @@
 import * as F from "../../src/array/facts.js"
 import * as L from "../../src/array/lower.js"
-import { agree } from "../../src/array/observe.js"
 import { bad,array,apply,copy,edit,exported,read,exact,shape,refs,held,e,f,k,p,WAIT } from "./fixture.mjs"
 import { compareTrials } from "./decisions.mjs"
 
 const expected=x=>F.expected(x,F.NUMBER)
 export const converted=(x,domain)=>F.failures(x,domain).result
 export const end=x=>F.expected(x,F.NUMBER,F.payload(0))
-export const rejected=a=>agree(a.frames.map(b=>!!(b.certainRejection || b.rejection)))
-export const recovery=a=>agree(a.frames.map(b=>b.mayLose || b.gapChoice ? WAIT : !!b.gaps))
+export const rejected=a=>F.agree(a.frames.map(b=>!!b.rejection?.required))
+export const recovery=a=>F.agree(a.frames.map(b=>b.mayLose || b.gapChoice ? WAIT : !!b.gaps))
 export const repair=a=>edit(a,L.repair)
 
 function diagnosed(ids) {

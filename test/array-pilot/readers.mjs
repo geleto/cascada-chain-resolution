@@ -1,7 +1,6 @@
 // Test driver for every legal tie break. Feed each choice to a separate
 // reader history. Other readers use the same immutable input timeline.
 import assert from 'node:assert/strict'
-import { project } from '../../src/array/traversal.js'
 import { WAIT } from '../../src/array/facts.js'
 import { diagnosis, valueOf } from './program.mjs'
 
@@ -61,7 +60,7 @@ export function* histories(name,timeline) {
     for (const [index,t] of timeline.entries()) {
         if (t.when.startsWith('callback.')) continue
         const reader=t.readers.get(name)?.target
-        const view=reader && project(reader.array,reader.view)
+        const view=reader?.h.cursor()
         const instant=t.when==='issue' || t.when.endsWith('.issue')
         const current=[]
         for (const prior of states) {

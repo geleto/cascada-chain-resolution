@@ -53,15 +53,7 @@ function append(a,b) {
         origins:R.join(a.origins,b.origins)}
 }
 
-function times(unit,k) {
-    let used
-    while (k>0) {
-        if (k%2) used=append(used,unit)
-        k=Math.floor(k/2)
-        if (k) unit=append(unit,unit)
-    }
-    return used
-}
+const times=(unit,k)=>R.repeat(unit,k,append)
 
 export function prefixes(points) {
     return R.fold(points,{

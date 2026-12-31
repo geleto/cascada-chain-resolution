@@ -35,6 +35,16 @@ const enough=(v,threshold)=>H.ask(v,{kind:D.SHAPE,threshold}).enough
 const sparse=n=>node(R.span(n,HOLE))
 
 function cases() {
+    // Contraction can have a decided length but no decided identity.
+    // In the empty world there is no directional length write.
+    for (const [name,n] of [["trimTo",0],["trimBy",1]]) {
+        for (const [end,changed] of [[held(k,U.OK),WAIT],[0,false],[1,true]]) {
+            const before=copy(array(1),"slice",0,end)
+            const after=apply(before,name,[n])
+            assert.equal(shape(after.next).length,0)
+            assert.equal(after.write.changed,changed)
+        }
+    }
     const a=array("A","B")
     for (const op of ["growTo","growBy"]) {
         const outcome=apply(a,op,[held()])

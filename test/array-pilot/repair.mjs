@@ -16,7 +16,7 @@ const hooks=instrumentRuntime([
     ["array/evaluate.js",[tick("function repairPlacement(captured,description) {","visits"),
         ["return {placement:{...use,repair:description},changed:cleared || WAIT}",
             "{globalThis.repairWork().projections++; $&}"]]],
-    ["array/recovery.js",[tick("function repaired(frame,limit=LIMIT,gaps=S.unplaced(frame)) {","edits")]],
+    ["array/recovery.js",[tick("function repaired(frame,limit=LIMIT,gaps=S.unplaced(frame),token) {","edits")]],
     ["captured-identity.js",[tick("reserve(meta) {","identities")]],
     ["property-versions.js",[tick("function createVersionFromPlacement(placement) {","versions"),
         ["function continueCapturedPromiseVersion(promise, promiseVersion, operationContext, onValue, operation, project) {",

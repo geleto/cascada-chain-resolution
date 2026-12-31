@@ -147,6 +147,7 @@ export function combine(a, b) {
 }
 
 export function alternative(a, b, choice) {
+    if (a === b) return a
     const certain = common(a?.certain, b?.certain)
     const possible = union(a?.possible, b?.possible)
     if (certain?.size === possible?.size && !a?.blockers && !b?.blockers)

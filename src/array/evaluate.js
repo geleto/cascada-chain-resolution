@@ -3,10 +3,11 @@
 // Hosts, ownership decisions and continuation registration stay outside.
 import * as D from "./describe.js"
 import * as R from "./rope.js"
-import { cellAt, extent, fixed, members } from "./layout.js"
-import { transfer, version } from "./transfer.js"
+import { cellAt, extent, fixed, members, mapLayout } from "./layout.js"
+import { transfer, version, inheritsWidth, widthCut, cutSource } from "./transfer.js"
 import { DEEP, errorBound, shape } from "./observe.js"
-import { WAIT, ORDERED, choice, selected, placementBlockers, failure, clear, scalar, HOLE } from "./facts.js"
+import { WAIT, ORDERED, choice, reduceUses, selected, needsSelection, placementBlockers, failure, clear, scalar, HOLE, projectedArray } from "./facts.js"
+import { project } from "./traversal.js"
 import { block } from "./evidence.js"
 
 export const scan={
@@ -42,16 +43,56 @@ export function repairPlacement(captured,description) {
     return {placement:use,changed:cleared}
 }
 
-export function issue(description,predecessor,uses,context) {
+const controls=(description,inputs)=>inputs.map((x,i)=>description.roles[i]===D.ITEM ? undefined : x)
+const plainWidth=q=>q?.kind===D.SHAPE && !q.cursor && !q.policy
+
+// A shape query can skip a width-preserving tail. After crossing
+// the first edit which needs other facts, resolve all of its suppliers.
+function widthSource(link,provider,work) {
+    for (;;) {
+        const node=provider.resolve(link)
+        if (node.kind===D.ROPE || !inheritsWidth(node)) return link
+        if (work) work.nodes[node.description.kind]++
+        link=node.predecessor
+    }
+}
+
+// A parked reader can drop the entire width-preserving tail. Construct
+// this private binding only after the question actually has to wait.
+export function retained(link,q,provider) {
+    if (!plainWidth(q)) return link
+    link=widthSource(link,provider)
+    const cuts=[]
+    let node=provider.resolve(link)
+    while (node.kind!==D.ROPE && widthCut(node)) {
+        cuts.push(node)
+        node=provider.resolve(node.predecessor)
+    }
+    if (!cuts.length || node.kind!==D.ROPE) return link
+    const source=node.projection ?? node
+    const value=cutSource(source.value)
+    if (!value) return link
+    let predecessor=provider.link({kind:D.ROPE,value,view:source.view})
+    while (cuts.length) {
+        const cut=cuts.pop()
+        predecessor=provider.link({...cut,predecessor,inputs:controls(cut.description,cut.inputs)})
+    }
+    return predecessor
+}
+
+export function issue(description,predecessor,uses,context,link=D.link) {
     // Descriptions are shared. Captures that cease to be needed together
     // need no second table. The removed port cannot reach the item list.
-    const inputs=uses.slice()
+    const inputs=uses.slice(0,description.roles.length)
+    // One possible local overflow, even if the two ports are adopted
+    // separately. The key owns no placements or inserted payloads.
+    const shared=description.port===D.BOTH && inputs.length>2 ? {} : undefined
     function bind(port,bindings) {
-        return D.link(D.bind(description,predecessor,bindings,port,context))
+        return link(D.bind(description,predecessor,bindings,port,context,shared))
     }
     const output=bind(description.port===D.RESULT ? D.RESULT : D.RECEIVER,inputs)
     const result=description.port===D.BOTH ?
-        bind(D.RESULT,inputs.map((x,i)=>description.roles[i]===D.ITEM ? undefined : x)) :
+        bind(D.RESULT,controls(description,inputs)) :
         description.port===D.RESULT ? output : bind(D.RESULT,inputs)
     return {output,result}
 }
@@ -60,102 +101,174 @@ export function counters() {
     return {questions:[0,0,0,0,0],nodes:[0,0,0,0,0,0],parts:0,slots:0,inputs:0}
 }
 
-// Postorder without recursive ascent through issuance history. A source
-// already consumed by both ports can retire as soon as the step returns.
-export function read(link,provider=scan,work) {
-    const stack=[]
-    let node=provider.resolve(link)
-    while (node.kind!==D.ROPE) {
-        stack.push(node)
-        node=provider.resolve(node.predecessor)
-    }
-    if (work) work.nodes[D.ROPE]++
-    let value=node.value, action, write, plan, item
-    const view=node.view
-    while (stack.length) {
-        const current=stack.pop()
-        const {description,inputs,context,port}=current
-        if (work) {
-            work.nodes[description.kind]++
-            work.inputs+=inputs.length
-        }
-        const bindings=inputs.map((x,i)=>provider.use(x,description.roles[i]))
-        const step=transfer(value,description,bindings,provider.context(context),provider.summary)
-        value=port===D.RESULT ? step.direct : step.next
-        action=step.action
-        write=step.write
-        plan=step.plan
-        item=step.item
-    }
-    return {value,view,write,action,plan,item}
+function nested(use,capture) {
+    return use.array ? projectedArray(use,capture(use.array)) : use
 }
 
-function at(v,i,rear,provider,work) {
+// Placement substitution belongs below the questions and the edits.
+// Map lazily, so a provider never has to resolve the rest of a literal
+// just to answer a point. No settlement is retained on the issued link.
+function substitutions(provider) {
+    if (provider.slot===scan.slot) return value=>value
+    // A provider describes one checkpoint. A repeated child, including
+    // a back edge, must see the same capture. Weak keys let spent ranges
+    // go even while a deferred projection still needs this substitution.
+    const versions=new WeakMap(),frames=new WeakMap()
+    function slot(x) {
+        const use=provider.slot(x ?? HOLE)
+        if (use.choices) return reduceUses(use,item=>nested(provider.slot(item),capture),choice)
+        // Unresolved placement roles are distinct from an unsettled
+        // payload at a known position. A later delivery may be a marker.
+        if (use.present===undefined && use.blockers && use.mayMark===undefined)
+            return {...nested(use,capture),mayMark:true}
+        return nested(use,capture)
+    }
+    const map=data=>R.transform(data,slot,true)
+    function capture(value) {
+        if (versions.has(value)) return versions.get(value)
+        const result={...value}
+        versions.set(value,result)
+        result.frames=value.frames.map(f=>{
+            if (!frames.has(f)) frames.set(f,mapLayout(f,map,slot))
+            return frames.get(f)
+        })
+        return result
+    }
+    return capture
+}
+
+// Follow the captured predecessor and linked arguments in postorder.
+// Only a shared argument needs a remembered version. Ordinary linear
+// history releases its intermediates on the way back up.
+export function read(link,provider=scan,work,demand) {
+    if (plainWidth(demand)) link=widthSource(link,provider,work)
+    const stack=[],shared=new Map()
+    const capture=substitutions(provider)
+    function visit(target) {
+        while (!shared.get(target)) {
+            const node=provider.resolve(target)
+            if (node.kind===D.ROPE) {
+                if (work) work.nodes[D.ROPE]++
+                const result=node.projection ?? {value:capture(node.value),view:node.view}
+                if (shared.has(target)) shared.set(target,result)
+                return result
+            }
+            const {description,inputs}=node
+            const bindings=inputs.map((x,i)=>{
+                if (x===undefined) return
+                const input=provider.use(x,description.roles[i])
+                if (input.link && !shared.has(input.link)) shared.set(input.link,undefined)
+                return input
+            })
+            stack.push({node,target,bindings,index:0})
+            target=node.predecessor
+        }
+        return shared.get(target)
+    }
+    let result=visit(link)
+    while (stack.length) {
+        const job=stack.at(-1)
+        const {node,target,bindings}=job
+        const {description,context,port}=node
+        job.source ??= result
+        const input=bindings[job.index]
+        if (job.index<bindings.length) {
+            if (input?.link) {
+                const child=shared.get(input.link)
+                if (!child) {
+                    result=visit(input.link)
+                    continue
+                }
+                bindings[job.index]={...input,array:child.value}
+            } else if (input && provider.slot!==scan.slot) {
+                bindings[job.index]=input.choices ? reduceUses(input,x=>nested(x,capture),choice) :
+                    nested(input,capture)
+            }
+            job.index++
+            continue
+        }
+        if (work) {
+            work.nodes[description.kind]++
+            work.inputs+=bindings.length
+        }
+        const {value,view}=job.source
+        const supplied=provider.context(context)
+        const step=transfer(value,description,bindings,supplied,provider.summary,node.shared)
+        const out=port===D.RESULT ? step.direct : step.next
+        result={value:provider.project?.(out,port===D.RECEIVER ? value : undefined) ?? out,view,
+            action:step.action,write:step.write,plan:step.plan,item:step.item}
+        provider.adopt?.(target,job.source,bindings,supplied,result)
+        if (shared.has(target)) shared.set(target,result)
+        stack.pop()
+    }
+    return result
+}
+
+function at(v,i,rear,work) {
     let answer
     for (const frame of v.frames) {
         if (work) work.slots++
-        const x=provider.slot(cellAt(frame,i,rear))
+        const x=cellAt(frame,i,rear)
         answer=answer ? choice(answer,x,v.selector) : x
     }
     return answer
 }
 
-function range(v,q,provider,work,take) {
+function range(v,q,work,take) {
     const {from=0,to=from+1,rear=false,ordered=false}=q
     if (to===from+1 && !take) {
-        const cell=at(v,from,rear,provider,work),use=selected(cell)
+        const cell=at(v,from,rear,work),use=selected(cell)
         return {cell,use,blockers:use===WAIT ? placementBlockers(cell) : use.blockers}
     }
-    const hi=Math.max(...v.frames.map(x=>x.hi))
-    let blockers,stopped=false
-    function emit(i,data) {
-        if (!data.length) return
+    const end=Math.min(to,Math.max(...v.frames.map(x=>x.hi)))
+    let blockers,stopped=false,residual
+    // A settled destination can publish a pending payload. Only the
+    // unresolved placement itself leaves an interval for another read.
+    function send(i,n,x) {
+        if (!q.placements && needsSelection(x)) {
+            const needed=placementBlockers(x),last=ordered ? to : i+n
+            blockers=block(blockers,needed)
+            const prior=residual?.at(-1)
+            if (prior?.to===i && prior.blockers===needed) prior.to=last
+            else (residual ??= []).push({kind:D.RANGE,from:i,to:last,rear,ordered,blockers:needed})
+            return !ordered
+        }
+        if (x.outside) return true
         if (work) work.parts++
-        if (take(i,R.opaque(data))===false) stopped=true
+        stopped=take(i,R.opaque(R.span(n,x)))===false
+        return !stopped
     }
     const single=v.frames.length===1 && v.frames[0]
     if (single?.data && !single.movement) {
         const input=rear ? R.reverse(single.data) : single.data
-        const part=R.restrict(input,from,Math.min(to,hi))
-        // A decided pending payload can be published as its captured
-        // version. A pending destination or presence needs a residual.
-        R.visitRuns(part,(leaf,k,i)=>{
-            const x=provider.slot(leaf ?? HOLE)
-            if (x.choices || x.present===undefined) {
-                blockers=block(blockers,placementBlockers(x))
-                if (ordered) return false
-            } else emit(from+i,R.span(k,x))
-            return !stopped
-        })
-    } else {
-        const end=Math.min(to,hi)
-        for (let i=from;i<end && !stopped;) {
-            const cell=at(v,i,rear,provider,work)
-            let step=end-i
-            for (const f of v.frames) step=Math.min(step,extent(f,i,rear))
-            if (cell.choices || cell.present===undefined) {
-                blockers=block(blockers,placementBlockers(cell))
-                if (ordered) break
-            } else if (!cell.outside) emit(i,R.span(step,cell))
-            i+=step
-        }
+        R.visitRuns(R.restrict(input,from,end),(x,n,i)=>send(from+i,n,x ?? HOLE))
+    } else for (let i=from;i<end;) {
+        let n=end-i
+        for (const f of v.frames) n=Math.min(n,extent(f,i,rear))
+        if (!send(i,n,at(v,i,rear,work))) break
+        i+=n
     }
-    return {blockers:stopped?undefined:blockers,stopped}
+    return stopped ? {stopped} : {blockers,stopped,residual}
 }
 
 // No question authorizes publication or dispatch. A root failure,
 // traversal refusal and a failed indexed use have different consumers.
 export function ask(v,q,provider=scan,work,take) {
     if (work) work.questions[q.kind]++
+    if (provider.slot!==scan.slot) v=substitutions(provider)(v)
+    if (q.kind===D.SHAPE && q.cursor) return project(v,q.policy,q.lookup)
     if (v.root) {
         const invalid=failure(v.root)
-        const access=invalid ? {invalid:v.root} : {pending:v.root.blockers}
+        // A predecessor can make a still-held control irrelevant, or
+        // settle Error presence across success and refusal.
+        const access=invalid ? {invalid:v.root} : {pending:block(v.root.blockers,v.selector)}
         if (q.kind===D.ERROR_BOUND && (q.observer ?? DEEP)===DEEP && q.whole!==false &&
             !q.from && q.to===undefined) {
             // A conditional root can choose between an invalid result and
             // an existing version that is itself certain to contain Error.
-            const certain=invalid || v.frames.length && errorBound(v,q).has===true
-            access.has=certain ? true : WAIT
+            const success=!invalid && v.frames.length && errorBound(v,q)
+            access.has=invalid || success.has===true ? true : WAIT
+            if (access.has===WAIT) access.pending=block(access.pending,success.refs?.blockers)
             access.exact=invalid && !v.root.blockers ? v.root.origins : WAIT
         }
         return access
@@ -164,18 +277,19 @@ export function ask(v,q,provider=scan,work,take) {
     case D.SHAPE:
         return shape(v,q.policy,q.threshold)
     case D.RANGE:
-        return range(v,q,provider,work,take)
+        return range(v,q,work,take)
     case D.MEMBERS: {
         let blockers=v.selector
+        const alternatives=v.frames.length
         for (const [index,part] of v.frames.entries()) {
             blockers=block(blockers,part.blockers)
             const kept=part.survivor
-            if (q.survival && kept?.payload && take(index,{span:R.opaque(kept.data),
+            if (q.survival && kept?.payload && take(index,{alternatives,span:R.opaque(kept.data),
                 front:kept.lo,lastFront:kept.hi,rear:part.lo-kept.hi-kept.data.length,
                 lastRear:part.lo-kept.lo-kept.data.length,survival:true})===false) return {stopped:true}
             const open=members(part,b=>{
                 if (work) work.parts++
-                return take(index,{span:R.opaque(b.data),front:b.lo,lastFront:b.hi,rear:b.rear,lastRear:b.far})
+                return take(index,{alternatives,span:R.opaque(b.data),front:b.lo,lastFront:b.hi,rear:b.rear,lastRear:b.far})
             })
             if (open===false) return {stopped:true}
         }
@@ -187,6 +301,6 @@ export function ask(v,q,provider=scan,work,take) {
 }
 
 export function evaluate(link,q,provider=scan,work,take) {
-    const {value}=read(link,provider,work)
-    return ask(value,q,provider,work,take)
+    const {value}=read(link,provider,work,q)
+    return ask(value,q,scan,work,take)
 }

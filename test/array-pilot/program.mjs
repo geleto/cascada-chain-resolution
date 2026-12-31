@@ -9,11 +9,10 @@ import * as W from "../../src/array/transfer.js"
 import * as R from "../../src/array/rope.js"
 import * as F from "../../src/array/facts.js"
 import * as L from "../../src/array/lower.js"
-import * as Edit from "../../src/array/edit.js"
-import { compare, WAIT, HOLE } from "../../src/array/facts.js"
+import { WAIT, HOLE } from "../../src/array/facts.js"
 import { contribution, union, visitEvidence } from "../../src/array/evidence.js"
 import { handle } from "../../src/array/adapter.js"
-import { demand, COMPARE } from "../../src/array/sort.js"
+import { COMPARE } from "../../src/array/sort.js"
 
 export const policy={Complete:F.COMPLETE,Stream:F.PREFIX,Scatter:F.ORDERED}
 const none={$:"undefined"},hole={$:"hole"}
@@ -80,40 +79,7 @@ export function exported(x) {
     return result
 }
 
-// Search is a client of the public-to-the-adapter questions. A surviving
-// hit in each projection short-circuits pending earlier members.
-export function includes(x,needle,start=0) {
-    const {array}=x
-    if (array.root) return valueOf(array.root)
-    const matches=new Set()
-    const seen=new Set()
-    const result=x.ask({kind:D.MEMBERS},(part,band)=>{
-        seen.add(part)
-        band.span.visitRuns((cell,k,i)=>{
-            if (band.front+i+k-1>=start && compare(cell ?? HOLE,needle)===true) {
-                matches.add(part)
-                return false
-            }
-        })
-    })
-    if (matches.size && matches.size===array.frames.length) return true
-    const size=x.ask(length).length
-    if (size===WAIT || result.blockers && !seen.size) return WAIT
-    let failures
-    for (let i=start;i<size;i++) {
-        const {cell}=x.ask(point(i))
-        const match=compare(cell,needle)
-        if (match===true) return true
-        if (match===WAIT) return WAIT
-        if (match) failures=union(failures,match)
-    }
-    const gaps=x.ask({...deep,from:start,to:Infinity,whole:false,cap:Infinity})
-    if (gaps.exact===WAIT) return WAIT
-    const refs=union(failures,gaps.exact)
-    return refs ? diagnosis(refs) : false
-}
-
-function writeList(step,id,index) {
+function writeList(step,id,index,operation) {
     const {flags,from,end,count}=step.write
     if (flags===WAIT) return WAIT
     const list=[]
@@ -122,14 +88,17 @@ function writeList(step,id,index) {
     if (flags&W.REPAIR) list.push("repair")
     if (flags&W.STATUS) list.push("status")
     if (flags&W.MISSING_WRITE) list.push("marker")
-    if (step.plan) for (let i=step.plan.cut.i;i<step.plan.cut.j;i++) list.push("remove:"+i)
+    const cut=step.write.remove ?? step.plan?.cut
+    if (cut) for (let i=cut.i;i<cut.j;i++) list.push("remove:"+i)
+    if (flags&W.LOSS) for (let i=from;i<end;i++) list.push("loss:"+i)
     if (flags&(W.INSERT|W.EXTEND)) {
         const field=flags&W.INSERT ? "insert." : "append."
         for (let i=0;i<count;i++) list.push(id+"#"+index+":"+field+i)
     }
-    if (flags&W.GAP) list.push(flags&W.LENGTH ? "evidence" : "gap:0")
-    for (let i=from;i<end;i++)
-        if (!(flags&W.REVERSE) || i!==end-1-i) list.push("slot:"+i)
+    if (flags&W.GAP && operation!==D.REFLECT) list.push(flags&W.LENGTH ? "evidence" : "gap:0")
+    if (!(flags&W.LOSS)) for (const [lo,hi] of step.write.spans ?? [[from,end]])
+        for (let i=lo;i<hi;i++) list.push("slot:"+i)
+    if (flags&W.GAP && operation===D.REFLECT) list.push("reverse-gaps")
     return list
 }
 
@@ -160,9 +129,10 @@ function step(p,mode,route,known,commands,work) {
         if (!choices.has(id)) choices.set(id,contribution(choices.size,value))
         return choices.get(id)
     }
-    function captured(link,view,id) {
-        const h=handle(link,view,E.scan,work)
-        const array=E.read(link,E.scan,work).value
+    function captured(link,view,id,array=E.read(link,E.scan,work).value) {
+        // Checkpoint facts are immutable. Reuse this projection for all
+        // readers, and keep the issued link for subsequent operations.
+        const h=handle(E.snapshot(array,view),view,E.scan,work)
         return {present:true,array,link,id,h,view,ask:h.ask}
     }
     function access(x,i,raw=false) {
@@ -240,17 +210,21 @@ function step(p,mode,route,known,commands,work) {
             roots.set(id,target)
             continue
         }
-        if (op==="move" || op==="read" || op==="at") {
+        if (op==="move" || op==="read") {
             const z=path(x,args)
             answer(id,op==="move" && z!==WAIT && !z.array ? F.visible(z) : z)
             continue
         }
         if (op==="same") {
             const y=arg(a,0)
-            values[id]=x.id===WAIT || y.id===WAIT ? WAIT : x.id===y.id
+            const test=F.compare(x,y)
+            values[id]=typeof test==="boolean" || test===WAIT ? test : diagnosis(test)
             continue
         }
-        if (op==="includes") { values[id]=includes(x,arg(a,0),b);continue }
+        if (["at","includes","indexOf","lastIndexOf","lastOffsetOf","lengthAtLeast","hasOwnAt","loopLength"].includes(op)) {
+            answer(id,x.h.observe(L.lower(op,args.length),args.map(arg)))
+            continue
+        }
         if (op==="export") { values[id]=exported(x);continue }
         if (op==="has" || op==="errors") {
             const result=query(x,op)
@@ -282,18 +256,20 @@ function step(p,mode,route,known,commands,work) {
             continue
         }
         if (op==="flag" || op==="repair" && a!==undefined) {
-            const part=x.array.frames[0],old=R.at(part.data,a)
+            const old=x.ask(point(a)).cell
             const next=op==="flag" ? F.flag(old,arg(b,1)) : F.clear(old)
             const owner=next===old ? x.id : id+".published"
-            const data=Edit.replace(part.data,a,a+1,R.span(1,next))
-            roots.set(name,captured(E.snapshot(W.version([{...part,data}]),x.view),x.view,owner))
+            if (next!==old) {
+                const {output}=E.issue(L.assignment,x.link,[F.payload(a),next])
+                roots.set(name,captured(output,x.view,owner))
+            }
             effect(id,op==="flag" ? ["flag:"+a] : old===next ? [] : ["repair"],owner)
             values[id]=op==="flag" ? valueOf(next) : none
             continue
         }
         let desc,uses=args.map(arg)
         const miss=ref({kind:"PropertyValidation",source:id})
-        const ctx={miss,capacity:ref({kind:"InvalidArrayLength",source:id})}
+        const ctx={miss,token:id+".write",capacity:ref({kind:"InvalidArrayLength",source:id})}
         if (op==="set" && a==="length") {
             desc=L.lengthWrite
             uses=uses.slice(1)
@@ -307,30 +283,30 @@ function step(p,mode,route,known,commands,work) {
         } else if (op==="repair") desc=L.repair
         else if (op==="missing") desc=L.missing
         else desc=L.lower(op.endsWith("!") ? op.slice(0,-1) : op,args.length)
-        if (desc.kind===D.SORT) {
-            const tree=x.array.frames[0].data
-            const compare=uses[0]
-            if (demand(tree).kind===COMPARE && !compare?.blockers && !F.failure(compare)) {
-                const call=[R.at(tree,1).value,R.at(tree,0).value]
-                actions.push(call)
-                ctx.host=compare?.value?.compare==="throw" ?
-                    {failure:F.failed(ref({kind:"ControlledCallbackFailed",source:id}))} : {order:[0,1]}
-            }
-        }
         const {output,result}=E.issue(desc,x.link,uses,ctx)
-        const issued=E.read(output,E.scan,work)
+        let issued=E.read(output,E.scan,work)
+        if (issued.action?.kind===COMPARE && !uses[0]?.blockers && (!uses[0] || !F.failure(uses[0]))) {
+            // The catalogue supplies a two-element host action. Demand
+            // and the subsequent publication both belong to the engine.
+            actions.push([access(x,1).value,access(x,0).value])
+            ctx.host=uses[0]?.value?.compare==="throw" ?
+                {failure:F.failed(ref({kind:"ControlledCallbackFailed",source:id}))} : {order:[0,1]}
+            issued=E.read(output,E.scan,work)
+        }
         if (desc.port!==D.RESULT) {
             const changed=issued.write.changed
             let owner=changed===WAIT ? WAIT : changed ? id+".published" : x.id
             if (op==="repair" && x.original!==undefined && changed===true) owner=x.original
-            const next=captured(output,x.view,owner)
+            const next=captured(output,x.view,owner,issued.value)
             if (issued.value.baseline) next.original=x.id
             roots.set(name,next)
-            effect(id,writeList(issued,id,index),owner,changed)
+            effect(id,writeList(issued,id,index,desc.operation),owner,changed)
         }
         if (["set","delete","repair"].includes(op)) values[id]=none
-        else if (op==="push!" || op==="missing") answer(id,access(roots.get(name),"length"))
-        else answer(id,captured(result,x.view,desc.port===D.RECEIVER ? id+".receiver" : id))
+        else if (op==="push!" || op==="unshift!" || op==="missing") answer(id,access(roots.get(name),"length"))
+        else if (op==="pop!" || op==="shift!") answer(id,issued.item ?? issued.value.root ?? WAIT)
+        else answer(id,captured(result,x.view,desc.port===D.RECEIVER ? id+".receiver" : id,
+            result===output ? issued.value : undefined))
     }
     if (p.actions) {
         values["host.count"]=actions.length

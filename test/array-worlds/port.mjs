@@ -24,7 +24,7 @@ const methods=new Set(["at","push","unshift","pop","shift","concat","slice","wit
 const command={
     read:"reading-a-version",has:errors,errors,poisoned:placement,export:"consumer-policies",
     same:"publishing-a-version",capture:placement,move:placement,set:write,delete:write,open:reader,
-    pull:reader,flag:placement,missing:open,entry:open,lengthKey:write,receive:typed,
+    pull:reader,grant:reader,close:reader,flag:placement,missing:open,entry:open,lengthKey:write,receive:typed,
     repairCall:parent,scoped:parent,foo:prepare,save:actions
 }
 const boundary={
@@ -81,7 +81,8 @@ export function port(row,p) {
         if (methods.has(name)) link("method-"+name.toLowerCase())
         else link(Object.hasOwn(command,name) && command[name])
     }
-    for (const [,op] of p?.commands ?? []) select(op)
+    for (const group of [p?.commands,p?.parked,...Object.values(p?.before ?? {}),...Object.values(p?.after ?? {})])
+        for (const [,op] of group ?? []) select(op)
     if (kind==="future") {
         future(row,link)
         if (p.method) select(p.method)

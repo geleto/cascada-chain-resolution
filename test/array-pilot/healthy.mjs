@@ -22,7 +22,7 @@ const hooked=instrumented && instrumentRuntime([
         tick("function branch(left, right) {","joins"),tick("function at(node, index, rear = false) {","reads")]],
     ["array/describe.js",[tick("function link(issued) {","links")]],
     ["array/evaluate.js",[tick("function ask(v,q,provider=scan,work,take) {","questions"),
-        tick("function at(v,i,rear,provider,work) {","points")]],
+        tick("function at(v,i,rear,work) {","points")]],
     ["array/observe.js",[tick("function shape(v,policy,threshold) {","shapes"),
         tick("function traversal(part,policy) {","views")]],
     ["array/traversal.js",[tick("function project(v,view,lookup=occurrence) {","cursors")]],
@@ -33,8 +33,8 @@ const hooked=instrumented && instrumentRuntime([
         tick("function marker(origins,role,structural=origins) {","markers"),
         tick("function held(blockers,domain=ANY,outcomes=OK|ORDINARY|SKIP) {","blockers")]],
     ["array/refine.js",[tick("function park(node,reader) {","subscriptions")]],
-    ["array/transfer.js",[tick("function transfer(source,desc,inputs,ctx={},summary) {","steps"),
-        tick("if (additional || local) {","monitors"),
+    ["array/transfer.js",[tick("function transfer(source,desc,inputs,ctx={},summary,shared) {","steps"),
+        tick("if (v.inputs || local) {","monitors"),
         tick("function update(frame,desc,inputs,ctx,split,summary) {","projections")]]
 ])
 const D=await import("../../src/array/describe.js")
@@ -81,15 +81,15 @@ function run(name,n,form,check) {
     const point={kind:D.RANGE,from:index},size={kind:D.SHAPE}
     function read(p,early) {
         const step=E.read(out,p)
-        const item=E.ask(step.value,point,p),result=item.use
-        const width=name!=="point" ? E.ask(step.value,size,p).length : undefined
+        const item=E.ask(step.value,point),result=item.use
+        const width=name!=="point" ? E.ask(step.value,size).length : undefined
         const wait=result===F.WAIT || !!result.blockers
         if (check && early) {
             check.wait={value:wait,length:width===F.WAIT,
                 ack:name==="append" && width===F.WAIT}
             const before=E.read(a,p).value
             const after=name==="append" || name==="overwrite" ? step.value : before
-            const tail=E.ask(after,{kind:D.RANGE,rear:true},p).use
+            const tail=E.ask(after,{kind:D.RANGE,rear:true}).use
             check.rear=tail===F.WAIT || tail.blockers ? null : tail.value
             check.write=step.write?.changed ?? false
         }

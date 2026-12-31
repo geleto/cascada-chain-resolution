@@ -226,6 +226,7 @@ export async function reconciliation({one,stream=false,write=false}={}) {
         // This map describes responsibilities. Keep the historical
         // signature independent of design and execution status.
         row.design=port(row,programs.get(id))
+        if (id==='body-shift') assert(row.design.rules.some(link=>link.endsWith('#method-shift')))
         if (stream || one) console.log(JSON.stringify(row))
     }
     if (one) return table.get(one)

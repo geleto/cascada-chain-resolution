@@ -1,6 +1,8 @@
 // One history of whole-support additions. Each gap belongs to the suffix
 // [birth,end) of that history. A split does not duplicate an addition.
 // Never compare births from different histories.
+import { repeat as copies } from "./rope.js"
+
 export function run(length, birth) {
     return { length, low: birth, high: birth, height: 1 }
 }
@@ -71,18 +73,51 @@ export function portion(t, lo, hi) {
     return concat(portion(child(t,false),lo,mid),portion(child(t,true),0,hi-mid))
 }
 
+// Keep one history for the entire dilated support. The spaces between
+// mapped gaps have no birth in that history. A later trim can still
+// select one original occurrence with several separated images.
+function dilate(t,stride,end) {
+    const memo=new Map(),space=run(stride-1,Infinity)
+    function visit(raw,cap) {
+        const high=Math.min(cap,raw.high)
+        let images=memo.get(raw)
+        if (images?.has(high)) return images.get(high)
+        if (!images) memo.set(raw,images=new Map())
+        const node=limit(raw,high)
+        let result
+        const n=(node.length-1)*stride+1
+        if (!node.left) result=portion(copies(concat(run(1,node.low),space),node.length,concat),0,n)
+        else {
+            // Work in the child's history. Reapplying each incoming
+            // offset or reflection before memoization would unshare it.
+            // Limit the original births before inserting the new holes.
+            const part=node.flip ? reflect(node) : node
+            const ceiling=part.high-(part.offset ?? 0)
+            const a=visit(part.left,ceiling),b=visit(part.right,ceiling)
+            result=offset(concat(concat(a,space),b),part.offset)
+            if (node.flip) result=reflect(result)
+        }
+        images.set(high,result)
+        return result
+    }
+    // The sentinel survives every relative history offset. A future
+    // whole-set addition must include these previously empty positions.
+    return limit(visit(t,t.high),end)
+}
+
 // Both occurrences and local uses move through the same gap map. At a
 // seam keep the union of the retained suffixes from this history only.
 export function map(t,end,n,pieces) {
     let runs
-    for (const {lo,hi,at,repeat} of pieces) {
+    for (const {lo,hi,at,repeat,stride=1} of pieces) {
         if (hi<=lo) continue
-        const part=repeat ? run(repeat,minimum(t,lo,hi)) : portion(t,lo,hi)
+        let part=repeat ? run(repeat,minimum(t,lo,hi)) : portion(t,lo,hi)
+        if (stride>1) part=dilate(part,stride,end)
         const cursor=runs?.length ?? 0
         if (at>cursor) runs=concat(runs,run(at-cursor,end))
         if (at<cursor) {
-            const birth=Math.min(minimum(runs,at,at+1),part.low)
-            runs=concat(portion(runs,0,at),run(1,birth))
+            const birth=Math.min(minimum(runs,at,at+1),minimum(part,0,1))
+            runs=concat(concat(portion(runs,0,at),run(1,birth)),portion(part,1,part.length))
         } else runs=concat(runs,part)
     }
     if (!runs || runs.low>=end) return

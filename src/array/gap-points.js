@@ -42,6 +42,16 @@ export function merge(a,b,cache) {
     return R.join(merge(take(a,0,cut),take(b,0,cut),cache),merge(take(a,cut,a.length),take(b,cut,b.length),cache))
 }
 
+// Repeating an expanding child separates consecutive outer gaps by
+// the child's emitted width. Pad the shared pattern, including empty runs.
+function dilate(t,stride) {
+    const data=R.fold(t,{
+        run:(p,k)=>p ? R.repeat(R.join(R.span(1,p),R.span(stride-1)),k) : R.span(stride*k),
+        combine:R.join
+    })
+    return take(data,0,stride*(t.length-1)+1)
+}
+
 export function map(t,n,pieces,split) {
     // The repeated domains of contraction, sorting and empty insertion
     // have a common image. Do not turn one old start into several.
@@ -59,13 +69,15 @@ export function map(t,n,pieces,split) {
         previous=p
     }
     let out=R.span(0)
-    for (const {lo,hi,at,repeat} of pieces) {
+    for (const {lo,hi,at,repeat,stride=1} of pieces) {
         if (hi<=lo || repeat>1) continue
-        const part=repeat ? R.span(1,placement(range(t,lo,hi))) : take(t,lo,hi)
+        let part=repeat ? R.span(1,placement(range(t,lo,hi))) : take(t,lo,hi)
+        if (stride>1) part=dilate(part,stride)
         if (at>=out.length) out=R.join(R.join(out,R.span(at-out.length)),part)
-        else if (part.present) {
-            const ref=union(R.at(out,at)?.refs,R.at(part,0).refs)
+        else {
+            const ref=union(R.at(out,at)?.refs,R.at(part,0)?.refs)
             out=put(out,at,at+1,R.span(1,placement(ref)))
+            if (part.length>1) out=R.join(out,take(part,1,part.length))
         }
     }
     if (out.present) return R.join(out,R.span(n+1-out.length))

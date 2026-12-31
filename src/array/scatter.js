@@ -93,8 +93,7 @@ export function flatten(outer, parts, n) {
     for (const {length,width=1} of parts) {
         if (width===length) images.push({lo,hi:lo+width,at})
         else if (!length) images.push({lo,hi:lo+width,at,repeat:1})
-        else for (let j=0;j<width;j++)
-            images.push({lo:lo+j,hi:lo+j+1,at:at+length/width*j})
+        else images.push({lo,hi:lo+width,at,stride:length/width})
         at+=length
         lo+=width
     }
@@ -102,8 +101,20 @@ export function flatten(outer, parts, n) {
     return gaps.combine([gaps.project(outer,n,images),inner])
 }
 
-export function sorted(set,n) {
-    if (set) return gaps.project(set,n,[{lo:0,hi:n+1,at:0,repeat:n+1}])
+// A sorting write gives every surviving unplaced contribution the
+// complete support. Even when its previous position was not known,
+// membership and the diagnostic can already be decided.
+export function sorted(input,out) {
+    if (!moving(input)) {
+        if (input.gaps) out.gaps=gaps.project(input.gaps,out.lo,[{lo:0,hi:out.lo+1,at:0,repeat:out.lo+1}])
+        return out
+    }
+    const loss=unplaced(input)
+    if (!loss.possible) return out
+    const refs=evidenceAt(input)
+    if (loss.certain) out.gaps=gaps.add(undefined,out.lo,unresolved(refs.certain,refs.blockers))
+    else out.gapChoice=refs.blockers ?? input.blockers
+    return out
 }
 
 export function moving(part) {
@@ -115,11 +126,34 @@ export function moving(part) {
 // of these facts. Never enumerate its possible positions.
 export function unplaced(part) {
     const fixed=gaps.first(part.gaps)
-    let low=fixed,high=fixed
+    let low=fixed,high=fixed,fragments
     if (part.frontier) for (const p of part.frontier) {
         const first=p.set ? gaps.first(p.set) : 0
         low=Math.min(low,p.lo+first)
-        if (!p.cuts && !p.choice) high=Math.min(high,p.hi+(p.window ? latestStart(p) : first))
+        if (p.cuts || p.choice) continue
+        const at=p.window ? latestStart(p) : first
+        high=Math.min(high,p.hi+at)
+        if (high!==Infinity || !p.window) continue
+        // At offset t the surviving source ranks intersect [0,last]
+        // exactly when first+t <= last and first+width+t >= 0.
+        const {window:w}=p,{offset,image}=w
+        const width=image ? image.present-1 : p.length
+        let a=Math.max(0,-w.first-width),b=Math.min(offset.travel,w.last-w.first)
+        if (w.flipped) [a,b]=[offset.travel-b,offset.travel-a]
+        fragments ??= new Map()
+        if (!fragments.has(offset)) fragments.set(offset,[])
+        fragments.get(offset).push({a,b,end:p.hi+p.length})
+    }
+    // A cut can leave complementary fragments. Only pieces of the
+    // same translation can discharge each other's missing offsets.
+    if (high===Infinity && fragments) for (const [offset,parts] of fragments) {
+        let next=0,end=0
+        for (const r of parts.sort((x,y)=>x.a-y.a)) {
+            if (r.a>next) break
+            next=Math.max(next,r.b+1)
+            end=Math.max(end,r.end)
+        }
+        if (next>offset.travel) high=Math.min(high,end)
     }
     if (part.gapChoice || part.surviving) low=0
     if (part.surviving) high=Math.min(high,part.hi)
@@ -138,9 +172,9 @@ function membership(refs,residual) {
 // The selected positions need not all be occupied at every offset.
 // At one extreme the source can lie entirely outside the window.
 function latestStart({window,length}) {
-    const {first,last,travel,image}=window
+    const {first,last,offset:{travel},image}=window
     if (first+travel>last || -first>(image ? image.present-1 : length)) return Infinity
-    return image ? R.presentAt(image,-first).offset : -first
+    return gapOf(image,-first)
 }
 
 // Collect the selected evidence once. A held position needs no watch
@@ -151,27 +185,28 @@ function selected(entries,from,to) {
         if (p.set) {
             // The piece moves as a unit. At full coverage the exact
             // diagnostic is independent of every offset in this band.
-            const travel=p.window?.travel ?? 0
+            const travel=p.window?.offset.travel ?? 0
             const first=p.window?.first ?? 0,last=p.window?.last ?? p.length
+            // A captured window has no placement left to intersect.
+            // Its source can contain more suppliers than output gaps.
+            const all=p.lo===undefined || from<=p.lo && to>=p.hi+p.length
             const range=(left,right,start,end)=>{
-                const a=Math.max(0,from-left),b=Math.min(p.length,to-right)
+                const a=all ? 0 : Math.max(0,from-left),b=all ? p.length : Math.min(p.length,to-right)
                 if (a>b) return
                 const image=p.window?.image
-                const i=image ? R.occupied(image,a) : a
-                const j=image ? R.occupied(image,b+1)-1 : b
+                const i=before(image,a),j=before(image,b+1)-1
                 if (i<=j) return gaps.summarize(p.set,Math.max(0,i+first+start),Math.min(last,j+first+end),true)
             }
             const possible=range(p.hi,p.lo,0,travel)
             if (!possible) continue
             // A window through consecutive occupied gaps owes its sole
             // possible leaf even if no one coordinate always supplies it.
-            const all=from<=p.lo && to>=p.hi+p.length
             const certain=all && (!travel || possible.size===1 && latestStart(p)!==Infinity) ?
                 possible : range(p.lo,p.hi,travel,0)
             const value=evidence(possible)
             open ||= value.blockers
             if (p.cuts) {
-                let pending=p.window.blockers
+                let pending=p.window.offset.blockers
                 for (const cut of p.cuts) pending=block(pending,cut.blockers)
                 ;(remaining ??= []).push(p)
                 refs=combine(refs,alternative(undefined,value,pending))
@@ -182,9 +217,9 @@ function selected(entries,from,to) {
                     // The whole window is captured. Drop its translation
                     // and insertion image. Only the source offset can
                     // still change which leaves it owes.
-                    const {travel,blockers,image}=p.window
+                    const {offset,image}=p.window,{blockers}=offset
                     const length=image ? image.present-1 : p.length
-                    entry={set:p.set,lo:from,hi:from,length,window:{first,last,travel,blockers},blockers}
+                    entry={set:p.set,length,window:{first,last,offset},blockers}
                 }
                 ;(remaining ??= []).push(entry)
                 refs=combine(refs,alternative(evidence(certain),value,entry.blockers))
@@ -212,12 +247,14 @@ export function evidenceAt(part,from=0,to=Infinity) {
     const partial=part.surviving && (from>0 || to<part.hi)
     const value=refs || part.gapChoice ? evidence(partial ? occupied : refs,refs,
         partial ? block(part.gapChoice,part.blockers) : part.gapChoice) : undefined
-    return part.frontier ? withFixed(selected(part.frontier,from,to),value) : value
-}
-
-export function rejection(part) {
-    if (part.rejection || part.mayReject)
-        return evidence(part.rejection,part.rejection,part.mayReject)
+    if (!part.frontier) return value
+    const moving=selected(part.frontier,from,to)
+    // An unresolved membership cannot change the only possible leaf
+    // if the fragments together cover every offset. A pending cause
+    // without an upper set never qualifies for a membership residual.
+    if (!from && to>=part.hi && moving?.residual && moving.possible?.size===1 &&
+        unplaced({frontier:part.frontier}).certain) return combine(evidence(moving.possible),value)
+    return withFixed(moving,value)
 }
 
 function withFixed(selected,extra) {
@@ -227,7 +264,7 @@ function withFixed(selected,extra) {
 }
 
 export function terminal(part) {
-    return withFixed(evidenceAt(part),rejection(part))
+    return withFixed(evidenceAt(part),part.rejection)
 }
 
 // A closed reader keeps only the unfinished membership predicates and
@@ -237,11 +274,11 @@ export function refineSelection(previous,project) {
     const next=[]
     const update=p=>({...p,...project(p.lo,p.hi,p.rear,p.far)})
     points: for (const p of entries) {
-        if (p.window && !p.cuts && p.lo===from && p.hi===from && p.length+from<=to) {
-            const {first,last,travel}=p.window
+        if (p.window && p.lo===undefined) {
+            const {first,last,offset:{travel}}=p.window
             const {lo,hi,blockers}=project(0,travel,0,travel)
             const current=coveredWindow(p.set,first+lo,first+hi+p.length,hi-lo,blockers,last)
-            if (current) next.push({...p,...current})
+            if (current) next.push(current)
             continue
         }
         const current=p.blockers ? update(p) : {...p}
@@ -261,48 +298,73 @@ export function refineSelection(previous,project) {
 // Selecting a fixed range through a translated dense support can
 // prove presence without fixing a single contributing source.
 export function coveredWindow(set,first,last,travel,blockers,limit=last) {
+    return restrictWindow(set,first,last,{travel,blockers},limit)
+}
+
+function restrictWindow(set,first,last,offset,limit,flipped,image) {
     const i=Math.max(0,first),j=Math.min(last,limit)
     if (i>j || !gaps.covers(set,i,j+1)) return
-    return {set:select(set,{i,j,first:i,last:j}),length:last-first-travel,
-        window:{first:first-i,last:j-i,travel,blockers},blockers}
+    return {set:select(set,{i,j,first:i,last:j}),length:last-first-offset.travel,
+        window:{first:first-i,last:j-i,offset,flipped,image},blockers:offset.blockers}
 }
 
 export function reverseEntry(p) {
     let window=p.window
     if (window) {
-        const {first,last,image,travel}=window
+        const {first,last,image,offset:{travel}}=window
         const width=image ? image.present-1 : p.length
-        window={...window,first:last-width-first-travel,image:image && R.reverse(image)}
+        window={...window,flipped:!window.flipped,first:last-width-first-travel,image:image && R.reverse(image)}
     }
     return {...p,lo:p.rear,hi:p.far,rear:p.lo,far:p.hi,window,set:gaps.reflect(p.set,window?.last ?? p.length)}
 }
 
-// A dense window normally needs just its two bounds. If an insertion
-// splits it, the same compressed spans as indexed storage count selected
-// positions on either side. The window still has one source and offset.
-const occupied={present:true}
+// A window keeps one common offset even when insertion skips
+// positions or contraction puts multiple sources at the same gap.
+// Each present token names a source, each hole crosses one indexed
+// cell. Ranks on this word map in both directions. Keep a dense
+// translation implicit and build its alternating word by doubling.
+const token={present:true}
+function before(image,gap) {
+    if (!image || !gap) return gap
+    const cut=R.absentAt(image,gap-1)
+    return cut ? cut.offset+1-gap : image.present
+}
+function gapOf(image,rank) {
+    return image ? R.presentAt(image,rank).offset-rank : rank
+}
 function clipWindow(p,left,right,map,split) {
-    let a=left-p.lo,b=right-p.lo,image=p.window.image
+    let image=p.window.image
+    const a=before(image,left-p.lo),b=before(image,right-p.lo+1)-1
+    if (a>b) return
     if (image) {
-        const i=R.occupied(image,a),j=R.occupied(image,b+1)
-        if (i===j) return
-        left=p.lo+R.presentAt(image,i).offset
-        right=p.lo+R.presentAt(image,j-1).offset
-        image=j-i===right-left+1 ? undefined : R.restrict(image,left-p.lo,right-p.lo+1)
-        a=i
-        b=j-1
+        const i=gapOf(image,a),j=gapOf(image,b)
+        left=p.lo+i
+        right=p.lo+j
+        image=R.restrict(image,i+a,j+b+1)
     }
     const lo=map(left),length=map(right)-lo
     const extra=length-(right-left)
-    if (extra>0) {
-        const i=split-left
-        image ??= R.span(right-left+1,occupied)
-        image=R.join(R.join(R.restrict(image,0,i),R.span(extra)),R.restrict(image,i,image.length))
+    if (extra) {
+        const one=R.span(1,token)
+        image ??= R.join(R.repeat(R.join(one,R.span(1)),right-left),one)
+        let i,j,middle
+        if (extra>0) {
+            const gap=split-left
+            i=j=gap+before(image,gap)
+            middle=R.span(extra)
+        } else {
+            // Remove only separators. All coalesced suppliers survive.
+            const gap=split===undefined ? length : Math.max(0,split-left)
+            i=R.absentAt(image,gap).offset
+            j=R.absentAt(image,gap-extra-1).offset+1
+            middle=R.span(j-i+extra,token)
+        }
+        image=R.join(R.join(R.restrict(image,0,i),middle),R.restrict(image,j,image.length))
     }
-    const {first,last,travel,blockers}=p.window
-    const next=coveredWindow(p.set,first+a,first+b+travel,travel,blockers,last)
+    const {first,last,offset,flipped}=p.window
+    const next=restrictWindow(p.set,first+a,first+b+offset.travel,offset,last,flipped,image)
     if (!next) return
-    return {...p,lo,hi:lo,length,set:next.set,window:{...next.window,image}}
+    return {...p,lo,hi:lo,length,set:next.set,window:next.window}
 }
 
 // An endpoint tie or contraction can change the two outside positions
@@ -331,10 +393,13 @@ function* edges(p) {
     }
 }
 
-function* contracted(entries) {
+function* contracted(entries,fixed) {
     for (const p of entries) {
-        if (p.set && !p.window) yield* edges(p)
-        else yield p
+        if (!p.set || p.window) {yield p;continue}
+        const travel=p.hi-p.lo
+        const window=fixed && coveredWindow(p.set,-travel,p.length+travel,travel,p.blockers,p.length)
+        if (window) yield {...window,lo:p.lo,hi:p.lo}
+        else yield* edges(p)
     }
 }
 
@@ -351,7 +416,7 @@ export function relocate(part,out,first=0,last=part.hi,map=g=>g,split) {
     }
     if (!part.frontier) return out
     const shrinking=whole && (out.lo<part.lo || out.hi<part.hi)
-    for (let p of shrinking ? contracted(part.frontier) : part.frontier) {
+    for (let p of shrinking ? contracted(part.frontier,part.lo===part.hi && out.lo===out.hi) : part.frontier) {
         const left=Math.max(first,p.lo),right=Math.min(last,p.hi+(p.length ?? 0))
         if (left>right) continue
         let lo=Math.min(out.lo,map(left)),end=Math.min(out.hi,map(right))
@@ -363,9 +428,10 @@ export function relocate(part,out,first=0,last=part.hi,map=g=>g,split) {
             const window=coveredWindow(p.set,left-p.hi,right-p.lo,p.hi-p.lo,p.blockers,p.length)
             if (window) p={...window,lo:left,hi:left}
         }
-        if (p.window && p.lo===p.hi && (translated || insertion) &&
+        const contraction=shrinking && out.lo===out.hi && end-lo<right-left
+        if (p.window && p.lo===p.hi && (translated || insertion || contraction) &&
             (left!==p.lo || right!==p.hi+p.length || !translated)) {
-            p=clipWindow(p,left,right,map,split)
+            p=clipWindow(p,left,right,contraction ? g=>Math.min(out.hi,map(g)) : map,split)
             if (!p) continue
             lo=p.lo
             end=lo+p.length
@@ -393,6 +459,8 @@ export function spliceFrontier(part,out,{i,j,first,last},k) {
     if (!moving(part)) return
     const map=g=>g<i ? g : g>j ? g+i-j+k : shifted(i,first,k)
     if (first>last) relocate(part,out,0,part.lo,map,first)
+    // Equal-width replacement leaves every exterior gap in place.
+    else if (k===j-i && !evidenceAt(part,first,last)) relocate(part,out)
     else {
         relocate(part,out,0,first-1,map)
         relocate(part,out,last+1,part.lo,map)
@@ -415,13 +483,48 @@ export function possibleLoss(width,choice,refs=unresolved(undefined,choice)) {
     return {lo:0,hi:width,rear:0,far:width,choice,refs,blockers:choice}
 }
 
-// A changing width translates a whole support by one offset. Preserve
-// its internal geometry for later cuts, without listing its occupied gaps.
-export function seam(parts,value) {
+// A changing width translates the entire gap collection once. Group
+// the previous entries by reference, including their local coordinate
+// bounds. Never copy a growing prefix on each append.
+class Frontier {
+    constructor() {this.groups=[]}
+    *[Symbol.iterator]() {
+        const work=[{entries:this,lo:0,hi:0,rear:0,far:0}]
+        while (work.length) {
+            const {entries,lo,hi,rear,far,shift}=work.pop()
+            if (entries instanceof Frontier) {
+                for (let i=entries.groups.length-1;i>=0;i--) {
+                    const g=entries.groups[i]
+                    work.push({entries:g.entries,lo:lo+g.lo,hi:hi+g.hi,rear:rear+g.rear,far:far+g.far,
+                        shift:block(g.shift,shift)})
+                }
+            } else for (const p of entries) yield {...p,lo:lo+p.lo,hi:hi+p.hi,
+                rear:rear+p.rear,far:far+p.far,blockers:block(p.blockers,shift)}
+        }
+    }
+}
+
+export function seam(parts,value,terms) {
+    // All adjacent fixed pieces have the same translation. A dense set
+    // supports a single sliding window. Keep sparse fragments separate
+    // to preserve their individual placement bounds on the next cut.
+    if (terms && parts.every(p=>!p.terms) &&
+        terms.every(p=>!p.gaps || gaps.covers(p.gaps,0,p.lo+1))) parts=terms
     let lo=0,hi=0,points
     let blockers=value.blockers
     for (const piece of parts) {
-        let entries=piece.frontier
+        const rear=value.lo-lo-piece.lo,far=value.hi-hi-piece.hi
+        function append(entries) {
+            if (entries instanceof Frontier) blockers=block(blockers,entries.blockers)
+            else for (const p of entries) blockers=block(blockers,p.blockers)
+            points ??= new Frontier()
+            points.groups.push({entries,lo,hi,rear,far,shift:lo===hi ? undefined : blockers})
+        }
+        if (piece.surviving) {
+            value.surviving=union(value.surviving,piece.surviving)
+            blockers=block(blockers,piece.blockers)
+        }
+        if (piece.frontier) append(piece.frontier)
         if (!value.data && piece.gaps) {
             const entry={lo:0,hi:0,rear:0,far:0}
             const first=gaps.first(piece.gaps)
@@ -433,27 +536,16 @@ export function seam(parts,value) {
                 entry.rear=entry.far=piece.lo-first
                 entry.refs=gaps.summarize(piece.gaps,first,first,true)
             }
-            entries=entries ? [...entries,entry] : [entry]
+            append([entry])
         }
-        if (piece.surviving) {
-            value.surviving=union(value.surviving,piece.surviving)
-            blockers=block(blockers,piece.blockers)
-        }
-        if (piece.gapChoice) {
-            const entry=possibleLoss(piece.hi,piece.gapChoice)
-            entries=entries ? [...entries,entry] : [entry]
-        }
-        if (entries) for (const point of entries) {
-            const rear=value.lo-lo-piece.lo
-            const far=value.hi-hi-piece.hi
-            blockers=block(blockers,point.blockers)
-            ;(points ??= []).push({...point,lo:lo+point.lo,hi:hi+point.hi,
-                rear:rear+point.rear,far:far+point.far,blockers:block(point.blockers,lo===hi ? undefined : blockers)})
-        }
+        if (piece.gapChoice) append([possibleLoss(piece.hi,piece.gapChoice)])
         lo+=piece.lo
         hi+=piece.hi
     }
-    if (points) value.frontier=points
+    if (points) {
+        points.blockers=blockers
+        value.frontier=points
+    }
     if (blockers) value.blockers=blockers
 }
 

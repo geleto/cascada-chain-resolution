@@ -4,14 +4,19 @@
 import * as R from "./rope.js"
 import * as Edit from "./edit.js"
 import { boundary, selection, counted } from "./coordinates.js"
-import { HOLE, LOST, OK, ORDINARY, choice, options, failures, failure, failed, sources, sourceBlockers, marker } from "./facts.js"
+import { HOLE, OK, ORDINARY, choice, options, failures, failure, sources, sourceBlockers, occupied } from "./facts.js"
 import { union, block } from "./evidence.js"
 
 const open=x=>x && (x.blockers || failure(x))
-const occupied=x=>!!(x?.present || x?.ownFailure || x?.choices)
 
-function possible(data) {
-    return data.present || R.fold(data,{run:occupied,combine:(x,y)=>x||y})
+function either(a,b) {
+    if (a===true || b===true) return true
+    if (!a || !b) return a || b
+    return block(a,b)
+}
+
+export function occupiedSlots(data) {
+    return data.present>0 || R.fold(data,{run:occupied,combine:either})
 }
 
 function bounds(n,x,otherwise) {
@@ -30,63 +35,158 @@ export function coverage(n,inputs,fill,byCount) {
     const max=Math.min(cap,end-s.lo)
     if (max<=0 || t.lo===n) return
     if (!fill && s.lo===t.lo && Math.min(s.hi,end-1)===t.lo && Math.min(t.hi,n-1)===t.lo) return
-    const hi=Math.min(n,t.hi+max,fill ? end : n)
+    // At the last possible source a fixed target equal to the
+    // minimum start leaves only a self-copy, even on one repeated run.
+    const limit=!fill && t.lo===t.hi && s.lo===t.lo ? end-1 : n
+    const hi=Math.min(limit,t.hi+max,fill ? end : n)
     return {s,t,end,cap,lo:t.lo,hi,max}
 }
 
-function summarize(data,key) {
-    return R.fold(data,{
+// A nonempty range stays possible as width grows, except where a
+// rear start reaches a fixed front end. At the largest feasible width
+// a copy can still vanish by coincidence of its two anchors. Different
+// anchors cross once or coincide on an initial prefix, so one preceding
+// width decides whether that coincidence excludes every possible copy.
+export function mayCover(lo,hi,inputs,fill,byCount) {
+    const [,start,end]=inputs
+    if (!byCount && !open(start) && start?.value<0 && !open(end) && end?.value>=0)
+        hi=Math.min(hi,end.value-start.value-1)
+    if (hi<lo || hi<=0) return false
+    return !!(coverage(hi,inputs,fill,byCount) || !fill && hi>lo && coverage(hi-1,inputs,fill,byCount))
+}
+
+function summaries(key) {
+    const forward=new WeakMap(),backward=new WeakMap()
+    const measure={
         run:(cell=HOLE)=>({cell,active:occupied(cell),all:sources(cell),
-            loss:cell.structural,pending:sourceBlockers(cell)}),
-        combine:(a,b)=>({cell:choice(a.cell,b.cell,key),active:a.active||b.active,
-            all:union(a.all,b.all),loss:union(a.loss,b.loss),pending:block(a.pending,b.pending)})
-    })
+            loss:cell.structural,marked:cell.marked,mayMark:cell.mayMark,pending:sourceBlockers(cell)}),
+        combine:(a,b)=>({cell:choice(a.cell,b.cell,key),active:either(a.active,b.active),
+            all:union(a.all,b.all),loss:union(a.loss,b.loss),marked:a.marked || b.marked,
+            mayMark:a.mayMark || b.mayMark,pending:block(a.pending,b.pending)})
+    }
+    return data=>R.fold(data,measure,forward,backward)
 }
 
-function damage(old,supply,result) {
-    const all=union(result.origins,union(sources(old),supply.all))
-    const loss=union(old.structural,supply.loss)
-    const cell=loss ? marker(all,old.role ?? LOST,loss) : failed(all)
-    const pending=block(result.blockers,block(sourceBlockers(old),supply.pending))
-    if (pending) cell.blockers=pending
-    return cell
+// Leave holes copied onto holes and self-only destinations out of the
+// effect. A dense run needs only the two ordinary range endpoints.
+function written() {
+    let lo,hi,spans,pending,required=false
+    return {
+        add(i,end,active=true) {
+            if (!active) return
+            if (active===true) required=true
+            else pending=block(pending,active)
+            if (lo===undefined) lo=i
+            else if (i!==hi) {
+                spans ??= [[lo,hi]]
+                spans.push([i,end])
+            } else if (spans) spans.at(-1)[1]=end
+            hi=end
+        },
+        finish(tree) {
+            if (lo!==undefined) return pending ? {tree,lo,hi,pending,required} : {tree,lo,hi,spans}
+        }
+    }
 }
 
-function conditional(data,area,fill,value,key,result) {
-    const {s,t,end,cap,lo,hi}=area
-    const out=new R.Builder()
-    let changed=false, structural=false
-    const supplied=fill && summarize(R.span(1,value),key)
-    for (let i=lo;i<hi;) {
-        const old=R.at(data,i) ?? HOLE
-        let size=Math.min(hi-i,R.remaining(data,i))
-        let supply=supplied
-        if (!fill) {
-            const first=s.lo+Math.max(0,i-t.hi)
-            const last=Math.min(end-1,s.hi+Math.min(i-t.lo,cap-1))
-            // Jump to a destination edge, either moving source frontier,
-            // or the single possible self-copy. Saturated frontiers do
-            // not introduce another event.
-            size=Math.min(size,Math.max(0,t.hi-i)+R.remaining(data,first))
-            const endOfRun=last+R.remaining(data,last)
-            if (endOfRun<Math.min(end,s.hi+cap)) size=Math.min(size,endOfRun-last)
-            if (first===last && t.hi!==t.lo && first>=i) size=Math.min(size,first-i || 1)
-            if (first!==i || last!==i) supply=summarize(R.restrict(data,first,last+1),key)
-        }
-        let cell=old
-        if (supply && (fill || occupied(old) || supply.active)) {
-            changed=true
-            if (failure(result)) cell=damage(old,supply,result)
-            else {
-                cell=choice(old,supply.cell,key)
-                if (options(result)&ORDINARY) cell=choice(cell,damage(old,supply,result),key)
-                structural ||= !!(old.structural || supply.loss) && !cell.structural
-            }
-        }
-        out.append(R.span(size,cell))
+// Zip pre- and post-edit runs once. A successful sort writes the
+// union of present indexes. Reversal and copying also move own status.
+function* destinations(before,after,active) {
+    for (let i=0;i<before.length;) {
+        const size=Math.min(R.remaining(before,i),R.remaining(after,i))
+        const use=either(active(R.at(before,i)),active(R.at(after,i)))
+        if (use) yield [i,i+size,use]
         i+=size
     }
-    if (changed) return {tree:Edit.replace(data,lo,hi,out.finish()),lo,hi,structural}
+}
+
+// A reversal can prove identity without expanding a repeated sparse
+// sequence. Only a client requesting its destinations pays for that list.
+export function writtenSlots(before,after=before,middle=-1,active=occupied) {
+    const n=before.length
+    if (before.present===n) return middle<0 ? undefined : [[0,middle],[middle+1,n]]
+    return {
+        *[Symbol.iterator]() {
+            for (const [i,end] of destinations(before,after,active)) {
+                if (middle<i || middle>=end) yield [i,end]
+                else {
+                    if (i<middle) yield [i,middle]
+                    if (middle+1<end) yield [middle+1,end]
+                }
+            }
+        }
+    }
+}
+
+function interval(data,area,fill,i,rear=false) {
+    const {s,t,end,cap}=area
+    const run=j=>R.remaining(data,rear ? data.length-1-j : j,rear)
+    let size=run(i)
+    if (fill) return {size}
+    const first=s.lo+Math.max(0,i-t.hi)
+    const last=Math.min(end-1,s.hi+Math.min(i-t.lo,cap-1))
+    // Follow the two clipped source frontiers to the next change of
+    // supplier. A saturated frontier stays in its current run.
+    if (rear) {
+        if (first-run(first)>=s.lo) size=Math.min(size,run(first))
+        if (last-run(last)>=s.hi) size=Math.min(size,i-t.lo-last+s.hi+run(last))
+    } else {
+        size=Math.min(size,Math.max(0,t.hi-i)+run(first))
+        const next=last+run(last)
+        if (next<Math.min(end,s.hi+cap)) size=Math.min(size,next-last)
+    }
+    if (first===last && t.hi!==t.lo) {
+        const delta=rear ? i-first : first-i
+        if (delta>=0) size=Math.min(size,delta || 1)
+    }
+    return {size,first,last}
+}
+
+function conditional(data,area,fill,value,key,result,undecided) {
+    const summarize=summaries(key)
+    const supplied=fill && summarize(R.span(1,value))
+    function sweep(lo,hi,effect) {
+        const out=new R.Builder()
+        for (let i=lo;i<hi;) {
+            const old=R.at(data,i) ?? HOLE
+            const range=interval(data,area,fill,i)
+            const {first,last}=range
+            const size=Math.min(hi-i,range.size)
+            const supply=fill ? supplied : first!==i || last!==i ? summarize(R.restrict(data,first,last+1)) : undefined
+            let cell=old
+            const active=supply && (fill || either(occupied(old),supply.active))
+            if (active) {
+                effect?.add(i,i+size,active)
+                const selector=active===true ? key : block(key,active)
+                const lost=options(result)&ORDINARY && Edit.damaged(old,result.origins,false,false,supply)
+                if (lost && result.blockers) lost.blockers=block(lost.blockers,result.blockers)
+                if (failure(result)) {
+                    const replacement=lost || old
+                    cell=undecided ? choice(old,replacement,selector) :
+                        active===true ? replacement : choice(HOLE,replacement,selector)
+                } else {
+                    cell=choice(old,supply.cell,selector)
+                    if (lost) cell=choice(cell,lost,selector)
+                }
+            }
+            out.append(R.span(size,cell))
+            i+=size
+        }
+        return out.finish()
+    }
+    const {lo,hi}=area
+    if (undecided && !data.displaced) {
+        // An occupied non-self destination proves relevance. Restrict
+        // the remaining alternatives only when a client asks for them.
+        // Sparse all-hole writes still need the exact D17 test.
+        const {first,last}=interval(data,area,fill,lo)
+        if (fill || (first!==lo || last!==lo) && occupied(R.at(data,lo))===true) {
+            const part=R.projected(lo,hi-lo,sweep,(i,rear)=>interval(data,area,fill,i,rear).size)
+            return {tree:Edit.replace(data,lo,hi,part),lo,hi}
+        }
+    }
+    const effect=written()
+    return effect.finish(Edit.replace(data,lo,hi,sweep(lo,hi,effect)))
 }
 
 // D17 precedes veto. Only a genuinely effective destination can make
@@ -102,16 +202,30 @@ export function overwrite(data,inputs,fill,byCount) {
         const {lo,hi}=area
         if (fill) return {tree:Edit.replace(data,lo,hi,R.span(hi-lo,a)),lo,hi}
         const pieces=Edit.overwrite(n,a?.value ?? 0,cut)
-        if (!possible(R.restrict(data,lo,hi)) &&
-            !possible(R.restrict(data,pieces[1].from,pieces[1].end))) return
-        return {tree:Edit.remap(data,pieces),lo,hi}
+        const source=pieces[1].from
+        const before=R.restrict(data,lo,hi),after=R.restrict(data,source,pieces[1].end)
+        if (!occupiedSlots(before) && !occupiedSlots(after)) return
+        const tree=Edit.remap(data,pieces)
+        if (before.present===before.length || after.present===after.length) return {tree,lo,hi}
+        const effect=written()
+        for (const [i,end,use] of destinations(before,after,occupied)) effect.add(lo+i,lo+end,use)
+        return effect.finish(tree)
     }
-    const {vetoed,result}=failures(controls)
-    const key=controls.reduce((refs,input)=>block(refs,input.blockers),undefined)
-    const mapped=conditional(data,area,fill,a,key,result)
+    const {vetoed,vetoBlockers,result}=failures(controls)
+    let undecided=controls.some(x=>x.blockers && !failure(x))
+    let key=controls.reduce((refs,x)=>block(refs,x.blockers),vetoBlockers)
+    const mapped=conditional(data,area,fill,a,key,result,undecided)
     if (!mapped) return
-    if (vetoed) return {veto:result}
+    if (mapped.pending) {
+        key=block(key,mapped.pending)
+        undecided ||= !mapped.required
+    }
+    if (vetoed && !undecided) return {veto:result}
+    if (vetoBlockers && !undecided) return {...mapped,alternate:vetoBlockers,direct:result}
+    if (vetoed) mapped.tree=data
+    if (vetoed || vetoBlockers) mapped.rejection=key
     if (key) {
+        if (undecided) mapped.required=false
         mapped.pending=key
         mapped.erased=area.max
         // With t < s, any original j >= s reached by the write must
@@ -124,6 +238,7 @@ export function overwrite(data,inputs,fill,byCount) {
             }
         }
     }
-    if (options(result)!==OK) mapped.direct=result
+    if (options(result)!==OK) mapped.direct=undecided && failure(result) ?
+        {...result,outcomes:options(result)|OK,blockers:key} : result
     return mapped
 }

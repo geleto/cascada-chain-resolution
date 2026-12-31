@@ -35,6 +35,13 @@ function check(value,model) {
     observations++
 }
 
+function indexedWrites({spans,from,end}) {
+    const writes=[]
+    for (const [lo,hi] of spans ?? [[from,end]])
+        for (let i=lo;i<hi;i++) writes.push("slot:"+i)
+    return writes
+}
+
 function reversal() {
     const alphabet=[[HOLE,O.hole],[cell(1),1],[U.flag(HOLE,bad(f)),O.hole,F],[U.flag(cell(1),bad(f)),1,F]]
     for (let n=0;n<=5;n++) for (let mask=0;mask<4**n;mask++) {
@@ -43,6 +50,14 @@ function reversal() {
         const model=new O.Sequence(options.map(([,v,flag],i)=>O.cell(v,i,i,flag)))
         const first=apply(a,"reverse"), after=O.run(model,"reverse")
         assert.equal(first.write.changed,after.changed)
+        assert.deepEqual(indexedWrites(first.write),after.writes)
+        const remove=apply(a,"deleteAt",[bad(e)]), deleted=O.run(model,"deleteAt",[E])
+        assert.equal(remove.write.changed,deleted.changed)
+        assert.deepEqual(indexedWrites(remove.write),deleted.writes)
+        for (const [i,c] of deleted.after.cells.entries()) {
+            assert.equal(slot(remove.next,i).cell.present,c.present)
+            assert.deepEqual(read(remove.next,i),display(O.visible(c)))
+        }
         assert.equal(first.next!==a,after.changed)
         check(first.next,after.after)
         check(edit(first.next,"reverse"),model)

@@ -3,20 +3,17 @@
 import * as R from "./rope.js"
 import * as S from "./scatter.js"
 import { members, segments } from "./layout.js"
-import { WAIT, COMPLETE, PREFIX, ORDERED, HOLE, failure, evidenceOf, reduceUses } from "./facts.js"
-import { evidence, alternative, combine, block } from "./evidence.js"
+import { agree, WAIT, PREFIX, ORDERED, HOLE, failure, evidenceOf, reduceUses, placementBlockers } from "./facts.js"
+import { evidence, alternative, combine, block, common } from "./evidence.js"
 
-export const DEEP=1, STRUCTURE=2, TEXT=3
+export const DEEP=1, STRUCTURE=2, TEXT=3, GAPS=4
 
-export function agree(values) {
-    return values.every(v=>Object.is(v,values[0])) ? values[0] : WAIT
-}
-
-export function traversal(part,policy) {
-    const {lo,hi,rejection,certainRejection,mayReject}=part
+function traversal(part,policy) {
+    const {lo,hi,rejection}=part
     const gaps=S.unplaced(part)
     let low=gaps.low,high=gaps.high,safe=lo
     members(part,b=>{
+        if (b.data.mayMark) low=Math.min(low,b.lo+R.firstMarked(b.data,false,true))
         const i=R.firstMarked(b.data)
         if (i!==Infinity) {
             low=Math.min(low,b.lo+i)
@@ -26,40 +23,58 @@ export function traversal(part,policy) {
     if (!part.data) {
         safe=0
         for (const p of segments(part)) {
-            if (p.mayLose || p.gaps || p.data?.marked) break
+            if (p.mayLose || p.gaps || p.data?.marked || p.data?.mayMark) break
             safe+=p.lo
         }
     }
-    if (part.mayLose) low=Math.min(low,safe)
+    // One write can mask at most one marker. The next surviving
+    // marker bounds the first interruption even if its rank can vary.
+    if (part.erasure) {
+        const {data,amount,shift=0}=part.erasure
+        high=Math.min(high,R.firstMarked(data,false,false,amount)+shift)
+    }
+    if (part.mayLose || high!==Infinity && low>high) low=Math.min(low,safe)
     const admission=high!==Infinity ? false : low!==Infinity ? WAIT : true
     const first=low===high ? low : WAIT
-    const rejected=!!(rejection || certainRejection)
-    const terminal=rejected || gaps.certain ? true : mayReject || gaps.possible ? WAIT : false
+    const rejected=rejection?.required
+    const terminal=rejected || gaps.certain ? true : rejection || gaps.possible ? WAIT : false
     const position=!gaps.possible ? undefined : gaps.low===gaps.high ? gaps.low : WAIT
     let count=WAIT
     if (policy===PREFIX && first!==WAIT && first!==Infinity) count=first+1
     else if (policy===ORDERED || admission===true) {
         if (lo===hi && terminal!==WAIT) count=lo+Number(terminal)
-        else if (policy===ORDERED && !rejected && !mayReject && part.omission && lo+1===hi)
+        else if (policy===ORDERED && !rejection && part.omission && lo+1===hi)
             count=hi
-        else if (part.count!==undefined && admission===true && !rejection) count=part.count
     } else if (policy===PREFIX && !hi && rejected) count=1
     return {admission,count,first,safe:Math.min(low,safe),terminal,position}
+}
+
+// Shape and a cursor must agree on every policy field at this checkpoint.
+export function traversalFacts(frames,policy,answer) {
+    const projections=frames.map(x=>traversal(x,policy))
+    answer.count=agree(projections.map(x=>x.count))
+    answer.admission=agree(projections.map(x=>x.admission))
+    answer.first=agree(projections.map(x=>x.first))
+    answer.safe=Math.min(...projections.map(x=>x.safe))
+    return projections
 }
 
 export function shape(v,policy,threshold) {
     const lo=Math.min(...v.frames.map(x=>x.lo)),hi=Math.max(...v.frames.map(x=>x.hi))
     const answer={lo,hi,length:lo===hi ? lo : WAIT}
     if (threshold!==undefined) answer.enough=lo>=threshold ? true : hi<threshold || Number.isNaN(threshold) ? false : WAIT
-    if (policy) {
-        const projections=v.frames.map(x=>traversal(x,policy))
-        answer.count=agree(projections.map(x=>x.count))
-        answer.admission=agree(projections.map(x=>x.admission))
-        answer.first=agree(projections.map(x=>x.first))
-        answer.safe=Math.min(...projections.map(x=>x.safe))
-    }
+    if (policy) traversalFacts(v.frames,policy,answer)
     if (lo!==hi || policy && [answer.count,answer.admission,answer.first].includes(WAIT))
-        answer.blockers=v.frames.reduce((a,f)=>block(a,block(f.blockers,block(f.gapChoice,f.mayReject))),v.selector)
+        answer.blockers=v.frames.reduce((a,f)=>block(a,block(f.blockers,block(f.gapChoice,f.rejection?.blockers))),v.selector)
+    // A selector can live solely on a placement after a conditional
+    // write. It may settle admission even while a later edit still moves
+    // that placement. Keep those selectors on the shape question.
+    if (answer.first===WAIT || answer.admission===WAIT) {
+        const watch={run:x=>x?.mayMark ? placementBlockers(x) : undefined,combine:block}
+        for (const f of v.frames) members(f,({data})=>{
+            if (data.mayMark) answer.blockers=block(answer.blockers,R.fold(data,watch))
+        },true)
+    }
     return answer
 }
 
@@ -68,13 +83,13 @@ function plus(a,b,cap) {
 }
 function across(a,b,selector) {
     return {lo:Math.min(a.lo,b.lo),hi:Math.max(a.hi,b.hi),
-        refs:a.refs || b.refs ? alternative(a.refs,b.refs,selector) : undefined}
+        refs:alternative(a.refs,b.refs,selector)}
 }
 function leaf(x,k,observer) {
     if (x.choices) return reduceUses(x,cell=>leaf(cell,k,observer),across)
     if (observer===STRUCTURE) {
-        const n=x.structural ? k : 0
-        return {lo:n,hi:n,refs:n ? evidence(x.structural) : undefined}
+        if (x.structural) return {lo:k,hi:k,refs:evidence(x.structural)}
+        return x.mayMark ? {lo:0,hi:k,refs:evidence(undefined,undefined,x.blockers)} : {lo:0,hi:0}
     }
     if (observer===TEXT && typeof x.value==="symbol") return {lo:k,hi:k}
     const refs=observer===TEXT ? evidenceOf(x.ownFailure ?? {...x,members:undefined}) : evidenceOf(x)
@@ -82,8 +97,27 @@ function leaf(x,k,observer) {
     return {lo:certain ? k : 0,hi:refs || certain ? k : 0,refs}
 }
 
+// A bounded edit cannot erase every occurrence of a common cause.
+// When these are all the possible structural causes, the selector
+// affects positions only and is irrelevant to exact refusal.
+function retainedMarkers(before,after) {
+    const merge=(a,b)=>!a || !b ? a ?? b : {refs:common(a.refs,b.refs)}
+    const refs=R.fold(before,{run:x=>x?.structural || x?.marked ? {refs:x.structural} : undefined,combine:merge})?.refs
+    if (!refs || refs.blockers) return
+    const within=x=>!x?.mayMark && !x?.structural ||
+        !!x.structural && !x.structural.blockers && common(x.structural,refs)?.size===x.structural.size
+    const both=(a,b)=>a && b
+    return R.fold(after,{run:x=>x ? reduceUses(x,within,both) : true,combine:both}) ? evidence(refs) : undefined
+}
+
 function summary(part,observer,cap,from,to,includeGaps,whole) {
     const zero={lo:0,hi:0}
+    if (observer===GAPS) {
+        const refs=S.evidenceAt(part,from,to)
+        if (!refs) return zero
+        const loss=S.unplaced(part)
+        return {lo:+!!(refs.certain || from===0 && loss.high<=to && loss.certain),hi:1,refs}
+    }
     let answer=zero
     const add=(a,b)=>plus(a,b,cap)
     members(part,b=>{
@@ -108,6 +142,7 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
     },true)
     if (!part.data && !part.clean && (observer!==STRUCTURE || part.mayLose)) {
         for (const t of segments(part)) if (!t.data && !t.clean) {
+            if (t.uniform && !leaf(t.uniform,1,observer).hi) continue
             answer=add(answer,{lo:0,hi:cap,refs:evidence(undefined,undefined,part.blockers)})
             break
         }
@@ -116,6 +151,8 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
         answer.lo=Math.max(answer.lo,Math.min(1,cap))
         answer.refs=combine(answer.refs,evidence(part.deep))
     }
+    if (!from && to>=part.hi && observer===STRUCTURE && part.data && part.erasure?.data.marked>part.erasure?.amount)
+        answer.refs=retainedMarkers(part.erasure.data,part.data) ?? answer.refs
     if (!from && to>=part.hi && answer.lo<cap && (part.erasure || part.survivor)) {
         const low=(data,ceiling)=>R.fold(data,{
             empty:0,run:(x,k)=>leaf(x ?? HOLE,k,observer).lo,
@@ -123,7 +160,8 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
         })
         if (part.erasure) {
             const {data,amount}=part.erasure
-            answer.lo=Math.min(cap,Math.max(answer.lo,low(data,cap+amount)-amount))
+            const remaining=low(data,cap+amount)-amount
+            answer.lo=Math.min(cap,Math.max(answer.lo,part.erasure.compressed ? Math.min(1,remaining) : remaining))
         }
         if (part.survivor && (observer===DEEP || part.survivor.payload))
             answer.lo=Math.min(cap,Math.max(answer.lo,low(part.survivor.data,cap)))
@@ -135,8 +173,9 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
             answer=add(answer,{lo:+!!(refs.certain || from===0 && present.high<=to && present.certain),hi:1,refs})
         }
     }
-    if (whole && observer===DEEP && (part.rejection || part.mayReject)) {
-        answer=add(answer,{lo:+!!(part.rejection || part.certainRejection),hi:1,refs:S.rejection(part)})
+    if (whole && observer===DEEP && part.rejection) {
+        if (!from && to>=part.hi && part.erasure?.rejectedOrInserted) answer.lo=Math.min(cap,Math.max(answer.lo,1))
+        answer=add(answer,{lo:+part.rejection.required,hi:1,refs:part.rejection})
     }
     return answer
 }

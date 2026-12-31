@@ -3,8 +3,8 @@
 // a range uses that very interval, including the original orientation.
 import { position, coupled } from "./coordinates.js"
 import * as R from "./rope.js"
-import { HOLE, dense, sources, sourceBlockers, failed, marker, LOST, flag, choice, failure, ORDINARY, options } from "./facts.js"
-import { union, block } from "./evidence.js"
+import { HOLE, dense, sources, sourceBlockers, failed, marker, LOST, flag, choice, failure, ORDINARY, options, occupied, reduceUses } from "./facts.js"
+import { union, block, unresolved } from "./evidence.js"
 
 export const SOURCE=1, ITEMS=2
 
@@ -104,7 +104,7 @@ export function mapSlots(tree,read) {
 }
 
 export function densify(tree) {
-    return tree.length===tree.present ? tree : mapSlots(tree,dense)
+    return !tree.deferred && tree.length===tree.present ? tree : R.transform(tree,(x=HOLE)=>dense(x))
 }
 
 export function replace(tree,i,j,items) {
@@ -134,9 +134,12 @@ export function locateWrite(frame,key,signed) {
 
 // A failed replacement accounts for the destination even if the old
 // occupant is absent. Sparse deletion preserves a flagged hole as absent.
-export function damaged(previous,refs,loss=false,remove=false) {
-
-if (remove && !previous.present) {
+// A failed destination consumes both its previous role and any
+// contributing source. The presence of a marker and its exact leaves can
+// depend on different suppliers.
+export function damaged(previous,refs,loss=false,remove=false,supply) {
+    if (remove && previous.present===false) {
+        if (previous.choices) return reduceUses(previous,x=>damaged(x,refs,loss,true),choice)
         const cause=previous.ownFailure
         if (!cause) return HOLE
         const status=failed(union(cause.origins,refs))
@@ -144,17 +147,26 @@ if (remove && !previous.present) {
         return flag(HOLE,status)
     }
 
-    const all=union(refs,sources(previous))
-    const structural=loss ? union(previous.structural,refs) : previous.structural
-    const cell=structural ? marker(all,loss ? LOST : previous.role,structural) : failed(all)
-    const pending=sourceBlockers(previous)
+    const all=union(refs,union(sources(previous),supply?.all))
+    const pending=block(block(sourceBlockers(previous),refs?.blockers),supply?.pending)
+    let structural=union(previous.structural,loss ? refs : supply?.loss)
+    const marked=previous.marked || supply?.marked
+    const uncertain=previous.mayMark || supply?.mayMark
+    if (marked || uncertain && structural) structural=unresolved(structural,pending)
+    const cell=structural ? marker(all,loss ? LOST : previous.role ?? LOST,structural) : failed(all)
     if (pending) cell.blockers=pending
+    if (!structural && uncertain) cell.mayMark=true
+    if (remove && previous.present===undefined && !previous.ownFailure)
+        return choice(HOLE,cell,previous.selector ?? pending)
     return cell
 }
 
 export function failedWriteSpan(tree,refs,remove=false,loss=false) {
     let shared
     return mapSlots(tree,x=>{
+        // The failed write changes the value at this occurrence. A
+        // subsequent move can still address it by its captured key.
+        if (x.token!==undefined) return {...damaged(x,refs,loss,remove),token:x.token}
         if (!x.blockers && !x.choices && !x.structural && !x.ownFailure && !sources(x) &&
             (!remove || x.present)) return shared ??= damaged(x,refs,loss,remove)
         return damaged(x,refs,loss,remove)
@@ -168,8 +180,8 @@ export function lose(tree,refs) {
 export function assign(tree,key,value,remove,signed) {
     if (key.blockers && !failure(key)) {
         const selected=remove ? HOLE : value
-        const result=mapSlots(tree,x=>{
-            if (remove && !x.present && !x.ownFailure) return x
+        const result=R.transform(tree,(x=HOLE)=>{
+            if (remove && x.present===false && !x.ownFailure && !x.choices) return x
             const hit=choice(x,selected,key.blockers)
             if (!(options(key)&ORDINARY)) return hit
             const failed=damaged(x,undefined,false,remove)
@@ -179,14 +191,29 @@ export function assign(tree,key,value,remove,signed) {
         })
         return {tree:result,conditional:key.blockers}
     }
-    if (failure(key)) return {tree:failedWriteSpan(tree,key.origins,remove),
-        rejection:!remove && key.origins,all:true}
+    if (failure(key)) return {tree:failedWriteSpan(tree,key.origins,remove),all:true}
     if (!indexedBounds(tree.length,tree.length,key.value,signed).possible) return {miss:true,tree}
     const i=destination(tree.length,key.value,signed)
     if (i===undefined) return {miss:true,tree}
-    const old=R.at(tree,i) ?? HOLE
-    if (remove && !old.present && !old.ownFailure) return {tree}
-    return {tree:replace(tree,i,i+1,R.span(1,remove ? HOLE : value)),i}
+    const active=remove ? occupied(R.at(tree,i)) : true
+    if (!active) return {tree}
+    return {tree:replace(tree,i,i+1,R.span(1,remove ? HOLE : value)),i,possible:active!==true}
+}
+
+// A copied payload keeps its logical identity. The new destination
+// owns a distinct occurrence in a later moving selection. The provider
+// supplies the write key and the reader distinguishes its ordered uses.
+export function publish({tree,lo,hi,spans},token) {
+    if (token===undefined) return tree
+    const out=new R.Builder()
+    let last=0
+    for (const [i,j] of spans ?? [[lo,hi]]) {
+        out.append(R.restrict(tree,last,i))
+        out.append(R.stamp(R.restrict(tree,i,j),(x=HOLE)=>({...x,token}),i))
+        last=j
+    }
+    out.append(R.restrict(tree,last,tree.length))
+    return out.finish()
 }
 
 export function resize(tree,n) {
