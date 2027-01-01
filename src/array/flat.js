@@ -332,7 +332,7 @@ function keepLoss(input,output) {
     return next
 }
 
-function open(input,control,cycle,ancestry,skipped) {
+function open(input,control,cycle,walk,skipped) {
     const out=expansion(input.selector)
     let root
     const positive=control.value>skipped || control.blockers && !failure(control)
@@ -341,7 +341,7 @@ function open(input,control,cycle,ancestry,skipped) {
             // Gap membership belongs to the enclosing layout. A term can
             // predate a repair, contraction or independent gap projection.
             const {gaps,frontier,surviving,gapChoice,...indexed}=piece
-            const nested=flatten(indexed,control,cycle,ancestry,skipped)
+            const nested=flatten(indexed,control,cycle,walk,skipped)
             if (nested.root && failure(nested.root)) return nested
             root ??= nested.root
             out.add(nested)
@@ -359,7 +359,31 @@ function open(input,control,cycle,ancestry,skipped) {
 
 const classification={empty:false,run:sensitive,combine:(a,b)=>a||b}
 
-export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
+// Share the result of a descent, never the number of times it occurs.
+// An expansion that encountered a back edge may depend on the exact
+// active path. Keep it out of the memo, including all its callers.
+function traversal() {
+    return {active:new Set(),completed:new Map(),cycles:0}
+}
+
+function descend(input,control,cycle,walk,skipped) {
+    const depth=control.value
+    if (walk.active.has(input)) {
+        walk.cycles++
+        return {frames:[depth===Infinity ? fixed(R.span(1,marker(cycle,MISSING))) :
+            finiteCycle(input,depth,skipped)]}
+    }
+    const remaining=depth-skipped
+    let memo=walk.completed.get(remaining)
+    if (!memo) walk.completed.set(remaining,memo=new Map())
+    if (memo.has(input)) return memo.get(input)
+    const cycles=walk.cycles
+    const result=flatten(input,control,cycle,walk,skipped)
+    if (cycles===walk.cycles) memo.set(input,result)
+    return result
+}
+
+export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
     const {data,gaps}=input
     if (input.uniform?.present && !sensitive(input.uniform)) return {frames:[copied(input)]}
     // A fixed insertion can hide the exact order behind one undecided
@@ -381,7 +405,11 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
     }
     if (!data) {
         if (control.value<=skipped && packed(input)) return {frames:[copied(input)]}
-        return open(input,control,cycle,ancestry,skipped)
+        walk ??= traversal()
+        walk.active.add(input)
+        const result=open(input,control,cycle,walk,skipped)
+        walk.active.delete(input)
+        return result
     }
     if (needed && veto(control)) {
         let pending
@@ -464,8 +492,8 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
     }
     const depth=needed && !failure(control) ? Math.max(0,control.value) : 0
     if (depth) {
-        ancestry ??= new Set()
-        ancestry.add(input)
+        walk ??= traversal()
+        walk.active.add(input)
     }
     const result=expansion(),widths=[]
     function project(x,k,step) {
@@ -488,12 +516,7 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
                 {...frame,hi:LIMIT+1} : frame))
             return piece
         }
-        const nested=expanded.frames.map(captured=>{
-            if (!ancestry.has(captured)) return flatten(captured,control,cycle,ancestry,skipped+1)
-            const part=depth===Infinity ? fixed(R.span(1,marker(cycle,MISSING))) :
-                finiteCycle(captured,depth,skipped+1)
-            return {frames:[part]}
-        })
+        const nested=expanded.frames.map(captured=>descend(captured,control,cycle,walk,skipped+1))
         const producers=required(nested)
         const result={producers,selector:expanded.selector,frames:[]}
         if (expanded.producer) result.producers=new Set([expanded.producer,...producers ?? []])
@@ -513,7 +536,7 @@ export function flatten(input,control=payload(1),cycle,ancestry,skipped=0) {
         result.add(piece)
         widths.push(k)
     })
-    if (depth) ancestry.delete(input)
+    if (depth) walk.active.delete(input)
     return result.finish(group=>{
         const out=combine(group)
         if (!gaps && !S.moving(input) || out.lo>LIMIT) return out

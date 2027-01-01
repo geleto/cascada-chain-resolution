@@ -7,9 +7,10 @@ import { arr,E,F,G,empty as zero } from "../reference/array-worlds/checks/helper
 import { STRUCTURE } from "../../src/array/observe.js"
 import { finiteShape } from "../../src/array/flat.js"
 import * as U from "../../src/array/facts.js"
+import * as R from "../../src/array/rope.js"
 import * as L from "../../src/array/lower.js"
 import { array,edit,apply,copy,shape,held,e,f,g,k,bad,part,read,slot,contents,exported,names,
-    bound,exact,ORDERED,PREFIX,COMPLETE,HOLE,WAIT,list } from "./fixture.mjs"
+    node,bound,exact,ORDERED,PREFIX,COMPLETE,HOLE,WAIT,list } from "./fixture.mjs"
 
 const policies={ordered:ORDERED,prefix:PREFIX,complete:COMPLETE}
 const captured=a=>({...part(a),members:bound(a).exact})
@@ -215,9 +216,53 @@ function partial() {
         assert.equal(shape(after,COMPLETE).admission,has===WAIT ? WAIT : !has)
     }
 }
+function sharing(n) {
+    let visits=0
+    function double(base,levels) {
+        for (let i=0;i<levels;i++) {
+            // Different placement objects keep both incoming references
+            // visible even when the child is empty.
+            const data=array(part(base),part(base)).frames[0].data
+            base=node(R.transform(data,x=>{visits++;return x},true,R.uniform(data)))
+        }
+        return base
+    }
+    const flatten=(v,d)=>apply(v,"flat",[d],{cycle:e,capacity:g}).direct
+    const empty=double(array(),n)
+    for (const d of [n,Infinity]) assert.equal(shape(flatten(empty,d)).length,0)
+    const emptyVisits=visits
+    assert(emptyVisits<=8*n)
+    const gap=flatten(double(u,n),Infinity)
+    assert.equal(shape(gap).length,0)
+    assert.deepEqual(list(gap),["<E>"])
+    const full=flatten(double(array(7),30),30)
+    assert.equal(shape(full).length,2**30)
+    assert.equal(read(full,-1),7)
+    assert.equal(read(flatten(double(array(7),32),32),0),"<G>")
+
+    // A common child at different remaining depths has different images.
+    const leaf=array(7),parent=array(part(leaf)),sub=array(part(parent))
+    const result=flatten(array(part(parent),part(sub)),2)
+    assert.equal(read(result,0),7)
+    assert.equal(slot(result,1).cell.array,leaf)
+
+    // Memoizing a cyclic descent would truncate the second occurrence.
+    const a={},b={}
+    Object.assign(a,array("A",part(b)))
+    Object.assign(b,array("B",part(a)))
+    const both=flatten(array(part(a),part(b)),Infinity)
+    assert.deepEqual(contents(both),["A","B","<E>","B","A","<E>"])
+    const open={}
+    Object.assign(open,copy(array(part(open)),"concat",held()))
+    const seen=flatten(open,Infinity)
+    assert.equal(read(seen,0),"<E>")
+    assert.equal(shape(seen).length,WAIT)
+    return {levels:n,emptyVisits}
+}
+
 skeletons()
 gaps()
 clipped()
 feedback()
 partial()
-console.log(JSON.stringify({checks,depths:controls.length,views:3}))
+console.log(JSON.stringify({checks,depths:controls.length,views:3,shared:sharing(38)}))
