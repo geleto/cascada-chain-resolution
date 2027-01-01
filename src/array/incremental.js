@@ -1,7 +1,7 @@
 // Standalone live supplier for the pilot. The adapter supplies the updated
 // facts and owns the order in which changes reach this index. No host work,
 // promises, semantic decisions or per-position continuations here.
-import { ROPE, RESULT, BOTH } from "./describe.js"
+import { ROPE, RESULT, BOTH, SHAPE, ERROR_BOUND } from "./describe.js"
 import { cutSource } from "./transfer.js"
 import { scan } from "./evaluate.js"
 import { current,receiver,retain as hold } from "./capacity.js"
@@ -67,7 +67,7 @@ export function live(facts=scan) {
 export function subscriptions() {
     const users=new Map()
     const index=widths(listen)
-    let changes
+    let changes,batch
     function remove(part) {
         part.owner?.parts.delete(part)
         for (const id of part.keys) {
@@ -77,6 +77,7 @@ export function subscriptions() {
         }
     }
     function close(owner) {
+        batch=undefined
         for (const part of owner.parts) remove(part)
         owner.drop?.()
         owner.drop=undefined
@@ -119,7 +120,7 @@ export function subscriptions() {
     function evaluate(owner,ask,q) {
         const {reader}=owner
         const {ready,take,done}=reader
-        const answer=ask(q,take && ((i,span)=>take(i,span,owner)!==false && !!owner.reader))
+        const answer=ask(q,take && ((i,span)=>take(i,span,owner)!==false && !!owner.reader),batch)
         const wait=ready ? !ready(answer) : answer.pending
         if (!owner.reader) return
         if (wait) {
@@ -148,17 +149,24 @@ export function subscriptions() {
             if (bucket) for (const part of [...bucket]) {
                 if (part.advance || !bucket.has(part)) continue
                 remove(part)
-                try {evaluate(part.owner,part.ask,part.q)}
+                // Preserve callback order and never project ahead of a
+                // reader. A nested delivery or closure ends this batch.
+                const {q,owner}=part
+                if (owner.reader.take || q.kind!==ERROR_BOUND && !(q.kind===SHAPE && !q.cursor)) batch=undefined
+                else if (bucket.size) batch ??= {}
+                try {evaluate(owner,part.ask,q)}
                 catch (error) {
                     close(part.owner)
                     failure ??= {error}
                 }
             }
+            batch=undefined
             index.flush(send)
         }
         if (failure) throw failure.error
     }
     function watch(ask,q,reader) {
+        batch=undefined
         const owner={reader,parts:new Set()}
         const outer=!changes
         changes ??= new Set()
@@ -190,6 +198,7 @@ export function subscriptions() {
             if (part.advance && bucket.has(part)) part.advance()
     }
     function wake(event) {
+        batch=undefined
         if (!event) return
         // Refresh shared facts before any consumer can register against
         // this prefix, even when wake is called inside another visitor.

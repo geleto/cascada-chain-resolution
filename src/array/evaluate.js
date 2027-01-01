@@ -195,12 +195,17 @@ function substitutions(provider) {
 // linked operand and the receiver may reach the same predecessor even
 // if neither is itself the other's input. Share that job at this
 // checkpoint only. A linear history needs no table of versions.
-export function read(link,provider=scan,work,demand) {
+export function read(link,provider=scan,work,demand,batch) {
     if (plainWidth(demand)) link=widthSource(link,provider,work)
     const stack=[],order=[]
     const capture=substitutions(provider)
     let shared
+    // Adjacent scalar readers often ask about successive versions.
+    // Only the preceding projection is available, during this delivery.
+    // Keep the ordinary supplier path for lazy slot substitutions.
+    const prior=batch?.last
     function visit(target) {
+        if (prior && prior.target===target && prior.provider===provider) return prior
         const found=shared?.get(target)
         if (found) return found
         const node=provider.resolve(target)
@@ -261,6 +266,11 @@ export function read(link,provider=scan,work,demand) {
         provider.adopt?.(target,source,bindings,supplied,job.result)
         // Only unconsumed edges keep an intermediate result alive.
         job.source=job.children=job.bindings=undefined
+    }
+    if (batch) {
+        const {result}=root
+        const {producer,local,inputs}=result.value
+        batch.last=producer || local || inputs ? undefined : {target:link,provider,result}
     }
     return root.result
 }
@@ -366,7 +376,7 @@ export function ask(v,q,provider=scan,work,take) {
     }
 }
 
-export function evaluate(link,q,provider=scan,work,take) {
-    const {value}=read(link,provider,work,q)
+export function evaluate(link,q,provider=scan,work,take,batch) {
+    const {value}=read(link,provider,work,q,provider.slot===scan.slot ? batch : undefined)
     return ask(value,q,scan,work,take)
 }

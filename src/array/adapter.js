@@ -6,7 +6,7 @@ import { observe } from "./readers.js"
 import { lower } from "./lower.js"
 
 function questions(link,provider,work) {
-    const ask=(q,take)=>E.evaluate(link,q,provider,work,take)
+    const ask=(q,take,batch)=>E.evaluate(link,q,provider,work,take,batch)
     if (provider.link) ask.project=(q,index)=>E.plainWidth(q) && q.threshold===undefined &&
         index(link,provider,work)
     if (provider.link) ask.retain=q=>{

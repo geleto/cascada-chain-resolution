@@ -193,6 +193,15 @@ show("\n[Parked readers](supply.mjs) followed",b.schedules,"schedules through",b
     "port checkpoints. They compared",b.fields,"scalar fields and",b.intervals,
     "ranges against the issued scan. The live evaluator collapsed",b.collapsed,
     "ports. These checks cover delivery given a changed input. The public kernel must still supply those notifications.")
+show("\n[Scalar reader work](observer-work.mjs) starts at [1] and inserts 7 at each held start.",
+    "One reader observes each prefix. All starts settle at zero. Issue and wake counts measure actual edit evaluations.",
+    "Questions include initial reads. Bands count ErrorBound visits. Attachments include every registration of a blocker on a reader.",
+    "All active attachments return to zero. Consecutive readers can share one projection within a delivery.",
+    "Reversed registration can lose that saving. Repeated blocker attachment and some observation scans still grow cubically.")
+head("Reader","N","Install","Deliver","Issue edits","Wake edits","Questions","Bands","Attachments","Peak active")
+for (const x of load("observer-work").rows)
+    row(x.field==="has" ? "hasError" : "loopLength",x.n,x.late ? "newest" : "oldest",
+        x.reverse ? "reverse" : "forward",x.issue,x.edits,x.questions,x.bands,x.attachments,x.peak)
 const widthsLive=load("live-widths")
 show("\n[Installed length readers](live-widths.mjs) use one chain of prefix cuts shared by 32 readers or one reader per retained prefix. Install the readers in the stated order before delivering any inputs. Input reads include installation. Updates count shared block edges. Checks count reconsidered groups of readers.")
 head("Edit","N","Install","Deliver","Readers","Registrations","Input reads","Block joins","Updates","Checks","Deliveries")
