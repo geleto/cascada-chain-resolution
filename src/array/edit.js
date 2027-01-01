@@ -213,17 +213,9 @@ export function written(tree,token,start) {
     return token===undefined ? tree : R.stamp(tree,(x=HOLE)=>({...x,token}),start)
 }
 
-export function publish({tree,lo,hi,spans},token) {
+export function publish(tree,{lo,hi},token) {
     if (token===undefined) return tree
-    const out=new R.Builder()
-    let last=0
-    for (const [i,j] of spans ?? [[lo,hi]]) {
-        out.append(R.restrict(tree,last,i))
-        out.append(written(R.restrict(tree,i,j),token,i))
-        last=j
-    }
-    out.append(R.restrict(tree,last,tree.length))
-    return out.finish()
+    return replace(tree,lo,hi,written(R.restrict(tree,lo,hi),token,lo))
 }
 
 export function resize(tree,n) {

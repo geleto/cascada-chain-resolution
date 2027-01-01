@@ -1,6 +1,6 @@
 import * as S from "./scatter.js"
 import * as R from "./rope.js"
-import { compose, copied, fixed, variable, alternatives, members, segments, packed, mapLayout } from "./layout.js"
+import { compose, copied, fixed, variable, alternatives, members, segments, packed, mapLayout, qualified } from "./layout.js"
 import { LIMIT } from "./coordinates.js"
 import { counts, substitute } from "./cycles.js"
 import { MISSING, scalar, failure, marker, sources, sourceBlockers, LOST, veto, payload, choice, reduceUses,
@@ -116,11 +116,22 @@ function expansion(selector) {
     return {add,finish}
 }
 
-export function concatenate(source,inputs) {
+// The same capture can occur before and after a held part. Name each
+// copy by its issued argument, before a cut can hide an earlier use of
+// the same token. Keep the span shared and derive keys only on access.
+// The pilot provider supplies distinct string or numeric occurrence keys.
+function placed(frame,operation,argument) {
+    const prefix=":"+typeof operation+":"+String(operation).length+":"+operation+":"+argument+":"
+    return qualified(frame,prefix)
+}
+
+export function concatenate(source,inputs,operation) {
     const out=expansion(source.selector)
     out.add({frames:source.frames.map(copied)})
     for (const input of inputs) out.add(spread(input))
-    return out.finish()
+    // Compare correlated alternatives before qualifying their uses.
+    return out.finish(group=>combine(group.map((piece,i)=>
+        i && inputs[i-1].array ? placed(piece,operation,i) : piece)))
 }
 
 function layouts(parts,selector,project) {

@@ -194,12 +194,12 @@ export function occurrence(part,id,ordinal=0,coordinate) {
 // only, using run summaries for the exclusion proof.
 function pinned(frames,i) {
     const keys=new Set()
-    const collect={empty:true,run:x=>{
+    const collect={empty:true,names:true,run:x=>{
         if (x?.token===undefined) return false
         keys.add(x.token)
         return true
     },combine:(a,b)=>a&&b}
-    const clear={empty:true,run:x=>!keys.has(x?.token),combine:collect.combine}
+    const clear={empty:true,names:true,run:x=>!keys.has(x?.token),combine:collect.combine}
     for (const f of frames) {
         if (!f.data || i>=f.lo) return false
         if (!members(f,b=>{
@@ -338,41 +338,44 @@ export function project(v,view,lookup=occurrence) {
             return {refused:true,evidence:()=>refusal().exact,partial:()=>refusal().refs}
         }
     }
-    function inspect(binding,retain=false) {
+    function inspect(binding,retain=true) {
         const prior=binding.receipt
-        const entries=frames.map((x,j)=>locate(x,projections[j],binding,lookup,view) ?? prior)
+        const entries=frames.map((x,j)=>locate(x,projections[j],binding,lookup,view))
         if (entries.some(x=>!x)) return
         const rank=Math.max(prior?.rank ?? 0,Math.min(...entries.map(x=>x.rank)))
         const end=Math.min(prior?.end ?? Infinity,Math.max(...entries.map(x=>x.end)))
         const loop=fields(entries.map(x=>x.loop)),source=fields(entries.map(x=>x.source))
         const cell=entries[0].diagnostics ? undefined :
             entries.map(x=>x.cell).reduce((x,y)=>choice(x,y,v.selector))
-        // Keep only the issued item and its field proofs. In particular
-        // never retain the cursor, a frame or a diagnostic closure.
-        if (retain===true && cell && !decided) {
-            const use=selected(cell)
-            binding.receipt={rank,end,loop,source,cell:use===WAIT ? held(cell.blockers) : use}
-        }
         if (prior) {
             retainFields(loop,prior.loop)
             retainFields(source,prior.source)
         }
+        // Inspection is a projection. Advance a reader by accepting its
+        // new receipt. Other readers exploring the same grant keep their
+        // own proofs. Never use a receipt to supply a missing occurrence.
+        const use=cell && selected(cell)
+        const known=use && use!==WAIT && !use.blockers
+        if (retain) binding={...binding,receipt:{rank,end,loop,source,
+            value:known ? use : prior?.value}}
         function partial() {
             return entries.map(x=>x.diagnostics ? x.diagnostics() : evidenceOf(x.cell))
                 .reduce((x,y)=>alternative(x,y,v.selector))
         }
         function value() {
-            if (cell) return prior && !prior.cell.blockers && (cell.blockers || selected(cell)===WAIT) ?
-                prior.cell : cell
+            if (cell) return known ? cell : prior?.value ?? cell
             const refs=partial()
-            return refs?.blockers || !refs?.certain ? WAIT : failed(refs.certain)
+            if (refs?.blockers || !refs?.certain) return prior?.value ?? WAIT
+            const value=failed(refs.certain)
+            if (retain) binding.receipt.value=value
+            return value
         }
         return {binding,rank,end,value,partial,loop,source,entries}
     }
     // One callback per permitted choice in the L1 scan. Returning false
     // requests just that choice. A whole run is never allocated for a pull.
     function offer(from,end,issued,take) {
-        const seen=issued.map(inspect)
+        const seen=issued.map(b=>inspect(b,false))
         const reserved=new Set(seen.filter(x=>x.rank===x.end).map(x=>x.rank))
         let offered=false
         function send(kind,i,ordinal,coordinate,crossed) {
@@ -381,7 +384,7 @@ export function project(v,view,lookup=occurrence) {
             if (crossed) binding.crossed=crossed
             if (ordinal!==undefined) binding.ordinal=ordinal
             if (coordinate!==undefined) binding.coordinate=coordinate
-            const hit=inspect(binding,true)
+            const hit=inspect(binding)
             if (!hit || hit.rank<from || hit.end>=end || reserved.has(hit.rank) && hit.rank===hit.end) return
             if (kind<=MEMBER && seen.some(other=>other.binding.kind<=MEMBER && other.binding.kind!==kind &&
                 other.entries.some((x,j)=>overlaps(x,hit.entries[j])))) return
@@ -452,8 +455,8 @@ export function project(v,view,lookup=occurrence) {
         count!==WAIT
     function at(rank) {
         if (rank>=count) return
-        if (view===PREFIX) return inspect({kind:rank<safe ? SLOT : TERMINAL,i:rank})
-        return inspect(rank===frames[0].lo ? {kind:REPORT} : {kind:SLOT,i:rank})
+        if (view===PREFIX) return inspect({kind:rank<safe ? SLOT : TERMINAL,i:rank},false)
+        return inspect(rank===frames[0].lo ? {kind:REPORT} : {kind:SLOT,i:rank},false)
     }
     return {inspect,offer,count,at:decided ? at : undefined}
 }

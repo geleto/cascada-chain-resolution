@@ -728,7 +728,9 @@ function update(frame,desc,inputs,ctx,split,summary) {
         const mapped=overwrite(data,inputs,fill,desc.counted)
         if (!mapped) return {frames:[frame],write:unchanged}
         if (mapped.veto) return skipped(frame,mapped.veto,false)
-        const current=mapped.pending ? mapped.tree : Edit.publish(mapped,ctx.token)
+        const named=mapped.destination ?? (!mapped.pending && mapped)
+        const current=named ? Edit.publish(mapped.tree,named,ctx.token) : mapped.tree
+        if (mapped.lo===undefined) return {frames:[replaceCells(frame,current,named.lo,named.hi)],write:unchanged}
         const next=mapped.pending ? replaceCells(frame,current) : replaceCells(frame,current,mapped.lo,mapped.hi)
         if (mapped.alternate) return {frames:[next,reject(frame,mapped.direct)],
             selector:mapped.alternate,direct:mapped.direct,write:pending(true)}
@@ -853,7 +855,7 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
     const repair=source.baseline
     const base=repair ?? source
     if (desc.operation===D.JOIN) {
-        const {frames,selector,producers}=concatenate(source,inputs)
+        const {frames,selector,producers}=concatenate(source,inputs,ctx.token)
         return {direct:capacity(version(frames,selector,undefined,source.producer),ctx,producers)}
     }
     const op=desc.operation
@@ -928,7 +930,10 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
             direct.inputs=output.inputs
         }
     }
-    const next=write.changed===false && desc.kind!==D.OPEN ? source : output
+    // A copy can project new destination names while retaining the
+    // previous publication identity. Only its write decides publication.
+    const projectCopy=op===D.COPY && ctx.token!==undefined && frames.some((x,i)=>x.data!==base.frames[i]?.data)
+    const next=write.changed===false && desc.kind!==D.OPEN && !projectCopy ? source : output
     const item=resultOf(rows,"item",selector)
     if (direct===output) direct=next.recovery ? version(next.frames,next.selector,next.root,next.producer) : next
     return {next,direct,write,action,plan:commonPlan(rows),item}

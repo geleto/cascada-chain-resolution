@@ -21,7 +21,7 @@ export function program(a,steps,values,order) {
     for (const [i,[op,...inputs]] of steps.entries()) {
         const next="x"+i
         commands.push([next,op,name,...inputs])
-        if (!op.endsWith("!") && op!=="repair") name=next
+        if (!op.endsWith("!") && !["repair","set","delete"].includes(op)) name=next
     }
     commands.push(["o","open",name,{fields:allFields}],["pull","pull","o",8])
     const controls=Object.fromEntries(values.map((value,i)=>["KJP"[i],{delivery:"held",value}]))
@@ -29,6 +29,17 @@ export function program(a,steps,values,order) {
 }
 
 function* basic() {
+    // Even when deletion makes the copy a no-op, its destination
+    // remains distinct from the original hole across the insertion.
+    for (const order of ["KJ","JK"]) for (const k of [0,1,B]) for (const j of [0,1,2,B])
+        yield program([{$:"hole"},2],[["delete",K],["copyWithin!",1,0],["splice!",J,0,9]],[k,j],order)
+    // An earlier occurrence of the last 2 may appear on delivery.
+    // The second copy is already in scope when the first is hidden.
+    const ref=from=>({from,path:[]})
+    for (const k of [[],[1,2],B]) {
+        yield program([1,2],[["concat",K],["slice",1],["concat",ref("x0")]],[k],"K")
+        yield program([1,1],[["concat",K],["slice",1],["concat",ref("x0")]],[k],"K")
+    }
     // At J=0 shift removes the inserted item. The original 2 remains
     // locatable while K and its possible structural contribution are held.
     yield program([B,2],[["concat",K],["splice!",J,0,9],["shift!"]],[1,0],"JK")

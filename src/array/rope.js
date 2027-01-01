@@ -64,6 +64,13 @@ export function transform(node,apply,lazy=false,known) {
     return mapped(node,{apply},undefined,known)
 }
 
+// A copied span has a different occurrence key at each use, but
+// exactly the same summary. Only a member lookup needs those names.
+export function named(node,apply) {
+    if (!node.length || !node.left && !node.deferred && node.placement?.token===undefined) return node
+    return mapped(node,{apply,names:true},undefined,uniform(node))
+}
+
 // A fixed write labels an interval by its original destination. Carry
 // that coordinate through cuts and reflection without splitting a run.
 // Other maps preserve it. A new publication replaces it at the same layer.
@@ -244,30 +251,41 @@ export function restrict(node, start, end) {
 }
 
 export function at(node, index, rear = false) {
-    while (node.left) {
-        const a=rear ? node.right : node.left, b=rear ? node.left : node.right
-        rear=rear!==node.reversed
-        if (index<a.length) node=a
-        else { index-=a.length; node=b }
+    let pending
+    while (node.deferred || node.left) {
+        if (node.steps) {
+            (pending ??= []).push(node,rear ? node.length-1-index : index)
+            node=node.source
+        } else if (node.project) {
+            const i=node.start+(rear!==node.reversed ? node.length-index-1 : index)
+            node=node.project(i,i+1)
+            index=0
+            rear=false
+        } else {
+            const a=rear ? node.right : node.left, b=rear ? node.left : node.right
+            rear=rear!==node.reversed
+            if (index<a.length) node=a
+            else { index-=a.length; node=b }
+        }
     }
-    if (node.steps) return mappedUse(at(node.source,index,rear),node,rear ? node.length-1-index : index)
-    if (node.project) {
-        const i=node.start+(rear!==node.reversed ? node.length-index-1 : index)
-        return at(node.project(i,i+1),0)
+    let value=node.placement
+    while (pending?.length) {
+        const at=pending.pop()
+        value=mappedUse(value,pending.pop(),at)
     }
-    return node.placement
+    return value
 }
 
 // Distance to the next possible change of supplier in this orientation.
 export function remaining(node,index,rear=false) {
-    while (node.left && index<node.length) {
+    while (index<node.length && (node.left || node.steps)) {
+        if (node.steps) {node=node.source;continue}
         const a=rear ? node.right : node.left, b=rear ? node.left : node.right
         rear=rear!==node.reversed
         if (index<a.length) node=a
         else {index-=a.length;node=b}
     }
     if (index>=node.length) return Infinity
-    if (node.steps) return remaining(node.source,index,rear)
     if (!node.project) return node.length-index
     const reverseRun=rear!==node.reversed
     return Math.min(node.length-index,node.extent(node.start+(reverseRun ? node.length-index-1 : index),reverseRun))
@@ -362,6 +380,9 @@ export function visitRuns(node,take,offset=0,rear=false) {
 
 export function fold(node, measure, forward = new Map(), backward = new Map()) {
     function read(part, rear, offset) {
+        // A position-independent measure can use the original memo
+        // entry without descending through a name-only wrapper.
+        if (part.steps?.names && !measure.names && !measure.restamp) part=part.source
         const memo=rear ? backward : forward
         if (memo.has(part)) return memo.get(part)
         let result
@@ -371,9 +392,11 @@ export function fold(node, measure, forward = new Map(), backward = new Map()) {
             const first=rear ? part.right : part.left
             result=measure.combine(read(first,back,offset),
                 read(rear ? part.left : part.right,back,offset+first.length))
+        } else if (part.steps?.names && measure.restamp) {
+            result=named(read(part.source,rear,offset),part.steps.apply)
         } else if (part.steps) {
             const value=rear ? reverse(part) : part
-            result=fold(value.source,{empty:measure.empty,combine:measure.combine,restamp:measure.restamp,
+            result=fold(value.source,{empty:measure.empty,combine:measure.combine,restamp:measure.restamp,names:measure.names,
                 run:(x,k,i)=>measure.run(mappedUse(x,value,measure.restamp ? 0 : i),k,offset+i)})
             // An eager, geometry-preserving rewrite may share the same
             // rebuilt unit at several offsets. Reattach its coordinates

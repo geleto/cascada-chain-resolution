@@ -204,12 +204,15 @@ export function overwrite(data,inputs,fill,byCount) {
         const pieces=Edit.overwrite(n,a?.value ?? 0,cut)
         const source=pieces[1].from
         const before=R.restrict(data,lo,hi),after=R.restrict(data,source,pieces[1].end)
-        if (!occupiedSlots(before) && !occupiedSlots(after)) return
+        // The destination is fixed even if the copy of one clean hole
+        // over another publishes no write. Keep it separate from D23.
+        const destination={lo,hi}
+        if (!occupiedSlots(before) && !occupiedSlots(after)) return {tree:data,destination}
         const tree=Edit.remap(data,pieces)
         if (before.present===before.length || after.present===after.length) return {tree,lo,hi}
         const effect=written()
         for (const [i,end,use] of destinations(before,after,occupied)) effect.add(lo+i,lo+end,use)
-        return effect.finish(tree)
+        return {destination,...effect.finish(tree)}
     }
     const {vetoed,vetoBlockers,result}=failures(controls)
     let undecided=controls.some(x=>x.blockers && !failure(x))

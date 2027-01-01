@@ -38,6 +38,7 @@ function fields(view,name,state,instant,when) {
         const k=name+'.'+j
         out[k]='bound'
         out[k+'.value']=valueOf(hit.value())
+        state.sent[j]=hit.binding
         out[k+'.index']=hit.loop.index0
         for (const field of state.fields)
             out[k+'.'+(field==='index' ? 'metadata.index' : field)]=encode(hit.loop[field])
@@ -85,10 +86,12 @@ export function* histories(name,timeline) {
                         pending.push(step)
                         continue
                     }
-                    const answers=fields(view,name,step,instant,t.when)
+                    // Accept the refined receipts on this path only.
+                    const advanced={...step,sent:step.sent.slice()}
+                    const answers=fields(view,name,advanced,instant,t.when)
                     const path=[...step.path,[t.when,answers]]
                     if (index===timeline.length-1) yield [...path,['order',copy(answers,name,step)]]
-                    else current.push({...step,path})
+                    else current.push({...advanced,path})
                 }
             }
         }

@@ -172,6 +172,25 @@ function trimmed() {
     }}
 }
 
+function sharedNames() {
+    let v=array({...cell(8),token:"x"})
+    for (let i=0;i<30;i++) v=apply(v,"concat",[part(v)],{token:i}).direct
+    let leaves=0
+    const width=R.fold(v.frames[0].data,{run:(x,k)=>{leaves++;return k},combine:(a,b)=>a+b})
+    assert.equal(width,2**30)
+    assert.equal(leaves,1)
+    const keys=[0,1,2,3,-2,-1].map(i=>slot(v,i).cell.token)
+    assert.equal(new Set(keys).size,keys.length)
+    const damaged=edit(v,L.assignment,bad(e),1)
+    assert.equal(slot(damaged,-1).cell.token,keys.at(-1))
+
+    // Grouped, variable-width repetitions must also stay shared.
+    let open=copy(array({...cell(1),token:"a"}),"concat",held(),{...cell(2),token:"b"})
+    for (let i=0;i<24;i++) open=apply(open,"concat",[part(open)],{token:i}).direct
+    assert.deepEqual([read(open,0),read(open,-1)],[1,2])
+    return {width,leaves}
+}
+
 function diamond(n) {
     let root=E.literal(tree([0]))
     const append=L.lower("push",1),join=L.lower("concat",1),cut=L.lower("slice",2)
@@ -273,4 +292,4 @@ function reentrant() {
     return 1
 }
 console.log(JSON.stringify({destinations:destinations(),placements:placements(),certified:certified(),reads:counts(100000),
-    diamond:diamond(64),retained:await retained(),widths:await widths(),reentrant:reentrant()}))
+    shared:sharedNames(),diamond:diamond(64),retained:await retained(),widths:await widths(),reentrant:reentrant()}))

@@ -204,7 +204,8 @@ export function *segments(part,rear=false,point) {
             const {pieces,flipped}=p
             for (let i=0;i<pieces.length;i++) {
                 const child=pieces[rear!==!!flipped ? i : pieces.length-1-i]
-                work.push(flipped ? backwards(child) : child)
+                const term=p.qualifier ? qualified(child,p.qualifier) : child
+                work.push(flipped ? backwards(term) : term)
             }
         }
     }
@@ -248,13 +249,24 @@ export function denseCopy(part) {
     return output
 }
 
+// A qualified join is still one shared group. Carry its prefix to
+// the selected spans only, including through nested joins and reversal.
+export function qualified(part,prefix) {
+    const place=x=>x?.token===undefined ? x : {...x,token:prefix+typeof x.token+":"+x.token}
+    return mapLayout(part,data=>R.named(data,place),place,prefix)
+}
+
 // The same placement transformation applies to storage and to every
 // supplier of an indexed answer. Walk grouped issuance history iteratively.
-export function mapLayout(part,map,slot) {
+export function mapLayout(part,map,slot,prefix) {
     const output={...part}
     const work=[output]
     while (work.length) {
         const next=work.pop()
+        if (prefix && next.pieces) {
+            next.qualifier=next.qualifier ? prefix+"string:"+next.qualifier : prefix
+            continue
+        }
         if (next.data) next.data=map(next.data)
         if (next.movement) next.movement=next.movement.map(b=>({...b,data:map(b.data)}))
         if (next.uniform) next.uniform=slot(next.uniform)
