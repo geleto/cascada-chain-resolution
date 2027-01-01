@@ -82,7 +82,7 @@ function heldPath(job,r,retain,inspect) {
     assert.equal(shape(exposed,PREFIX).count,WAIT)
     assert.equal(shape(exposed,COMPLETE).admission,false)
     assert.deepEqual(exact(exposed),["E"])
-    const independent=edit(exposed,L.lengthWrite,0)
+    const independent=edit(exposed,"resize",0)
     assert.deepEqual(contents(independent),[])
     assert.equal(shape(independent,ORDERED).count,0)
     return {root,pos,data,forks,payloads,rules}
@@ -136,7 +136,8 @@ function repair() {
         assert.equal(shape(pending.next).hi,9)
         assert.equal(read(edit(pending.next,"push","T"),-1),"T")
         const input=A.input(0,8)
-        const rule=A.storePrefix(before.frames[0].prefix.gap)
+        // Capture the first tie from the source before the open cut.
+        const rule=A.storePrefix(S.first(z.frames[0].gaps))
         const count=A.map(input,rule)
         A.park(count,p)
         assert.equal(count.high,9)

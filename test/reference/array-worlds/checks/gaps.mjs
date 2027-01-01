@@ -340,7 +340,7 @@ function sequential() {
 function nextEdit() {
     // Once repair installs the report as a stored Error, a fresh slice
     // must not recreate its gap. The unrepaired version still carries it.
-    const empty = edit(arr(),'length',E)
+    const empty = edit(arr(),'resize',E)
     const stored = repair(empty)
     for (const [source,n] of [[empty,1],[stored,0]]) {
         const selected = call(source,'slice')
@@ -408,7 +408,7 @@ function continuedDamage(policy) {
         assert.equal(veto.veto,a!==blocked)
         expectErrors(veto.result,...a===blocked ? whole : [W])
         expectErrors(veto.after,...whole,...a===blocked ? [] : [W])
-        const cleared = edit(a,'length',0)
+        const cleared = edit(a,'resize',0)
         if (a===blocked) assert.equal(cleared,a)
         else assert.deepEqual(nativeExport(cleared),[])
         const fixed = repair(a)

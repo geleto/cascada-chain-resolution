@@ -25,17 +25,19 @@ function sparsePoints(p) {
         uncertain(assignments,a => peek(a,0))
         for (const {controls:{K,P},result:a} of assignments) {
             const invalid = [M,String(M),'length','00'].includes(K)
-            if (invalid || K === E) {
-                const cause = invalid ? 'write' : E
-                expectErrors(peek(a,-1),cause)
-                expectErrors(peek(a,0),cause,F)
-                expectErrors(peek(a,42),cause)
+            if (invalid) {
+                assert.equal(peek(a,0),F)
+                assert.equal(peek(a,-1),'last')
+                assert.equal(a.slot(42).present,false)
+                assert.equal(a.rejects.length,1)
+                assert.equal(a.rejects[0].error.kind,'PropertyValidation')
+                if (K === 'length') assert.match(a.rejects[0].error.advice,/resize!/)
+            } else if (K === E) {
+                expectErrors(peek(a,-1),E)
+                expectErrors(peek(a,0),E,F)
+                expectErrors(peek(a,42),E)
                 assert(a.slot(42).present)
                 assert.equal(a.rejects.length,Number(n !== M))
-                if (invalid) {
-                    assert.equal(peek(a,42).error.kind,'PropertyValidation')
-                    if (K === 'length') assert.match(peek(a,42).error.advice,/a\.length/)
-                }
             } else if (failed(K)) {
                 assert.equal(peek(a,0),F)
                 expectErrors(a.rejects[0],E)

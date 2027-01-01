@@ -37,7 +37,7 @@ for (const policy of views) {
         const copied=edit(edit(a,'unshift',7),'copyWithin',0,1,2)
         assert.deepEqual(dataArray(removed.after),all.slice(1))
         assert.deepEqual(dataArray(prefix.result),all.slice(1))
-        for (const v of [removed.result,edit(a,'length',1),prefix.after,appended,copied,
+        for (const v of [removed.result,edit(a,'resize',1),prefix.after,appended,copied,
             call(arr(b),'at',0),call(b,'slice',0,1)]) {
             assert.deepEqual(dataArray(v).slice(0,1),first)
             assert.equal(run(v,'delete',[0]).changed,present)

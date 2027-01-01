@@ -1,6 +1,7 @@
 // D30. Direct effects and live obligations are different counters.
-// All keys are converted. The test supplies the actual validation cause.
+// The command supplies its validation cause separately from the path key.
 import assert from "node:assert/strict"
+import {methods} from "../reference/array-worlds/index.mjs"
 import { instrumentRuntime } from "../runtime-transform.js"
 import { survivors } from "./gc.mjs"
 let work
@@ -35,6 +36,72 @@ const sparse=n=>node(R.span(n,HOLE))
 const write=(v,i,x=9,miss=g)=>apply(v,L.assignment,[i,x],{miss})
 const repair=v=>edit(v,L.repair)
 const slices=(v,view)=>shape(v,view).count
+
+function namesAndResize() {
+    const base=array(1,HOLE,3)
+    const open=copy(array(1),"concat",held())
+    const keys=["length",...methods,"then","prefix","constructor","01",-1,M]
+    for (const key of keys) {
+        const denial=write(base,key,held())
+        assert.equal(denial.write.changed,true)
+        assert.deepEqual(contents(denial.next,true),contents(base,true))
+        assert.deepEqual(exact(denial.next),["G"])
+        assert.equal(shape(denial.next,COMPLETE).count,4)
+        assert.equal(read(edit(denial.next,"push",7),3),7)
+        assert.deepEqual(exact(repair(denial.next)),[])
+        const rejected=write(open,key,held()).next
+        assert.equal(bound(rejected).has,true)
+        assert.equal(read(rejected,0),1)
+        assert.deepEqual(exact(write(sparse(M),key).next),["G"])
+        for (const a of [base,open,array(),sparse(M)]) {
+            const del=apply(a,L.deletion,[key],{miss:g})
+            if (key!=="length" && !methods.includes(key)) {
+                assert.equal(del.next,a)
+                continue
+            }
+            assert.equal(del.write.changed,true)
+            assert.equal(bound(del.next).has,true)
+            assert.equal(shape(del.next).length,shape(a).length)
+            assert.equal(read(del.next,0),read(a,0))
+            if (a===open) continue
+            assert.deepEqual(exact(del.next),["G"])
+            assert.equal(shape(del.next,COMPLETE).admission,true)
+            assert.deepEqual(exact(repair(del.next)),[])
+            if (a===base) {
+                assert.deepEqual(contents(del.next,true),contents(a,true))
+                assert.equal(read(edit(del.next,"push",7),3),7)
+                assert.deepEqual(exact(copy(del.next,"slice")),[])
+            }
+        }
+    }
+    for (const a of [array(),sparse(2)]) {
+        const del=apply(a,L.deletion,[held()],{miss:g})
+        assert.equal(del.write.changed,WAIT)
+        assert.equal(bound(del.next).has,WAIT)
+        assert.equal(shape(del.next,COMPLETE).admission,true)
+        assert.equal(shape(del.next,ORDERED).count,WAIT)
+        assert.equal(read(edit(del.next,"push",7),-1),7)
+        assert.deepEqual(exact(repair(del.next)),[])
+        const integer=F.expected(held(),F.NUMBER)
+        assert.equal(apply(a,L.deletion,[integer]).next,a)
+    }
+    assert.equal(read(write(base,"1",2).next,1),2)
+    const rejected=write(base,"length").next
+    const retry=apply(rejected,"resize",[3])
+    assert.equal(retry.write.changed,true)
+    assert.equal(retry.direct,retry.next)
+    assert.deepEqual(exact(retry.next),["G"])
+    assert.deepEqual(exported(edit(retry.next,"resize",0)),[])
+    const failed=apply(base,"resize",[bad(e)])
+    assert.deepEqual(exact(failed.direct),["E"])
+    assert.equal(shape(failed.next,COMPLETE).admission,false)
+    const veto=apply(base,"resize",[F.expected(bad(e),F.NUMBER)])
+    assert.deepEqual(exact(veto.direct),["E"])
+    assert.deepEqual(contents(veto.next,true),contents(base,true))
+    assert.equal(shape(veto.next,COMPLETE).admission,true)
+    assert.equal(shape(write(sparse(M),held()).next,ORDERED).count,WAIT)
+    return keys.length
+}
 
 function controls() {
     // When just the last slot is optional, a miss supplies one rejection
@@ -116,10 +183,10 @@ function controls() {
         assert.deepEqual(exact(copy(x,"slice")),["E"])
     }
     const reject=write(array(1),1).next
-    const retry=write(edit(reject,L.lengthWrite,3),1,7).next
+    const retry=write(edit(reject,"resize",3),1,7).next
     assert.equal(read(retry,1),7)
     assert.deepEqual(exact(retry),["G"])
-    assert.deepEqual(exact(edit(retry,L.lengthWrite,0)),[])
+    assert.deepEqual(exact(edit(retry,"resize",0)),[])
     assert.deepEqual(exact(edit(retry,"trimTo",0)),["G"])
     for (const i of [-3,-1,0,2]) {
         const miss=i< -2 || i>=2
@@ -171,7 +238,7 @@ function sparseWork(n) {
     assert.equal(slices(signed,ORDERED),n+1)
     assert.equal(slices(repair(signed),ORDERED),n)
     const y=edit(x,"copyWithin",1,0,n-1)
-    const narrow=edit(y,L.lengthWrite,2)
+    const narrow=edit(y,"resize",2)
     const changed=edit(narrow,"push",8)
     assert.equal(read(changed,-1),8)
     assert.equal(read(copy(changed,"toReversed"),1),"<E>")
@@ -221,7 +288,7 @@ function history(n,mode) {
         assert.equal(bound(repair(a)).has,mode==="failed")
     }
     const moved=edit(edit(a,"copyWithin",1,0,2),"reverse")
-    const truncated=edit(edit(moved,L.lengthWrite,2),"push",7)
+    const truncated=edit(edit(moved,"resize",2),"push",7)
     assert.equal(read(truncated,-1),7)
     assert.equal(shape(truncated).length,3)
     assert.equal(bound(repair(edit(truncated,"fill",3))).has,false)
@@ -267,10 +334,10 @@ async function lifetime() {
 }
 
 const sizes=[5000,10000], modes=["held","failed","miss","skip","superseded"]
-const small=controls()
+const keys=namesAndResize(),small=controls()
 const boundaries=[1e3,1e6,1e9,M-1,M].map(sparseWork)
 const histories=sizes.flatMap(n=>modes.map(key=>history(n,key)))
 for (const i of modes.keys()) for (const metric of ["reads","joins","links","spans"]) {
     assert(histories[i+5].issue[metric]<=histories[i].issue[metric]*2.5+10)
 }
-console.log(JSON.stringify({small,boundaries,histories,gc:await lifetime()}))
+console.log(JSON.stringify({keys,small,boundaries,histories,gc:await lifetime()}))

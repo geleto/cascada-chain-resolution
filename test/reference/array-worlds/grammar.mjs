@@ -17,7 +17,7 @@ const values = [0,undefined,payload]
 // alternatives include an ordinary failure and a D32 filtered veto.
 // program/inputs.mjs instead describes ordinary host deliveries.
 const wordDomains = { K:[-1,0,1,invalid,original,skipped], P:values }
-const modes = ['assign','delete','length']
+const modes = ['assign','delete']
 export const commands = [...methods,...modes]
 
 // Each entry names *uses* of arguments. No argument is fabricated for a
@@ -31,7 +31,7 @@ export const roles = {
     growTo:['length'], trimTo:['length'], growBy:['length'], trimBy:['length'], setAt:['signed','value'],
     deleteAt:['signed'], fillCount:['value','start','count'], copyWithinCount:['target','start','count'],
     hasOwnAt:['signed'], lengthAtLeast:['threshold'], lastOffsetOf:['needle'], sliceCount:['start','count'],
-    loopLength:[], assign:['key','value'], delete:['key'], length:['length']
+    loopLength:[], assign:['key','value'], delete:['key'], resize:['length']
 }
 const defaults = { value:'X', part:nested, start:0, end:3, signed:-1, from:0, threshold:1,
     count:1, length:2, depth:1, key:0, compare:ascending, target:1, needle:1, separator:'|' }

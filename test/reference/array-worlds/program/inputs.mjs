@@ -29,17 +29,15 @@ export function mentions(v,name) {
 function roles(p,name) {
     const set=new Set()
     if (mentions(p.initial,name)) set.add('payload')
-    for (const [id,op,,...args] of instructions(p)) {
+    for (const [,op,,...args] of instructions(p)) {
         const method=op.endsWith('!') ? op.slice(0,-1) : op
         const scope=op==='scoped' ? 1 : op==='repairCall' ? 0 : -1
-        const key=Array.isArray(args[0]) ? args[0].at(-1) : args[0]
         for (const [i,v] of args.entries()) {
             if (!mentions(v,name)) continue
             if (op==='entry') set.add(['length','payload','condition'][i])
             else if (op==='missing' || op==='flag' && i===1) set.add('diagnostic')
             else if (paths.has(op) ||
                 ['set','delete','flag'].includes(op) && i===0 || scope===i) set.add('bracket')
-            else if (op==='set' && key==='length' && p.keyForm?.[id]!=='computed') set.add('length')
             else if (op==='set' || op==='same' || v.control!==name) set.add('payload')
             else {
                 const m=scope<0 ? method : args[scope+1]
@@ -159,13 +157,10 @@ function thresholds(p) {
         case 'push': case 'unshift': width+=operands.length; break
         case 'splice': case 'toSpliced': width+=Math.max(0,operands.length-2); break
         case 'concat': width+=operands.reduce((n,x) => n+(Array.isArray(x) ? x.length : 1),0); break
-        case 'growBy': case 'growTo':
+        case 'resize': case 'growBy': case 'growTo':
             if (Number.isSafeInteger(operands[0]) && operands[0]>0) {
-                width=method==='growTo' ? Math.max(width,operands[0]) : width+operands[0]
+                width=method!=='growBy' ? Math.max(width,operands[0]) : width+operands[0]
             }
-            break
-        case 'set':
-            if (args[0]==='length' && Number.isSafeInteger(args[1])) width=Math.max(width,args[1])
             break
         }
         const path=paths.has(op) || ['set','delete','flag'].includes(op)

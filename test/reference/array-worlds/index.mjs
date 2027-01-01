@@ -27,12 +27,12 @@ export const original = [
     'includes','indexOf','lastIndexOf','join','toString'
 ]
 export const additions = [
-    'growTo','trimTo','growBy','trimBy','setAt','deleteAt','fillCount','copyWithinCount',
+    'resize','growTo','trimTo','growBy','trimBy','setAt','deleteAt','fillCount','copyWithinCount',
     'hasOwnAt','lengthAtLeast','lastOffsetOf','sliceCount'
 ]
 export const methods = [...original, ...additions, 'loopLength']
-export const mutators = new Set([...original.slice(0, 9), ...additions.slice(0, 8)])
-const commands = new Set(['length', 'assign', 'delete', 'deleteLength'])
+export const mutators = new Set([...original.slice(0, 9), ...additions.slice(0, 9)])
+const commands = new Set(['assign', 'delete'])
 const receiver = Symbol('published receiver')
 
 export function signature(name) {
@@ -102,11 +102,10 @@ export function run(a, name, args = [], options = {}) {
     case 'loopLength': return answer(loopLength(a,ctx))
     case 'pop': case 'shift': case 'push': case 'unshift': case 'reverse': case 'toReversed':
         return endpoint(ctx)
-    case 'length': case 'growTo': case 'growBy': case 'trimTo': case 'trimBy':
+    case 'resize': case 'growTo': case 'growBy': case 'trimTo': case 'trimBy':
         return resize(ctx)
-    case 'deleteLength': return block(site.failure('PropertyValidation'))
     case 'assign': case 'delete': case 'at': case 'with': case 'setAt': case 'deleteAt': case 'hasOwnAt':
-        return point(ctx)
+        return point(ctx,methods)
     case 'fill': case 'fillCount': case 'copyWithin': case 'copyWithinCount':
         return fixedRange(ctx)
     case 'slice': case 'sliceCount': case 'splice': case 'toSpliced':

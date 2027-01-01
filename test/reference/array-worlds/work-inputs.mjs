@@ -68,7 +68,7 @@ export function historySteps(route,i,value) {
     case 'concat-slice': return [['concat',[value]],['slice',1]]
     case 'alternating-ends': return i%2 ? [['unshift',value],['pop']] : [['push',value],['shift']]
     case 'splice-window': return [['splice',1,1,value]]
-    case 'sparse-assignment': return [['length',5],['assign',4,value],['slice',1]]
+    case 'sparse-assignment': return [['resize',5],['assign',4,value],['slice',1]]
     default: throw Error('Unknown history')
     }
 }

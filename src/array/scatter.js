@@ -444,7 +444,10 @@ export function relocate(part,out,first=0,last=part.hi,map=g=>g,split) {
                     blockers:p.blockers,choice}
             }
         } else if (!whole) {
-            p=restrictPoint(p,first ? first-part.lo-1 : 0,last+1,part.blockers)
+            // A front cut can be converted to a rear distance only on
+            // a fixed extent. Otherwise test it at its original end.
+            p=restrictPoint(p,first && part.lo===part.hi ? first-part.lo-1 : 0,
+                last+1,part.blockers,first)
             if (!p) continue
         }
         const length=p.length ?? 0
@@ -534,10 +537,10 @@ export function seam(parts,value,terms) {
             points ??= new Frontier()
             points.groups.push({entries,lo,hi,rear,far,shift:lo===hi && rear===far ? undefined : blockers})
         }
-        if (piece.surviving) {
-            value.surviving=union(value.surviving,piece.surviving)
-            blockers=block(blockers,piece.blockers)
-        }
+        // An unlocated loss still belongs to this piece. A later cut
+        // wholly inside a different piece cannot consume it.
+        if (piece.surviving) append([{lo:0,hi:piece.hi,rear:0,far:piece.hi,
+            refs:piece.surviving,blockers:piece.blockers}])
         if (piece.frontier) append(piece.frontier)
         if (!value.data && piece.gaps) {
             const entry={lo:0,hi:0,rear:0,far:0}
@@ -575,14 +578,17 @@ export function relativeSupport(part) {
 
 // An indexed identity can still drop either endpoint. The distance from
 // the opposite end can prove an interior position independent of width.
-export function restrictSeam(part,start,end) {
+export function restrictSeam(part,start,end,cut) {
     if ((!start || start< -part.hi) && end>part.hi) return part
+    // slice(-hi) ties the leading gap only at maximum width. It
+    // overruns at shorter widths, so test that gap from the rear.
+    if (start<0 && start===-part.hi) part=relativeSupport(part)
     const kept=[]
     function take(p) {
         const selected=restrictPoint(p,start,end,part.blockers)
         if (selected) kept.push(selected)
     }
-    for (const p of part.frontier) {
+    for (const p of part.frontier ?? []) {
         if (!p.set) { take(p); continue }
         if (p.hi+p.length<end && (!start || p.far+p.length< -start)) {
             kept.push(p)
@@ -593,7 +599,7 @@ export function restrictSeam(part,start,end) {
             else take(edge)
         }
     }
-    return {...part,frontier:kept.length ? kept : undefined,surviving:undefined,
+    return {...part,gaps:select(part.gaps,cut),frontier:kept.length ? kept : undefined,surviving:undefined,
         gapChoice:part.surviving ? block(part.blockers,part.gapChoice) : part.gapChoice}
 }
 
@@ -601,11 +607,11 @@ export function restrictSeam(part,start,end) {
 // Capture its test in the original coordinates. Later appends and
 // reversals change the position, never the membership test. Clip the
 // surviving band so another identity cannot charge the same edge twice.
-const outside=t=>t.rear>=t.back || t.lo>=t.end
-const inside=t=>t.far<t.back && t.hi<t.end
-function restrictPoint(p,start,end,blockers) {
+const outside=t=>t.hi<t.front || t.rear>=t.back || t.lo>=t.end
+const inside=t=>t.lo>=t.front && t.far<t.back && t.hi<t.end
+function restrictPoint(p,start,end,blockers,front=0) {
     const {lo,hi,rear,far}=p
-    const cut={lo,hi,rear,far,back:start<0 ? -start : Infinity,end}
+    const cut={lo,hi,rear,far,front,back:start<0 ? -start : Infinity,end}
     if (outside(cut)) return
     if (inside(cut)) return p
     cut.blockers=block(p.blockers,blockers)

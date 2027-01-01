@@ -28,7 +28,7 @@ function hiddenInputs() {
 
     pending(input({a:[]},[['b','concat','a',K],['q','read','b',5]],{K:never}),'q')
     for (const [a,commands,values] of [
-        [[],[['n','set','a','length',K],['w','set','a',10,'Y'],['q','read','a',10]],
+        [[],[['n','resize!','a',K],['w','set','a',10,'Y'],['q','read','a',10]],
             [[0,{$:'undefined'}],[11,'Y']]],
         [[1],[['w','fill!','a',K],['b','flat','a'],['q','read','b','length']],
             [[0,1],[[5,6],2]]]
@@ -432,7 +432,7 @@ function deadlines() {
     for (const [a,commands,answer] of [
         [[0],[['q','includes','a',-0]],true],
         [[1,2,3],[['b','slice','a',-3],['c','slice','b',-1],['q','has','c']],false],
-        [[[[1]]],[['r','set','a','length',0],['b','flat','a',K],['q','read','b','length']],0]
+        [[[[1]]],[['r','resize!','a',0],['b','flat','a',K],['q','read','b','length']],0]
     ]) {
         const {timing,value} = first(input({a,other:[K]},commands,{K:never})).q
         assert.deepEqual([timing,value],[REQUIRED,answer])

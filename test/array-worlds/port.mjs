@@ -18,7 +18,7 @@ const prepare="issue-and-dispatch"
 const open="where-the-rules-differ"
 const methods=new Set(["at","push","unshift","pop","shift","concat","slice","with","splice",
     "toSpliced","reverse","toReversed","fill","copyWithin","includes","indexOf","lastIndexOf",
-    "join","toString","sort","toSorted","flat","growTo","trimTo","growBy","trimBy","setAt",
+    "join","toString","sort","toSorted","flat","resize","growTo","trimTo","growBy","trimBy","setAt",
     "deleteAt","hasOwnAt","lengthAtLeast","lastOffsetOf","sliceCount","fillCount","copyWithinCount",
     "loopLength","repair"])
 const command={
@@ -82,7 +82,10 @@ export function port(row,p) {
         else link(Object.hasOwn(command,name) && command[name])
     }
     for (const group of [p?.commands,p?.parked,...Object.values(p?.before ?? {}),...Object.values(p?.after ?? {})])
-        for (const [,op] of group ?? []) select(op)
+        for (const [,op,,key] of group ?? []) {
+            select(op)
+            if (op==="set" && key==="length") select("resize")
+        }
     if (kind==="future") {
         future(row,link)
         if (p.method) select(p.method)

@@ -7,10 +7,10 @@ import * as E from "../../src/array/evaluate.js"
 import * as F from "../../src/array/facts.js"
 import * as R from "../../src/array/rope.js"
 import * as L from "../../src/array/lower.js"
-import {live,subscriptions} from "../../src/array/incremental.js"
+import {live,subscriptions,exactWidth} from "../../src/array/incremental.js"
 import {handle} from "../../src/array/adapter.js"
 import {survivors} from "./gc.mjs"
-import {array,node,cell,tree,held,copy,edit,apply,shape,read,slot,part,source,e,k,WAIT,HOLE,COMPLETE,ORDERED} from "./fixture.mjs"
+import {array,node,cell,tree,held,copy,edit,apply,shape,read,slot,part,source,e,k,bad,WAIT,HOLE,COMPLETE,ORDERED} from "./fixture.mjs"
 
 function destinations() {
     const a=apply(array(1,2,3,4),"fill",[7],{token:42}).next
@@ -41,7 +41,28 @@ function destinations() {
         const coords=F.reduceUses(x,use=>use.token===42 ? [use.coordinate] : [],(a,b)=>a.concat(b))
         assert.deepEqual(coords,[2-i])
     }
-    return 6
+    const three=apply(array(1,2,3,HOLE),"fill",[7,0,3],{token:44}).next
+    const dense=copy(three,"flat",0),cycle={}
+    Object.assign(cycle,edit(three,"push",part(cycle)))
+    const projected=node(R.projected(0,3,(i,j)=>R.restrict(data,i,j),(i,rear)=>rear ? i+1 : 3-i))
+    for (const [v,rear,expected] of [
+        [copy(dense,"concat",held()),false,[0,1,2]],
+        [copy(array(),"concat",held(),part(dense)),true,[2,1,0]],
+        [copy(cycle,"flat",2),false,[0,1,2,0,1,2,0,1,2]],
+        [edit(dense,L.assignment,bad(e),1),false,[0,1,2]],
+        [projected,false,[2,1,0]],[projected,true,[0,1,2]]
+    ]) {
+        const got=[]
+        E.ask(v,{kind:D.RANGE,to:expected.length,rear},E.scan,null,(i,span)=>{
+            for (let j=0;j<span.length;j++) {
+                const point=slot(v,rear ? -1-i-j : i+j).cell
+                assert.equal(point.coordinate,span.at(j).coordinate)
+                got.push(point.coordinate)
+            }
+        })
+        assert.deepEqual(got,expected)
+    }
+    return 12
 }
 
 function counts(n) {
@@ -49,6 +70,9 @@ function counts(n) {
     const before=tree(Array.from({length:n},(_,i)=>cell(i)))
     const base=node(R.stamp(before,x=>{visits++;return {...x,token:1}},0))
     const v=edit(base,L.assignment,held(),7)
+    const plus=edit(edit(base,"push",9),L.assignment,held(),7)
+    assert.equal(shape(plus,ORDERED).admission,true)
+    assert.equal(shape(plus,COMPLETE).count,WAIT)
     assert.equal(shape(v,ORDERED).admission,true)
     // The missing-key rejection may add a terminal without affecting
     // admission or the number of indexed positions.
@@ -64,6 +88,8 @@ function counts(n) {
 }
 
 function placements() {
+    const absent=F.choice({...HOLE,blockers:k},HOLE,k)
+    assert.equal(slot(edit(array(absent),L.deletion,held()),0).cell.present,false)
     const original={...held(),present:undefined}
     let current=original
     const provider=live({slot:x=>x===original ? current : x,settled:()=>true})
@@ -81,6 +107,39 @@ function placements() {
         assert.equal(F.compare(F.choice(cell(1),cell(2),k),cell("text"),strict),false)
     }
     return 2
+}
+
+function certified() {
+    const original={...held(),present:undefined}
+    let current=original
+    const provider=live({slot:x=>x===original ? current : x,settled:()=>true,
+        placementsSettled:()=>current!==original})
+    const root=provider.link(E.literal(R.span(1,original)).issued)
+    const {output}=E.issue(L.lower("push",1),root,[cell(9)],undefined,provider.link)
+    const work=E.counters()
+    assert.equal(shape(E.read(output,provider,work).value,COMPLETE).admission,WAIT)
+    current=F.marker(e,F.MISSING)
+    for (let i=0;i<10;i++) {
+        const v=E.read(output,provider,work).value
+        assert.equal(shape(v,COMPLETE).admission,false)
+        assert.equal(read(v,1),9)
+    }
+    assert.equal(work.nodes[D.EDIT],2)
+    return work.nodes[D.EDIT]
+}
+
+function trimmed() {
+    const discarded={},kept={...held(),present:undefined}
+    let ready=false
+    const provider=live({slot:x=>x===kept && ready ? cell(7) : x,
+        use:x=>x.blockers && ready ? cell(1) : x})
+    const root=provider.link(E.literal(R.join(R.span(1,cell(discarded)),R.span(1,kept))).issued)
+    const {result}=E.issue(L.lower("splice",2),root,[cell(1),held(k,F.OK)],undefined,provider.link)
+    assert.equal(shape(E.read(result,provider).value).length,WAIT)
+    return {refs:{discarded:new WeakRef(discarded)},finish() {
+        ready=true
+        assert.equal(read(E.read(result,provider).value,0),7)
+    }}
 }
 
 function diamond(n) {
@@ -122,6 +181,9 @@ function pending(rear,ordered) {
 }
 
 async function retained() {
+    const cut=trimmed()
+    assert.deepEqual(await survivors(cut.refs),{discarded:0})
+    cut.finish()
     for (const rear of [false,true]) for (const ordered of [false,true]) {
         const {refs,resume}=pending(rear,ordered)
         assert.deepEqual(await survivors(refs),{0:0,1:0,2:1,3:+ordered,4:0})
@@ -141,7 +203,7 @@ function widthReader(op) {
     const raw=E.literal(R.span(1,cell(value)))
     const base=handle(provider.link(raw.issued),ORDERED,provider)
     const h=issue(issue(base,first),second)
-    const owner=index.watch(h.ask,{kind:D.SHAPE},{ready:x=>x.length!==WAIT,done:x=>seen.push(x.length)})
+    const owner=index.watch(h.ask,{kind:D.SHAPE},{ready:exactWidth,done:x=>seen.push(x.length)})
     function deliver(i) {
         const v=add ? part(array({})) : cell(1)
         values.set(signals[i],v)
@@ -180,5 +242,5 @@ function reentrant() {
     assert(delivered)
     return 1
 }
-console.log(JSON.stringify({destinations:destinations(),placements:placements(),reads:counts(100000),
+console.log(JSON.stringify({destinations:destinations(),placements:placements(),certified:certified(),reads:counts(100000),
     diamond:diamond(64),retained:await retained(),widths:await widths(),reentrant:reentrant()}))

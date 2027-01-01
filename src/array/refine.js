@@ -114,11 +114,9 @@ function prune(node) {
         node=todo.pop()
         if (node.uses || node.users?.size || node.readers?.size) continue
         if (open(node) && node.combine) node.blockers=node.proof=undefined
-        if (!node.source) {
-            node.cancel?.()
-            node.cancel=undefined
-            continue
-        }
+        node.cancel?.()
+        node.cancel=undefined
+        if (!node.source) continue
         const previous=node.source
         previous.users?.delete(node)
         todo.push(previous)
@@ -164,7 +162,9 @@ export function refine(root,bounds,deliver,changed) {
             if (!user.source) continue
             const a=user.low,b=user.high
             if (user.other) {
+                const release=user.cancel
                 Object.assign(user,(user.combine ?? plus)(user.source,user.other))
+                release?.()
             } else {
                 user.low=projectScalar(user.rule,node.low)
                 user.high=node.low===node.high ? user.low : projectScalar(user.rule,node.high)

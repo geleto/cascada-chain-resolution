@@ -143,7 +143,7 @@ for (const s of dense.rows) row(s.job,s.mode,pair(s.initial.elapsed,s.initial.cp
 show("\n## Composed edits and retained captures")
 show("\n[Review trials](README.md#composed-edits-and-retained-captures) exercise the pure engine outside the frozen cases. Each run includes all issued checkpoints. Each order counts one legal reader history. A matching sample earns no timing credit.")
 show("\nRefinement counts each follow-up as a separate program and each policy as a run.",
-    "Interleavings uses 392 edit sequences with six combinations of outcomes and delivery order per sequence, plus 138 checks of arity and control conversion.")
+    "Interleavings uses 392 edit sequences with six combinations of outcomes and delivery order per sequence, 108 runs over moving or overlapping inputs, 126 runs over held property names and 144 checks of arity and control conversion.")
 head("Controls","Program IDs","Runs","Reader orders","Effects","Exact questions","Required waits","Sample matches","Sample waits")
 for (const name of ["refinement","interleavings"]) {
     const {ids,variants,orders,effects,questions:q}=load(name)
@@ -153,15 +153,21 @@ const overwrite=load("overwrite")
 const checkpoints=load("checkpoints"),suppliers=load("suppliers"),credit=load("credit")
 show("\n[Checkpoint refinement](checkpoints.mjs) compared",checkpoints.programs,
     "composed histories against independent completions at",checkpoints.comparisons,
-    "checkpoints. The samples can disprove early answers. Separate tests establish deadlines.",
+    "checkpoints. In",checkpoints.refinements,"single deliveries, no previously decided answer became pending.",
+    "The samples can disprove early answers. Separate tests establish deadlines.",
     "[Selection bounds](composition-review.mjs) covered",load("composition-review").signedCuts,
     "width intervals and signed cuts.",
     "[Credit](credit.mjs) compared",credit.residuals,
-    "alternative selections and residual grants with the independent cursor.")
+    "alternative selections and residual grants with the independent cursor.",credit.batches,"checks accepted several residual bindings per grant.",
+    credit.roles,"checks distinguished the extra Error from a stored one.")
+const cursor=load("cursor-refinement")
+show("\n[Cursor refinement](cursor-refinement.mjs) checked",cursor.orders,"pull orders over",cursor.variants,
+    "runs. Each previously delivered field had to survive later control deliveries.")
 show("\n[Supplier checks](suppliers.mjs) visited",suppliers.reads,
     "placement on a dense 100,000-cell pending write including one point read.",
     "A graph with 64 shared forks required",suppliers.diamond,
-    "edit evaluations. In",suppliers.retained,
+    "edit evaluations. Eleven reads before and after placement certification evaluated",suppliers.certified,
+    "edits. In",suppliers.retained,
     "range cases, the pending reader released all unrequested and delivered slots before the next wake.",
     "In",suppliers.widths,"length cases, the reader released the original Array and spent inputs",
     "while another input stayed pending. Both completion and cancellation released the final input.")
@@ -192,7 +198,13 @@ show("\nAfter one cancellation and a zero-width proof, all other wakes left the 
     widthsLive.release+".",widthsLive.agreement,
     "checkpoint comparisons included negative ends, failure, zero-width parts and overflow.",
     widthsLive.selected,"further checks distinguished a selected producer from a received failure.",
-    "Closing and reopening readers exercised",widthsLive.reopen,"more prefix checks.")
+    "Closing and reopening readers exercised",widthsLive.reopen,"more prefix checks.",
+    widthsLive.mixed,"mixed-history checkpoints used the issued evaluator as the independent scan.",
+    widthsLive.focused,"focused checks covered supplied operands, reader conditions and failure.")
+show("\nEach run below retained every prefix. Slice endpoints decrease in issuance order. Push and pop insert one edit into a concat history. Shared and distinct producers stay open on supplied empty Arrays. Proof steps count descents to locate a failure.")
+head("History","N","Deliver","Input reads","Registrations","Updates","Checks","Proof steps","Deliveries")
+for (const x of widthsLive.combined)
+    row(x.operation,x.n,x.reverse ? "reverse" : "forward",x.reads,x.registrations,x.updates,x.checks,x.proofs,x.deliveries)
 show("\nThe retained port visited",a.provider.cold,"issued links cold and",a.provider.resumed,
     "after automatic collapse. The history test used",a.history,"held writes interleaved with appends.")
 head("Source length","Point workload including early stop, slot reads","Narrow width and point workload, slot reads")

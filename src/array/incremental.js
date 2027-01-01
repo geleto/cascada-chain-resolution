@@ -7,8 +7,13 @@ import { scan } from "./evaluate.js"
 import { current,receiver } from "./capacity.js"
 import { visitEvidence } from "./evidence.js"
 import { widths } from "./width-index.js"
+import { WAIT } from "./facts.js"
 
 const link=live=>({live})
+
+// Bounds and arbitrary predicates can finish strictly before equality.
+// Only this completion contract permits the shared exact-length index.
+export const exactWidth=answer=>!!answer.invalid || answer.length!==undefined && answer.length!==WAIT
 
 // The owner must certify final inputs, placements and context for a
 // dynamic supplier. Settled geometry alone cannot certify later access.
@@ -35,15 +40,15 @@ export function live(facts=scan) {
             target.live=prior
             return
         }
-        // Lazy slot substitution belongs to this checkpoint. Even an
-        // edit with final arguments can still contain a placement whose
-        // role, value or nested capture changes at the next delivery.
-        if (facts.slot && facts.slot!==scan.slot) return
+        // A final control does not certify a lazy slot substitution.
+        // The placement owner can separately certify that every retained
+        // supplier is final. Otherwise cut the original raw predecessor.
+        const stable=!facts.slot || facts.slot===scan.slot || facts.placementsSettled?.(node,source.value)
         // Once an edit proves it did nothing, an unused argument can
         // stay pending forever. Keep its write receipt, not its inputs.
         const unchanged=result.value===source.value && !source.value.root &&
             result.write?.changed===false && !result.action && !result.item && !result.plan
-        if (!unchanged && facts!==scan && !facts.settled?.(node,bindings,context)) {
+        if (!stable || !unchanged && facts!==scan && !facts.settled?.(node,bindings,context)) {
             if (node.port===RESULT && node.description.port===BOTH && bindings[0]) {
                 const before=prior.projection ?? prior
                 const value=cutSource(before.value,bindings[0])
@@ -125,6 +130,11 @@ export function subscriptions() {
     // Finish recording its coverage before consuming any such change. A
     // repeated narrowing can install a new use under the very same id.
     function drain() {
+        let failure
+        function send(callback,answer) {
+            try {callback(answer)}
+            catch (error) {failure ??= {error}}
+        }
         for (const id of changes) {
             changes.delete(id)
             const bucket=users.get(id)
@@ -135,26 +145,39 @@ export function subscriptions() {
                     continue
                 }
                 remove(part)
-                evaluate(part.owner,part.ask,part.q)
+                try {evaluate(part.owner,part.ask,part.q)}
+                catch (error) {
+                    close(part.owner)
+                    failure ??= {error}
+                }
             }
-            index.flush()
+            index.flush(send)
         }
+        if (failure) throw failure.error
     }
     function watch(ask,q,reader) {
         const owner={reader,parts:new Set()}
         const outer=!changes
         changes ??= new Set()
+        let failure
         try {
-            const projection=reader.ready && !reader.take && ask.project?.(q,index.capture)
+            const projection=reader.ready===exactWidth && !reader.take && ask.project?.(q,index.capture)
             if (projection) width(owner,projection)
             else evaluate(owner,ask,q)
-            if (outer) drain()
         } catch (error) {
             close(owner)
-            throw error
-        } finally {
-            if (outer) changes=undefined
+            failure={error}
         }
+        // Even a synchronous answer can deliver another reader's input
+        // before its callback fails. Finish that delivery in this turn.
+        if (outer) {
+            try { drain() }
+            catch (error) {
+                close(owner)
+                failure ??= {error}
+            } finally { changes=undefined }
+        }
+        if (failure) throw failure.error
         return owner
     }
     function wake({id}) {

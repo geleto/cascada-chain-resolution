@@ -124,7 +124,7 @@ const remove = worlds({K:keys},({K}) => edit(arr(1,2,3),'delete',K))
 challenge('delete a[K]; a.length',remove,a => a.length,'bounds',3,REQUIRED)
 challenge('delete a[K]; a[0]',remove,a => read(a,0),'relevance',1,UNSAFE)
 challenge('delete; push; rear',remove,a => call(edit(a,'push','x'),'at',-1),'bounds','x',REQUIRED)
-const length=worlds({K:[0,1,2,3,4,5,-1,Symbol(),E]},({K}) => edit(arr('A'),'length',K))
+const length=worlds({K:[0,1,2,3,4,5,-1,Symbol(),E]},({K}) => edit(arr('A'),'resize',K))
 challenge('length = K; slice(0,0)',length,a => nativeExport(call(a,'slice',0,0)),'bounds',[],REQUIRED)
 uncertain(length,a => read(a,0))
 const copy=worlds({K:numbers},({K}) => edit(arr('b','b'),'copyWithin',1,0,K))
@@ -230,7 +230,7 @@ for (const [op,args] of [
     })
     for (const a of arrays) {
         assert.equal(traversal(a).refused,null)
-        assert.equal(new Cursor([edit(a,'length',0)]).request().done,true)
+        assert.equal(new Cursor([edit(a,'resize',0)]).request().done,true)
     }
     const first=new Cursor(arrays).grant(0,1).request()
     assert(first?.byWorld,op)
@@ -241,7 +241,7 @@ for (const prepare of [
     k => edit(arr(1,2,3),'splice',k,0,'x'),
     k => edit(arr(1,2,3),'splice',1,k),
     k => call(arr(arr(1,2),arr()),'flat',k),
-    k => edit(arr(1,2),'length',k),
+    k => edit(arr(1,2),'resize',k),
     k => call(arr(1,2),'concat',k)
 ]) {
     const arrays=[0,1,E].map(k => view(prepare(k),'complete'))
@@ -249,7 +249,7 @@ for (const prepare of [
     assert.equal(Boolean(traversal(arrays[0]).refused),false)
     expectErrors(traversal(arrays[2]).refused,E)
 }
-const guarded=worlds({K:[0,1,2,3,E]},({K}) => edit(edit(arr(1,2,3),'splice',1,F),'length',K))
+const guarded=worlds({K:[0,1,2,3,E]},({K}) => edit(edit(arr(1,2,3),'splice',1,F),'resize',K))
 uncertain(guarded,a => Boolean(query(a)))
 uncertain(guarded,a => Boolean(traversal(view(a,'complete')).refused))
 const cut=worlds({K:[0,1,2,E]},({K}) => {

@@ -73,7 +73,9 @@ export function traversal(a) {
             ])))
         }
     }
-    items.forEach((item, rank) => { item.loop = positions(items.length, rank) })
+    items.forEach((item, rank) => {
+        item.loop = { ...positions(items.length, rank), structuralError: !item.cell }
+    })
     return { items, refused: null }
 }
 

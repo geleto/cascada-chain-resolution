@@ -123,9 +123,9 @@ export class Site {
             const value = bad(this.source, kind)
             if (reason.startsWith('bounds:')) {
                 value.error.address = reason.slice(7)
-                value.error.advice = 'Set the length explicitly or use push!'
+                value.error.advice = 'Use resize!, growTo! or push!'
             }
-            if (reason === 'use static length') value.error.advice = 'Use a.length or a["length"]'
+            if (reason === 'read-only length') value.error.advice = 'Array length is read-only. Use a.resize!(n)'
             this.checks.set(reason, value)
         }
         return this.checks.get(reason)

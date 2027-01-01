@@ -52,6 +52,7 @@ function parkedAndFresh() {
                     parked.grant(0,3)
                     const terminal = parked.request()
                     assert(get(terminal,i => i.loop.index0).every(i => i === 2))
+                    assert(get(terminal,i => i.loop.structuralError).every(Boolean))
                     assert(get(terminal,i => i.source.errorPosition).every(i => i === undefined))
                 }
                 assert(parked.exhausted)
@@ -255,12 +256,13 @@ function capturedAndPaced() {
     assert(request.request().done)
 
     const tied = worlds({K:[0,1,W]}, ({K}) => {
-        const a = edit(call(call(arr('A'),'slice',0,K),'concat',v),'length',1)
+        const a = edit(call(call(arr('A'),'slice',0,K),'concat',v),'resize',1)
         return run(a,'assign',[2,'miss'],{source:'R'}).after
     })
     const terminal = options(tied,0,2).request(firstReport)
     assert.deepEqual(values(terminal),['<F+R>','<R>','<R>'])
     assert.deepEqual(get(terminal,i => i.source.errorPosition),[0,undefined,undefined])
+    assert.deepEqual(get(terminal,i => i.loop.structuralError),[true,true,true])
     const conditional = worlds({K:[0,1]},({K}) => {
         const kept = call(v,'slice',0,K)
         return run(call(arr('X'),'concat',kept),'assign',[5,'x'],{source:'R'}).after
@@ -343,6 +345,7 @@ function repairedOccurrences() {
         for (const rank of [0,1]) {
             const b=c.request(offers => offers.find(([x]) => x.loop.index0===rank))
             assert.equal(b.byWorld.get(0).value.error,rank ? F.error : E.error)
+            assert.equal(b.byWorld.get(0).loop.structuralError,false)
         }
         assert(c.request().done)
     }
@@ -476,7 +479,7 @@ function ambiguousSelections() {
 function gates() {
     const rows = worlds({ K:[0,1,2,E] }, ({K}) => {
         const first = run(arr(1,2,3),'splice',[1,K])
-        const resized = edit(first.after,'length',2)
+        const resized = edit(first.after,'resize',2)
         const fixed = edit(resized,'assign',1,'X')
         return { first, resized, fixed }
     })

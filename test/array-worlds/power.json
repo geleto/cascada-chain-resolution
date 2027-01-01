@@ -27,11 +27,23 @@
     "hits": 1
   },
   {
-    "id": "contract-static",
+    "id": "contract-resize",
     "expected": "E",
     "altered": "E+F",
     "opposite": "E+F",
     "hits": 1
+  },
+  {
+    "id": "suppress-resize",
+    "expected": true,
+    "altered": false,
+    "opposite": true,
+    "hits": 1,
+    "regression": {
+      "suite": "assignment",
+      "checkpoint": "equal resize clears a zero-length rejection",
+      "hits": 3
+    }
   },
   {
     "id": "compression",
@@ -130,7 +142,7 @@
     "regression": {
       "suite": "gaps",
       "checkpoint": "stored Error is an ordinary member",
-      "hits": 20
+      "hits": 36
     }
   },
   {
@@ -154,6 +166,18 @@
     "altered": 5,
     "opposite": 1,
     "hits": 1
+  },
+  {
+    "id": "require-gap",
+    "expected": true,
+    "altered": false,
+    "opposite": false,
+    "hits": 1,
+    "regression": {
+      "suite": "views",
+      "checkpoint": "a report needs no source position",
+      "hits": 157
+    }
   },
   {
     "id": "first-cause-only",
@@ -424,6 +448,30 @@
       "suite": "assignment",
       "checkpoint": "report depends on a possible miss",
       "hits": 3
+    }
+  },
+  {
+    "id": "poison-on-name",
+    "expected": false,
+    "altered": true,
+    "opposite": false,
+    "hits": 1,
+    "regression": {
+      "suite": "typing",
+      "checkpoint": "a disclosed non-index preserves every cell",
+      "hits": 2
+    }
+  },
+  {
+    "id": "ignore-read-only-delete",
+    "expected": true,
+    "altered": false,
+    "opposite": false,
+    "hits": 1,
+    "regression": {
+      "suite": "paths",
+      "checkpoint": "read-only names report even on an empty Array",
+      "hits": 168
     }
   },
   {

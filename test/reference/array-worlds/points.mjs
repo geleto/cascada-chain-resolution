@@ -10,27 +10,31 @@ export function bracket(key, limit, site) {
             return index
         }
     } else return site.failure('InvalidPathSegment')
-    return site.failure('PropertyValidation', key === 'length' ? 'use static length' : 'index')
+    return site.failure('PropertyValidation', key === 'length' ? 'read-only length' : 'index')
 }
 
 export function target(n, raw, path, limit, site) {
     const key = path ? bracket(raw, limit, site) : numeric(raw, site)
     const offset = failed(key) ? undefined : integer(key)
     const index = offset < 0 ? n + offset : offset
-    return { key, index, hit:index >= 0 && index < n }
+    const nonIndex = path && failed(key) && (typeof raw === 'string' || typeof raw === 'number')
+    return { key, index, hit:index >= 0 && index < n, nonIndex }
 }
 
-export function point(ctx) {
+export function point(ctx,methods) {
     const { a, args, name, label, site, limit } = ctx
     const n = a.length
     const remove = name === 'delete' || name === 'deleteAt'
     const path = name === 'assign' || name === 'delete'
     const copying = name === 'with'
-    if (remove && !a.cells.some(occupied)) return ctx.publish({}, [])
+    const reserved = name === 'delete' && (args[0] === 'length' || methods.includes(args[0]))
+    if (remove && !reserved && !a.cells.some(occupied)) return ctx.publish({}, [])
     if (name === 'hasOwnAt' && a.cells.every(c => !c.present)) return ctx.answer(false)
     if (name === 'at' && a.cells.every(c => visible(c) === undefined)) return ctx.answer(undefined)
 
-    const { key, index, hit } = target(n,args[0],path,limit,site)
+    const { key, index, hit, nonIndex } = target(n,args[0],path,limit,site)
+    if (nonIndex) return remove && !reserved ? ctx.publish({}, []) :
+        ctx.publish({ rejects:[...a.rejects,report([key])] }, ['rejection'], ctx.failure([key]))
     if (name === 'hasOwnAt') return ctx.answer(failed(key) ? asUse(key, BOOLEAN) : hit && a.cells[index].present)
     if (name === 'at') return ctx.answer(failed(key) ? ctx.failure([key]) : read(a, index, limit))
     if (failed(key) && key.skip) return ctx.veto([key])
@@ -66,7 +70,7 @@ export function extent(n, name, raw, limit, site) {
     if (failed(m)) return { grow, trim, error:m }
     const length = name === 'growBy' ? n + m : name === 'growTo' ? Math.max(n, m)
         : name === 'trimBy' ? Math.max(0, n - m) : name === 'trimTo' ? Math.min(n, m) : m
-    return length === n && name !== 'length' ? null : { grow, trim, length }
+    return length === n && name !== 'resize' ? null : { grow, trim, length }
 }
 
 export function resize(ctx) {
@@ -87,9 +91,9 @@ export function resize(ctx) {
     if (length > limit) return ctx.overflow()
     const cells = a.cells.slice(0, length)
     while (cells.length < length) cells.push(cell(hole, label('grow', cells.length)))
-    const tokens = name === 'length' ? resizeTokens(a.tokens, length)
+    const tokens = name === 'resize' ? resizeTokens(a.tokens, length)
         : trim ? contract(a.cells, a.tokens, length, n).outside : a.tokens
-    const rejects = name === 'length' && !length ? [] : a.rejects
+    const rejects = name === 'resize' && !length ? [] : a.rejects
     return ctx.publish({ cells, tokens, rejects }, ['length'])
 }
 

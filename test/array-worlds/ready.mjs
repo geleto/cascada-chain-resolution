@@ -74,8 +74,11 @@ function issue(i, rand, example, kind = 'ready') {
         commands.push(step(name, args))
     }
     function step(name, args) {
-        const r = run(a, name, args.map(v => literal(v)))
-        const expected = { direct: nativeExport(r.result), current: nativeExport(r.after),
+        // The incumbent assigns length. Compare the same edit with the
+        // target method, keeping the command's separate acknowledgment.
+        const r = run(a, name === 'length' ? 'resize' : name, args.map(v => literal(v)))
+        if (name === 'length') assert.equal(r.result, r.after)
+        const expected = { direct: name === 'length' ? undefined : nativeExport(r.result), current: nativeExport(r.after),
             captured: nativeExport(a), same: !r.changed, comparisons: r.actions.map(action => action.args) }
         a = r.after
         return { name, args, expected }

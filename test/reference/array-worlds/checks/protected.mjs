@@ -84,11 +84,14 @@ uncertain(ending,a => call(a,'at',-1))
 const end=ending.at(-1).result, b=end, c=b
 const list=traversal(end)
 assert.deepEqual(list.items.map(i => display(i.value)),['A','B','END','<E>'])
-assert.deepEqual(list.items[0].loop,{length:4,index0:0,index:1,first:true,last:false,revindex:4,revindex0:3})
+assert.deepEqual(list.items[0].loop,{length:4,index0:0,index:1,first:true,last:false,revindex:4,revindex0:3,
+    structuralError:false})
+assert.deepEqual(list.items.map(x=>x.loop.structuralError),[false,false,false,true])
 assert.equal(list.items.at(-1).loop.last,true)
 for (const source of [end,edit(end,'reverse'),edit(repair(b),'reverse'),c]) {
     const copy=loopCopy(source,arr())
     assert.equal(copy.length,4)
+    assert(traversal(copy).items.every(x=>!x.loop.structuralError))
     assert.deepEqual(cells(copy),sequence(source))
     assert.equal(query(copy).error,E.error)
     assert.equal(traversal(view(copy,'complete')).refused,null)

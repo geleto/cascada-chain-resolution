@@ -38,7 +38,7 @@ const ctx={capacity:f}
 const join=(base,...inputs)=>C.adopt(apply(base,"concat",inputs,ctx).direct)
 const length=v=>shape(v).length
 const receiver=(v,op,...inputs)=>C.receiver(apply(v,op,inputs,ctx).next,v)
-const resetOwner=v=>C.receiver(edit(v,L.lengthWrite,0),v,true)
+const resetOwner=v=>C.receiver(edit(v,"resize",0),v,true)
 const resolved=t=>C.status(t).state
 const slices=(v,view)=>[
     copy(v,"slice",-1),
@@ -102,7 +102,7 @@ function boundary() {
     // boundary. An unplaced report there has no hypothetical index.
     assert.equal(shape(restored,COMPLETE).admission,true)
     assert.deepEqual(exact(receiver(full,L.missing,bad(g))),["F"])
-    assert.deepEqual(exact(receiver(full,L.lengthWrite,bad(e))),["E"])
+    assert.deepEqual(exact(receiver(full,"resize",bad(e))),["E"])
     assert.equal(read(full,M),undefined)
     assert.equal(read(full,-M-1),undefined)
     assert.equal(slot(full,-M).cell.present,false)

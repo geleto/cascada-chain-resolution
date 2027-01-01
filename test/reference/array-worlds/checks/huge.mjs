@@ -50,7 +50,7 @@ export function hugeChecks() {
                 else assert.equal(out.length,0)
             }
         }
-        let gaps = edit(arr(),'length',F)
+        let gaps = edit(arr(),'resize',F)
         for (let i=0;i<14;i++) {
             if (i===4) {
                 const result = call(view(gaps,p),'flat',Infinity)

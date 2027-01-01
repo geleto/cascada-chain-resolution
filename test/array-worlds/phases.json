@@ -1,6 +1,6 @@
 {
   "revision": "4699554a4582add923812ea3fd562e1e221cd980",
-  "digest": "78a470260e312c537172b87c7129ec9ffb1104993497af4e463cc81a260bfc4d",
+  "digest": "8e3f42b4de1cfe3e4bfd616a23bb11a42efea4b1cff266cdce06f6f075762c46",
   "all": {
     "ids": 1853,
     "byKind": {
@@ -119,7 +119,7 @@
     "distinctQuestions": 732743,
     "effects": 49023,
     "comparisons": 213441,
-    "openDeadlines": 31689,
+    "openDeadlines": 31599,
     "commandLists": 325,
     "probeRecipes": 213,
     "firstLive": {
@@ -134,9 +134,9 @@
     "isolated": 1182,
     "classified": {
       "ordinary": {
-        "contrast": 3061,
+        "contrast": 3047,
         "matching overlap": 302,
-        "invariant": 648,
+        "invariant": 662,
         "no common question": 57
       },
       "isolated": {
@@ -230,7 +230,7 @@
     "distinctQuestions": 438345,
     "effects": 24660,
     "comparisons": 153690,
-    "openDeadlines": 24618,
+    "openDeadlines": 24582,
     "commandLists": 0,
     "probeRecipes": 5,
     "firstLive": {
@@ -280,7 +280,7 @@
     "distinctQuestions": 219905,
     "effects": 11439,
     "comparisons": 30462,
-    "openDeadlines": 3897,
+    "openDeadlines": 3843,
     "commandLists": 135,
     "probeRecipes": 115,
     "firstLive": {
@@ -295,7 +295,7 @@
     "compared": 20514,
     "trials": 3429,
     "questions": 51352,
-    "controls": 9692,
+    "controls": 9695,
     "differences": 0,
     "refinements": 846,
     "refinedCheckpoints": 2613,
@@ -611,7 +611,7 @@
         "distinctQuestions": 133702,
         "effects": 6561,
         "comparisons": 19455,
-        "openDeadlines": 2313,
+        "openDeadlines": 2259,
         "commandLists": 70,
         "probeRecipes": 31,
         "firstLive": {

@@ -54,7 +54,7 @@ function spreadCases(policy) {
             }
             const dependent = t.produce('nested edit',() => 2,[expand])
             const local = t.produce('local',() => M-1+concat.length-2,deps)
-            const clear = () => expand.error || nativeExport(edit(concat,'length',0))
+            const clear = () => expand.error || nativeExport(edit(concat,'resize',0))
             const reset = t.observe('reset',clear,'held')
             assert.equal(reset.timing,REQUIRED)
             assert.deepEqual(reset.value,[])

@@ -80,7 +80,7 @@ function throughAppend(policy) {
                 const cause = query(a).error
                 assert.equal(cause.kind,'PropertyValidation')
                 assert.equal(cause.address,'100')
-                assert.match(cause.advice,/length.*push!/)
+                assert.match(cause.advice,/resize!.*push!/)
                 assert.equal(cause.source,'R')
             }
         }
@@ -121,7 +121,7 @@ function history(policy) {
     const some = (a,i,v,source = 'R') => run(a,'assign',[i,v],{source}).after
     const a = view(arr('A','B'),policy)
     const old = some(a,100,G)
-    const retry = some(edit(old,'length',101),100,9)
+    const retry = some(edit(old,'resize',101),100,9)
     assert.equal(retry.length,101)
     assert.equal(read(retry,100),9)
     assert.equal(call(retry,'hasOwnAt',99),false)
@@ -160,7 +160,10 @@ function history(policy) {
     expectErrors(call(arr(old),'flat',1))
     expectErrors(call(arr(old),'concat'),'R')
     expectErrors(edit(old,'trimTo',0),'R')
-    expectErrors(edit(drained.after,'length',0))
+    const reset=run(drained.after,'resize',[0])
+    assert(reset.changed,'equal resize clears a zero-length rejection')
+    assert.equal(reset.result,reset.after)
+    expectErrors(reset.after)
     const b = some(view(literal([,'B']),policy),100,9)
     const replaced = edit(b,'setAt',-1,'Z')
     const dense = call(b,'with',-1,'Z')
@@ -231,7 +234,7 @@ function groups() {
         assert.deepEqual(sequence(view(pushed,'prefix')),[7,both])
         expectErrors(traversal(view(pushed,'complete')).refused,G)
         expectErrors(nativeExport(old),...same ? [G] : [G,'R'])
-        const clipped = edit(old,'length',1)
+        const clipped = edit(old,'resize',1)
         assert.deepEqual(sequence(clipped),[7,rejected])
         assert.equal(traversal(clipped).items[1].source.errorPosition,undefined)
         assert.equal(edit(old,'growTo',1),old)
@@ -239,7 +242,7 @@ function groups() {
         assert.deepEqual(cells(repair(clipped)),[7])
     }
     const rows = worlds({K:[0,1,F]}, ({K}) => {
-        const s = call(edit(arr(),'length',E),'slice',0,K)
+        const s = call(edit(arr(),'resize',E),'slice',0,K)
         return { s, marked:edit(s,'assign',E,9) }
     })
     const reader = new Cursor(rows.map(r => r.result.marked)).grant(0,1)
@@ -252,7 +255,7 @@ function groups() {
         const drain = run(marked,'splice',[0,1])
         assert.deepEqual(sequence(drain.after),['<E>'])
         assert.equal(drain.result.tokens.length,marked.tokens.length)
-        expectErrors(edit(marked,'length',0))
+        expectErrors(edit(marked,'resize',0))
     }
 }
 
@@ -272,7 +275,10 @@ function widths(policy) {
         assert(new Cursor(rows.map(r => r.result[key])).grant(0,1).request().byWorld)
         uncertain(rows,r => sources(query(r[key])))
     }
-    atOnce(rows,r => r.d === empty,'identity',true)
+    uncertain(rows,r => r.d === empty)
+    uncertain(rows,r => has(r.d))
+    atOnce(rows,r => r.d.length,'bounds',0)
+    atOnce(rows,r => nativeExport(repair(r.d)),'assignment',[])
     const live = worlds({K:[0,1,W]},({K}) => {
         const a = call(view(arr(0),policy),'concat',call(arr(1),'slice',0,K))
         return edit(a,'assign',1,9)

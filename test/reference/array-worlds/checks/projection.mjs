@@ -202,7 +202,7 @@ function widths() {
         const original=Array(n)
         for (let i=0;i<n;i++) if (mask & 1<<i) original[i]=bad('payload-'+i)
         const old=version(literal(original),{tokens:occurrence('u',H,g)})
-        for (const op of ['length','trimBy','trimTo','growBy','growTo']) {
+        for (const op of ['resize','trimBy','trimTo','growBy','growTo']) {
             const grow=op.startsWith('grow')
             const fixed=grow && op==='growTo' && n===limit || op.startsWith('trim') && !n
             const r=run(old,op,[E],{limit})
@@ -211,8 +211,7 @@ function widths() {
                 assert.equal(r.after,old)
                 assert.deepEqual(r.writes,[])
             } else {
-                if (op==='length') assert.equal(r.result,undefined)
-                else expectErrors(r.result,E)
+                expectErrors(r.result,E)
                 const a=r.after
                 assert.equal(a.length,n)
                 assert.deepEqual(a.tokens.filter(t => t.id==='u'),old.tokens)
@@ -230,7 +229,7 @@ function widths() {
             // length write of the existing value and the overflow boundary.
             for (let k=0;k<=limit;k++) {
                 const expected=original.slice()
-                const m={length:k,trimBy:Math.max(0,n-k),trimTo:Math.min(n,k),
+                const m={resize:k,trimBy:Math.max(0,n-k),trimTo:Math.min(n,k),
                     growBy:n+k,growTo:Math.max(n,k)}[op]
                 const next=run(old,op,[k],{limit})
                 if (m>limit) {
@@ -238,14 +237,14 @@ function widths() {
                     assert.equal(next.after.baseline,old)
                 } else {
                     expected.length=m
-                    assert.equal(next.changed,op==='length' || m!==n)
+                    assert.equal(next.changed,op==='resize' || m!==n)
                     const a=next.after
                     assert.equal(a.length,m)
                     for (const [i,c] of a.cells.entries()) {
                         assert.equal(c.present,Object.hasOwn(expected,i))
                         assert.equal(c.data,expected[i])
                     }
-                    assert.deepEqual(gaps(a),op==='length' && g>=m ? [] : [Math.min(g,m)])
+                    assert.deepEqual(gaps(a),op==='resize' && g>=m ? [] : [Math.min(g,m)])
                 }
                 widths++
             }

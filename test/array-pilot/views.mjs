@@ -20,7 +20,7 @@ const received=instrumentRuntime([
         tick("function at(node, index, rear = false) {","placements"),
         tick("const back=rear!==node.reversed","visits")]],
     ["array/observe.js",[tick("function traversal(part,policy) {","projections")]],
-    ["array/traversal.js",[tick("function inspect(binding) {","deliveries"),
+    ["array/traversal.js",[tick("function inspect(binding,retain=false) {","deliveries"),
         tick("function value() {","values"),tick("function partial() {","diagnostics"),
         tick("function positions(length,index0,revindex0,first,last) {","fields")]],
     ["array/container.js",[tick("function make([head,...rest],points,blocks) {","structural")]],
@@ -68,7 +68,7 @@ function measureSelections(n,pending) {
     assert.deepEqual(discarded,retained)
     const changed=reset()
     const old=selected
-    const current=edit(old,L.lengthWrite,0)
+    const current=edit(old,"resize",0)
     assert.equal(shape(current).length,0)
     const reads=reset()
     for (const s of saved) assert.equal(s.ask({kind:D.RANGE,rear:true}).use.value,"T")
@@ -136,6 +136,7 @@ function run(n,structural,close) {
                 assert.equal(step.loop.index0,i)
                 assert.equal(step.loop.revindex0,view.count-1-i)
                 assert.equal(step.source.present,terminal ? undefined : true)
+                assert.equal(step.loop.structuralError,terminal)
                 if (!i || i===max-1) assert.equal(step.value().origins,e)
                 delivered++
             }
@@ -192,7 +193,7 @@ function branches(n) {
     const shifted=edit(old,"splice",2,0,"middle")
     assert.deepEqual(exported(copy(shifted,"slice",2,3)),["middle"])
     assert.equal(shape(copy(shifted,"slice",-3,-2),COMPLETE).admission,false)
-    const empty=edit(shifted,L.lengthWrite,0)
+    const empty=edit(shifted,"resize",0)
     assert.deepEqual(exported(empty),[])
     assert.equal(kept.at(-1).ask({kind:D.ERROR_BOUND}).exact.size,n)
     assert.equal(shape(old,ORDERED).count,5)

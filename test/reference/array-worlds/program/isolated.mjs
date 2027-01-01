@@ -107,19 +107,19 @@ export function isolated(p,policy,route,limit=M) {
             const out=edit(c)
             return out.rejects.length>0 || failed(peek(out,n-1))
         },'error')
-        publication(store,true,({K}) => failed(K) || K===M ?
-            ['all indexes',...n<M ? ['rejection'] : []] : K===n ? ['rejection'] : ['slot:'+K],choices)
+        publication(store,true,({K}) => failed(K) ?
+            ['all indexes',...n<M ? ['rejection'] : []] : K>=n ? ['rejection'] : ['slot:'+K],choices)
     }
     function resize() {
         const [grow,store,unchanged,,push,old,repair,last]=commands
-        const n=grow.args[1]
+        const n=grow.args[0]
         const [index,value]=store.args
         const base=sparseResize(transport(sparse(p.initial[grow.source],policy)),n)
         const written=sparseWrite(base,index,value,{source:store.id})
         const noOp=sparsePush(written,[],site(unchanged))
         const pushed=sparsePush(noOp.after,push.args,site(push))
         const fixed=sparseRepair(pushed.after)
-        answer(grow,undefined,'assignment')
+        answer(grow,array(),'resize')
         answer(store,undefined,'assignment')
         answer(unchanged,noOp.result)
         answer(push,pushed.result)
@@ -181,8 +181,8 @@ export function isolated(p,policy,route,limit=M) {
         const [v,clear,restored,fix,old,project,data]=later
         const [key,payload]=edit.args
         const [tail]=push.args
-        const reset=key==='length'
-        const point=key===0
+        const reset=edit.op==='resize!'
+        const point=edit.op==='set' && key===0
         const base=transport(sparse(p.initial[resize.source],policy))
         const domain={K:[0,1,2,M-1,M,-1,E]}
         const build=({K}) => {
@@ -193,8 +193,9 @@ export function isolated(p,policy,route,limit=M) {
                 point ? sparseWrite(grown.after,key,payload) : grown.after
             return {prior,grown,current,error}
         }
-        answer(resize,undefined,'assignment')
-        answer(edit,undefined,'assignment')
+        ask(resize,domain,({K}) => failed(K) ? K : K<0 ? site(resize).failure('InvalidArrayLength') : array(),'resize')
+        if (reset) answer(edit,array(),'resize')
+        else answer(edit,undefined,'assignment')
         ask(push,domain,c => build(c).grown.result)
         answer(edge,tail,'bounds')
         answer(visible,array(),'held')
@@ -378,11 +379,12 @@ export function isolated(p,policy,route,limit=M) {
     const apply={
         'flat read':depth,
         'set read read has':write,
-        'set set push! capture push! read repair at':resize,
+        'resize! set push! capture push! read repair at':resize,
         'set capture splice! read errors read at errors repair at':splice,
         'set capture toSpliced read errors read at errors repair at':splice,
-        'set push! at capture move repair read':deferred,
-        'set push! at capture move set read':deferred,
+        'resize! push! at capture move repair read':deferred,
+        'resize! push! at capture move resize! read':deferred,
+        'resize! push! at capture move set read':deferred,
         'concat set capture scoped capture read set repair read read':scope,
         'concat at slice read set has capture set':selected,
         'concat slice set export export':selected,

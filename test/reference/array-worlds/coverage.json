@@ -5,25 +5,25 @@
   "phaseVisits": 2320722,
   "checkpoints": 54024,
   "settled": 37431,
-  "writes": 28938,
+  "writes": 28524,
   "actions": 84,
-  "bodies": 95202,
+  "bodies": 95256,
   "timings": {
-    "required now": 3107881,
-    "incorrect now": 182039
+    "required now": 3107278,
+    "incorrect now": 182642
   },
-  "sampleOnly": 790489,
-  "bindings": 148616,
-  "parked": 2173,
+  "sampleOnly": 790129,
+  "bindings": 148680,
+  "parked": 2197,
   "refused": 3940,
-  "exhausted": 13692,
+  "exhausted": 13644,
   "refinements": 90411,
   "errors": {
-    "possible": 206660,
-    "certain": 138730,
-    "confirmed": 137662,
+    "possible": 206648,
+    "certain": 138400,
+    "confirmed": 137332,
     "certainWithoutCommon": 1068,
-    "exact": 129652
+    "exact": 129472
   },
   "matrix": [
     {
@@ -1467,6 +1467,75 @@
       }
     },
     {
+      "method": "resize",
+      "policy": "ordered",
+      "roles": 6,
+      "worlds": 171,
+      "other": 99,
+      "reject": 18,
+      "typed": 18,
+      "skip": 18,
+      "symbol": 18,
+      "throw": 0,
+      "direct": 108,
+      "veto": 18,
+      "blocked": 0,
+      "structural": 90,
+      "rejection": 18,
+      "member": 94,
+      "diagnostics": {
+        "InvalidArrayLength": 36,
+        "ScalarConversionFailed": 18,
+        "OperationInputFailed": 83
+      }
+    },
+    {
+      "method": "resize",
+      "policy": "prefix",
+      "roles": 6,
+      "worlds": 171,
+      "other": 99,
+      "reject": 18,
+      "typed": 18,
+      "skip": 18,
+      "symbol": 18,
+      "throw": 0,
+      "direct": 108,
+      "veto": 18,
+      "blocked": 0,
+      "structural": 90,
+      "rejection": 18,
+      "member": 94,
+      "diagnostics": {
+        "InvalidArrayLength": 36,
+        "ScalarConversionFailed": 18,
+        "OperationInputFailed": 83
+      }
+    },
+    {
+      "method": "resize",
+      "policy": "complete",
+      "roles": 6,
+      "worlds": 171,
+      "other": 99,
+      "reject": 18,
+      "typed": 18,
+      "skip": 18,
+      "symbol": 18,
+      "throw": 0,
+      "direct": 108,
+      "veto": 18,
+      "blocked": 0,
+      "structural": 90,
+      "rejection": 18,
+      "member": 94,
+      "diagnostics": {
+        "InvalidArrayLength": 36,
+        "ScalarConversionFailed": 18,
+        "OperationInputFailed": 83
+      }
+    },
+    {
       "method": "growTo",
       "policy": "ordered",
       "roles": 6,
@@ -2349,7 +2418,7 @@
       "blocked": 0,
       "structural": 0,
       "rejection": 153,
-      "member": 134,
+      "member": 114,
       "diagnostics": {
         "PropertyValidation": 81,
         "InvalidPathSegment": 18,
@@ -2372,7 +2441,7 @@
       "blocked": 0,
       "structural": 0,
       "rejection": 153,
-      "member": 134,
+      "member": 114,
       "diagnostics": {
         "PropertyValidation": 81,
         "InvalidPathSegment": 18,
@@ -2395,7 +2464,7 @@
       "blocked": 0,
       "structural": 0,
       "rejection": 153,
-      "member": 134,
+      "member": 114,
       "diagnostics": {
         "PropertyValidation": 81,
         "InvalidPathSegment": 18,
@@ -2417,11 +2486,11 @@
       "veto": 15,
       "blocked": 0,
       "structural": 0,
-      "rejection": 15,
-      "member": 89,
+      "rejection": 33,
+      "member": 69,
       "diagnostics": {
+        "PropertyValidation": 18,
         "OperationInputFailed": 69,
-        "PropertyValidation": 30,
         "InvalidPathSegment": 15
       }
     },
@@ -2440,11 +2509,11 @@
       "veto": 15,
       "blocked": 0,
       "structural": 0,
-      "rejection": 15,
-      "member": 89,
+      "rejection": 33,
+      "member": 69,
       "diagnostics": {
+        "PropertyValidation": 18,
         "OperationInputFailed": 69,
-        "PropertyValidation": 30,
         "InvalidPathSegment": 15
       }
     },
@@ -2463,81 +2532,12 @@
       "veto": 15,
       "blocked": 0,
       "structural": 0,
-      "rejection": 15,
-      "member": 89,
+      "rejection": 33,
+      "member": 69,
       "diagnostics": {
+        "PropertyValidation": 18,
         "OperationInputFailed": 69,
-        "PropertyValidation": 30,
         "InvalidPathSegment": 15
-      }
-    },
-    {
-      "method": "length",
-      "policy": "ordered",
-      "roles": 6,
-      "worlds": 171,
-      "other": 99,
-      "reject": 18,
-      "typed": 18,
-      "skip": 18,
-      "symbol": 18,
-      "throw": 0,
-      "direct": 0,
-      "veto": 18,
-      "blocked": 0,
-      "structural": 90,
-      "rejection": 18,
-      "member": 94,
-      "diagnostics": {
-        "InvalidArrayLength": 36,
-        "ScalarConversionFailed": 18,
-        "OperationInputFailed": 83
-      }
-    },
-    {
-      "method": "length",
-      "policy": "prefix",
-      "roles": 6,
-      "worlds": 171,
-      "other": 99,
-      "reject": 18,
-      "typed": 18,
-      "skip": 18,
-      "symbol": 18,
-      "throw": 0,
-      "direct": 0,
-      "veto": 18,
-      "blocked": 0,
-      "structural": 90,
-      "rejection": 18,
-      "member": 94,
-      "diagnostics": {
-        "InvalidArrayLength": 36,
-        "ScalarConversionFailed": 18,
-        "OperationInputFailed": 83
-      }
-    },
-    {
-      "method": "length",
-      "policy": "complete",
-      "roles": 6,
-      "worlds": 171,
-      "other": 99,
-      "reject": 18,
-      "typed": 18,
-      "skip": 18,
-      "symbol": 18,
-      "throw": 0,
-      "direct": 0,
-      "veto": 18,
-      "blocked": 0,
-      "structural": 90,
-      "rejection": 18,
-      "member": 94,
-      "diagnostics": {
-        "InvalidArrayLength": 36,
-        "ScalarConversionFailed": 18,
-        "OperationInputFailed": 83
       }
     }
   ]

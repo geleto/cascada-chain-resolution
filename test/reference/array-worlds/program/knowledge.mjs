@@ -74,8 +74,7 @@ export function provenance(input,{plan,before,deliveries},policy,axes) {
             (op==='read' || op==='move') && !args.length
         const state=fresh()
         const field=base?.fields?.get(args[0])
-        const indexWrite=op==='set' && !Array.isArray(args[0]) &&
-            (args[0]!=='length' || input.keyForm?.[id]==='computed')
+        const indexWrite=op==='set' && !Array.isArray(args[0])
         const compared=op==='same' && args[0]?.from && !args[0].path?.length &&
             resolve(args[0].from,ordinal)?.identity
         if (base?.identity && compared) {
@@ -228,7 +227,7 @@ export function provenance(input,{plan,before,deliveries},policy,axes) {
                         after.fields.set(key,value)
                     }
                 }
-                if (op==='set' && args[0]==='length' && args[1]?.error && input.keyForm?.[id]!=='computed')
+                if (op==='resize!' && args[0]?.error)
                     after.width=base.width
             }
             output.set(source,after)

@@ -1,7 +1,7 @@
 // Run the role grammar after a separate earlier failure. This does not
 // couple the next method's argument to the control that damaged the input.
 import assert from 'node:assert/strict'
-import { Sequence, command, edit, call, repair, read, loopLength, query, nativeExport,
+import { Sequence, command, run, edit, call, repair, read, loopLength, query, nativeExport,
     sameReport, traversal, failed, report } from '../index.mjs'
 import { cases, evaluate } from '../grammar.mjs'
 import { F, G, H, expectErrors } from './helpers.mjs'
@@ -16,7 +16,7 @@ const histories={
     copied:a => edit(a,'copyWithin',1,0,H),
     terminal:a => edit(a,'growBy',H),
     stored:a => repair(edit(edit(a,'pop'),'splice',F,0,'X')),
-    blocked:a => edit(a,'deleteLength')
+    blocked:a => run(a,'slice',[],{bang:true}).after
 }
 
 // Derive one terminal from all surviving causes independently of the
@@ -80,7 +80,7 @@ for (const test of cases()) {
             assert.equal(before.length,test.n,name)
             assert.equal(changed,before!==after)
             assert.equal(changed,writes.length>0)
-            const ack=['assign','delete','length'].includes(test.method)
+            const ack=['assign','delete'].includes(test.method)
             if (ack) assert.equal(result,undefined)
             if (before.status) {
                 assert.equal(after,before)
@@ -93,7 +93,7 @@ for (const test of cases()) {
                     assert(sameReport(after.rejects.at(-1),ack ? K : result))
                 }
             }
-            if (test.method==='length' && !after.length) assert.equal(after.rejects.length,0)
+            if (test.method==='resize' && result===after && !after.length) assert.equal(after.rejects.length,0)
             else before.rejects.forEach((v,i) => assert.equal(after.rejects[i],v))
             checkOutput(owner)
             if (test.method==='splice') checkOutput(result)

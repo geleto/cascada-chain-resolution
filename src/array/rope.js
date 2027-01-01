@@ -65,9 +65,17 @@ export function transform(node,apply,lazy=false,known) {
 // A fixed write labels an interval by its original destination. Carry
 // that coordinate through cuts and reflection without splitting a run.
 // Other maps preserve it. A new publication replaces it at the same layer.
-export function stamp(node,apply,start) {
+export function stamp(node,apply,start,step=1) {
     const write={apply}
-    return mapped(node,write,{write,start,step:1},uniform(node))
+    return mapped(node,write,{write,start,step},uniform(node))
+}
+
+// Rebuild a run obtained from visitRuns without repeating the first
+// destination. A clipped or reflected run still has its original stride.
+const same=x=>x
+export function run(length,x,step) {
+    const data=span(length,x)
+    return step && length>1 && x?.coordinate!==undefined ? stamp(data,same,x.coordinate,step) : data
 }
 
 function origin(node,offset,step=1) {
@@ -109,9 +117,12 @@ export function projected(start,length,project,extent,reversed=false) {
 function branch(left, right) {
     if (!left.deferred && !right.deferred && !left.left && !right.left && left.placement === right.placement)
         return span(left.length + right.length, left.placement)
-    if (left.deferred || right.deferred)
-        return Object.assign(new Deferred(),{left,right,length:left.length+right.length,
+    if (left.deferred || right.deferred) {
+        const a=uniform(left),b=uniform(right)
+        const known={packed:a.packed && b.packed,stable:a.stable && b.stable,unmarked:a.unmarked && b.unmarked}
+        return Object.assign(new Deferred(),{left,right,known,length:left.length+right.length,
             displaced:left.displaced || right.displaced,height:1+Math.max(left.height,right.height),reversed:false})
+    }
     return { left, right, length: left.length + right.length,
         height: 1 + Math.max(left.height, right.height), reversed: false,
         marked: left.marked + right.marked, present: left.present + right.present,
@@ -297,7 +308,8 @@ export function visitRuns(node,take,offset=0,rear=false) {
     if (node.project) {
         for (let i=0;i<node.length;) {
             const k=remaining(node,i,rear)
-            if (take(at(node,i,rear),k,offset+i)===false) return false
+            const start=rear ? node.length-i-k : i
+            if (!visitRuns(materialize(restrict(node,start,start+k)),take,offset+i,rear)) return false
             i+=k
         }
         return true
@@ -325,8 +337,13 @@ export function fold(node, measure, forward = new Map(), backward = new Map()) {
                 read(rear ? part.left : part.right,back,offset+first.length))
         } else if (part.steps) {
             const value=rear ? reverse(part) : part
-            result=fold(value.source,{empty:measure.empty,combine:measure.combine,
+            result=fold(value.source,{empty:measure.empty,combine:measure.combine,restamp:measure.restamp,
                 run:(x,k,i)=>measure.run(mappedUse(x,value,i),k,offset+i)})
+            // An eager, geometry-preserving rewrite may share the same
+            // rebuilt unit at several offsets. Reattach its coordinates
+            // outside that unit, just as on the original DAG.
+            if (value.stamp && measure.restamp)
+                result=stamp(result,same,value.stamp.start,value.stamp.step)
         } else if (part.project) result=read(materialize(part),rear,offset)
         else result = measure.run(part.placement, part.length,offset)
         memo.set(part,result)

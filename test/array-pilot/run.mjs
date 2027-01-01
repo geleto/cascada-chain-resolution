@@ -9,7 +9,7 @@ import { run } from "./routes.mjs"
 const trials=[
     "gate","composition-review","demand","supply","suppliers","consumers","refinement","interleavings","checkpoints","coordinates","runs","scatter","stored","leaves","reports","agreement",
     "decisions-l0","composition","validity","replacement","blocking","transport","physical","status","expand","compact","cycles",
-    "credit","members","capacity-work","overwrite","directional","repair",
+    "credit","cursor-refinement","members","capacity-work","overwrite","directional","repair",
     "writes","ranks","cuts","live-widths","views","evidence","typing-work","ownership",
     "structural-work","patterns","pattern-spans","histories","depth","width --counts","healthy --counts",
     "rope","dense","width","width-kernel","public-healthy","healthy",
@@ -38,7 +38,7 @@ for (const spec of trials) {
     if (selected.length && !selected.includes(name)) continue
     const tag="pilot-"+spec.replace(" --","-")
     if (name==="gate") args.push("--ledger",fileURLToPath(
-        new URL("../../logs/phase2/pilot-checkpoints.ndjson",import.meta.url)))
+        new URL("../../logs/phase2/"+tag+".ledger.ndjson",import.meta.url)))
     const start=performance.now()
     const required=name==="gate" ? ["lower","transfer","evaluate","project"] : [
         (moduleFor[name] ?? "evaluate")+".js"]

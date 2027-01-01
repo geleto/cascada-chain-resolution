@@ -7,11 +7,14 @@ import { command, capture, call, edit, literal, run, view, views, nativeExport, 
 import { E, F, arr, expectErrors, atOnce, uncertain } from './helpers.mjs'
 
 const get = (v,...path) => capture(v,path,false)
-const resize = (a,n) => issue(a,[],'assign',['length',n],{staticKey:true})
+const resize = (a,n) => issue(a,[],'resize',[n])
 
 function issue(root,path,name,args,options) {
     const out = command(root,path,name,args,options)
-    assert.equal(out.result,undefined)
+    if (name === 'resize') {
+        if (!failed(out.result)) assert.equal(out.result,get(out.after,...path))
+        else expectErrors(query(out.after),out.result)
+    } else assert.equal(out.result,undefined)
     return out.after
 }
 
@@ -132,11 +135,9 @@ function keys(p) {
             const out = issue(a,[],op,[key,4])
             assert.equal(out.length,3)
             assert.equal(out.rejects.length,Number(op === 'assign'))
-            assert.equal(query(out).error.kind,'PropertyValidation')
-            for (const i of [0,1,2]) {
-                if (op === 'delete' && i === 1) assert.equal(read(out,1),undefined)
-                else expectErrors(read(out,i),op)
-            }
+            assert.equal(out.cells,a.cells)
+            if (op === 'assign') assert.equal(query(out).error.kind,'PropertyValidation')
+            else assert.equal(out,a)
             assert.equal(physical[key],'outside')
             const empty = view(arr(),p)
             const none = issue(empty,[],op,[key,4])
@@ -169,24 +170,23 @@ function keys(p) {
         assert.equal(fixed.rejects.length,0)
         if (A === 'length' && B === 'length') {
             assert.equal(lastWrite.after.item.rejects.length,2)
-            for (const i of [0,1,2]) {
-                assert(call(fixed,'hasOwnAt',i))
-                expectErrors(read(fixed,i),'first','second')
-            }
+            assert.deepEqual(nativeExport(fixed),[1,,3])
         }
         if (B === 1) assert.equal(read(fixed,1),4)
     }
     for (const spelling of ['dot','literal']) {
-        const opts = {staticKey:true,source:spelling}
-        const empty = issue(start,['item'],'assign',['length',0],opts)
-        const grown = issue(empty,['item'],'assign',['length',4],opts)
+        const opts = {source:spelling}
+        const empty = issue(start,['item'],'resize',[0],opts)
+        const grown = issue(empty,['item'],'resize',[4],opts)
         assert.deepEqual(nativeExport(grown.item),Array(4))
         for (const {item} of [empty,start,grown]) {
             const removed = issue({item},['item'],'delete',['length'],opts)
-            assert.equal(get(removed,'item').error.kind,'PropertyValidation')
-            assert.equal(get(removed,'item').error.source,spelling)
-            assert.equal(issue(removed,['item'],'repair').item,item)
-            const invalid = issue({item},['item'],'assign',['length',-1],opts)
+            assert.equal(get(removed,'item','length'),item.length)
+            assert.equal(removed.item.cells,item.cells)
+            assert.equal(query(removed).error.kind,'PropertyValidation')
+            assert.equal(query(removed).error.source,spelling)
+            assert.deepEqual(nativeExport(repair(removed.item)),nativeExport(item))
+            const invalid = issue({item},['item'],'resize',[-1],opts)
             assert.equal(get(invalid,'item','length'),item.length)
             assert.equal(query(invalid).error.kind,'InvalidArrayLength')
             assert.equal(query(invalid).error.source,spelling)
@@ -460,7 +460,7 @@ function generated(caseIndex) {
             steps.push(['assign',String(k),v,native.slice()])
         } else if (kind === 1) {
             native.length = pick(12)
-            steps.push(['assign','length',native.length,native.slice()])
+            steps.push(['resize','length',native.length,native.slice()])
         } else {
             const k = pick(native.length+3)
             delete native[k]
@@ -479,8 +479,8 @@ function propertyPrograms() {
             let a = view(literal(source),p)
             for (const [j,[op,key,v,native]] of steps.entries()) {
                 const label = i + '.' + j
-                const length = key === 'length'
-                const beyond = op === 'assign' && !length && Number(key) >= expected.length
+                const length = op === 'resize'
+                const beyond = op === 'assign' && Number(key) >= expected.length
                 if (grow && beyond) {
                     expected.length = Number(key)+1
                     a = resize(a,expected.length)
@@ -488,7 +488,7 @@ function propertyPrograms() {
                     if (p === 'ordered') resizes++
                 }
                 const wrote = op === 'assign' || Object.hasOwn(expected,key)
-                const next = issue(a,[],op,[key,v],{staticKey:length,source:label})
+                const next = issue(a,[],op,length ? [v] : [key,v],{source:label})
                 assert.equal(a !== next,wrote)
                 if (beyond && !grow) {
                     if (p === 'ordered') misses++

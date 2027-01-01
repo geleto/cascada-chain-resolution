@@ -32,7 +32,7 @@ function checkEvidence({evidence:e,value,timing}) {
 function checkPoint(owner,o,method) {
     assert.equal(o.changed,o.before!==o.after)
     assert.equal(o.changed,Boolean(o.writes.length))
-    if (['assign','delete','length'].includes(method)) assert.equal(o.result,undefined)
+    if (['assign','delete'].includes(method)) assert.equal(o.result,undefined)
     else if (o.veto) assert(failed(o.result))
     if (!(owner instanceof Sequence) || owner.status) {
         assert(o.refusal && failed(o.count))

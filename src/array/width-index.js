@@ -1,98 +1,170 @@
-// Park a plain length demand on shared, ordered scalar blocks. The
-// evaluator selects eligible operands and supplies both width rules.
-// All state belongs to one subscription index, never to an issued link.
+// Maintain the evaluator's scalar projections on shared ordered blocks.
+// Each block maps both ends of an incoming width interval and records the
+// largest starting width that fits every intermediate producer.
 import * as T from "./refine.js"
-import { CONTROL, ROPE, SHAPE } from "./describe.js"
-import { inheritsWidth, widthOperand } from "./transfer.js"
-import { contributionWidth } from "./flat.js"
-import { prefixWidth } from "./recovery.js"
-import { project, compose, plus, allowance } from "./width.js"
+import * as C from "./capacity.js"
+import { ROPE, SHAPE } from "./describe.js"
+import { inheritsWidth, capacityFailure } from "./transfer.js"
+import { widthOperand, measureWidth } from "./evaluate.js"
+import { project, compose, through } from "./width.js"
 import { block } from "./evidence.js"
-import { failed, WAIT } from "./facts.js"
+import { WAIT } from "./facts.js"
 import { LIMIT } from "./coordinates.js"
-import { status, OPEN, FAILED } from "./capacity.js"
 
-function cuts(a,b) {
-    const map=compose(a.map,b.map),base=a.base
-    const high=project(map,base)
-    const blockers=high ? block(a.blockers,b.blockers) : undefined
-    return {low:blockers ? 0 : high,high,base,map,blockers,combine:cuts}
+function leaf(operand,provider,work,listen,schedule) {
+    const part=T.input(0,0)
+    function update(first) {
+        const {low,high,room,blockers,producer,capacity}=measureWidth(operand,provider,work)
+        const active=producer && C.status(producer).state!==C.FIT ? producer : undefined
+        // Equal widths do not settle a selector's producer. A selected
+        // producer can also acquire a failure on the original input signal.
+        const signals=active ? block(blockers,operand.input?.blockers) : blockers
+        const next={low,high,room,blockers,producer:active,capacity,combine:combineWidths,
+            guarded:!!(active || signals)}
+        part.cancel?.()
+        part.cancel=signals ? listen(signals,()=>update(false)) : undefined
+        if (first) Object.assign(part,next)
+        else T.refine(part,next,schedule,p=>changed(p,schedule))
+    }
+    update(true)
+    return part
 }
 
-function additions(a,b) {
-    const {low,high}=plus(a,b)
-    // Only scalar widths and operation causes are needed to locate
-    // the earliest actual excess. A possible excess never gates a read.
-    const guarded=a.guarded || b.guarded
-    const proof={low,left:a.proof,right:b.proof,guarded}
-    return {low,high,proof,guarded,blockers:block(a.blockers,b.blockers),combine:additions}
+// A sole guard is forwarded. For distinct inputs use the same failure
+// propagation as a join. Checking an open block never visits its leaves.
+function combineWidths(a,b) {
+    const low=compose(a.low,b.low)
+    const high=a.low===a.high && b.low===b.high ? low : compose(a.high,b.high)
+    const room=Math.min(a.room,through(a.low,b.room))
+    let producer=a.producer ?? b.producer,cancel
+    if (a.producer && b.producer && a.producer!==b.producer) {
+        producer=C.producer()
+        cancel=C.retain(producer)
+        C.depend(producer,a.producer)
+        C.depend(producer,b.producer)
+        C.prove(producer)
+    }
+    // The cause can be selected later by a different incoming prefix.
+    const proof=producer || room<LIMIT ? {left:a,right:b} : undefined
+    return {low,high,room,producer,cancel,proof,guarded:a.guarded || b.guarded,
+        blockers:block(a.blockers,b.blockers),combine:combineWidths}
 }
 
-// Check the same order as the full join. Earlier producers can fail
-// before this edit. Within one edit the local capacity check comes first.
-// Descend only into an excessive block or an actual producer dependency.
-function invalid(p,room) {
-    if (!p.guarded && p.low<=room) return
-    if (p.left) return invalid(p.left,room) ?? invalid(p.right,room-p.left.low)
-    if (p.low>room) return failed(p.capacity)
-    const g=status(p.producer)
-    if (g.state===FAILED) return g.reason
+const denied=p=>p.producer && C.status(p.producer).state===C.FAILED
+
+// Descend only along the first proved failure. An overflow at this
+// contribution precedes failure of an operand selected by that join.
+function invalid(p,n) {
+    while (p.proof) {
+        const {left,right}=p.proof
+        if (n>left.room || denied(left)) p=left
+        else {
+            n=project(left.low,n)
+            p=right
+        }
+    }
+    return n>p.room ? capacityFailure(p.capacity) : C.status(p.producer).reason
 }
 
 function answer(entry) {
-    const {parts,base}=entry
-    let sum=parts[0]
-    for (let i=1;i<parts.length;i++) sum=sum.combine(sum,parts[i])
-    const offset=sum.map ? 0 : base
-    const lo=offset+sum.low,hi=offset+sum.high
-    const reason=sum.proof && invalid(sum.proof,LIMIT-offset)
-    if (reason) return {invalid:reason}
-    return {lo,hi,length:lo===hi ? lo : WAIT,blockers:sum.blockers}
-}
-
-function bounds(operand,use,base) {
-    if (operand.role===CONTROL) {
-        const map=prefixWidth(use,operand.counted),high=project(map,base)
-        const blockers=high ? use.blockers : undefined
-        return {low:blockers ? 0 : high,high,map,base,blockers,combine:cuts}
+    let lo=entry.base,hi=lo,blockers
+    const before=[]
+    for (const p of entry.parts) {
+        if (lo>p.room || denied(p)) return {invalid:invalid(p,lo)}
+        before.push({lo,hi})
+        lo=project(p.low,lo)
+        hi=project(p.high,hi)
+        blockers=block(blockers,p.blockers)
     }
-    const {low,high,blockers,producer}=contributionWidth(use)
-    const guarded=producer && [OPEN,FAILED].includes(status(producer).state)
-    return {low,high,guarded,blockers:low===high ? undefined : blockers,
-        proof:{low,capacity:operand.capacity,guarded,producer:guarded && producer},combine:additions}
+    if (lo!==hi) entry.before=before
+    return {lo,hi,length:lo===hi ? lo : WAIT,blockers}
 }
 
-// A prefix owns O(log n) disjoint blocks, shared with other captures.
-// Every final block notifies its users. For earlier overflow, divide
-// the remaining space among open blocks. Crossing the next multiple
-// of a power of two always wakes the reader before it can miss excess.
-// Equal thresholds share one bucket even across many different prefixes.
-function park(entry,lo) {
-    for (const p of entry.parts) if (p.guarded && p.low===p.high) T.park(p,entry)
-    const open=entry.parts.filter(p=>p.low!==p.high)
-    const distance=LIMIT+1-lo
-    const slack=entry.role!==CONTROL && allowance(distance,open.map(p=>p.high-p.low))
-    for (const p of open) {
-        T.park(p,entry)
-        if (p.map) {
-            p.offset=p.map.offset
-            p.ceiling=p.high
-        } else if (slack!==Infinity) {
-            const size=2**Math.floor(Math.log2(slack+1))
-            const at=p.low-p.low%size+size
-            const buckets=p.thresholds ??= new Map()
-            if (!buckets.has(size)) buckets.set(size,{at,users:new Set()})
-            buckets.get(size).users.add(entry)
-            entry.size=size
+// A parked demand proves that some integer still separates the two
+// bounds. Keep that proof while it holds, even if every positive cut
+// narrows the ceiling. Each test is a single scalar upper bound.
+const floor=p=>p.low.low,ceiling=p=>p.low.high,shift=p=>p.low.offset
+const upperFloor=p=>-p.high.low,upperCeiling=p=>-p.high.high,upperShift=p=>-p.high.offset
+const excess=p=>-p.room
+
+// Round the wake point toward the current value. Readers sharing a
+// power-of-two interval share one notification, with no mutable copy
+// of a reader's bound on the block.
+function until(entry,p,read,limit) {
+    const now=read(p)
+    // Prefer a common absolute boundary near the target. For example,
+    // an upper shift of N*M need not wake at each halving on its way
+    // down to M. Within one such interval use the remaining distance.
+    const edge=limit+1
+    let at=edge<0 ? -(2**Math.ceil(Math.log2(-edge))) : 2**Math.floor(Math.log2(edge))
+    if (at<=now) {
+        const size=2**Math.floor(Math.log2(edge-now))
+        at=Math.floor(edge/size)*size
+    }
+    const all=p.thresholds ??= new Map()
+    if (!all.has(read)) all.set(read,new Map())
+    const points=all.get(read)
+    let group=points.get(at)
+    if (!group) points.set(at,group={points,at,users:new Set()})
+    group.users.add(entry)
+    entry.groups.push(group)
+}
+
+// Work backwards from lo <= split < hi. Give each remaining block a
+// share of the slack. At a clamp, one bound can be independent of the
+// entire earlier history. Also preserve every intermediate capacity test.
+function park(entry,{lo,hi}) {
+    let split=lo+Math.floor((Math.min(LIMIT+1,hi)-lo-1)/2)
+    let above=split+1
+    const {parts,before}=entry
+    entry.groups=[]
+    for (let i=parts.length-1;i>=0;i--) {
+        const p=parts[i]
+        const max=Math.min(p.room,through(p.low,split))
+        const min=through(p.high,above-1)+1
+        const x=max-Math.floor((max-before[i].lo)/(i+1))
+        // Possible excess before a later contraction carries no extra
+        // slack. Do not wake readers on the way down from N*M to M.
+        const available=Math.max(0,Math.min(LIMIT+1,before[i].hi)-min)
+        const y=min && min+Math.floor(available/(i+1))
+        if (p.guarded || p.low!==p.high) {
+            T.park(p,entry)
+            until(entry,p,excess,-x)
+            if (p.low.high<=split) until(entry,p,ceiling,split)
+            else {
+                until(entry,p,floor,split)
+                until(entry,p,shift,split-x)
+            }
+            if (p.high.low>=above) until(entry,p,upperFloor,-above)
+            else {
+                until(entry,p,upperCeiling,-above)
+                until(entry,p,upperShift,y-above)
+            }
         }
+        split=x
+        above=y
     }
+    entry.before=undefined
 }
 
 function detach(entry) {
-    for (const p of entry.parts) {
-        T.drop(p,entry)
-        const group=p.thresholds?.get(entry.size)
-        if (group && group.users.delete(entry) && !group.users.size) p.thresholds.delete(entry.size)
+    for (const group of entry.groups) {
+        const {points,at,users}=group
+        if (users.delete(entry) && !users.size && points.get(at)===group) points.delete(at)
+    }
+    entry.groups=[]
+    for (const p of entry.parts) T.drop(p,entry)
+}
+
+function changed(p,schedule) {
+    if (!p.readers) return
+    if (denied(p)) for (const entry of p.readers) schedule(entry)
+    if (p.thresholds) for (const [read,points] of p.thresholds) {
+        const now=read(p)
+        for (const [at,group] of points) if (now>=at) {
+            points.delete(at)
+            for (const entry of group.users) schedule(entry)
+        }
     }
 }
 
@@ -102,53 +174,19 @@ function release(entry) {
     entry.head=entry.parts=undefined
 }
 
-function refresh(entry) {
+function refresh(entry,send) {
     if (!entry.head) return
     const result=answer(entry)
     if (result.length===WAIT) {
         detach(entry)
-        park(entry,result.lo)
+        park(entry,result)
         return
     }
     release(entry)
     for (const notify of entry.listeners) {
         entry.listeners.delete(notify)
-        notify(result)
+        send(notify,result)
     }
-}
-
-function changed(p,schedule,denied) {
-    if (p.readers && (denied || p.guarded && p.low===p.high))
-        for (const entry of p.readers) schedule(entry)
-    if (p.low===p.high) {
-        p.thresholds=undefined
-        return
-    }
-    if (p.map && p.readers && (p.offset!==p.map.offset || p.ceiling!==p.high))
-        for (const entry of p.readers) schedule(entry)
-    if (p.thresholds) for (const [size,{at,users}] of p.thresholds) if (p.low>=at) {
-        p.thresholds.delete(size)
-        for (const entry of users) schedule(entry)
-    }
-}
-
-function leaf(operand,provider,work,base,listen,schedule) {
-    const part=T.input(0,0)
-    function update(first) {
-        if (work) work.inputs++
-        part.cancel?.()
-        const use=provider.use(operand.input,operand.role)
-        const next=bounds(operand,use,base)
-        const signals=next.guarded ? block(next.blockers,operand.input.blockers) : next.blockers
-        part.cancel=signals ? listen(signals,()=>update(false)) : undefined
-        if (first) Object.assign(part,next)
-        else {
-            const denied=next.guarded && status(next.proof.producer).state===FAILED
-            T.refine(part,next,schedule,p=>changed(p,schedule,denied))
-        }
-    }
-    update(true)
-    return part
 }
 
 // Reader callbacks close over the scalar head only. Neither cache
@@ -159,7 +197,7 @@ function demand(entry) {
         if (!entry.listeners.size) release(entry)
         return {result}
     }
-    if (!entry.listeners.size) park(entry,result.lo)
+    if (!entry.listeners.size) park(entry,result)
     return {result,subscribe:subscription(entry)}
 }
 
@@ -179,23 +217,21 @@ export function widths(listen) {
         let cache=providers.get(provider)
         if (!cache) providers.set(provider,cache=new WeakMap())
         const terms=[]
-        let link=target,head,base,role
+        let link=target,head,base
         for (;;) {
+            const node=provider.resolve(link)
             const prior=cache.get(link)
-            if (prior) {
+            if (prior && node.kind!==ROPE) {
                 if (!terms.length && prior.entry?.head) {
                     if (work) work.questions[SHAPE]++
                     return demand(prior.entry)
                 }
-                if (role && prior.role!==role) return
                 head=T.acquire(prior.head)
                 if (head) {
-                    role=prior.role
                     base=prior.base
                     break
                 }
             }
-            const node=provider.resolve(link)
             if (node.kind===ROPE) {
                 const {value:v}=node.projection ?? node
                 if (!terms.length || v.root || v.producer || v.local || v.inputs ||
@@ -204,9 +240,8 @@ export function widths(listen) {
                 break
             }
             if (!inheritsWidth(node)) {
-                const operand=widthOperand(node)
-                if (!operand || role && operand.role!==role) return
-                role=operand.role
+                const operand=widthOperand(node,provider)
+                if (!operand) return
                 terms.push({link,operand})
             }
             link=node.predecessor
@@ -218,25 +253,25 @@ export function widths(listen) {
         }
         while (terms.length) {
             const {link,operand}=terms.pop()
-            const node=leaf(operand,provider,work,base,listen,schedule)
+            const node=leaf(operand,provider,work,listen,schedule)
             const previous=head
             head=T.append(head,node)
             T.release(node)
             T.releaseHead(previous)
             // The weak key does not grant the prefix a use. Newest-first
             // registration can share a still-live block in either order.
-            if (link!==target) cache.set(link,{head,base,role})
+            if (link!==target) cache.set(link,{head,base})
         }
         const parts=[]
         for (let h=head;h;h=h.rest) parts.push(h.part)
-        const entry={head,parts:parts.reverse(),base,role,listeners:new Set()}
-        cache.set(target,{head,base,role,entry})
+        const entry={head,parts:parts.reverse(),base,groups:[],listeners:new Set()}
+        cache.set(target,{head,base,entry})
         return demand(entry)
     }
-    function flush() {
+    function flush(send) {
         for (const entry of dirty) {
             dirty.delete(entry)
-            refresh(entry)
+            refresh(entry,send)
         }
     }
     return {capture,flush}

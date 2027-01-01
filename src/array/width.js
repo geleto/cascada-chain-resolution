@@ -18,6 +18,12 @@ export function compose(a, b) {
     return projection(a.offset + b.offset, project(b, a.low), project(b, a.high))
 }
 
+// Last nonnegative input at which this (integer) map is at most n.
+// A saturated map can meet the test everywhere or nowhere.
+export function through(map,n) {
+    return map.high<=n ? Infinity : map.low>n ? -1 : Math.max(-1,n-map.offset)
+}
+
 export function plus(a, b) {
     return { low: a.low + b.low, high: a.high + b.high }
 }

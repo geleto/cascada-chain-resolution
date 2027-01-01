@@ -54,6 +54,7 @@ function grants() {
     assert.deepEqual(byRank.map(label),[7,8,"<E>"])
     assert.deepEqual(byRank.map(x=>x.source.index0),[0,1,undefined])
     assert.deepEqual(byRank.map(x=>x.loop.index0),[0,1,2])
+    assert.deepEqual(byRank.map(x=>x.loop.structuralError),[false,false,true])
     assert.deepEqual(byRank.map(x=>x.loop.revindex0),[2,1,0])
     const b=failure
     assert.equal(read(failure,2),undefined)
@@ -64,6 +65,33 @@ function grants() {
     assert.equal(label(pull(project(inserted(0),ORDERED),[],1)),9)
     assert.equal(label(project(inserted(0),ORDERED).inspect(early.binding)),7)
     return byRank.length
+}
+
+function structuralRoles() {
+    // One cause can be stored, reported and stored again by repair.
+    const rejected=edit(array(bad(e)),L.assignment,bad(e),9)
+    const omitted=edit(gap(e),"push",bad(e))
+    for (const mode of [ORDERED,PREFIX,COMPLETE]) {
+        const v=project(rejected,mode)
+        assert.equal(v.count,2)
+        assert.equal(v.at(0).loop.structuralError,false)
+        assert.equal(v.at(0).source.last,true)
+        assert.equal(v.at(0).loop.last,false)
+        const extra=v.at(1)
+        assert.equal(extra.loop.structuralError,true)
+        assert.equal(extra.source.errorPosition,undefined)
+        assert.equal(label(extra),label(v.at(0)))
+        const restored=project(edit(omitted,L.repair),mode)
+        assert.deepEqual([0,1].map(i=>restored.at(i).loop.structuralError),[false,false])
+        if (mode===COMPLETE) continue
+        const original=project(omitted,mode)
+        const report=original.at(original.count-1)
+        assert.equal(report.loop.structuralError,true)
+        assert.equal(label(report),label(restored.at(1)))
+    }
+    const pending=edit(copy(array(token(1),token(2)),"slice",held()),"resize",2)
+    assert.equal(pull(project(pending,ORDERED),[],2),WAIT)
+    return 3
 }
 
 function repeatedMember() {
@@ -339,6 +367,31 @@ function residuals() {
     return queries
 }
 
-console.log(JSON.stringify({residuals:residuals(),grants:grants(),repeated:repeatedMember(),admitted:afterAdmission(),footer:[footer(1),footer(2)],counts:counts(),
+// A caller can accept any subset of the offers returned by one scan.
+// Each accepted residual uses its rank before any sibling was removed.
+function batches() {
+    let checks=0
+    for (const policy of [ORDERED,COMPLETE]) for (const order of [[0,1],[1,0],[0,2],[2,1],[2,0,1]]) {
+        const values=["ABCDEFG","DEFGHIJ"].map(s=>array(...[...s].map(token)))
+        const view=project(version(values.map(a=>a.frames[0]),k),policy)
+        const finals=values.map(v=>project(v,policy))
+        const ranks=hit=>finals.map(v=>v.inspect(hit.binding).rank)
+        const sent=eligible(view,0,7).map(x=>x.binding)
+        assert.equal(sent.length,4)
+        const rest=eligible(view,0,7,sent)
+        assert.deepEqual(rest.map(ranks),[[0,4],[1,5],[2,6]])
+        for (const i of order) sent.push(rest[i].binding)
+        const left=eligible(view,0,7,sent)
+        assert.deepEqual(left.map(ranks),rest.filter((_,i)=>!order.includes(i)).map(ranks))
+        for (const end of finals) {
+            const all=[...sent,...left.map(x=>x.binding)]
+            assert.deepEqual(all.map(b=>end.inspect(b).rank).sort(),[0,1,2,3,4,5,6])
+        }
+        checks++
+    }
+    return checks
+}
+
+console.log(JSON.stringify({roles:structuralRoles(),batches:batches(),residuals:residuals(),grants:grants(),repeated:repeatedMember(),admitted:afterAdmission(),footer:[footer(1),footer(2)],counts:counts(),
     consecutive:consecutive(),stacked:[1000,5000,10000].map(stacked),
     handoff:handoff(),jumps:jump()}))

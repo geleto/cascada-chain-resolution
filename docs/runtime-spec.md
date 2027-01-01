@@ -341,7 +341,7 @@ the root with `null`.
 
 Deleting an array index removes the own property and preserves array length.
 
-A logical Array uses [bounded assignment](array-scatter-assignment.md). `a.length = 6` followed by `a[5] = x` fills a hole. Appending uses `a!.push(x)`. A definite indexed miss records a rejection on the reached Array. A broken prefix beyond the end never creates a slot. In range it can flag a hole. An ordinary failed final assignment key gives present Error cells at possible destinations and a rejection when it could miss. These are separate writes for identity purposes even if the same leaf was already reported. A skipped mutation adds one rejection alone. Rejections stay through receiver edits, including a drain. They reach whole queries, native export and terminal loop reporting. Only shallow Array repair, successful static zero or replacement clears them. A fresh data selection omits the source's rejections. [Scope and structural effects](error-handling.md#managed-structural-effects)
+A logical Array uses [bounded assignment](array-scatter-assignment.md). `a.resize!(6)` followed by `a[5] = x` fills a hole. Appending uses `a.push!(x)`. Array `length` is read-only. Assignment to a known non-index name or a definite indexed miss records a rejection on the reached Array. Deleting `length` or any method also records a rejection. A broken prefix beyond the end never creates a slot. In range it can flag a hole. An ordinary failed final assignment key gives present Error cells at possible destinations and a rejection when it could miss. These are separate writes for identity purposes even if the same leaf was already reported. A skipped mutation adds one rejection alone. Rejections stay through receiver edits, including a drain. They reach whole queries, native export and terminal loop reporting. Only shallow Array repair, successful `resize!(0)` or replacement clears them. A fresh data selection omits the source's rejections. [Scope and structural effects](error-handling.md#managed-structural-effects)
 
 ## Property writes
 
@@ -567,7 +567,7 @@ Use the issued target and payload. Consume synchronous delivery directly and pub
 
 ### `deletePath(chain, path, operationContext, mutationScopeDepth = path.length)`
 
-Delete the target or replace the root with `null` for an empty path. Preserve missing-target no-ops, index maintenance and the same `undefined` acknowledgement. Static `delete a.length` and `delete a["length"]` publish `PropertyValidation` even on an empty logical Array. Computed deletion uses the index rule. Records retain ordinary deletion.
+Delete the target or replace the root with `null` for an empty path. Preserve missing-target no-ops, index maintenance and the same `undefined` acknowledgement. Deleting Array `length` or a supported method publishes a non-blocking `PropertyValidation` rejection. Deleting any other non-index name leaves the Array unchanged. Records retain ordinary deletion.
 
 ### `lookupPath(chain, path, operationContext)`
 
@@ -600,7 +600,7 @@ Registered external scopes may be nested. Resolve native selection through stati
 
 ### `export(chain, path, operationContext)`
 
-Collect all owed Errors, including unplaced and rejected contributions on every retained logical Array. Do not invoke a host consumer on failed export. A rejection alone supplies a terminal item on a full loop and never refuses Complete. In `ordered` all surviving unplaced loss and receiver rejections share [one terminal](array-scatter.md#one-terminal-report) after the indexed items. The [view](array-iteration-views.md) controls traversal and `loopLength()` only.
+Collect all owed Errors, including unplaced and rejected contributions on every retained logical Array. Do not invoke a host consumer on failed export. A rejection alone supplies a terminal item on a full loop and never refuses Complete. In `ordered` all surviving unplaced loss and receiver rejections share [one terminal](array-scatter.md#one-terminal-report) after the indexed items. The extra item has `loop.structuralError = true` in every view. Indexed items always give false. The [view](array-iteration-views.md) controls traversal and `loopLength()` only.
 
 Returns host-ready data for the branch captured at its issue position.
 

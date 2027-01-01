@@ -432,7 +432,7 @@ function windows() {
     assert.equal(front.partial().certain,f)
     // Rewriting the same length excludes the final gap. Restricting
     // again to the middle still selects one of E and F in every world.
-    const resized=edit(whole,L.lengthWrite,2)
+    const resized=edit(whole,"resize",2)
     for (const next of [copy(resized,"slice",1),copy(edit(resized,"reverse"),"slice",1,2),
         copy(edit(whole,"splice",1,0,"T"),"slice",1)]) {
         const step=project(next,ORDERED).inspect({kind:REPORT})
@@ -476,7 +476,7 @@ function fixedWidth() {
         const head=copy(array(0),"slice",0,K)
         const a=edit(edit(copy(head,"concat",part(gap(f))),"growTo",1),L.assignment,0,"X")
         const b=edit(a,"push","T")
-        for (const [version,at] of [[copy(a,"slice",1),1],[edit(a,L.lengthWrite,1),0],
+        for (const [version,at] of [[copy(a,"slice",1),1],[edit(a,"resize",1),0],
             [edit(a,"splice",1,1,"Y"),0],[copy(a,"splice",1,1,"Y"),1],
             [copy(b,"slice",0,1),0],[copy(b,"slice",1),1]]) {
             const expected=K.blockers ? WAIT : shape(version).length+Number(at===K)
@@ -491,7 +491,7 @@ function fixedWidth() {
             assert.equal(visible(step.value()),"<F>")
             if (!shape(version).length) assert.equal(step.source.errorPosition,0)
         }
-        const damaged=edit(a,L.lengthWrite,bad(g))
+        const damaged=edit(a,"resize",bad(g))
         assert.deepEqual(list(damaged),["<G>","<F>"])
         for (const pending of [edit(a,"splice",0,held(j)),copy(a,"slice",0,held(j))]) {
             const known=edit(edit(pending,"growTo",1),L.assignment,0,"Q")
@@ -548,10 +548,10 @@ function capacity() {
         assert.equal(bound(fixed).has,true)
         assert.equal(visible(slot(fixed,0).use),"X")
         assert.equal(visible(slot(fixed,-1).use),K.blockers ? WAIT : K===0 ? "<E>" : K===1 ? "A" : "<G>")
-        const failed=edit(fixed,L.lengthWrite,bad(f))
+        const failed=edit(fixed,"resize",bad(f))
         assert.equal(visible(slot(failed,0).use),"<F>")
         assert.equal(shape(failed,ORDERED).count,result.count)
-        for (const [method,args] of [["pop",[]],["shift",[]],["trimTo",[n-1]],[L.lengthWrite,[n-1]]]) {
+        for (const [method,args] of [["pop",[]],["shift",[]],["trimTo",[n-1]],["resize",[n-1]]]) {
             const smaller=edit(fixed,method,...args)
             assert.equal(shape(smaller).length,n-1)
             assert.equal(visible(slot(smaller,0).use),"X")

@@ -317,7 +317,7 @@ function deletion({add}) {
         add("reject","veto."+name,rejected(command(op,bad(e)).next))
     }
     add("issue","holes",apply(array(HOLE),L.deletion,[typed]).write.changed)
-    add("issue","defaulted reset",shape(edit(array("A"),L.lengthWrite,end(bad(e)))).length)
+    add("issue","defaulted reset",shape(edit(array("A"),"resize",end(bad(e)))).length)
     return schedules(2,K=>{
         const r=command(L.assignment,K),d=command(L.deletion,K)
         return {written:r.write.changed,deleted:d.write.changed,tail:read(edit(d.next,"push","T"),-1),

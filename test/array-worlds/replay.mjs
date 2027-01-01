@@ -11,7 +11,7 @@ import { membership } from './delivery.mjs'
 import { cause, reasons } from './reasons.mjs'
 import { projection } from './controls.mjs'
 import { compareModel, observations } from './comparisons.mjs'
-import { REQUIRED } from '../reference/array-worlds/index.mjs'
+import { REQUIRED, UNSAFE } from '../reference/array-worlds/index.mjs'
 import { Peers } from './relations.mjs'
 
 const file=new URL('ordinary.json',import.meta.url)
@@ -23,11 +23,42 @@ const modeNames=['Scatter','Stream','Complete']
 // construction precondition still runs the original, ordered-root control.
 function adjudicate(p,model,issue) {
     const {when,q,model:actual}=issue
+    if (p.id.startsWith('length-edit-') && q==='write' && when==='issue') {
+        assert.equal(actual.timing,UNSAFE)
+        assert.deepEqual(actual.pair.map(w=>w.answer.kind ?? w.answer.$),['managed','InvalidArrayLength'])
+        return 'resize method result'
+    }
+    if (when==='issue' && ((p.id.startsWith('key-delete-') && q==='identity') ||
+        (p.id==='failed-delete-empty' && q==='a.has'))) {
+        assert.equal(actual.timing,UNSAFE)
+        const same=q==='identity'
+        assert.deepEqual(actual.pair.map(w=>[w.controls.K,w.answer]),[[0,same],['length',!same]])
+        return 'pending read-only name'
+    }
     assert.equal(actual?.timing,REQUIRED,p.id+': '+q)
+    if (/^delete-length-(empty|present)-/.test(p.id) && ['blocked','bad','same'].includes(q)) {
+        assert.equal(actual.value,q==='bad')
+        return 'non-blocking deletion rejection'
+    }
+    if (p.id==='nested-length-literal' && when==='J' && ['n','has'].includes(q)) {
+        assert.equal(actual.value,q==='n' ? 2 : true)
+        return 'read-only length'
+    }
     if (/^moving-(set|delete)-0-[01]-J$/.test(p.id) && model.policy==='ordered' &&
         ['J','J.drained'].includes(when) && /^(one|two|fresh)\.0(\.index0?)?$/.test(q)) {
         assert.equal(actual.value,q==='one.0' ? 'bound' : 0)
         return 'fixed indexed rank'
+    }
+    if (p.id==='key-set-invalid' || p.id==='key-delete-invalid') {
+        const write=p.id==='key-set-invalid'
+        const cells=[write ? 7 : 'A','B','T']
+        const expected={first:'A',second:'B','old.data':['A','B'],'old.errors':null,'old.has':false,
+            'a.data':cells,'a.errors':null,'a.has':false,'repaired.data':cells,'repaired.errors':null,
+            'repaired.has':false,'r.logical':write ? [...cells,{kind:'PropertyValidation',source:'edit'}] : cells}
+        assert(Object.hasOwn(expected,q))
+        assert.equal(when,q==='r.logical' ? 'order' : 'K')
+        assert.deepEqual(actual.value,expected[q])
+        return 'known non-index name'
     }
     // A structural repair never renumbers the existing slots. Keep
     // these comparisons against the original published requests.

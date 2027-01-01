@@ -2,7 +2,8 @@
 // Deep member evidence is supplied by the owner of the captured slot.
 import * as R from "./rope.js"
 import * as S from "./scatter.js"
-import { members, segments } from "./layout.js"
+import { LIMIT } from "./coordinates.js"
+import { members, segments, guaranteed } from "./layout.js"
 import { agree, WAIT, PREFIX, ORDERED, HOLE, failure, evidenceOf, reduceUses, placementBlockers } from "./facts.js"
 import { evidence, alternative, combine, block, common } from "./evidence.js"
 
@@ -13,18 +14,21 @@ function traversal(part,policy) {
     const gaps=S.unplaced(part)
     let low=gaps.low,high=gaps.high,safe=lo
     members(part,b=>{
-        if (b.data.mayMark) low=Math.min(low,b.lo+R.firstMarked(b.data,false,true))
-        const i=R.firstMarked(b.data)
-        if (i!==Infinity) {
-            low=Math.min(low,b.lo+i)
-            high=Math.min(high,b.hi+i)
-        }
-    })
+        // Expansion can turn an optional survivor into a marker after
+        // the cut. Only guaranteed members can force refusal.
+        const i=R.firstMarked(b.data,false,true)
+        if (i===Infinity) return
+        low=Math.min(low,Math.max(b.left ?? 0,b.lo+i))
+        const kept=guaranteed(b)
+        if (kept) high=Math.min(high,kept.hi+R.firstMarked(kept.data))
+    },true)
     if (!part.data) {
         safe=0
         for (const p of segments(part)) {
-            if (p.mayLose || p.gaps || p.data?.marked || p.data?.mayMark) break
-            safe+=p.lo
+            if (p.mayLose) break
+            const loss=Math.min(S.unplaced(p).low,p.data ? R.firstMarked(p.data,false,true) : Infinity)
+            safe+=Math.min(loss,p.lo)
+            if (loss<=p.lo) break
         }
     }
     // One write can mask at most one marker. The next surviving
@@ -33,7 +37,7 @@ function traversal(part,policy) {
         const {data,amount,shift=0}=part.erasure
         high=Math.min(high,R.firstMarked(data,false,false,amount)+shift)
     }
-    if (part.mayLose || high!==Infinity && low>high) low=Math.min(low,safe)
+    if (hi && part.mayLose || high!==Infinity && low>high) low=Math.min(low,safe)
     const admission=high!==Infinity ? false : low!==Infinity ? WAIT : true
     const first=low===high ? low : WAIT
     const rejected=rejection?.required
@@ -63,7 +67,10 @@ export function traversalFacts(frames,policy,answer) {
 export function shape(v,policy,threshold) {
     const lo=Math.min(...v.frames.map(x=>x.lo)),hi=Math.max(...v.frames.map(x=>x.hi))
     const answer={lo,hi,length:lo===hi ? lo : WAIT}
-    if (threshold!==undefined) answer.enough=lo>=threshold ? true : hi<threshold || Number.isNaN(threshold) ? false : WAIT
+    // A threshold asks whether an index exists. A producer's possible
+    // excess matters to its capacity check but creates no address.
+    if (threshold!==undefined)
+        answer.enough=lo>=threshold ? true : Math.min(hi,LIMIT)<threshold || Number.isNaN(threshold) ? false : WAIT
     if (policy) traversalFacts(v.frames,policy,answer)
     if (lo!==hi || policy && [answer.count,answer.admission,answer.first].includes(WAIT))
         answer.blockers=v.frames.reduce((a,f)=>block(a,block(block(f.blockers,f.selector),
@@ -146,7 +153,7 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
         answer=add(answer,possible)
     },true)
     if (!part.data && !part.clean && (observer!==STRUCTURE || part.mayLose)) {
-        for (const t of segments(part)) if (!t.data && !t.clean) {
+        for (const t of segments(part)) if (t.hi && !t.data && !t.clean) {
             if (t.uniform && !leaf(t.uniform,1,observer).hi) continue
             answer=add(answer,{lo:0,hi:cap,refs:evidence(undefined,undefined,part.blockers)})
             break

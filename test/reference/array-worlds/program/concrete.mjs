@@ -69,6 +69,7 @@ function decodeInput(controls,choices,holder,deliveries,names,variants) {
 const segments = v => sequence(v) ? v.cells.map(c => c.data) : [v]
 
 function methodProof(method) {
+    if (method==='resize') return 'resize'
     if (['sort','toSorted'].includes(method)) return 'sort'
     if (['includes','indexOf','lastIndexOf'].includes(method)) return 'member'
     if (['concat','flat'].includes(method)) return 'expansion'
@@ -225,15 +226,12 @@ export function concrete(p,steps,choices,policy,route,bindings=issuance(p,steps)
                 break
             }
             const last=path.at(-1)
-            const spelling=p.keyForm?.[id] ?? ((Array.isArray(raw[0]) ? raw[0].at(-1) : raw[0])==='length' ? 'static' : 'computed')
-            const staticKey=spelling==='static' && last==='length'
             if (path.length===1 && sequence(original)) {
-                const r=run(original,staticKey ? op==='delete' ? 'deleteLength' : 'length' : method,
-                    staticKey ? [args[1]] : [last,args[1]],opts)
+                const r=run(original,method,[last,args[1]],opts)
                 after=r.after
                 prescribed=r.writes
             } else {
-                const r=command(original,path.slice(0,-1),method,[last,args[1]],{...opts,staticKey})
+                const r=command(original,path.slice(0,-1),method,[last,args[1]],opts)
                 after=r.after
                 prescribed=r.writes.length ? r.writes : r.publications
             }

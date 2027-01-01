@@ -66,7 +66,7 @@ function keepOne() {
 // losses on both edges and verify release of all unselected cells.
 function history(n,paired) {
     const cause=source(8,"E"), captured={number:7}, start=array(captured)
-    const gap=edit(array(),L.lengthWrite,bad(cause))
+    const gap=edit(array(),"resize",bad(cause))
     let owner=start
     for (let i=0;i<n;i++) {
         const failed=paired ? copy(gap,"concat",part(owner),part(gap)) :

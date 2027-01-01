@@ -132,7 +132,7 @@ for (const value of ['not-a-sample',0]) {
 // Whether the precise write list needs the input is a separate question.
 {
     const {effects,values}=program({a:[1]},[['c','concat','a',K],['push','push!','c',9],
-        ['q','at','c',-1],['resize','set','a','length',K],['cut','splice!','a',K,1]]).timeline[0]
+        ['q','at','c',-1],['resize','resize!','a',K],['cut','splice!','a',K,1]]).timeline[0]
     for (const id of ['push','resize','cut']) {
         due(effects[id].identity,true)
         due(effects[id].owner,id+'.published')
@@ -282,7 +282,7 @@ for (const op of ['sort!','toSorted']) {
 // A bare child can be healthy or carry independent repair work.
 for (const flagged of [true,false]) {
     const commands=[
-        ['lost','set','u','length',E],['child','concat','u',[9]],
+        ['lost','resize!','u',E],['child','concat','u',[9]],
         ...flagged ? [['mask','flag','a','x',E]] : [],
         ['old','capture','a'],['fix','repair','a','x'],['after','capture','a'],
         ['again','repair','a','x'],['repeated','same','a',ref('after')],

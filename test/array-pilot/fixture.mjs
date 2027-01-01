@@ -33,7 +33,7 @@ export const copy=(a,op,...args)=>apply(a,op,args).direct
 export const edit=(a,op,...args)=>apply(a,op,args).next
 export const slot=(a,i)=>E.ask(a,{kind:D.RANGE,from:i<0 ? -i-1 : i,rear:i<0})
 export const read=(a,i)=>visible(a.root ?? slot(a,i).use)
-export const shape=(a,policy)=>E.ask(a,{kind:D.SHAPE,policy})
+export const shape=(a,policy,threshold)=>E.ask(a,{kind:D.SHAPE,policy,threshold})
 export const bound=(a,options)=>E.ask(a,{kind:D.ERROR_BOUND,...options})
 export const exact=a=>a.root ? refs(a.root) : names(bound(a).exact)
 export function names(group) {

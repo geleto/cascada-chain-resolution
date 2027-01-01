@@ -285,7 +285,7 @@ function windows() {
                     v=copy(v,op,...args)
                     m=O.call(m,op,...values)
                 } else {
-                    v=edit(v,op==="length" ? L.lengthWrite : op==="assign" ? L.assignment : op,...args)
+                    v=edit(v,op==="assign" ? L.assignment : op,...args)
                     m=O.edit(m,op,...values)
                 }
                 assert.equal(shape(v).length,m.length)

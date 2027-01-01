@@ -9,7 +9,7 @@ import * as L from "../../src/array/lower.js"
 import * as R from "../../src/array/rope.js"
 import * as S from "../../src/array/scatter.js"
 import {handle} from "../../src/array/adapter.js"
-import {live,subscriptions} from "../../src/array/incremental.js"
+import {live,subscriptions,exactWidth} from "../../src/array/incremental.js"
 import {survivors} from "./gc.mjs"
 import {array,tree,part,cell,held,bad,visible,names,k,j,p,e,f,g,WAIT,ORDERED,PREFIX,COMPLETE} from "./fixture.mjs"
 
@@ -285,7 +285,7 @@ function mixedControls() {
             const base=E.literal(tree([1]))
             const small=issue(base,"slice",[zero,start]).result
             const root=issue(base,"with",[end,bad(e)]).result
-            const resized=issue(small,L.lengthWrite,[one]).output
+            const resized=issue(small,L.lower("resize",1),[one]).output
             const insert=issue(small,"splice",[end,zero,cell(9)]).output
             const loss=issue(base,"splice",[bad(e),zero,cell(9)]).output
             const backwards=issue(issue(loss,"growTo",[start]).output,"reverse").output
@@ -295,11 +295,11 @@ function mixedControls() {
             run("mixed "+label,{
                 cut:issue(small,"slice",[end]).result,
                 trim:issue(small,"trimBy",[end]).result,
-                resized,again:issue(resized,L.lengthWrite,[one]).output,
-                clear:issue(root,L.lengthWrite,[zero]).output,
+                resized,again:issue(resized,L.lower("resize",1),[one]).output,
+                clear:issue(root,L.lower("resize",1),[zero]).output,
                 append:issue(removed,"push",[one]).output,
                 insert,repaired:issue(insert,L.repair).output,
-                clip:issue(backwards,L.lengthWrite,[one]).output
+                clip:issue(backwards,L.lower("resize",1),[one]).output
             },reverse ? order.reverse() : order)
         }
 }
@@ -442,7 +442,7 @@ function scalarOwner(operation,reading) {
         base.issue(L.lower(operation,operation==="slice" ? 2 : 3),[cell(0),control,cell(inserted)]).output
     if (operation==="chain") port=port.issue(L.lower("fill",1),[cell(inserted)]).output
     if (reading) index.watch(port.ask,{kind:D.RANGE},{take:(i,span)=>span.visitRuns(x=>{answer=x.value})})
-    else index.watch(port.ask,width,{ready:x=>x.length!==WAIT,done:x=>{answer=x.length}})
+    else index.watch(port.ask,width,{ready:exactWidth,done:x=>{answer=x.length}})
     function settle() {
         control=cell(1)
         index.wake(k)

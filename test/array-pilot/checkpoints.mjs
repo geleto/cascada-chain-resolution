@@ -4,15 +4,16 @@
 import * as O from "../reference/array-worlds/index.mjs"
 import * as F from "../../src/array/facts.js"
 import * as L from "../../src/array/lower.js"
+import {LIMIT} from "../../src/array/coordinates.js"
 import {project} from "../../src/array/traversal.js"
-import {array,apply,cell,held,bad,shape,bound,names,slot,visible,source,
+import {array,apply,cell,held,bad,shape,bound,names,slot,visible,source,part,
     k,j,e,f,g,w,HOLE,WAIT,ORDERED,PREFIX,COMPLETE} from "./fixture.mjs"
 
 const K="K",J="J",E="E",G="G",H="_"
 const seeds=[
     [[],[]],[[1],[]],[[1,2],[]],[[1,2,3],[]],[[E,2],[]],[[H,2],[]],[[H],[]],
     [[1],[["splice",G,0,9]]],[[1,2],[["splice",G,0,9]]],
-    [[],[["length",G]]],[[1,2],[["slice",0,G]]],
+    [[],[["resize",G]]],[[1,2],[["slice",0,G]]],
     [[1],[["concat",G,9]]],[[1],[["assign",3,6]]]
 ]
 const operations=x=>[
@@ -20,7 +21,7 @@ const operations=x=>[
     ["splice",x,0,9],["splice",x,1],["splice",0,x],["splice",1,x,9],
     ["splice",x,E],["splice",E,x],["toSpliced",x,0,9],["toSpliced",0,x,9],
     ["with",x,6],["setAt",x,7],["deleteAt",x],["assign",x,6],["delete",x],
-    ["length",x],["trimBy",x],["trimTo",x],["growTo",x],["growBy",x],
+    ["resize",x],["trimBy",x],["trimTo",x],["growTo",x],["growBy",x],
     ["fill",8,x],["fill",8,1,x],["copyWithin",0,x],["copyWithin",x,1],
     ["push",x],["concat",x],["flat",x]
 ]
@@ -28,12 +29,12 @@ const tails=[
     ["slice"],["slice",1],["slice",-1],["slice",0,1],["slice",1,-1],["slice",E],
     ["splice",0,1],["splice",1,0,9],["splice",E,0,9],["splice",0,E],["toSpliced",E,1],
     ["assign",0,E],["setAt",-1,7],["delete",0],["with",0,7],["deleteAt",E],
-    ["length",0],["length",1],["length",2],["length",E],["trimBy",1],["trimBy",E],
+    ["resize",0],["resize",1],["resize",2],["resize",E],["trimBy",1],["trimBy",E],
     ["growTo",3],["growBy",1],["fill",4],["fill",9,1],["copyWithin",1,0],
     ["push",3],["unshift",4],["pop"],["shift"],["reverse"],["toReversed"],
     ["repair"],["concat",E],["flat",0],["flat",1],["flat",E]
 ]
-const ops={assign:L.assignment,delete:L.deletion,length:L.lengthWrite,repair:L.repair}
+const ops={assign:L.assignment,delete:L.deletion,repair:L.repair}
 const copies=new Set(["slice","sliceCount","toSpliced","with","toReversed","concat","flat"])
 const known={E:bad(e),G:bad(g),_:HOLE}
 const original={E:O.bad(E),G:O.bad(G),_:O.hole}
@@ -44,15 +45,23 @@ const inputs=[
     {K:held(k,F.OK|F.SKIP,F.NUMBER),J:held(j,F.OK|F.SKIP,F.NUMBER)},
     {K:held(k),J:held(j)}
 ]
-function outcomes(x) {
+const arrays=[[],[8,9]]
+function outcomes(x,steps,uses) {
     const err=x===K ? "W" : "F"
-    return [0,1,3,O.bad(err)]
+    const values=[0,1,3,O.bad(err)]
+    const [op]=steps.find(command=>command.includes(x))
+    if (!["resize","growTo","growBy","trimBy","trimTo","assign","delete"].includes(op))
+        values.push(x===K ? -1 : -2)
+    if (op==="concat" && !(F.options(uses[x])&F.SKIP)) values.push(...arrays)
+    return values
 }
 function resolved(x,operand) {
+    if (Array.isArray(x)) return O.literal(x)
     if (!O.failed(x)) return x
     return F.options(operand)&F.SKIP ? O.asUse(x,O.NUMBER,true) : x
 }
 function delivered(name,x,uses) {
+    if (Array.isArray(x)) return part(array(...x))
     const use=O.failed(x) ? bad(name===K ? w : f) : cell(x)
     return F.options(uses[name])&F.SKIP ? F.expected(use,F.NUMBER) : use
 }
@@ -116,7 +125,7 @@ function verify({out,lo,hi},{v,last},op) {
     test("exact",O.sources(reason))
     if ("changed" in out) test("changed",last.changed)
     if ("item" in out) test("item",display(last.result))
-    if ("failed" in out && !["shift","pop","delete","length","assign","repair"].includes(op))
+    if ("failed" in out && reportsFailure(op))
         test("failed",O.failed(last.result) ? O.sources(last.result) : null)
     if (lo===undefined) return
     if (O.failed(v) || v.status) throw Error("access")
@@ -140,12 +149,12 @@ function verify({out,lo,hi},{v,last},op) {
 // another edit to observe what survived. Include damage in the input.
 export function* further() {
     const middle=[
-        ["assign",0,E],["length",1],["trimBy",1],["splice",1,1],
-        ["length",J],["splice",J,0,9],["setAt",J,7],["trimTo",J]
+        ["assign",0,E],["resize",1],["trimBy",1],["splice",1,1],
+        ["resize",J],["splice",J,0,9],["setAt",J,7],["trimTo",J]
     ]
     const last=[
         ["slice",1],["slice"],["reverse"],["flat",E],["splice",0,E],
-        ["repair"],["pop"],["length",1]
+        ["repair"],["pop"],["resize",1]
     ]
     for (const [a,setup] of seeds) {
         if (!setup.length && a.length!==3 && !a.includes(H)) continue
@@ -155,15 +164,30 @@ export function* further() {
 }
 
 export function* histories() {
+    // At width two the rear start drops gap zero. At one it overruns.
+    yield [[H,2],[["splice",K,E],["splice",E,0,9],["slice",-2]],0]
+    yield [[1],[["splice",G,0,9],["resize",K],["concat",E],["growTo",J]],2]
+    for (const replace of [["with",J,6],["toSpliced",0,J,9]])
+        yield [[E,2],[["splice",K,0,9],replace,["flat",E]],2]
     for (const [a,setup] of seeds) for (const step of operations(K)) {
         for (const t of tails) yield [a,[...setup,step,t],0]
         for (const t of operations(J)) for (const kind of [0,1,2,3]) yield [a,[...setup,step,t],kind]
     }
+    // Both controls belong to a single edit. No ordering of two
+    // independent edits can reproduce its relevance and veto rules.
+    const joint=[["slice",K,J],["sliceCount",K,J],["splice",K,J],["splice",K,J,7],
+        ["toSpliced",K,J],["toSpliced",K,J,7],["fill",4,K,J],["fillCount",5,K,J],
+        ["copyWithin",K,J],["copyWithin",0,K,J],["copyWithinCount",0,K,J]]
+    for (const [a,setup] of seeds) for (const both of joint) for (const t of [[],...tails])
+        for (let kind=0;kind<inputs.length;kind++)
+            yield [a,[...setup,both,...(t.length ? [t] : [])],kind]
     yield* further()
 }
 
+const reportsFailure=op=>!["shift","pop","delete","assign","repair"].includes(op)
+
 export function matrix(log,programsToCheck=histories()) {
-    let programs=0,comparisons=0
+    let programs=0,comparisons=0,refinements=0
     for (const [a,steps,kind] of programsToCheck) {
         const uses=inputs[kind]
         programs++
@@ -171,17 +195,34 @@ export function matrix(log,programsToCheck=histories()) {
         try {
             const observe=u=>observations(pilot(a,steps,u))
             const probe=observe(uses)
+            // A delivery can reveal more answers. It cannot withdraw
+            // a proof while the other input is still outstanding.
+            function refine(name,value) {
+                const next=observe({...uses,[name]:delivered(name,value,uses)})
+                for (const key of Object.keys(probe.out)) {
+                    if (key==="failed" && !reportsFailure(op)) continue
+                    if (probe.out[key]!==WAIT && (!(key in next.out) || next.out[key]===WAIT))
+                        throw Error(JSON.stringify({key,delivered:name,value:display(value),lost:probe.out[key]}))
+                }
+                // Every threshold settled by the old bounds stays settled.
+                if (next.lo<probe.lo || Math.min(next.hi,LIMIT)>probe.hi)
+                    throw Error(JSON.stringify({delivered:name,value:display(value),
+                        before:[probe.lo,probe.hi],after:[next.lo,next.hi]}))
+                refinements++
+                return next
+            }
             const op=steps.at(-1)[0],second=steps.some(t=>t.includes(J))
             const earlier=new Map()
-            for (const x of outcomes(K)) {
-                const first=second && observe({...uses,K:delivered(K,x,uses)})
-                for (const y of second ? outcomes(J) : [undefined]) {
+            const deliveries=second ? outcomes(J,steps,uses) : [undefined]
+            for (const x of outcomes(K,steps,uses)) {
+                const first=second && refine(K,x)
+                for (const y of deliveries) {
                     sample=[display(x),display(y)]
                     const answer=model(a,steps,{K:resolved(x,uses.K),J:resolved(y,uses.J)})
                     verify(probe,answer,op)
                     comparisons++
                     if (!second) continue
-                    if (!earlier.has(display(y))) earlier.set(display(y),observe({...uses,J:delivered(J,y,uses)}))
+                    if (!earlier.has(display(y))) earlier.set(display(y),refine(J,y))
                     sample.push("K first")
                     verify(first,answer,op)
                     sample[2]="J first"
@@ -194,7 +235,7 @@ export function matrix(log,programsToCheck=histories()) {
             else throw Error(JSON.stringify({a,steps,kind,sample}),{cause:error})
         }
     }
-    return {programs,comparisons}
+    return {programs,comparisons,refinements}
 }
 // Reproducible longer follow-ups, including both positions for a
 // second held edit. The smaller systematic product runs by default.

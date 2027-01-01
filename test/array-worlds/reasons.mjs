@@ -28,9 +28,12 @@ export const reasons={
     growth:['D30, D23','key-set-end','key-set-first',3,
         'A bounded write uses the issued length. A miss records a rejection. A correction cannot consume a later append.',
         {at:'K / a.has'}],
-    bracket:['D25, D20','nested-length-key','nested-length-literal',6,
-        'Only the static final spelling resizes. Computed deletion and assignment use ordinary failed-index recovery.',
-        {at:'J / n'}],
+    bracket:['D25, D20','nested-length-key','delete-length-record-literal',6,
+        'A disclosed non-index name rejects assignment. Deleting length or a method also records a rejection. The Array stays usable. Records retain ordinary properties.',
+        {at:'J / has',controlAt:'issue / bad'}],
+    resize:['D25, D31','length-edit-zero','bounds-resize',3,
+        'An exact resize returns the published receiver or a control Error. Only the old assignment acknowledged immediately.',
+        {at:'issue / write',controlAt:'issue / resize'}],
     acknowledgement:['D20, D30','key-set-syncError','key-set-sync',6,
         'Assignment and deletion acknowledge issuance with undefined. The failed placement, status or rejection is observed separately.',
         {at:'issue / a.errors'}],
@@ -138,6 +141,9 @@ export function cause(p,{q,comparison,seen,point},model) {
     const ops=instructions(p)
     const has=method => ops.some(c => c[1]===method)
     const op=ops.find(c => c[0]===q)?.[1]
+    if (ops.some(([key,op,,address]) => key===q && op==='set' && address==='length')) return 'resize'
+    if ((id.startsWith('key-delete-') && q==='identity') ||
+        (id==='failed-delete-empty' && q==='a.has')) return 'bracket'
     if (rule===rules.assignment && (op==='set' || op==='delete')) return 'acknowledgement'
     if (rule===rules.authority) return 'authority'
     if (model.readers[name] && /\.\d+\.index$/.test(q) && seen?.$==='undefined' && comparison==='changed') return 'rank'

@@ -34,9 +34,12 @@ export function substitute(root,depth,skipped,build,step,work) {
 }
 
 export function counts(root,depth,cap,work,skipped=0) {
-    function build(entries) {
-        const row=new Map()
-        for (const {target,count} of entries) add(row,target,count,cap)
+    function build(entries,row=new Map(),copies=1) {
+        for (const {target,count,interior} of entries) {
+            add(row,target,count*copies,cap)
+            // Interior seams survive even when their unit emits nothing.
+            if (interior) add(row,interior,copies,cap)
+        }
         return row
     }
     function step(word,rules) {
@@ -55,8 +58,7 @@ export function counts(root,depth,cap,work,skipped=0) {
     const word=substitute(root,depth,skipped,build,step,work)
     const output=new Map()
     for (const [symbol,n] of word) {
-        if (symbol.boundary)
-            for (const {target,count} of symbol.boundary) add(output,target,n*count,cap)
+        if (symbol.boundary) build(symbol.boundary,output,n)
         else add(output,symbol,n,cap)
     }
     return output

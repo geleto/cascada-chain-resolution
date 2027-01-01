@@ -37,9 +37,9 @@ hooks("Repair decisions, publication and status")
 const context=()=>({execution:new r.Execution(),errorContext:"repair"})
 
 function fixtures() {
-    const gap=edit(array(),L.lengthWrite,bad(e))
+    const gap=edit(array(),"resize",bad(e))
     const damaged=copy(array(1),"concat",part(gap),part(array(9)))
-    const token=O.edit(arr(),"length",cause)
+    const token=O.edit(arr(),"resize",cause)
     const model=O.call(arr(1),"concat",token,arr(9))
     return [
         [part(array(1,9)),arr(1,9)],

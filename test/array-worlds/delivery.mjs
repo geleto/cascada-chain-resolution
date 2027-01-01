@@ -48,9 +48,14 @@ function check(plan,state) {
 }
 // Translate only the affected historical grants. Construct the revised
 // candidates from the original inputs, independently of the L0 receipts.
-function terminalGrant(id,plan) {
-    if (plan.policy!=='ordered') return
+function revisedGrant(id,plan) {
     const {at}=plan
+    if (at==='order' && (id==='key-set-invalid' || id==='key-delete-invalid')) {
+        const cells=id==='key-set-invalid' ? [7,'B','T',{kind:'PropertyValidation',source:'edit'}] : ['A','B','T']
+        plan.candidates=cells.map((value,i)=>({occurrence:i,label:value,value,ranks:[i]}))
+        return 'known non-index name'
+    }
+    if (plan.policy!=='ordered') return
     if (/^moving-(set|delete)-0-[01]-J$/.test(id) && ['J','J.drained'].includes(at)) {
         plan.minimum=1
         plan.candidates=[{occurrence:0,label:'slot0',ranks:[0],
@@ -79,7 +84,7 @@ export function membership(p,model) {
     const captures=[]
     for (const proposal of readerChecks(p,modeFor(model.policy))) {
         const plan={...proposal}
-        const revision=terminalGrant(p.id,plan)
+        const revision=revisedGrant(p.id,plan)
         const paths=model.readers[plan.name]
         // Phase 0 required surviving values only. These ordered flat
         // examples also establish fixed positions within two levels.

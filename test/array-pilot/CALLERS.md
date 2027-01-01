@@ -55,7 +55,7 @@ The [coordinated change](../../docs/array-engine-architecture.md#cursor-and-view
 | [test/array-structural-work.test.js](../../test/array-structural-work.test.js) | 21, 59, 163, 165, 169, 230, 267, 333, 364, 396, 397, 424, 450, 514, 541, 544, 545, 558, 586, 636, 664, 733, 740, 1008, 1066, 1087, 1115, 1134, 1166, 1190, 1196, 1217, 1224, 1229, 1234, 1255, 1263, 1293, 1295, 1296, 1318, 1335, 1336 | — | — | 269, 336, 426, 520, 670 | — |
 | [test/array-transition-capture.test.js](../../test/array-transition-capture.test.js) | 15, 20, 39, 57, 78, 84, 102 | — | — | — | — |
 | [test/array-view-action-boundaries.test.js](../../test/array-view-action-boundaries.test.js) | 35 | — | — | — | — |
-| [test/array-worlds/ready.mjs](../../test/array-worlds/ready.mjs) | 108 | — | — | 115 | — |
+| [test/array-worlds/ready.mjs](../../test/array-worlds/ready.mjs) | 111 | — | — | 118 | — |
 | [test/array-worlds/work/dense.mjs](../../test/array-worlds/work/dense.mjs) | 51 | — | — | — | — |
 | [test/array-worlds/work/repeat.mjs](../../test/array-worlds/work/repeat.mjs) | 32 | — | — | — | — |
 | [test/array-worlds/work/storage.mjs](../../test/array-worlds/work/storage.mjs) | 27 | — | — | — | — |

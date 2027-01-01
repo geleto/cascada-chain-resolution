@@ -2,10 +2,10 @@
 // examples, in addition to the generic split by the type of the receiver.
 // The same program may need a setup port AND its original negative call.
 export const bounds = {
-    setup: 'Establish the needed extent by static resize, preserving any longer input. Repeat the old address without growth and check the rejection.',
+    setup: 'Establish the needed extent with growTo! or an exact resize! on a shorter input. Repeat the old address without growth and check the rejection.',
     extent: 'Use an independently variable producer for width. Re-run a bare entry with a known extent, a real hole and an out-of-range reference.',
     choice: 'Keep the address and all original width choices. Decide separately in each world. No setup growth on this path.',
-    computed: 'Keep a dynamic final key. Repeat with the compiler fact on the static spellings, using the same prefix and value.',
+    computed: 'Repeat a computed name through literal spellings with the same prefix and value. Pair rejected length assignments with resize! for the intended change.',
     negative: 'Keep the failing or absent address. Check the first reached failure, applicable scope, receipt, unchanged length and repair.',
     generated: 'Decide from the issued program. Keep the unextended case. Split setup before generation only if the intended consumer needs the new cell.',
     existing: 'Preserve the pre-existing position, native bound or non-Array. No extra resize.',
@@ -128,12 +128,12 @@ export function addresses(sites) {
 }
 
 // A deletion never needs setup growth. Decide the concrete receiver and
-// the final-key compiler fact when porting each candidate at cutover.
+// the resolved name when porting each candidate at cutover.
 export const deletionRules = {
-    length: 'Test static failure and computed-index recovery separately. Preserve prior prefix failures.',
+    length: 'Deleting Array length records PropertyValidation under every spelling. Check whole Error queries, continued access and ordinary record deletion.',
     prefix: 'Select the intermediate child before deletion. A missing child can fail even when final deletion would be a no-op.',
     index: 'Keep both an existing placement and a final miss. Check holes, flags, acknowledgement and unchanged length.',
-    expression: 'Resolve the helper, receiver, prefix, key and spelling in each issued program. Keep external deletion separate.'
+    expression: 'Resolve the helper, receiver, prefix, key and spelling. Deleting an Array method or length records one non-blocking rejection. Keep external deletion separate.'
 }
 export const deletions = sites => sites.filter(s => s.kind==='deletePath' && relevant(s))
     .map(s => ({...s,decision:s.indexedPrefix ? 'prefix' : s.category}))

@@ -147,7 +147,7 @@ function pendingSort() {
 function composition() {
     // At every checkpoint compare the issued graph with a version in
     // which the indexed part of the selection has already collapsed.
-    const u=edit(array(),L.lengthWrite,bad(e))
+    const u=edit(array(),"resize",bad(e))
     const input=A.snapshot(u,COMPLETE)
     const end=held(k)
     const selection=A.issue(L.lower("slice",2),input,[cell(0),end]).result
@@ -191,7 +191,7 @@ function composition() {
 }
 
 function selectionChain() {
-    const u=edit(array(),L.lengthWrite,bad(e))
+    const u=edit(array(),"resize",bad(e))
     for (const [a,x] of [[held(k)],[0,0],[1,1],[bad(f),F]]) {
         const first=copy(u,"slice",0,a)
         for (const [b,y] of [[held(j)],[0,0],[1,1],[bad(g),G]]) {

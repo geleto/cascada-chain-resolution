@@ -4,10 +4,10 @@ import assert from 'node:assert/strict'
 import * as L from '../index.mjs'
 const limit = 4, E = L.bad('E'), K = L.filter('int',L.bad('K'))
 const ops = [
-    ['trimBy',E],['length',E],['growBy',E],['assign',E,7],['setAt',-1,4],
+    ['trimBy',E],['resize',E],['growBy',E],['assign',E,7],['setAt',-1,4],
     ['assign',0,8],['assign',1,5],['assign',2,3],['assign',3,6],
     ['assign',K,1],['assign',4,1],['push',9],['push',L.hole,9],['push',9,L.hole],['repair'],['reverse'],
-    ['length',0],['length',2],['length',4],['trimBy',1],['trimTo',2],['growBy',1],['growTo',4]
+    ['resize',0],['resize',2],['resize',4],['trimBy',1],['trimTo',2],['growBy',1],['growTo',4]
 ]
 const describe = args => args.map(x=>L.failed(x) ? L.sources(x).join('+') : String(x)).join(' ')
 function transition(s,[op,...args],opts) {
@@ -61,7 +61,7 @@ for (const n of [0,1,2,3,4]) {
     if (n>0) input[0]=1
     transitions += walk(L.literal(input),L.sparse(input),[])
     for (const key of [0,-1,'2',{},Symbol(),K,E]) {
-        for (const name of ['with','setAt','assign','length','growBy','trimTo']) {
+        for (const name of ['with','setAt','assign','resize','growBy','trimTo']) {
             const options={limit,source:'key',name}
             const out=L.run(L.literal(input),name,[key,9],options)
             const a=L.sparse(input)

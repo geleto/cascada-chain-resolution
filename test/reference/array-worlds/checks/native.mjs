@@ -18,7 +18,7 @@ export function nativeCheck(trials = 1000000, seed = 0x51ec710) {
     assert(Number.isSafeInteger(trials) && trials > 0, 'Expected a positive integer trial count')
     const rand = generator(seed), byMethod = Object.create(null)
     const slots = ['x', 'y', undefined, null, NaN, 0, -0, 7, false]
-    const names = [...methods, 'assign', 'delete', 'length']
+    const names = [...methods, 'assign', 'delete']
     let changed = 0
     for (let trial = 0; trial < trials; trial++) {
         const name = names[rand(names.length)], policy = views[rand(3)]
@@ -47,7 +47,7 @@ export function nativeCheck(trials = 1000000, seed = 0x51ec710) {
         const count = d => Math.max(0, Math.trunc(d) || 0)
         let expected
         switch (name) {
-        case 'length': args = [length]; p.length = length; break
+        case 'resize': args = [length]; p.length = length; expected = p; break
         case 'assign': args = [unsigned, v]; p[unsigned] = v; break
         case 'delete': args = [unsigned]; delete p[unsigned]; break
         case 'push': case 'unshift': args = [v, alias].slice(0, rand(3)); break
@@ -94,7 +94,7 @@ export function nativeCheck(trials = 1000000, seed = 0x51ec710) {
             break
         default: break
         }
-        if (expected === undefined && !['assign', 'delete', 'length'].includes(name)) expected = p[name](...args)
+        if (expected === undefined && !['assign', 'delete'].includes(name)) expected = p[name](...args)
         if ((name === 'copyWithin' || name === 'copyWithinCount') &&
             clipped(args[0]) === clipped(args[1])) wrote = false
         const actual = run(a, name, args.map((x, z) => literal(x, 'arg' + z)))
@@ -182,7 +182,7 @@ function controls() {
         assert.equal(tiny.length,3)
         assert.equal(rejected.length,2)
         assert.equal(rejected.rejects[0].error.kind,'PropertyValidation')
-        const grown = run(a,'length',[3]).after
+        const grown = run(a,'resize',[3]).after
         assert.deepEqual(nativeExport(run(grown,'assign',[2,8]).after),tiny)
         contractual += 2
         const E = bad('failed argument')

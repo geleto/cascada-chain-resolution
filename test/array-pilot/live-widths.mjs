@@ -7,25 +7,27 @@ globalThis.liveWidthCount=key=>work[key]++
 const tick=(s,k)=>[s,s+"\n    globalThis.liveWidthCount('"+k+"')"]
 const receipt=instrumentRuntime([
     ["array/refine.js",[tick("function sum(left,right) {","joins"),tick("for (const user of node.users) {","updates")]],
-    ["array/width-index.js",[tick("function refresh(entry) {","checks")]],
+    ["array/width-index.js",[tick("function refresh(entry,send) {","checks"),
+        tick("while (p.proof) {","proofs")]],
     ["array/incremental.js",[tick("function register(part,blockers) {","registrations")]]
 ])
 const D=await import("../../src/array/describe.js")
+const F=await import("../../src/array/facts.js")
 const E=await import("../../src/array/evaluate.js")
 const C=await import("../../src/array/capacity.js")
 const L=await import("../../src/array/lower.js")
 const R=await import("../../src/array/rope.js")
 const {LIMIT}=await import("../../src/array/coordinates.js")
-const {subscriptions,live}=await import("../../src/array/incremental.js")
+const {subscriptions,live,exactWidth}=await import("../../src/array/incremental.js")
 const {handle}=await import("../../src/array/adapter.js")
 const {held,cell,part,node,source,bad,e,WAIT,ORDERED}=await import("./fixture.mjs")
 receipt("installed width projections")
 
 const q={kind:D.SHAPE}
-const watch=(index,h,done)=>index.watch(h.ask,q,{ready:x=>x.length!==WAIT,done})
+const watch=(index,h,done)=>index.watch(h.ask,q,{ready:exactWidth,done})
 const show=x=>x.invalid?.origins?.source ?? x.length
 function setup(n,operation,base=1) {
-    work={n,operation,reads:0,joins:0,updates:0,registrations:0,checks:0,deliveries:0}
+    work={n,operation,reads:0,joins:0,updates:0,registrations:0,checks:0,proofs:0,deliveries:0}
     const index=subscriptions(),counter=E.counters(),values=new Map()
     const controls=Array.from({length:n},(_,i)=>held(source(i,"K"+i)))
     const use=x=>values.get(x) ?? x
@@ -75,13 +77,14 @@ function scale(n,operation,reverse,newest) {
     }
     assert.equal(results.size,0)
     assert.equal(counter.widthTerms,n)
-    assert.equal(work.reads,n)
+    const inputs=operation==="concat" ? n : 2*n
+    assert.equal(work.reads,inputs)
     assert.equal(work.registrations,n)
     for (let i=0;i<n;i++) settle(reverse ? n-1-i : i,cell(1))
     for (let i=0;i<readers;i++) assert.equal(results.get(i),operation==="concat" ? i+2 : 1)
     assert(owners.every(x=>!x.reader))
     assert.equal(counter.nodes[D.EDIT],0)
-    assert.equal(work.reads,2*n)
+    assert.equal(work.reads,inputs+n)
     assert.equal(work.registrations,n)
     assert(work.joins<n)
     assert(work.updates<=n*Math.ceil(Math.log2(n)))
@@ -208,9 +211,219 @@ function selected() {
     return checks
 }
 
-const rows=[]
+function focused() {
+    let checks=0
+    const left=source(70,"left"),right=source(71,"right")
+    const a=held(left),b=held(right)
+    const push=L.lower("concat",1),cut=L.lower("slice",2)
+    {
+        // A provider can require its issued context. A contraction never
+        // needs a capacity diagnostic, even in a growing history.
+        const index=subscriptions(),outputs=[]
+        let value=a
+        const provider=live({use:x=>x===a ? value : x,context:({data})=>data})
+        const root=handle(E.literal(R.span(4,cell(1))),ORDERED,provider)
+        const slice=root.issue(cut,[cell(0),a],{data:{}}).output
+        const shortened=slice.issue(L.lower("pop",0),[],{data:{}}).output
+        watch(index,shortened,x=>outputs.push(show(x)))
+        value=cell(3)
+        index.wake(left)
+        assert.deepEqual(outputs,[shortened.width().length])
+        assert.deepEqual(outputs,[2])
+        checks++
+    }
+    function series(n=0) {
+        const values=new Map(),index=subscriptions(),outputs=[]
+        const provider=live({use:x=>values.get(x) ?? x,context:x=>x && {capacity:e}})
+        const root=handle(E.literal(R.span(n,cell(1))),ORDERED,provider)
+        function put(x,v) {
+            values.set(x,v)
+            index.wake(x.blockers)
+        }
+        const receive=x=>outputs.push(show(x))
+        return {index,root,put,receive,outputs}
+    }
+    {
+        const {index,root,put,receive,outputs}=series()
+        const x=root.issue(push,[a]).output
+        watch(index,x,receive)
+        put(a,{present:true,link:E.literal(R.span(3,cell(7)))})
+        assert.deepEqual(outputs,[3])
+        checks++
+    }
+    {
+        const {index,root,put,receive,outputs}=series(LIMIT)
+        watch(index,root.issue(push,[a],{}).output,receive)
+        put(a,cell(7))
+        assert.deepEqual(outputs,["E"])
+        checks++
+    }
+    {
+        const {index,root,put,receive,outputs}=series()
+        const choice=source(72,"choice"),ticket=C.producer()
+        const keep=C.retain(ticket)
+        const x=part({...node(R.span(2,cell(2))),producer:ticket})
+        const y=part(node(R.span(2,cell(3))))
+        const both=root.issue(push,[a]).output.issue(push,[b]).output
+        watch(index,both,receive)
+        put(a,F.choice(x,y,choice))
+        put(a,x)
+        index.wake(choice)
+        C.prove(ticket,bad(e))
+        index.wake(left)
+        assert.deepEqual(outputs,["E"])
+        put(b,cell(1))
+        assert.deepEqual(outputs,["E"])
+        keep()
+        checks++
+    }
+    // The bound itself can release the other control.
+    for (const grow of [false,true]) {
+        const {index,root,put}=series(grow ? 1 : 5)
+        const next=(h,x)=>grow ? h.issue(push,[x]).output : h.issue(cut,[cell(0),x]).output
+        const h=next(next(root,a),b)
+        let answer
+        const reader=index.watch(h.ask,q,{ready:v=>grow ? v.lo>=2 : v.hi<=1,done:v=>{answer=v}})
+        assert(reader.reader)
+        put(a,cell(1))
+        assert.equal(answer.length,WAIT)
+        assert(!reader.reader)
+        checks++
+    }
+    {
+        const {index,root,put,receive,outputs}=series()
+        const h=root.issue(push,[a]).output
+        const error=new Error("listener")
+        const first=watch(index,h,()=>{throw error})
+        const second=watch(index,h,receive)
+        const third=watch(index,h.issue(push,[cell(3)]).output,receive)
+        assert.throws(()=>put(a,cell(8)),x=>x===error)
+        assert.deepEqual(outputs.sort(),[1,2])
+        assert(!first.reader && !second.reader && !third.reader)
+        checks++
+    }
+    {
+        const {index,root,put,receive,outputs}=series(1)
+        const pending=watch(index,root.issue(push,[a]).output,receive)
+        const error=new Error("synchronous listener")
+        assert.throws(()=>watch(index,root,()=>{
+            put(a,cell(8))
+            throw error
+        }),x=>x===error)
+        assert.deepEqual(outputs,[2])
+        assert(!pending.reader)
+        checks++
+    }
+    return checks
+}
+
+// Interleave capacity-changing edits with arbitrary contractions.
+// The reference here is the full issued evaluator at every checkpoint.
+function mixed() {
+    const fixed=[["push",[7]],["pop",[]],["shift",[]],["unshift",[1,2]]]
+    const varying=["resize","concat","slice","sliceCount","growTo","trimBy","growBy","trimTo"]
+    let seed=1907,checks=0
+    function pick(xs) {
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0
+        return xs[Math.floor(seed*xs.length/2**32)]
+    }
+    for (let sample=0;sample<240;sample++) {
+        const values=new Map(),index=subscriptions(),results=new Map(),inputs=[],targets=[]
+        const use=x=>values.get(x) ?? x
+        const provider=live({use})
+        let link=E.literal(R.span(pick([0,2,7,LIMIT-3,LIMIT]),cell(1)))
+        for (let i=0;i<10;i++) {
+            const operation=pick(varying)
+            const [op,args]=pick([true,false,false]) ? pick(fixed) : [operation,[]]
+            if (op===operation) {
+                const x=held(source(10+i,"x"+i))
+                if (op.startsWith("slice")) args.push(cell(0))
+                args.push(x)
+                const answers=[0,1,2,4,bad(e)]
+                if (op.startsWith("slice")) answers.push(-2,-3)
+                if (op==="concat") for (const n of [0,3,LIMIT])
+                    answers.push(part(node(R.span(n,cell(9)))))
+                inputs.push([x,cell(pick(answers))])
+            }
+            link=E.issue(L.lower(op,args.length),link,args,{capacity:source(32+i,"over"+i)}).output
+            targets.push(link)
+            watch(index,handle(link,ORDERED,provider),answer=>{
+                assert(!results.has(i))
+                results.set(i,show(answer))
+            })
+        }
+        const committed=new Map()
+        function compare() {
+            for (const [i,target] of targets.entries()) {
+                const current=E.evaluate(target,q,{...E.scan,use})
+                if (current.length!==WAIT && !committed.has(i)) committed.set(i,show(current))
+                assert.deepEqual(results.get(i) ?? WAIT,committed.get(i) ?? WAIT,
+                    JSON.stringify([sample,i,values.size]))
+                checks++
+            }
+        }
+        compare()
+        while (inputs.length) {
+            const [x,value]=pick(inputs)
+            inputs.splice(inputs.findIndex(pair=>pair[0]===x),1)
+            values.set(x,value)
+            index.wake(x.blockers)
+            compare()
+        }
+    }
+    return checks
+}
+
+function varied(n,operation,reverse) {
+    const concat=operation!=="slice" && operation!=="trimBy"
+    const controls=Array.from({length:n},(_,i)=>held(source(i,"X"+i)))
+    work={n,operation,reads:0,joins:0,updates:0,registrations:0,checks:0,proofs:0,deliveries:0}
+    const index=subscriptions(),counter=E.counters(),values=new Map(),results=[]
+    const provider=live({use:x=>{work.reads++;return values.get(x) ?? x}})
+    const base=concat ? 1 : 100000
+    let h=handle(E.literal(R.span(base,cell(3))),ORDERED,provider,counter)
+    const guard=operation==="shared" || operation==="distinct"
+    const common=C.producer(),release=[C.retain(common)]
+    for (const [i,x] of controls.entries()) {
+        if (i===n/2 && (operation==="push" || operation==="pop")) {
+            const args=operation==="push" ? [cell(8)] : []
+            h=h.issue(L.lower(operation,args.length),args).output
+        }
+        const args=operation==="slice" ? [cell(0),x] : [x]
+        h=h.issue(L.lower(concat ? "concat" : operation,args.length),args).output
+        watch(index,h,r=>{assert(!Object.hasOwn(results,i));results[i]=r.length;work.deliveries++})
+    }
+    for (let step=0;step<n;step++) {
+        const i=reverse ? n-1-step : step,x=controls[i]
+        let v=cell(operation==="slice" ? n-i : 1)
+        if (guard) {
+            const producer=operation==="shared" ? common : C.producer()
+            if (producer!==common) release.push(C.retain(producer))
+            v=part({...node(R.span(0)),producer})
+        }
+        values.set(x,v)
+        index.wake(x.blockers)
+    }
+    for (const drop of release) drop()
+    assert.equal(work.deliveries,n)
+    for (let i=0;i<n;i++) {
+        const change=i<n/2 ? 0 : operation==="push" ? 1 : operation==="pop" ? -1 : 0
+        const expected=guard ? base : operation==="slice" ? n-i :
+            operation==="trimBy" ? base-i-1 : base+i+1+change
+        assert.equal(results[i],expected,operation+"#"+i)
+    }
+    assert.equal(counter.nodes[D.EDIT],0)
+    assert.equal(work.proofs,0)
+    assert(work.checks<2*n*(1+Math.ceil(Math.log2(n))))
+    assert(work.updates<=n*(1+Math.ceil(Math.log2(n))))
+    return {...work,reverse}
+}
+
+const rows=[],combined=[]
 for (const n of [512,10000]) for (const op of ["slice","concat"])
     for (const reverse of [false,true]) for (const newest of [false,true])
         rows.push(scale(n,op,reverse,newest))
-console.log(JSON.stringify({rows,release:release(),early:early(),agreement:agreement(),
-    selected:selected(),reopen:reopen()}))
+for (const n of [256,512,1024]) for (const op of ["slice","push","pop","trimBy","shared","distinct"])
+    for (const reverse of [false,true]) combined.push(varied(n,op,reverse))
+console.log(JSON.stringify({rows,combined,release:release(),early:early(),agreement:agreement(),
+    selected:selected(),reopen:reopen(),focused:focused(),mixed:mixed()}))

@@ -50,7 +50,7 @@ for (const policy of views) {
             ['with',k => [k,0]], ['with',k => [k,E]], ['toSpliced',k => [k,1,0]],
             ['toSpliced',k => [k,0,F]], ['slice',k => [k]], ['sliceCount',k => [1,k]]
         ]) runK(source,(a,k) => call(a,name,...args(k)))
-        for (const name of ['copyWithin','fill','delete','assign','length']) {
+        for (const name of ['copyWithin','fill','delete','assign','resize']) {
             runK(source,(a,k) => run(a,name,
                 name==='copyWithin' ? [1,0,k] : name==='fill' ? [0,k] :
                     name==='assign' ? [k,F] : [k], { limit:6 }).after)

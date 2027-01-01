@@ -55,7 +55,7 @@ const allowed = {
 }
 
 const methods = new Set(("at concat copyWithin fill flat includes indexOf join lastIndexOf pop push reverse " +
-    "shift slice sort splice toReversed toSorted toSpliced toString unshift with growTo trimTo growBy trimBy " +
+    "shift slice sort splice toReversed toSorted toSpliced toString unshift with resize growTo trimTo growBy trimBy " +
     "setAt deleteAt hasOwnAt lengthAtLeast lastOffsetOf sliceCount fillCount copyWithinCount loopLength").split(" "))
 
 export function visit(node, inspect) {

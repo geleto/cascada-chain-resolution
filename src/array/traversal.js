@@ -1,7 +1,7 @@
 // Candidate delivery at one checkpoint. The caller owns credit, pull
 // receipts and the issued bindings. The same locators answer fields after
 // a grant or close. No index of possible permutations or queue of bodies.
-import { agree, WAIT, COMPLETE, PREFIX, HOLE, choice, held, failure, failed, evidenceOf } from "./facts.js"
+import { agree, WAIT, COMPLETE, PREFIX, HOLE, choice, held, failure, failed, selected, evidenceOf } from "./facts.js"
 import { alternative } from "./evidence.js"
 import { terminal } from "./scatter.js"
 import { LIMIT } from "./coordinates.js"
@@ -27,7 +27,7 @@ function indexed(part,projection,cell,lo,hi,rear,far) {
         rear || terminal===true ? false : terminal===WAIT ? WAIT : edge(rear,far)
     const back=count!==WAIT && index!==WAIT ? count-index-1 :
         !projection.interrupted && rear===far && terminal!==WAIT ? rear+Number(terminal) : WAIT
-    return {cell,rank:lo,end:hi,loop:positions(count,index,back,first,last),
+    return {cell,rank:lo,end:hi,loop:{...positions(count,index,back,first,last),structuralError:false},
         source:{...positions(exact(part.lo,part.hi),index,exact(rear,far),first,edge(rear,far)),
             present:cell.present ?? WAIT,errorPosition:undefined}}
 }
@@ -35,7 +35,8 @@ function indexed(part,projection,cell,lo,hi,rear,far) {
 // Each synthetic item is last, even if its forward rank, earliest
 // selected gap or diagnostic can still change.
 function synthetic(part,projection,rank,end,position,diagnostics) {
-    return {diagnostics,rank,end,loop:positions(projection.count,exact(rank,end),0,edge(rank,end),true),
+    return {diagnostics,rank,end,loop:{...positions(projection.count,exact(rank,end),0,edge(rank,end),true),
+        structuralError:true},
         source:{...positions(exact(part.lo,part.hi)),present:undefined,errorPosition:position}}
 }
 
@@ -44,6 +45,12 @@ function synthetic(part,projection,rank,end,position,diagnostics) {
 function member(b,i) {
     const lo=b.lo+i, hi=b.hi+i, offset=b.data.length-i-1
     return {lo,hi,rear:b.rear+offset,far:b.far+offset,cell:R.at(b.data,i) ?? HOLE}
+}
+
+// A materialized band can answer positional questions even when it
+// cannot identify a surviving occurrence for a grant.
+function survivors(part,visit) {
+    return members(part,b=>b.unfixed ? undefined : visit(b))
 }
 
 // A repeated placement and distinct destinations of a single write
@@ -65,25 +72,35 @@ function ordinal(offsets,cell) {
 
 function locate(part,projection,binding,lookup,view) {
     const {kind,i}=binding
-    if (kind===REMAINING && binding.crossed) {
+    if (kind===REMAINING) {
         // Keep the grant and the earlier receipts, never the concrete
         // alternative or its cells. Resolve each original rank in order
         // when the reader returns for a field after refinement.
-        const slots=unissued(part,projection,binding.crossed,lookup,view)
-        const rank=slots && original(i,binding.crossed.from,slots)
-        if (rank===undefined) return
-        return locate(part,projection,{kind:SLOT,i:rank},lookup,view)
-    }
-    if (kind===REMAINING) {
+        const {crossed}=binding
+        if (!part.movement || crossed.previous || crossed.entries.length+1!==part.lo) {
+            const slots=unissued(part,projection,crossed,lookup,view)
+            const rank=slots && original(i,crossed.from,slots)
+            if (rank===undefined) return
+            return locate(part,projection,{kind:SLOT,i:rank},lookup,view)
+        }
         // Crossing out every delivered survivor leaves one indexed
         // occurrence. Its identity and rank can still differ per layout.
-        const offsets=new Map(),fixed=new Set()
+        const offsets=new Map(),fixed=new Set(),sent=new Map()
+        for (const x of crossed.entries) {
+            if (x.kind===MEMBER) {
+                const keys=uses(sent,x.i)
+                if (!keys.has(x.coordinate)) keys.set(x.coordinate,new Set())
+                keys.get(x.coordinate).add(x.ordinal)
+            } else fixed.add(x.kind===REAR ? part.lo-1-x.i : x.i)
+        }
         let last
-        members(part,b=>{
+        survivors(part,b=>{
             for (let j=0;j<b.data.length;j++) {
                 const x=member(b,j)
                 const {token,coordinate}=x.cell
-                if (binding.sent.get(token)?.get(coordinate)?.has(ordinal(offsets,x.cell))) {
+                const use=ordinal(offsets,x.cell)
+                if (x.lo===x.hi && fixed.has(x.lo)) continue
+                if (sent.get(token)?.get(coordinate)?.has(use)) {
                     if (x.lo===x.hi) fixed.add(x.lo)
                 } else {
                     if (last) { last=undefined;return false }
@@ -109,7 +126,8 @@ function locate(part,projection,binding,lookup,view) {
         return synthetic(part,projection,part.lo,Math.min(part.hi,LIMIT),projection.position,()=>terminal(part))
     }
     if (kind===TERMINAL) {
-        if (projection.count===WAIT || i+1!==projection.count || i<projection.safe) return
+        if (projection.count===WAIT || i+1!==projection.count ||
+            projection.first!==i && !(i===part.hi && projection.terminal===true)) return
         return synthetic(part,projection,i,i,undefined,()=>
             errorBound({frames:[part]},{from:i,whole:true}).refs)
     }
@@ -132,9 +150,26 @@ function fields(entries) {
     return Object.fromEntries(Object.keys(first).map(name=>[name,agree(entries.map(p=>p[name]))]))
 }
 
+// A refinement can expose a different name for the same occurrence.
+// Compare the occupied ranks in each layout, then its actual supplier.
+// Equal payloads are immaterial and distinct copies can share a token.
+function overlaps(a,b) {
+    if (a.end<b.rank || b.end<a.rank) return false
+    const x=a.source.revindex0,y=b.source.revindex0
+    if (x!==WAIT && y!==WAIT && x!==y) return false
+    const p=a.cell,q=b.cell
+    return p.token===undefined || q.token===undefined ||
+        p.token===q.token && p.coordinate===q.coordinate
+}
+
+function retainFields(result,prior) {
+    for (const key of Object.keys(prior)) if (result[key]===WAIT) result[key]=prior[key]
+    return result
+}
+
 export function occurrence(part,id,ordinal=0,coordinate) {
     let result
-    members(part,b=>{
+    survivors(part,b=>{
         const found=R.visitRuns(b.data,(x,k,j)=>{
             if (x?.token===id) {
                 if (coordinate!==undefined) {
@@ -170,6 +205,7 @@ function pinned(frames,i) {
         if (!members(f,b=>{
             const lo=Math.max(b.lo,b.left ?? 0),hi=Math.min(b.hi+b.data.length,f.lo-(b.right ?? 0))
             if (i<lo || i>=hi) return
+            if (b.unfixed) return false
             if (b.lo===b.hi) return collect.run(R.at(b.data,i-b.lo))
             return lo===i && hi===i+1 && R.fold(b.data,collect)
         },true)) return false
@@ -187,6 +223,19 @@ function original(i,from,slots) {
     return R.presentAt(slots,R.occupied(slots,from)+i)?.offset
 }
 
+// All receipts from a grant share one exclusion history. Keep only
+// locators here, never the previously delivered values or diagnostics.
+function crossing(from,issued) {
+    const previous=issued.findLast(b=>b.crossed)?.crossed
+    const start=previous ? issued.findIndex(b=>b.crossed===previous) : 0
+    const entries=[]
+    for (let j=start;j<issued.length;j++) {
+        const {kind,i,ordinal,coordinate,crossed}=issued[j]
+        if (kind!==REPORT) entries.push({kind,i,ordinal,coordinate,crossed})
+    }
+    return {from,previous,entries}
+}
+
 // A grant can expose several residual slots. Compute their shared
 // exclusions once per frame at this checkpoint. Only the receipts
 // themselves survive refinement. Walk long receipt chains iteratively.
@@ -195,12 +244,11 @@ function unissued(part,projection,cut,lookup,view) {
     const todo=[]
     while (cut && !memo.has(cut)) {
         todo.push(cut)
-        cut=cut.previous?.crossed
+        cut=cut.previous
     }
     let slots=cut ? memo.get(cut) : available(part.lo)
     while (todo.length) {
-        const next=todo.pop(),b=next.previous
-        if (b) slots=exclude(slots,original(b.i,b.crossed.from,slots))
+        const next=todo.pop()
         for (const prior of next.entries) {
             const hit=locate(part,projection,prior,lookup,view)
             if (!hit || hit.rank!==hit.end) return
@@ -215,8 +263,7 @@ function unissued(part,projection,cut,lookup,view) {
 // occupants. The second pass uses the same test after crossing off
 // earlier receipts. It never pairs arbitrary occupants by count.
 function fixedOffers(frames,projections,lookup,view,from,end,issued,send) {
-    const last=issued.findLastIndex(b=>b.crossed)
-    const crossed={from,previous:issued[last],entries:issued.slice(last+1).filter(b=>b.kind!==REPORT)}
+    const crossed=crossing(from,issued)
     const free=frames.map((f,j)=>unissued(f,projections[j],crossed,lookup,view))
     if (free.some(x=>!x)) return
     const position=(j,i,remaining)=>{
@@ -266,7 +313,7 @@ function fixedOffers(frames,projections,lookup,view,from,end,issued,send) {
         if (hit===false) return false
         if (hit) offered=true
     }
-    if (offered || !from && last<0 && !crossed.entries.length) return
+    if (offered || !from && !crossed.previous && !crossed.entries.length) return
     for (let i=0;i<limit-from;i++) {
         let pinned=true
         for (const [j,part] of frames.entries()) {
@@ -291,20 +338,36 @@ export function project(v,view,lookup=occurrence) {
             return {refused:true,evidence:()=>refusal().exact,partial:()=>refusal().refs}
         }
     }
-    function inspect(binding) {
-        const entries=frames.map((x,j)=>locate(x,projections[j],binding,lookup,view))
+    function inspect(binding,retain=false) {
+        const prior=binding.receipt
+        const entries=frames.map((x,j)=>locate(x,projections[j],binding,lookup,view) ?? prior)
         if (entries.some(x=>!x)) return
-        const rank=Math.min(...entries.map(x=>x.rank)),end=Math.max(...entries.map(x=>x.end))
+        const rank=Math.max(prior?.rank ?? 0,Math.min(...entries.map(x=>x.rank)))
+        const end=Math.min(prior?.end ?? Infinity,Math.max(...entries.map(x=>x.end)))
+        const loop=fields(entries.map(x=>x.loop)),source=fields(entries.map(x=>x.source))
+        const cell=entries[0].diagnostics ? undefined :
+            entries.map(x=>x.cell).reduce((x,y)=>choice(x,y,v.selector))
+        // Keep only the issued item and its field proofs. In particular
+        // never retain the cursor, a frame or a diagnostic closure.
+        if (retain===true && cell && !decided) {
+            const use=selected(cell)
+            binding.receipt={rank,end,loop,source,cell:use===WAIT ? held(cell.blockers) : use}
+        }
+        if (prior) {
+            retainFields(loop,prior.loop)
+            retainFields(source,prior.source)
+        }
         function partial() {
             return entries.map(x=>x.diagnostics ? x.diagnostics() : evidenceOf(x.cell))
                 .reduce((x,y)=>alternative(x,y,v.selector))
         }
         function value() {
-            if (!entries[0].diagnostics) return entries.map(x=>x.cell).reduce((x,y)=>choice(x,y,v.selector))
+            if (cell) return prior && !prior.cell.blockers && (cell.blockers || selected(cell)===WAIT) ?
+                prior.cell : cell
             const refs=partial()
             return refs?.blockers || !refs?.certain ? WAIT : failed(refs.certain)
         }
-        return {binding,rank,end,value,partial,loop:fields(entries.map(x=>x.loop)),source:fields(entries.map(x=>x.source))}
+        return {binding,rank,end,value,partial,loop,source,entries}
     }
     // One callback per permitted choice in the L1 scan. Returning false
     // requests just that choice. A whole run is never allocated for a pull.
@@ -318,9 +381,11 @@ export function project(v,view,lookup=occurrence) {
             if (crossed) binding.crossed=crossed
             if (ordinal!==undefined) binding.ordinal=ordinal
             if (coordinate!==undefined) binding.coordinate=coordinate
-            const hit=inspect(binding)
+            const hit=inspect(binding,true)
             if (!hit || hit.rank<from || hit.end>=end || reserved.has(hit.rank) && hit.rank===hit.end) return
-            offered=true
+            if (kind<=MEMBER && seen.some(other=>other.binding.kind<=MEMBER && other.binding.kind!==kind &&
+                other.entries.some((x,j)=>overlaps(x,hit.entries[j])))) return
+            if (kind!==REPORT) offered=true
             return take(hit)!==false
         }
         if (from>=end) return
@@ -335,8 +400,10 @@ export function project(v,view,lookup=occurrence) {
         // A cut can pin every surviving supplier to a single rank
         // without settling its value. Across independent alternatives
         // the same occurrence can still have different fixed ranks.
-        const index=frames.findIndex(f=>!f.data || f.movement && (frames.length>1 ||
-            f.movement.some(b=>b.lo!==b.hi && (b.left===undefined || f.lo-b.left-b.right>1))))
+        // With at most one slot, no alternative can move its occupant
+        // to a different rank, even if the occupant is still unknown.
+        const index=frames.findIndex(f=>!f.data || f.movement && f.lo>1 && (frames.length>1 ||
+            f.movement.some(b=>b.unfixed || b.lo!==b.hi && (b.left===undefined || f.lo-b.left-b.right>1))))
         if (index<0) {
             if (frames.length>1 && frames.some(f=>f.data!==frames[0].data) &&
                 frames.every(f=>!f.movement))
@@ -348,7 +415,7 @@ export function project(v,view,lookup=occurrence) {
         // A shared placement can occur more than once, even in one
         // repeated span. Distinguish its ordered uses at this grant.
         const offsets=new Map()
-        const open=members(frames[index],b=>{
+        const open=survivors(frames[index],b=>{
             for (let j=0;j<b.data.length && b.hi+j<end;j++) {
                 const {lo,hi,rear,far,cell}=member(b,j)
                 const id=cell.token, at=ordinal(offsets,cell)
@@ -368,23 +435,20 @@ export function project(v,view,lookup=occurrence) {
                     slots.add(b.left)
             for (const i of slots) if (pinned(frames,i) && send(SLOT,i)===false) return
         }
-        if (!offered && !from && count===issued.length+1 && issued.length && end>=count &&
-            issued.every(x=>x.kind===MEMBER) && projections.every(x=>x.terminal===false) &&
-            frames.every(f=>f.data && f.lo===count)) {
-            const sent=new Map()
-            for (const {i,ordinal,coordinate} of issued) {
-                const keys=uses(sent,i)
-                if (!keys.has(coordinate)) keys.set(coordinate,new Set())
-                keys.get(coordinate).add(ordinal)
-            }
-            const hit=inspect({kind:REMAINING,sent})
-            if (hit) return take(hit)
+        // A possible report never consumes an indexed rank. The final
+        // unissued slot may bind before the loop count is known.
+        const width=frames[0].lo
+        if (!offered && !from && width>1 && end>=width && issued.length>=width-1 &&
+            frames.every(f=>f.data && f.lo===width)) {
+            const crossed=crossing(from,issued)
+            if (!crossed.previous && crossed.entries.length===width-1)
+                return send(REMAINING,0,undefined,undefined,crossed)
         }
     }
     // A decided traversal needs only its next logical rank. A caller can
     // discard a completed prefix without retaining one receipt per item.
     // Use the same report and field producers as a moving grant.
-    const decided=frames.length===1 && frames[0].data && !frames[0].movement &&
+    const decided=frames.length===1 && frames[0].data && !frames[0].movement && !frames[0].movingControl &&
         count!==WAIT
     function at(rank) {
         if (rank>=count) return

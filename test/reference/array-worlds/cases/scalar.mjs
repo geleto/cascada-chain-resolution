@@ -106,7 +106,7 @@ export function* scalarPrograms(policy) {
             t.check('reject','veto.'+name,rows.at(-1).result.veto,true)
         }
         t.opposite('issue','holes',run(view(literal([,]),policy),'delete',[skip]).changed,false)
-        t.opposite('issue','defaulted reset',edit(a('A'),'length',filter('int',E,0)).length,0)
+        t.opposite('issue','defaulted reset',edit(a('A'),'resize',filter('int',E,0)).length,0)
         yield typed(t,2,K => {
             const r=apply('assign',K),d=apply('delete',K)
             return {written:r.changed,deleted:d.changed,tail:call(edit(d.after,'push','T'),'at',-1),

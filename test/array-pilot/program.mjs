@@ -47,7 +47,7 @@ function prepare(desc,uses,arg,ctx) {
         const x=uses[i] ?? arg(undefined,i)
         if (role!==D.CONTROL || x.blockers || F.failure(x)) return x
         const raw=x.value
-        if (op===D.LENGTH || op===D.TRIM || op===D.GROW) {
+        if (op===D.RESIZE || op===D.TRIM || op===D.GROW) {
             const n=Number(raw)
             return Number.isInteger(n) && n>=0 && n<=2**32-1 ? F.payload(n) : F.failed(ctx.capacity)
         }
@@ -294,17 +294,11 @@ function step(p,mode,route,known,commands,work) {
         let desc,uses=args.map(arg)
         const miss=ref({kind:"PropertyValidation",source:id})
         const ctx={miss,token:id+".write",capacity:ref({kind:"InvalidArrayLength",source:id})}
-        if (op==="set" && a==="length") {
-            desc=L.lengthWrite
-            uses=uses.slice(1)
-        } else if (op==="set" || op==="delete") {
+        if (op==="set" || op==="delete") {
             desc=op==="set" ? L.assignment : L.deletion
-            const k=uses[0]
-            if (!k.blockers && !F.failure(k)) {
-                const j=Number(k.value)
-                uses[0]=Number.isInteger(j) && j>=0 && String(j)===String(k.value) ? F.payload(j) : F.failed(miss)
-            }
-        } else if (op==="repair") desc=L.repair
+            ctx.segment=ref({kind:"InvalidPathSegment",source:id})
+        }
+        else if (op==="repair") desc=L.repair
         else if (op==="missing") desc=L.missing
         else desc=L.lower(op.endsWith("!") ? op.slice(0,-1) : op,args.length)
         uses=prepare(desc,uses,arg,ctx)

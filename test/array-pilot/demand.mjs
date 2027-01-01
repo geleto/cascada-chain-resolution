@@ -5,7 +5,7 @@ import * as E from "../../src/array/evaluate.js"
 import * as F from "../../src/array/facts.js"
 import * as L from "../../src/array/lower.js"
 import * as R from "../../src/array/rope.js"
-import {live,subscriptions} from "../../src/array/incremental.js"
+import {live,subscriptions,exactWidth} from "../../src/array/incremental.js"
 import {handle} from "../../src/array/adapter.js"
 import {survivors} from "./gc.mjs"
 import {array,node,part,edit,cell,held,tree,bad,read,slot,visible,names,k,e,
@@ -117,7 +117,7 @@ function removed() {
     assert.equal(h.width().length,WAIT)
     const index=subscriptions()
     let delivered,placements=0
-    index.watch(h.ask,{kind:D.SHAPE},{ready:x=>x.length!==WAIT,done:x=>{delivered=x.length}})
+    index.watch(h.ask,{kind:D.SHAPE},{ready:exactWidth,done:x=>{delivered=x.length}})
     // A holder needs the actual placements, independently of the
     // length-only reader that drops its payloads on suspension.
     index.watch(h.ask,{kind:D.RANGE},{take:(i,span)=>{

@@ -159,7 +159,9 @@ Repeat with **bare I**. An ordinary failure omits X and contributes a terminal a
 
 `loop` describes the full logical sequence selected for this traversal. Count every synthetic diagnostic, even when credit or an early exit limits delivery. **`loop.source` describes the indexed Array captured at loop issuance**, after earlier edits and recovery. It covers the entire Array, including a suffix omitted by `prefix`. For a slice or a reversed Array use that result’s own coordinates. The metadata is read-only and grants no access to the Array itself.
 
-The seven [loop fields](../iterate-plan.md#metadata-and-value-ready-batching) describe logical iteration. Read the corresponding fields under `loop.source` for indexed positions, plus `present` and `errorPosition`. Let n be the indexed length and i the indexed position of a binding. Synthetic reports occupy a logical rank without occupying an index.
+The seven [positional fields](../iterate-plan.md#metadata-and-value-ready-batching) describe logical iteration. Read the corresponding fields under `loop.source` for indexed positions, plus `present` and `errorPosition`. Let n be the indexed length and i the indexed position of a binding. Indexed items share their forward rank with the source. The logical length, reverse rank and last flag can differ.
+
+**`loop.structuralError`** is a read-only Boolean on the binding. It is true exactly for the extra Error item, including a rejection alone in any view and the interruption that ends a prefix. Every indexed item gives false, including a hole, a loss marker, a stored Error or the compound appended by repair. A refused traversal creates no binding. This field needs neither the Error's contents nor its position. A body can branch on it before the causes are ready. Copying the Error as data leaves this role behind.
 
 | Field under `loop.source` | Indexed item | `ordered` report with structural loss | Standalone rejection in any view or `prefix` terminal |
 | --- | --- | --- | --- |
@@ -177,12 +179,12 @@ The seven [loop fields](../iterate-plan.md#metadata-and-value-ready-batching) de
 
 **Distinguishing cases.** In [`u.concat(["X"],v)`](array-scatter.md#one-terminal-report) only X is indexed. The loop gives X and compound(E,F). Both bindings have `loop.length = 2` and `loop.source.length = 1`.
 
-| Binding | `loop.index0` | `loop.source.index0` | `loop.source.errorPosition` | `loop.last` | `loop.source.last` |
-| --- | --- | --- | --- | --- | --- |
-| X | 0 | 0 | `undefined` | false | true |
-| compound(E,F) | 1 | `undefined` | 0 | true | `undefined` |
+| Binding | `loop.index0` | `loop.source.index0` | `loop.source.errorPosition` | `loop.last` | `loop.source.last` | `loop.structuralError` |
+| --- | --- | --- | --- | --- | --- | --- |
+| X | 0 | 0 | `undefined` | false | true | false |
+| compound(E,F) | 1 | `undefined` | 0 | true | `undefined` | true |
 
-After repair with room, source length is 2. The ordinary compound is present at 1 with `errorPosition` undefined. Earlier captures keep their fields. In `["H"].concat(badE,["T"]) | prefix` the terminal has `loop.last = true`, `loop.length = 2`, `loop.source.length = 3` and no source position. See [held positions and grants](array-scatter.md#scheduling-with-held-inputs).
+After repair with room, source length is 2. The ordinary compound is present at 1 with `loop.structuralError = false` and `loop.source.errorPosition` undefined. Earlier captures keep their fields. In `["H"].concat(badE,["T"]) | prefix` the terminal has `loop.last = true`, `loop.length = 2`, `loop.source.length = 3` and no source position. See [held positions and grants](array-scatter.md#scheduling-with-held-inputs).
 
 **Body writes.** On `["A","B","C"]`, let the first `each` body call `a.shift!()`. The second receives B, with source index 1 and source length 3. The live `a[1]` is C. Writing `a[loop.source.index0] = "X"` there replaces C, so the final owner holds `["B","X"]`. The third binding still delivers the captured C. Repeat with C pending through the write. Use ordinary [self-modifying iteration](../iterate-plan.md#self-modifying-iteration) for saved views, aliases and concurrent bodies. A source coordinate never follows a moved element.
 
@@ -196,10 +198,10 @@ Use ordinary failures unless explicitly typed. Run each on fresh captures, with 
 | `["H"].concat(badE,[P])` | The prefix count is 2 and both bindings are available while P is held. Both Complete traversal and its count refuse with E now. Only the traversal has failure targets. The terminal payload waits for E alone or E with F on rejection of P. With `[badF]` in place of the header, owe F on the terminal only if the omitted part independently owes it. |
 | `a = ["A","B"]` then `a.splice!(badE,0,"lost")`, `a.unshift!("H")`, `a.push!("T")` | Indexed H, A, B, T. Prefix H, E. Complete refuses. Ordered H, A, B, T, E. The terminal has `loop.source.errorPosition = 1` and rank 4. A rear `slice(-1)` selects T cleanly. Repair appends E at 4. All views can then traverse the five positions. Replacing slot 4 clears E there. Earlier views retain the unplaced loss. |
 | `["A","B"]` after `splice!(badE \| int,0,"lost")` | A D32 veto leaves A, B and a rejection. All views yield A, B, E. Repair removes only the rejection. Contrast an ordinary failed start or an indexed marker with the same leaf. |
-| `a = [1,2,3]`, `a.splice!(1,K)`, `a.length = 2` | Prefix can deliver 1 and count 2. Complete count waits for 2 or refusal E. Rejection leaves `[1,E]` with its deletion marker intact. Shallow repair preserves that marker. On a fresh run add `a[1] = "X"`. All outcomes now admit `[1,"X"]` and count 2 even before K settles. The earlier capture and direct splice result retain their own dependencies. |
+| `a = [1,2,3]`, `a.splice!(1,K)`, `a.resize!(2)` | Prefix can deliver 1 and count 2. Complete count waits for 2 or refusal E. Rejection leaves `[1,E]` with its deletion marker intact. Shallow repair preserves that marker. On a fresh run add `a[1] = "X"`. All outcomes now admit `[1,"X"]` and count 2 even before K settles. The earlier capture and direct splice result retain their own dependencies. |
 | `a = ["A"].slice(0,K).concat(["T"])`, `a[0] = "X"` | All outcomes now admit X at 0. A failed bound's sole marker has been overwritten. Repeat with a two-cell slice source. A second marker can survive and prevent admission. A gap instead survives an indexed overwrite. |
 | `a = ["A"]`, `a.splice!(K,0,"X")`, `a.push!("T")`, `old = a.slice(-1)`, `a[1] = "R"`, `tail = a.slice(-1)` | Every successful start leaves T last. On rejection the insertion was omitted, so R replaces T. The rear cut excludes the tied gap. Both selections admit, old contains T and tail contains R. While K is held old can supply T and tail must wait for its value. Use `setAt!(-2,"R")` as a control preserving T. |
 
-Apply [shallow repair](array-scatter.md#repair-and-capacity) to every view. Clear D30 first. Append U as one ordinary payload if there is room, otherwise retain it intact. Keep every indexed marker and every suffix cell. After setting R aside, materialization preserves the ordered sequence. Prefix and Complete can gain positions or admission. A full replacement, static reset, deletion, valid retry and repair retain their separate effects.
+Apply [shallow repair](array-scatter.md#repair-and-capacity) to every view. Clear D30 first. Append U as one ordinary payload if there is room, otherwise retain it intact. Keep every indexed marker and every suffix cell. After setting R aside, materialization preserves the ordered sequence. Prefix and Complete can gain positions or admission. A full replacement, `resize!(0)`, deletion, valid retry and repair retain their separate effects.
 
 See [Cascada integration](integration.md#array-view-integration) for managed filter lowering, pacing, deferred metadata and the companion-engine checks.

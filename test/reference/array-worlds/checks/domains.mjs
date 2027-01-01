@@ -89,7 +89,7 @@ for (const [a,commands,value] of [
     [[0,0],[['w','set','a',K,K],['q','read','a',0]],0],
     [[0,0],[['w','scoped','a',0,[],'setAt',K,1],['q','at','a',K]],1],
     [[0,0],[['w','repairCall','a',[],'setAt',K,1],['q','at','a',K]],1],
-    [[0,0],[['w','set','a','length',K],['q','lengthAtLeast','a',K]],true]
+    [[0,0],[['w','resize!','a',K],['q','lengthAtLeast','a',K]],true]
 ]) {
     const controls={K:{delivery:'held',value:1,choices:[0,1]}}
     const {timeline,worlds}=oracle({initial:{a},commands,controls,schedule:['K']})
@@ -265,7 +265,7 @@ for (const policy of ['ordered','complete']) {
 // The appended cell stays source-last, but a report may follow in the loop.
 {
     const commands=[['w','set','a',8,'X'],['c','concat','other',K],['s','slice','c',300],
-        ['n','read','s','length'],['rz','set','a','length',{from:'n'}],['push','push!','a','Z'],
+        ['n','read','s','length'],['rz','resize!','a',{from:'n'}],['push','push!','a','Z'],
         ['r','open','a'],['p','pull','r']]
     const input={...p,initial:{a:[],other:[]},commands}
     const stages=new Map(oracle(input).readers.r[0])

@@ -22,9 +22,9 @@ function direct(method, o) {
 
 function directRule(method) {
     switch (method) {
-    case 'length': case 'assign': case 'delete': return 'assignment'
+    case 'assign': case 'delete': return 'assignment'
     case 'sort': case 'toSorted': return 'sort'
-    case 'growTo': case 'growBy': case 'trimTo': case 'trimBy':
+    case 'resize': case 'growTo': case 'growBy': case 'trimTo': case 'trimBy':
     case 'setAt': case 'deleteAt': case 'lengthAtLeast': return 'resize'
     case 'includes': case 'indexOf': case 'lastIndexOf': case 'lastOffsetOf': return 'member'
     case 'loopLength': return 'count'
@@ -234,7 +234,7 @@ function progress(rows,projections,answers) {
 // values. Keep a distinguishing pair available in either interpretation.
 function independentOfDomain(method,q) {
     if (!method) return false
-    const assignment=method==='assign' || method==='delete' || method==='length'
+    const assignment=method==='assign' || method==='delete'
     if (q==='direct') return assignment
     if (q==='actions') return method!=='sort' && method!=='toSorted'
     return (q==='writes' || q==='changed') && !assignment && !mutators.has(method)

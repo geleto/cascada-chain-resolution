@@ -8,7 +8,7 @@
     "proposals": 179292,
     "subscriptionProposals": 27,
     "membershipProposals": 2766,
-    "openDeadlines": 31689,
+    "openDeadlines": 31599,
     "paths": 29892,
     "deliveriesCompared": 53175,
     "newFieldChecks": 87987,
@@ -31,34 +31,34 @@
       "inspection": 222
     },
     "questions": {
-      "required now": 371256,
-      "incorrect now": 96948,
+      "required now": 371022,
+      "incorrect now": 97182,
       "correct now, allowed to wait": 7452
     },
     "effects": {
-      "required now": 106434,
-      "incorrect now": 13716
+      "required now": 105822,
+      "incorrect now": 14328
     },
     "comparisons": {
-      "same": 354306,
-      "late": 44145,
-      "changed": 29718,
-      "wait": 96771,
-      "early": 5253,
+      "same": 355257,
+      "late": 43965,
+      "changed": 28713,
+      "wait": 96951,
+      "early": 5307,
       "old only": 1296,
-      "unobserved": 3480,
-      "unissued": 11607,
+      "unobserved": 4452,
+      "unissued": 10635,
       "retired skip": 264,
       "allowed delay": 7455
     },
     "runtime": {
-      "same": 354294,
-      "late": 44049,
-      "changed": 29718,
-      "wait": 96771,
-      "early": 5253,
-      "unobserved": 3480,
-      "unissued": 11493,
+      "same": 355245,
+      "late": 43869,
+      "changed": 28713,
+      "wait": 96951,
+      "early": 5307,
+      "unobserved": 4452,
+      "unissued": 10521,
       "ungraded delay": 210,
       "allowed delay": 7455,
       "ungraded agreement": 12
@@ -68,7 +68,7 @@
       "effects": 4419
     },
     "counterexamples": 0,
-    "differingPrograms": 830,
+    "differingPrograms": 833,
     "routes": {
       "groups": 178,
       "programs": 374,
@@ -79,10 +79,10 @@
       "readerPaths": 9964,
       "partial": 9
     },
-    "declarationRevisions": 423,
+    "declarationRevisions": 738,
     "unrun": 0
   },
-  "comparisonsDigest": "698b0a0d26cb4ce1605de31e689bf7cdbd4865b6a40bfd0a794adca381dcd8e7",
+  "comparisonsDigest": "f35e5f4cedadf977185a5b6a91f58d11fe661ce13ee51a8fb7ca70cacf2b3102",
   "overrides": [
     [
       "moving-set-0-0-J",
@@ -1235,6 +1235,2526 @@
       "issue",
       "sibling",
       "selection"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "direct",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "direct",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "move",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "move",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "select",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Scatter",
+      "select",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "direct",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "direct",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "move",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "move",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "move",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "move",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "move",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "move",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "select",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "select",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "select",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "select",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "select",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Stream",
+      "select",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "direct",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "direct",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "move",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "move",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "move",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "move",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "move",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "move",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "select",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "select",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "select",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "select",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "select",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-set-invalid",
+      "Complete",
+      "select",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-first",
+      "Scatter",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Scatter",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Scatter",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Stream",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Stream",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Stream",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Complete",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Complete",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-first",
+      "Complete",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Scatter",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Scatter",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Scatter",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Stream",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Stream",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Stream",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Complete",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Complete",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-second",
+      "Complete",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Scatter",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Scatter",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Scatter",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Stream",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Stream",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Stream",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Complete",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Complete",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-end",
+      "Complete",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Scatter",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Scatter",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Scatter",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Stream",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Stream",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Stream",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Complete",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Complete",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-far",
+      "Complete",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "direct",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "move",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Scatter",
+      "select",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "direct",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "move",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Stream",
+      "select",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "direct",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "move",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "first",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "second",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "old.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "old.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "old.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "a.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "a.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "a.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "repaired.data",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "repaired.errors",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "K",
+      "repaired.has",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "order",
+      "r.logical",
+      "known non-index name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-invalid",
+      "Complete",
+      "select",
+      "order",
+      "r.0",
+      "known non-index name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "direct",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "move",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "select",
+      "issue",
+      "identity",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Scatter",
+      "direct",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Scatter",
+      "move",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Scatter",
+      "select",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Stream",
+      "direct",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Stream",
+      "move",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Stream",
+      "select",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Complete",
+      "direct",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Complete",
+      "move",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "failed-delete-empty",
+      "Complete",
+      "select",
+      "issue",
+      "a.has",
+      "pending read-only name"
+    ],
+    [
+      "length-edit-zero",
+      "Scatter",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Scatter",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Scatter",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Stream",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Stream",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Stream",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Complete",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Complete",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-zero",
+      "Complete",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Scatter",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Scatter",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Scatter",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Stream",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Stream",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Stream",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Complete",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Complete",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-one",
+      "Complete",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Scatter",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Scatter",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Scatter",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Stream",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Stream",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Stream",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Complete",
+      "direct",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Complete",
+      "move",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "length-edit-fail",
+      "Complete",
+      "select",
+      "issue",
+      "write",
+      "resize method result"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Scatter",
+      "direct",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Scatter",
+      "move",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Scatter",
+      "select",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Stream",
+      "direct",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Stream",
+      "move",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Stream",
+      "select",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Complete",
+      "direct",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Complete",
+      "move",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-literal",
+      "Complete",
+      "select",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Scatter",
+      "direct",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Scatter",
+      "direct",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Scatter",
+      "move",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Scatter",
+      "move",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Scatter",
+      "select",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Scatter",
+      "select",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Stream",
+      "direct",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Stream",
+      "direct",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Stream",
+      "move",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Stream",
+      "move",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Stream",
+      "select",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Stream",
+      "select",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Complete",
+      "direct",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Complete",
+      "direct",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Complete",
+      "move",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Complete",
+      "move",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Complete",
+      "select",
+      "issue",
+      "bad",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-empty-key",
+      "Complete",
+      "select",
+      "issue",
+      "same",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Scatter",
+      "direct",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Scatter",
+      "move",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Scatter",
+      "select",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Stream",
+      "direct",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Stream",
+      "move",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Stream",
+      "select",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Complete",
+      "direct",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Complete",
+      "move",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "delete-length-present-literal",
+      "Complete",
+      "select",
+      "issue",
+      "blocked",
+      "non-blocking deletion rejection"
+    ],
+    [
+      "nested-length-literal",
+      "Scatter",
+      "direct",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Scatter",
+      "direct",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Scatter",
+      "move",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Scatter",
+      "move",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Scatter",
+      "select",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Scatter",
+      "select",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Stream",
+      "direct",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Stream",
+      "direct",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Stream",
+      "move",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Stream",
+      "move",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Stream",
+      "select",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Stream",
+      "select",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Complete",
+      "direct",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Complete",
+      "direct",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Complete",
+      "move",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Complete",
+      "move",
+      "J",
+      "has",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Complete",
+      "select",
+      "J",
+      "n",
+      "read-only length"
+    ],
+    [
+      "nested-length-literal",
+      "Complete",
+      "select",
+      "J",
+      "has",
+      "read-only length"
     ],
     [
       "far-splice-bad",
@@ -3768,7 +6288,7 @@
       ],
       "counts": {
         "early": 516,
-        "late": 5967,
+        "late": 5787,
         "changed": 3825
       },
       "examples": {
@@ -3885,7 +6405,7 @@
         "early": 288,
         "old only": 432,
         "late": 651,
-        "unissued": 4194,
+        "unissued": 3492,
         "changed": 360,
         "retired skip": 12
       },
@@ -4568,7 +7088,7 @@
         "surround-2-reject"
       ],
       "counts": {
-        "unissued": 4299,
+        "unissued": 4029,
         "changed": 921,
         "retired skip": 108,
         "early": 66,
@@ -4699,53 +7219,13 @@
         "at": "issue / a.errors"
       },
       "ids": [
-        "child-clean-clean-J",
-        "child-clean-clean-P",
-        "child-clean-flag-J",
-        "child-clean-flag-P",
-        "child-damage-clean-J",
-        "child-damage-clean-P",
-        "child-damage-flag-J",
-        "child-damage-flag-P",
-        "child-leaf-clean-J",
-        "child-leaf-clean-P",
-        "child-leaf-flag-J",
-        "child-leaf-flag-P",
-        "child-nested-clean-J",
-        "child-nested-clean-P",
-        "child-nested-flag-J",
-        "child-nested-flag-P",
-        "child-record-clean-J",
-        "child-record-clean-P",
-        "child-record-flag-J",
-        "child-record-flag-P",
-        "child-reject-clean-J",
-        "child-reject-clean-P",
-        "child-reject-flag-J",
-        "child-reject-flag-P",
-        "child-scalar-clean-J",
-        "child-scalar-clean-P",
-        "child-scalar-flag-J",
-        "child-scalar-flag-P",
-        "cut-gap-failed",
-        "cut-gap-one",
-        "cut-gap-two",
-        "cut-gap-zero",
         "delete-length-empty-key",
         "delete-length-empty-literal",
         "delete-length-present-key",
         "delete-length-present-literal",
-        "empty-gap-late",
-        "empty-gap-lost",
-        "empty-gap-same",
         "failed-cover-ordinary",
         "fill-after-delete",
         "fill-after-set",
-        "gap-insert-failed",
-        "gap-insert-one",
-        "gap-insert-two",
-        "gap-insert-zero",
-        "gap-transfer-reset",
         "key-delete-syncError",
         "key-set-syncError",
         "path-broken",
@@ -4756,28 +7236,11 @@
         "program-six-lost-healthy",
         "program-six-lost-never",
         "program-six-reject",
-        "rear-order-1",
-        "rear-order-2",
-        "remap-gap",
-        "replace-gap-leading",
-        "replace-gap-trailing",
-        "resize-support-failed",
-        "resize-support-one",
-        "resize-support-two",
-        "resize-support-zero",
         "role-missing",
-        "sort-gap-sort!-numeric-tail",
-        "sort-gap-sort!-throw-tail",
-        "sort-gap-toSorted-numeric-tail",
-        "sort-gap-toSorted-throw-tail",
-        "terminal-gap",
-        "zero-evidence-one",
-        "zero-evidence-other",
-        "zero-evidence-same",
-        "zero-evidence-zero"
+        "terminal-gap"
       ],
       "counts": {
-        "changed": 2094
+        "changed": 333
       },
       "examples": {
         "changed": {
@@ -4991,6 +7454,48 @@
             },
             "timing": "required now",
             "clause": "§5.6, point, span, copy-survival or erasure"
+          }
+        }
+      }
+    },
+    "bracket": {
+      "clause": "D25, D20",
+      "witness": "nested-length-key",
+      "control": "delete-length-record-literal",
+      "phase": 6,
+      "decision": "A disclosed non-index name rejects assignment. Deleting length or a method also records a rejection. The Array stays usable. Records retain ordinary properties.",
+      "contrast": {
+        "at": "J / has",
+        "controlAt": "issue / bad"
+      },
+      "ids": [
+        "delete-length-empty-key",
+        "delete-length-empty-literal",
+        "delete-length-present-key",
+        "delete-length-present-literal",
+        "failed-delete-empty",
+        "key-delete-failure",
+        "key-delete-invalid",
+        "key-delete-syncError",
+        "nested-length-key",
+        "nested-length-literal"
+      ],
+      "counts": {
+        "changed": 315
+      },
+      "examples": {
+        "changed": {
+          "id": "nested-length-key",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "J",
+          "question": "n",
+          "old": 1,
+          "target": {
+            "value": 2,
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "§5.2, captured bounds or established endpoint"
           }
         }
       }
@@ -5230,6 +7735,99 @@
         }
       }
     },
+    "resize": {
+      "clause": "D25, D31",
+      "witness": "length-edit-zero",
+      "control": "bounds-resize",
+      "phase": 3,
+      "decision": "An exact resize returns the published receiver or a control Error. Only the old assignment acknowledged immediately.",
+      "contrast": {
+        "at": "issue / write",
+        "controlAt": "issue / resize"
+      },
+      "ids": [
+        "audit-f2-2-K",
+        "audit-f2-2-P",
+        "audit-f2-3-K",
+        "audit-f2-3-P",
+        "bounds-repair",
+        "bounds-resize",
+        "bounds-zero",
+        "collapse-ordinary",
+        "collapse-valid",
+        "collapse-zero",
+        "far-grow-bad",
+        "far-grow-hold",
+        "gap-transfer-reset",
+        "length-edit-fail",
+        "length-edit-one",
+        "length-edit-zero",
+        "resize-support-failed",
+        "resize-support-one",
+        "resize-support-two",
+        "resize-support-zero"
+      ],
+      "counts": {
+        "early": 54,
+        "changed": 576
+      },
+      "examples": {
+        "early": {
+          "id": "length-edit-zero",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "issue",
+          "question": "write",
+          "old": {
+            "$": "undefined"
+          },
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "P": 0
+                },
+                "answer": {
+                  "$": "managed",
+                  "identity": "write.receiver"
+                }
+              },
+              {
+                "controls": {
+                  "P": 2.5
+                },
+                "answer": {
+                  "kind": "InvalidArrayLength",
+                  "source": "write"
+                }
+              }
+            ],
+            "basis": "D31, one-sided width or signed eligibility"
+          }
+        },
+        "changed": {
+          "id": "length-edit-zero",
+          "mode": "Scatter",
+          "route": "direct",
+          "when": "P",
+          "question": "write",
+          "old": {
+            "$": "undefined"
+          },
+          "target": {
+            "value": {
+              "$": "managed",
+              "identity": "write.receiver"
+            },
+            "timing": "required now",
+            "clause": "§5.16 rule 1, all required inputs settled",
+            "basis": "D31, one-sided width or signed eligibility"
+          }
+        }
+      }
+    },
     "partition": {
       "clause": "D26, D17, §5.17",
       "witness": "gap-transfer-one",
@@ -5371,40 +7969,6 @@
               }
             ],
             "basis": "§5.6, point, span, copy-survival or erasure"
-          }
-        }
-      }
-    },
-    "bracket": {
-      "clause": "D25, D20",
-      "witness": "nested-length-key",
-      "control": "nested-length-literal",
-      "phase": 6,
-      "decision": "Only the static final spelling resizes. Computed deletion and assignment use ordinary failed-index recovery.",
-      "contrast": {
-        "at": "J / n"
-      },
-      "ids": [
-        "delete-length-empty-key",
-        "delete-length-present-key",
-        "nested-length-key"
-      ],
-      "counts": {
-        "changed": 135
-      },
-      "examples": {
-        "changed": {
-          "id": "nested-length-key",
-          "mode": "Scatter",
-          "route": "direct",
-          "when": "J",
-          "question": "n",
-          "old": 1,
-          "target": {
-            "value": 2,
-            "timing": "required now",
-            "clause": "§5.16 rule 1, all required inputs settled",
-            "basis": "§5.2, captured bounds or established endpoint"
           }
         }
       }

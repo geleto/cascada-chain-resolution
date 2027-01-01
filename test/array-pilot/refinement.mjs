@@ -18,7 +18,7 @@ const inputs={
 const methods={
     concat:"part",slice:"anchor anchor?","splice!":"anchor anchor? item?",
     toSpliced:"anchor anchor item?",with:"anchor item","setAt!":"anchor item",
-    "deleteAt!":"anchor",set:"key item",delete:"key",length:"count",
+    "deleteAt!":"anchor",set:"key item",delete:"key","resize!":"count",
     "push!":"item","unshift!":"item","growBy!":"count","growTo!":"count",
     "trimBy!":"count","trimTo!":"count","fill!":"item anchor? anchor?",
     "copyWithin!":"anchor anchor anchor?",flat:"count?"
@@ -55,7 +55,7 @@ export function* programs() {
         for (const {args,held} of argumentsFor(roles.split(" "),undefined)) {
             const key=held==="part" || held==="item" ? "P" : "K"
             const value=held==="part" ? [5,6] : held==="item" ? 7 : 0
-            const cmd=method==="length" ? ["op","set","a","length",...args] : ["op",method,"a",...args]
+            const cmd=["op",method,"a",...args]
             const receiver=copies.has(method) ? "op" : "a"
             for (const [follow,...extra] of [[],["repair"],["setAt!",9,6],["slice"]]) {
                 const commands=[...setup,cmd]

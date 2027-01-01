@@ -33,7 +33,7 @@ function checkCall(a,b,name,...args) {
 }
 
 function literals() {
-    const bases=[[array(),arr()],[edit(array(),L.lengthWrite,bad(e)),empty(E)],
+    const bases=[[array(),arr()],[edit(array(),"resize",bad(e)),empty(E)],
         [copy(array(),"concat",bad(e)),O.call(arr(),"concat",E)]]
     for (const [a,x] of positions) for (const [b,y] of positions) bases.push([array(a,b),arr(x,y)])
     for (const [a,b] of [...bases,bases[1].map((x,i)=>i ? O.edit(x,"push",1) : edit(x,"push",1)),
@@ -134,7 +134,7 @@ function join() {
     assert.equal(visible(text(array(1),"join",bad(e))),"1")
     assert.equal(visible(text(array(1,HOLE,2),"toString",bad(e))),"1,,2")
     assert.equal(visible(text(array(1,2),"join","/",bad(e))),"1/2")
-    const v=edit(edit(array(),L.lengthWrite,bad(e)),"push",bad(f))
+    const v=edit(edit(array(),"resize",bad(e)),"push",bad(f))
     assert.deepEqual(refs(text(v,"join",bad(g))),["E","F"])
 }
 

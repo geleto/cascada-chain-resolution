@@ -146,7 +146,7 @@ export function* evidencePrograms(policy) {
             const full=repair(out,4)
             sample.opposite('capacity','retained',loopLength(view(full,'ordered')),count)
             sample.opposite('capacity','identity',full===out,true)
-            sample.opposite('trim','uncharged',query(edit(full,'length',0)),null)
+            sample.opposite('trim','uncharged',query(edit(full,'resize',0)),null)
             sample.check('one free','all stored',repair(out,5).tokens.length,0)
         }
         t.integration(2,'Build bit columns and paired masks at d=26, irregular overlaps at d=14,18,22,26,30 with seed 23.',

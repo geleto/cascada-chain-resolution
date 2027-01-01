@@ -4,8 +4,7 @@
 // unplaced loss. A whole unknown layout can hide a rejection too.
 // Only run operations which transport those symbols without inspecting them.
 // Unsupported paths lose the proof. Concrete worlds still decide the answer.
-import { bracket } from '../points.mjs'
-import { M, Sequence, Site, bad, call, command, copy, dense, failed, hole, leaves, literal, marker, mutators, occupied, version,
+import { M, Sequence, bad, call, command, copy, dense, failed, hole, leaves, literal, marker, mutators, occupied, version,
     run, view, visible } from '../index.mjs'
 import { inputLabel, usesArgument, writeOp } from './inputs.mjs'
 
@@ -122,7 +121,7 @@ function reader(a,name,identified) {
             if (kind==='value') return known || i!==undefined && identified(visible(a.cells[i]))
             if (fixed || !kind) return true
             const key=kind==='source' ? fieldName : kind
-            if (key==='present' || key==='errorPosition') return true
+            if (key==='present' || key==='errorPosition' || key==='structuralError') return true
             // A guaranteed neighbour can prove a negative flag while
             // both the forward and reverse coordinates still vary.
             if (key==='first' && i>definite[0] || key==='last' && i<definite.at(-1)) return true
@@ -227,17 +226,13 @@ export function certificates(input,plan,known,policy,position,choice) {
             else if (path.length===1 && base instanceof Map && typeof key==='string' && key!=='then')
                 publish(new Map(base).set(key,v))
             else if (path.length===1 && array(base) && !base.cells.some(gap)) {
-                if (key==='length' && input.keyForm?.[id]!=='computed') {
-                    if (failed(v) && complete(base)) publish(apply(base,'length',[v]).after)
-                    else if (v===opaque) publish(open(base),false)
-                } else {
-                    const at=decode(key)
-                    if (scalar(at)) {
-                        const index=bracket(at,M,new Site(id))
-                        publish(apply(failed(index) ? lossInputs(base) : base,'assign',[index,v]).after)
-                    }
-                }
+                const at=decode(key)
+                if (scalar(at)) publish(apply(failed(at) ? lossInputs(base) : base,'assign',[at,v]).after)
             }
+        } else if (op==='resize!' && array(base) && !base.cells.some(gap)) {
+            const [n]=decoded
+            if (failed(n) && complete(base)) publish(apply(base,'resize',[n]).after)
+            else if (n===opaque) publish(open(base),false)
         } else if (op==='flag' && base instanceof Map && typeof decoded[0]==='string') {
             const [key,cause]=decoded
             if (failed(cause)) {

@@ -17,16 +17,16 @@
       "copy available": 18
     },
     "questions": {
-      "required now": 24639,
-      "incorrect now": 2331
+      "required now": 24531,
+      "incorrect now": 2439
     },
     "comparisons": {
-      "same": 18234,
-      "changed": 2939,
+      "same": 17829,
+      "changed": 3236,
       "late": 1416,
       "wait": 2127,
+      "early": 132,
       "unissued": 192,
-      "early": 24,
       "old only": 6
     },
     "recordedFields": {
@@ -35,9 +35,9 @@
       "extra receipt": 6
     },
     "callbackTraces": 234,
-    "differingOrStoppedPrograms": 83
+    "differingOrStoppedPrograms": 84
   },
-  "digest": "d869ad9027d84be623ebafb85c471c94473dbe5cd607e5e8560ac5251c925c12",
+  "digest": "338f5b9a6f7986a16b85c9af35f334b1da92fa0f3ed03ce6706c56fd61f84229",
   "stopped": [
     {
       "variant": "flat-92680-ready-error/Complete/direct",
@@ -921,7 +921,7 @@
       ],
       "counts": {
         "late": 72,
-        "changed": 27
+        "changed": 36
       },
       "examples": {
         "late": {
@@ -961,10 +961,11 @@
       "phase": "4, then 6",
       "decision": "The empty push writes length. The next can publish status. Clear it to recover the pre-push baseline.",
       "ids": [
-        "resize-full"
+        "resize-full",
+        "resize-room"
       ],
       "counts": {
-        "changed": 30
+        "changed": 66
       },
       "examples": {
         "changed": {
@@ -972,19 +973,16 @@
           "mode": "Complete",
           "route": "direct",
           "when": "issue",
-          "question": "push",
+          "question": "grow",
           "old": {
-            "error": "Invalid Array length",
-            "kind": "InvalidArrayLength",
-            "source": "push"
+            "$": "undefined"
           },
           "target": {
             "value": {
-              "kind": "ArrayCapacityExceeded",
-              "source": "push"
+              "$": "managed"
             },
             "timing": "required now",
-            "clause": "D12, no hypothetical capacity barrier"
+            "clause": "D31, one-sided width or signed eligibility"
           }
         }
       }
@@ -1140,10 +1138,44 @@
         "deferred-reset-room"
       ],
       "counts": {
+        "early": 108,
         "late": 324,
-        "changed": 348
+        "changed": 600
       },
       "examples": {
+        "early": {
+          "id": "deferred-point-full",
+          "mode": "Complete",
+          "route": "direct",
+          "when": "issue",
+          "question": "resize",
+          "old": {
+            "$": "undefined"
+          },
+          "target": {
+            "timing": "incorrect now",
+            "clause": "§5.16 rule 4, differing live completions",
+            "pair": [
+              {
+                "controls": {
+                  "K": 0
+                },
+                "answer": {
+                  "$": "managed"
+                }
+              },
+              {
+                "controls": {
+                  "K": -1
+                },
+                "answer": {
+                  "kind": "InvalidArrayLength",
+                  "source": "resize"
+                }
+              }
+            ]
+          }
+        },
         "late": {
           "id": "deferred-point-full",
           "mode": "Complete",

@@ -1,25 +1,25 @@
 {
   "counts": [
-    105,
-    3675,
-    128625
+    108,
+    3888,
+    139968
   ],
-  "programs": 132405,
-  "worlds": 2383290,
-  "writes": 1826703,
-  "actions": 24852,
-  "bodies": 5648302,
-  "refusals": 513128,
-  "phaseVisits": 147763980,
-  "checkpoints": 3707340,
+  "programs": 143964,
+  "worlds": 2591352,
+  "writes": 2061201,
+  "actions": 24942,
+  "bodies": 5940982,
+  "refusals": 565207,
+  "phaseVisits": 160663824,
+  "checkpoints": 4030992,
   "timings": {
-    "required now": 28452495,
-    "incorrect now": 5109612,
-    "correct now, allowed to wait": 15801
+    "required now": 30922497,
+    "incorrect now": 5561541,
+    "correct now, allowed to wait": 18834
   },
-  "sampleOnly": 4272228,
+  "sampleOnly": 4675899,
   "permissions": {
-    "optionalArguments": 15786,
+    "optionalArguments": 18819,
     "optionalCopy": 15
   }
 }

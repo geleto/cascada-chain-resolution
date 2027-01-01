@@ -19,9 +19,10 @@ export function* points(policy) {
         t.check('repair','export',nativeExport(repair(cur)),['A','B','T'])
         t.check('repair','alias',nativeExport(old),['A','B'])
         t.opposite('delete','unchanged',edit(old,'delete',2)===old,true)
-        t.opposite('invalid key','damage',edit(old,'assign','length',2).cells.map(c => c.data.error.kind),
-            ['PropertyValidation','PropertyValidation'])
-        t.opposite('explicit growth','export',nativeExport(edit(edit(old,'length',3),'assign',2,'X')),['A','B','X'])
+        const invalid=edit(old,'assign','length',2)
+        t.opposite('invalid key','rejection',invalid.rejects.map(e => e.error.kind),['PropertyValidation'])
+        t.opposite('invalid key','unchanged cells',cells(invalid),['A','B'])
+        t.opposite('explicit growth','export',nativeExport(edit(edit(old,'resize',3),'assign',2,'X')),['A','B','X'])
         yield t
     }
     {

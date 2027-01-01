@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { worlds, failed, run, call, view, views, read, query, nativeExport, repair, edit, sources,
-    loopLength, literal, sparse, sparseResize, M, mutators, additions } from '../index.mjs'
+    loopLength, literal, sparse, sparseResize, M, mutators } from '../index.mjs'
 import { E, F, G, arr, cells, specimen, gaps } from '../checks/helpers.mjs'
 import { directional, value } from './schedules.mjs'
 import { Trial } from './book.mjs'
@@ -23,7 +23,8 @@ export function* additional(policy) {
     const live=f => worlds({K:[0,1,2,3,4,Symbol(),E]},({K}) => f(K))
     const part=k => call(a('A'),'concat',call(a('X','Y','Z'),'slice',0,k),a('B','C','D'))
     const append=(k,...tail) => call(b,'concat',call(a(...tail),'slice',0,k))
-    for (const name of additions) {
+    // These twelve examples correspond to the frozen target catalogue.
+    for (const name of Object.keys(examples)) {
         const bang=mutators.has(name)
         const t=new Trial('new-'+name+(bang ? '!' : ''),policy)
         const [args,expected]=examples[name]
@@ -69,10 +70,10 @@ export function* additional(policy) {
         t.check('issue','causes',sources(query(end)),['G','assign'])
         t.check('repair','only G',cells(repair(end)),['<G>'])
         t.check('repair','old gap',gaps(older),[2])
-        t.opposite('reset','static',query(edit(older,'length',0)),null)
+        t.opposite('reset','static',query(edit(older,'resize',0)),null)
         yield directional(t,1,k => {
             const {older,end}=merge(k)
-            return {...shape(end),repair:cells(repair(end)),reset:shape(edit(older,'length',0))}
+            return {...shape(end),repair:cells(repair(end)),reset:shape(edit(older,'resize',0))}
         })
     }
     {
@@ -80,12 +81,12 @@ export function* additional(policy) {
         // Only the static write at this same length clears the terminal gap.
         const src=call(a('A'),'concat',u)
         for (const name of ['trimTo','growTo']) t.check('issue',name,edit(src,name,1)===src,true,'identity')
-        const same=edit(src,'length',1)
+        const same=edit(src,'resize',1)
         t.opposite('issue','static write',same!==src,true)
         t.opposite('issue','static evidence',query(same),null)
         t.opposite('issue','shrink',gaps(edit(call(b,'concat',u),'trimTo',1)),[1])
         yield directional(t,1,k => ({trim:edit(src,'trimTo',k)===src,grow:edit(src,'growTo',k)===src,
-            static:edit(src,'length',k)===src,evidence:sources(query(edit(src,'length',k)))}))
+            static:edit(src,'resize',k)===src,evidence:sources(query(edit(src,'resize',k)))}))
     }
     {
         const t=test('clamp')

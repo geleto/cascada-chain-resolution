@@ -50,11 +50,11 @@ export function sparseCount(a, policy = a.policy) {
 export function sparseWrite(a, raw, payload, { signed = false, dense = false, limit = M, source = 'write' } = {}) {
     if (blocked(a)) return dense ? blocked(a) : a
     const site = new Site(source), n = a.length
-    const { key,index,hit } = target(n,raw,!signed && !dense,limit,site)
+    const { key,index,hit,nonIndex } = target(n,raw,!signed && !dense,limit,site)
     const rejects = dense ? [] : [...a.rejects]
     const before = i => dense ? { ...a.slot(i), present:true } : a.slot(i)
     if (failed(key)) {
-        if (key.skip) return dense ? asUse(key,ARRAY) : { ...a, rejects:[...rejects,report([key])] }
+        if (key.skip || nonIndex) return dense ? asUse(key,ARRAY) : { ...a, rejects:[...rejects,report([key])] }
         if (signed || dense || n < limit) rejects.push(report([key]))
         return { ...a, rejects, slot:j => damage([key],[before(j)],'slot.'+j,false,site) }
     }
@@ -86,7 +86,7 @@ export function sparseReverse(a) {
         tokens:a.tokens.toReversed().map(t => ({...t,gap:n-t.gap})) }
 }
 
-export function sparseResize(a, raw, { limit = M, source = 'length', name = 'length' } = {}) {
+export function sparseResize(a, raw, { limit = M, source = 'resize', name = 'resize' } = {}) {
     if (blocked(a)) return a
     const site = new Site(source)
     const plan = extent(a.length,name,raw,limit,site)

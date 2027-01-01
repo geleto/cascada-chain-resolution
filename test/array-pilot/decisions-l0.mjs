@@ -225,8 +225,8 @@ function handoffs() {
         }
         routes++
     }
-    const empty=edit(array(),L.lengthWrite,bad(e))
-    matches(empty,O.edit(arr(),"length",A))
+    const empty=edit(array(),"resize",bad(e))
+    matches(empty,O.edit(arr(),"resize",A))
     assert.deepEqual(list(empty,COMPLETE),["E"])
     const earlier=copy(array(7),"slice",0,held())
     const footer=copy(earlier,"concat",part(array(8)))

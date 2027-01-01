@@ -116,7 +116,7 @@ for (const cause of [F,E]) {
         if (cause===E) assert.equal(query(r).error,E.error)
     }
     expectErrors(call(a,'slice',-2,1))
-    expectErrors(edit(a,'length',0))
+    expectErrors(edit(a,'resize',0))
     expectErrors(a,E,cause)
 }
 const single=edit(arr(7),'splice',E,0,9)
@@ -158,6 +158,6 @@ for (const {controls,result} of terminal) {
     expectErrors(result,E)
     assert.deepEqual(gaps(result),[position])
     assert.equal(loopLength(view(result,'prefix')),position+1)
-    expectErrors(edit(result,'length',0))
+    expectErrors(edit(result,'resize',0))
 }
 console.log({memberPhases:phases})

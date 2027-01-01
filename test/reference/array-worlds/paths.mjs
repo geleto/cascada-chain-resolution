@@ -64,11 +64,9 @@ function miss(owner, cause) {
 }
 
 // Path selects the receiver (or installation parent for assign/delete).
-// Key carries *only* the compiler's final-key fact. A computed earlier
-// segment never changes the interpretation of a final static length.
 export function command(root,path,name,args = [],options = {}) {
     const { source = name, site = new Site(source), scope = path.length, preflight = null,
-        limit, staticKey = false, repairFirst = false, bang = name === 'host' || mutators.has(name) } = options
+        limit, repairFirst = false, bang = name === 'host' || mutators.has(name) } = options
     const ack = name === 'assign' || name === 'delete'
     const fixing = name === 'repair'
     const mutating = ack || fixing || bang || name === 'flag'
@@ -150,12 +148,7 @@ export function command(root,path,name,args = [],options = {}) {
             if (mutating && !options.external) after = Object.fromEntries(entries(value))
         } else if (array(value)) {
             if (!ack && !methods.includes(name)) return fail(value,i,site.failure('MissingFunction'))
-            let op = name, inputs = args
-            if (staticKey && ack && args[0] === 'length') {
-                op = name === 'assign' ? 'length' : 'deleteLength'
-                inputs = args.slice(1)
-            }
-            const out = run(value,op,inputs,{...options,site,source})
+            const out = run(value,name,args,{...options,site,source})
             called = out.changed
             actions = out.actions
             writes.push(...out.writes)

@@ -9,10 +9,17 @@ import { unresolved } from '../reference/array-worlds/program/inputs.mjs'
 import { REQUIRED, UNSAFE, OPTIONAL, forRuntime } from '../reference/array-worlds/index.mjs'
 
 export function inputOf(p) {
-    const { initial, commands, parked, before, after, keyForm, schedule, imported, inspect, discard }=p
+    const { initial, parked, before, after, schedule, imported, inspect, discard }=p
+    // The frozen catalogue uses literal length assignments to construct
+    // resize histories. Migrate that setup here, outside the interpreters.
+    // Keep computed paths and the nested spelling probes as assignments.
+    const commands=p.clause ? p.commands.map(cmd => {
+        const [id,op,owner,key,n]=cmd
+        return op==='set' && key==='length' ? [id,'resize!',owner,n] : cmd
+    }) : p.commands
     const controls=Object.fromEntries(Object.entries(p.controls).map(([k,{delivery,value,choices,domain}]) =>
         [k,{delivery,value,...(choices && {choices}),...(domain && {domain})}]))
-    return {initial,commands,parked,before,after,controls,keyForm,schedule,imported,inspect,discard,
+    return {initial,commands,parked,before,after,controls,schedule,imported,inspect,discard,
         actions:p.clause==='E8' || Boolean(p.actions)}
 }
 export const modeFor=policy => Object.keys(analogous).find(k => analogous[k]===policy)
@@ -57,7 +64,13 @@ export function declarations(p,model) {
         const question=path => direct ?? path?.find(([k]) => k===when)?.[1][q]
         // Audit open-input coverage independently of the declaration's
         // proposed value and of which legal order happens to match it.
-        if (timing==='must-progress' && held.has(when)) {
+        // The old length command acknowledged issuance. A method result
+        // has a new deadline. A deferred delete can now reject a
+        // read-only name. Replay checks both outcomes in each case.
+        const resize=p.id?.startsWith('length-edit-') && q==='write' && when==='issue'
+        const reserved=when==='issue' && ((p.id?.startsWith('key-delete-') && q==='identity') ||
+            (p.id==='failed-delete-empty' && q==='a.has'))
+        if (timing==='must-progress' && held.has(when) && !resize && !reserved) {
             deadlines++
             const points=direct ? [direct] : model.readers[name]?.map(question)
             if (!points?.length || points.some(v => !v || forRuntime(v).timing!==REQUIRED)) ungraded.push({when,q})

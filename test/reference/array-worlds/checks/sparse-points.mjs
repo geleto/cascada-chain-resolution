@@ -42,7 +42,7 @@ function issue(input, command, key, value, source) {
     const output = { data, attempts, writes:0, direct:null, veto:false }
     const selected = []
     const skip = key === skipped
-    if (remove && !Object.keys(data).length) return output
+    if (remove && key!=='length' && !Object.keys(data).length) return output
     if (skip) {
         output.direct = key
         output.veto = true
@@ -55,6 +55,13 @@ function issue(input, command, key, value, source) {
     const invalid = path && !(key instanceof Set) &&
         !Array.from({length:max},(_,i) => i).some(i => i === key || String(i) === key)
     const error = key instanceof Set ? key : invalid ? poison(source) : null
+    if (invalid && (typeof key === 'string' || typeof key === 'number')) {
+        if (!remove || key==='length') {
+            attempts.push(error)
+            output.writes++
+        }
+        return output
+    }
     if (error) {
         for (let i = 0; i < n; i++) {
             if (!remove || Object.hasOwn(data,i)) selected.push(i)

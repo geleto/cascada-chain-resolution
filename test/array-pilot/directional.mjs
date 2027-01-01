@@ -56,9 +56,9 @@ function cases() {
         assert.equal(shape(y,ORDERED).count,1)
         assert.equal(shape(old,ORDERED).first,2)
         assert.deepEqual(contents(edit(y,L.repair)),["<G>"])
-        assert.deepEqual(exact(edit(y,L.lengthWrite,0)),[])
+        assert.deepEqual(exact(edit(y,"resize",0)),[])
         assert.deepEqual(exact(edit(x,"trimBy",1)),["G"])
-        assert.deepEqual(exact(edit(x,L.lengthWrite,1)),[])
+        assert.deepEqual(exact(edit(x,"resize",1)),[])
         assert.deepEqual(exact(copy(edit(x,"push","T"),"sliceCount",-1,1)),[])
         assert.equal(apply(x,"growTo",[2]).write.changed,false)
         assert.equal(apply(x,"trimTo",[2]).write.changed,false)
@@ -235,7 +235,7 @@ function clipped() {
     const pending=source(88,{key:true}), old={a:1}
     const v=edit(array(old,1,held(p)),"growTo",held(pending))
     const capture=copy(v,"slice",0,1)
-    const gone=edit(v,L.lengthWrite,0)
+    const gone=edit(v,"resize",0)
     const selected=copy(edit(array(old,bad(g)),"trimBy",1),"slice",0,0)
     return {refs:{pending:new WeakRef(pending.source),old:new WeakRef(old)},capture,gone,selected}
 }

@@ -130,7 +130,7 @@ export function depend(ticket,input,feedback=false) {
 export function current(v,selected=false) {
     // Inside a selected expansion the ticket distinguishes a late
     // producer failure from a failed operand received at classification.
-    const ticket=selected && v.inputs?.find(x=>status(x).state===FAILED) || v.producer
+    const ticket=selected && !v.access && v.inputs?.find(x=>status(x).state===FAILED) || v.producer
     if (!ticket) return v
     const g=status(ticket)
     if (g.state===OPEN) return v
@@ -152,7 +152,9 @@ export function current(v,selected=false) {
 }
 
 export function adopt(v) {
-    if (!v.local && !v.inputs) return v
+    // A guarded operation has not selected its new operands. A splice
+    // batch can itself be pending while the receiver already owes proof.
+    if (v.access || !v.local && !v.inputs) return v
     const {local,inputs,...value}=v
     // Only the incremental owner installs the ticket. A splice's two
     // output ports share the decision in either order of adoption.
@@ -171,6 +173,6 @@ export function receiver(v,before,independent=false) {
     if (independent) return version(v.frames)
     const value=adopt(v)
     if (!value.producer) return value
-    if (v.local) return {...value,recovery:{before,ticket:value.producer}}
+    if (v.local && !v.access) return {...value,recovery:{before,ticket:value.producer}}
     return before.recovery ? {...value,recovery:before.recovery} : value
 }

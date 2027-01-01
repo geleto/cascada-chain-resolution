@@ -48,7 +48,7 @@ function footer(p) {
         // The one-cell slice still depends on r, even when its footer
         // was delivered. A completed reset severs this dependency.
         const suffix = captureGrowth(aliases[3],null,view(arr('footer'),p),'value')
-        const clear = () => nativeExport(edit(suffix(),'length',0))
+        const clear = () => nativeExport(edit(suffix(),'resize',0))
         const reset = t.observe('reset',clear,'held')
         ready(reset,earlyFailure ? r.error : [])
         const replaced = command(holder,[],'assign',['a',view(arr('fresh'),p)]).after

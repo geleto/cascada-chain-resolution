@@ -66,6 +66,7 @@ function verify(a, ref) {
         metadata(item.source, want.index, a.length)
         assert.equal(item.source.present, want.present)
         assert.equal(item.source.errorPosition, want.position, 'only structural evidence has a position')
+        assert.equal(item.loop.structuralError, want.index === undefined, 'a report needs no source position')
         if (want.causes.length) expectErrors(item.value, ...want.causes)
         else assert.equal(item.value, want.value)
     }

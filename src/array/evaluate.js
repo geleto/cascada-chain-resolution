@@ -4,11 +4,13 @@
 import * as D from "./describe.js"
 import * as R from "./rope.js"
 import { cellAt, extent, fixed, members, mapLayout } from "./layout.js"
-import { transfer, version, inheritsWidth, widthCut, cutSource } from "./transfer.js"
+import { transfer, version, inheritsWidth, widthCut, cutSource, widthStep } from "./transfer.js"
 import { DEEP, errorBound, shape } from "./observe.js"
-import { WAIT, ORDERED, choice, reduceUses, selected, needsSelection, placementBlockers, failure, clear, scalar, HOLE, projectedArray } from "./facts.js"
+import { WAIT, ORDERED, choice, reduceUses, selected, needsSelection, placementBlockers, failure, clear, scalar, HOLE, projectedArray, options, SKIP } from "./facts.js"
 import { project } from "./traversal.js"
 import { block } from "./evidence.js"
+import { LIMIT } from "./coordinates.js"
+import { through } from "./width.js"
 
 export const scan={
     resolve:link=>link.issued,
@@ -45,6 +47,41 @@ export function repairPlacement(captured,description) {
 
 const controls=(description,inputs)=>inputs.map((x,i)=>description.roles[i]===D.ITEM ? undefined : x)
 export const plainWidth=q=>q?.kind===D.SHAPE && !q.cursor && !q.policy
+
+// Keep only the operand that can refine this scalar step. In particular
+// push and unshift consume their arity here, never their payloads.
+export function widthOperand({description,inputs,port,context},provider) {
+    const {operation,counted}=description
+    const [a,b]=inputs
+    if (operation===D.SELECT && a && b && !a.blockers && !a.link && !a.choices &&
+        !failure(a) && a.value===0 && provider.use(a,D.CONTROL).value===0 &&
+        !b.link && !b.choices && !(options(b)&SKIP) && !(b.blockers && failure(b)))
+        return {operation,counted,role:D.CONTROL,input:b}
+    if (operation===D.JOIN && inputs.length===1 && !provider.context(context)?.producer)
+        return {operation,role:D.PART,input:a,context}
+    if (port!==D.RECEIVER) return
+    if (operation===D.TAKE_FIRST || operation===D.TAKE_LAST) return {operation,amount:-1}
+    if (operation===D.APPEND || operation===D.PREPEND)
+        return {operation,amount:inputs.length,context}
+    if (operation===D.GROW || operation===D.TRIM || operation===D.RESIZE)
+        return {operation,counted,role:D.CONTROL,input:a,context}
+}
+
+// Like read(), classify the delivered input, including a link revealed
+// by settlement. Leave no child frame in the scalar result.
+export function measureWidth(operand,provider,work) {
+    let use
+    if (operand.input) {
+        if (work) work.inputs++
+        use=provider.use(operand.input,operand.role)
+        if (use.link) use={...use,array:read(use.link,provider,work).value}
+        else if (use.array && provider.slot!==scan.slot) use=nested(use,substitutions(provider))
+    }
+    const result=widthStep(operand,use)
+    result.room=Math.min(LIMIT,through(result.low,LIMIT))
+    if (result.room<LIMIT) result.capacity=provider.context(operand.context)?.capacity
+    return result
+}
 
 // A shape query can skip a width-preserving tail. After crossing
 // the first edit which needs other facts, resolve all of its suppliers.
@@ -270,7 +307,11 @@ function range(v,q,work,take) {
     } else for (let i=from;i<end;) {
         let n=end-i
         for (const f of v.frames) n=Math.min(n,extent(f,i,rear))
-        if (!send(i,n,at(v,i,rear,work))) break
+        const x=at(v,i,rear,work)
+        // Extent ends at every change of supplier. Recover the direction
+        // in this layout even when the fixed end is behind an open part.
+        const step=n>1 && x.coordinate!==undefined && at(v,i+1,rear,work).coordinate-x.coordinate
+        if (!send(i,n,x,step ? R.run(n,x,step) : undefined)) break
         i+=n
     }
     return stopped ? {stopped} : {blockers,stopped,residual}

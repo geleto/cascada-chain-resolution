@@ -8,50 +8,43 @@ const has = value => Boolean(query(value))
 const act = (value,path,op,args,options) => command(value,path,op,args,options).after
 const fix = (value,...path) => act(value,path,'repair')
 const int = k => filter('int',k)
+const names = ['length',...methods,'then','01','prefix','constructor']
 
-function staticKeys(p) {
+function arrayNames(p) {
     for (const n of [0,1,3]) {
         const original = view(literal(Array(n).fill('cell')),p)
-        for (const form of ['dot','literal','computed']) for (const name of ['assign','delete']) {
-            const staticKey = form !== 'computed'
-            const rows = worlds({i:[0,1],K:['length',E]},({i,K}) => {
+        for (const name of ['assign','delete']) {
+            const rows = worlds({i:[0,1],K:[...names,E]},({i,K}) => {
                 const a = arr(original,original)
-                const path = [i]
-                const key = staticKey ? 'length' : K
-                const r = command(a,path,name,[key,2],{staticKey,source:'key'})
+                const r = command(a,[i],name,[K,2],{source:'key'})
                 assert.equal(get(a,i,'length'),n)
                 assert.equal(get(r.after,1-i),original)
                 return { r, a:get(r.after,i) }
             })
             atOnce(rows,r => r.r.result,'assignment',undefined)
-            for (const {result:{r,a},controls:{K,i}} of rows) {
-                if (staticKey) {
-                    if (name === 'assign') {
-                        assert.equal(a.length,2)
-                        assert.equal(call(a,'hasOwnAt',1),n>1)
-                    } else {
-                        assert.equal(a.error.kind,'PropertyValidation')
-                        assert.equal(a.error.source,'key')
-                        const held = capture(r.after,[i])
-                        assert.equal(lookup(held),a)
-                        assert.equal(restore(held),original)
-                        assert.equal(capture(r.after,[1-i]),original)
-                        assert.equal(restore(a),a)
-                    }
-                } else if (name === 'delete' && !n) {
+            for (const {result:{r,a},controls:{K}} of rows) {
+                assert.equal(a.length,n)
+                if (name === 'delete' && (K===E ? !n : K!=='length' && !methods.includes(K))) {
                     assert.equal(a,original)
                     assert(!r.changed)
-                } else {
-                    assert.equal(a.length,n)
-                    if (K === 'length') assert.match(query(a).error.advice,/a\.length/)
-                    else expectErrors(a,E)
+                } else if (K===E) expectErrors(a,E)
+                else {
+                    assert(has(a),'read-only names report even on an empty Array')
+                    assert.equal(a.cells,original.cells)
+                    assert.deepEqual(r.writes,['rejection'])
+                    assert.equal(query(a).error.kind,'PropertyValidation')
+                    assert.equal(query(a).error.source,'key')
+                    if (K==='length') assert.match(query(a).error.advice,/resize!/)
+                    assert.deepEqual(nativeExport(repair(a)),nativeExport(original))
+                    assert.equal(call(a,'push',3),n+1)
                 }
             }
         }
         const source = { row:original }
         const captured = capture(source,['row'])
-        const changed = command(captured,[],'assign',['length',1],{staticKey:true})
+        const changed = command(captured,[],'resize',[1])
         assert.equal(changed.after.length,1)
+        assert.equal(changed.result,changed.after)
         assert.equal(source.row.length,n)
     }
     const record = { length:4, value:0 }
@@ -201,7 +194,7 @@ function indexed(p) {
     assert.equal(edit(missed.after,'delete',1),missed.after)
     expectErrors(missed.after,'inside')
     assert.deepEqual(nativeExport(fix(missed.after)),[])
-    const extended = edit(base,'length',2)
+    const extended = edit(base,'resize',2)
     const broken = bind(extended)().after
     assert(!call(broken,'hasOwnAt',1))
     expectErrors(read(broken,1),'inside')
@@ -219,10 +212,15 @@ function indexed(p) {
     const rows = worlds({K:[0,1]},({K}) => edit(broken,'delete',K))
     atOnce(rows,a => a.length,'bounds',2)
     uncertain(rows,has)
-    const clear = worlds({K:[0,1,E,'length']},({K}) => edit(extended,'delete',K))
+    const clear = worlds({K:[0,1,E,'01']},({K}) => edit(extended,'delete',K))
     atOnce(clear,a => a === extended,'identity',true)
+    const named = worlds({K:[0,E,'length','push']},({K}) => edit(extended,'delete',K))
+    uncertain(named,has)
+    uncertain(named,a => a === extended)
+    atOnce(named,a => call(a,'push','tail'),'bounds',3)
+    atOnce(named,a => call(a,'hasOwnAt',1),'bounds',false)
     const late = worlds({n:[0,7,8,9,E]},({n}) => {
-        const sized = edit(base,'length',n)
+        const sized = edit(base,'resize',n)
         const r = command(sized,[7],'assign',['x',1])
         return { r, corrected:edit(r.after,'assign',7,v) }
     })
@@ -323,10 +321,10 @@ function authority(p) {
 
 export function pathChecks() {
     for (const p of views) {
-        staticKeys(p)
+        arrayNames(p)
         indexed(p)
         authority(p)
     }
-    return { mismatch:methods.length*views.length, staticSpellings:2, scopes:2 }
+    return { mismatch:methods.length*views.length, knownNames:names.length, scopes:2 }
 }
 if (import.meta.main) console.log(pathChecks())

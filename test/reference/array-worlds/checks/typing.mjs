@@ -68,8 +68,11 @@ function filters() {
     for (const key of [k,filter('int',-1,0)]) {
         const op = run(input,'assign',[key,7])
         assert(!op.veto)
-        assert.equal(read(op.after,0).error.kind,'PropertyValidation')
-        assert.equal(read(op.after,0).skip,false)
+        assert.equal(read(op.after,0),'A','a disclosed non-index preserves every cell')
+        assert.equal(op.after.cells,input.cells)
+        assert.equal(op.after.rejects.length,1)
+        assert.equal(op.after.rejects[0].error.kind,'PropertyValidation')
+        assert.equal(op.after.rejects[0].skip,false)
     }
     assert.equal(call(input,'at',filter('int',-1,0)),'B')
     assert.equal(call(input,'setAt',filter('int','23',1),'X').cells[1].data,'X')

@@ -72,13 +72,13 @@ export function sort(input,comparator,host,copy) {
     const sorted=new R.Builder(),trailing=new R.Builder(),holes=new R.Builder()
     if (required) for (const i of host.order) sorted.append(R.span(1,R.at(data,i)))
     let root
-    R.visitRuns(data,(x=HOLE,k)=>{
-        if (!x.present) holes.append(R.span(k,copy ? dense(x) : x))
-        else if (!required && data.present===1) sorted.append(R.span(k,x))
+    R.visitRuns(data,(x=HOLE,k,i,step)=>{
+        if (!x.present) holes.append(R.run(k,copy ? dense(x) : x,step))
+        else if (!required && data.present===1) sorted.append(R.run(k,x,step))
         else if (x.blockers && !scalar(x)) root=held(x.blockers)
         else if (!x.ownFailure && !failure(x) && !x.array && !x.record &&
-            !scalar(x) && x.value===undefined) trailing.append(R.span(k,x))
-        else if (!required) sorted.append(R.span(k,x))
+            !scalar(x) && x.value===undefined) trailing.append(R.run(k,x,step))
+        else if (!required) sorted.append(R.run(k,x,step))
     })
     if (root) return {action,root}
     const result=R.join(R.join(sorted.finish(),trailing.finish()),holes.finish())

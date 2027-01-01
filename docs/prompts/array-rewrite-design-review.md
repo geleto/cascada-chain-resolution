@@ -68,7 +68,7 @@ b[badE] = 9
 b[0] = "A"
 ```
 
-Each now contains `["A"]`, reports E once through `getErrors` and delivers the same terminal loop report. Apply `a.length = 1` and `b.length = 1`. Both lose the terminal structural gap. Only `b` still owes E for the rejected write. This rules out using the combined report as the sole record. The current design already separates those uses. Look for an equally decisive case it misses.
+Each now contains `["A"]`, reports E once through `getErrors` and delivers the same terminal loop report. Apply `a.resize!(1)` and `b.resize!(1)`. Both lose the terminal structural gap. Only `b` still owes E for the rejected write. This rules out using the combined report as the sole record. The current design already separates those uses. Look for an equally decisive case it misses.
 
 Try the converse. Can a caller distinguish equivalent histories solely because of storage shape, collapse, query order, sharing or settlement order? Respect the documented exceptions.
 
@@ -76,7 +76,7 @@ Use sequences that force different interpretations of the same information. Choo
 
 - Split one occurrence, remove its first surviving gap, rejoin both splice outputs and select again. Contrast two independent expansions of the same source. Track local causes, multiplicity and missing width separately from diagnostic identity.
 - Let a pending or failed control change only a gap, including on zero indexed cells. Compare selection with iteration over the original, an ordinary handoff with expansion, and a retained nested Array with a converted one.
-- Combine a failed point selector, a clipped range and a structural failure. Compare deletion, dense `with`, a directional resize and a static length write. Follow scope poison, placement status, indexed Errors, rejection and structural evidence through separate corrections.
+- Combine a failed point selector, a clipped range and a structural failure. Compare deletion, dense `with`, a directional resize and an exact resize. Follow scope poison, placement status, indexed Errors, rejection and structural evidence through separate corrections.
 - Limit repair capacity, free space, edit and repair again. Check that spent fragments cannot return and that independent evidence remains reachable. Compare actual overflow with uncertainty about width.
 
 These are starting points. A case already covered by the plan earns space only if it exposes a new consequence.

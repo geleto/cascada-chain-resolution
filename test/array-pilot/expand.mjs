@@ -5,6 +5,7 @@ import assert from "node:assert/strict"
 import * as O from "../reference/array-worlds/index.mjs"
 import { arr,E,F,G,empty as zero } from "../reference/array-worlds/checks/helpers.mjs"
 import { STRUCTURE } from "../../src/array/observe.js"
+import { finiteShape } from "../../src/array/flat.js"
 import * as U from "../../src/array/facts.js"
 import * as L from "../../src/array/lower.js"
 import { array,edit,apply,copy,shape,held,e,f,g,k,bad,part,read,slot,contents,exported,names,
@@ -12,7 +13,7 @@ import { array,edit,apply,copy,shape,held,e,f,g,k,bad,part,read,slot,contents,ex
 
 const policies={ordered:ORDERED,prefix:PREFIX,complete:COMPLETE}
 const captured=a=>({...part(a),members:bound(a).exact})
-const u=edit(array(),L.lengthWrite,bad(e))
+const u=edit(array(),"resize",bad(e))
 const controls=[[0,0],[1,1],[2,2],[Infinity,Infinity],[-2,-2],[bad(f),F],[bad(g),G]]
 const rejected=U.expected(bad(f),U.NUMBER)
 let checks=0
@@ -188,13 +189,35 @@ function feedback() {
     Object.assign(pair,edit(edit(u,"unshift",link),"push",link))
     for (const d of [1,3,29]) {
         const out=copy(pair,"flat",d),n=2**(d+1)
+        assert.deepEqual(names(finiteShape(pair.frames[0],d).surviving),["E"])
         assert.equal(shape(out).length,n)
         for (const i of [0,1,n/2-1,n/2,n-1])
             assert.deepEqual(exact(copy(out,"slice",i,i+1)),i ? ["E"] : [])
+    }
+}
+function partial() {
+    // At depth two the child is visited at the boundary and one level
+    // earlier. Neither use can select its final width while K is held.
+    for (const [x,key,depth,has] of [[held(),held(),held(),WAIT],[0,1,0,false],[1,2,2,true]]) {
+        const a={},b={}
+        Object.assign(a,array(part(a),part(copy(array(7),"slice",0,x))))
+        Object.assign(b,edit(array(part(b),2),L.deletion,key))
+        const open=copy(a,"flat",2),conditional=copy(b,"flat",1)
+        for (const [out,base,value] of [[open,2,7],[conditional,1,2]]) {
+            assert.equal(shape(out).length,x.blockers ? WAIT : base+2*x)
+            assert.equal(read(out,2),x.blockers ? WAIT : x ? value : undefined)
+        }
+        assert.equal(shape(conditional).hi, x===0 ? 1 : 3)
+        // A deeper gap survives a complete overwrite of indexed data.
+        const g=array(captured(array(captured(u))))
+        const after=edit(copy(g,"flat",depth),"fill",7)
+        assert.equal(bound(after).has,has)
+        assert.equal(shape(after,COMPLETE).admission,has===WAIT ? WAIT : !has)
     }
 }
 skeletons()
 gaps()
 clipped()
 feedback()
+partial()
 console.log(JSON.stringify({checks,depths:controls.length,views:3}))

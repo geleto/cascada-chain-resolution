@@ -23,7 +23,7 @@ export function taggedItemCheck(cut = cuts, reset = resizeTokens) {
             for (let m = 0; m <= n + 2; m++) {
                 const b = a.slice()
                 b.length = m
-                check(Boolean(reset(tokens, m).length) === b.includes(tag), n, g, 'length', [m])
+                check(Boolean(reset(tokens, m).length) === b.includes(tag), n, g, 'resize', [m])
             }
             for (const args of [[], ...axis.map(i => [i])]) {
                 for (const name of ['includes', 'indexOf', 'lastIndexOf', 'lastOffsetOf']) {

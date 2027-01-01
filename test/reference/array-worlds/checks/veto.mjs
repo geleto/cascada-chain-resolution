@@ -159,7 +159,7 @@ function publication(policy) {
     const a = view(arr('A','B'),policy)
     for (const [name,args] of [['sort',[e]],['splice',[e,0,'X']],['fill',['V',e]],
         ['fillCount',['V',0,e]],['setAt',[e,'X']],['deleteAt',[e]],['copyWithin',[0,1,e]],
-        ['copyWithinCount',[0,e,1]],...['growBy','growTo','trimBy','trimTo','length','assign','delete']
+        ['copyWithinCount',[0,e,1]],...['growBy','growTo','trimBy','trimTo','resize','assign','delete']
             .map(name => [name,[e]])]) {
         const r = run(a,name,args)
         assert(r.veto,name)
@@ -190,10 +190,10 @@ function publication(policy) {
     const kept = run(view(u,policy),'splice',[e,0,'X'])
     assert(kept.veto)
     assert.deepEqual(gaps(kept.after),[0])
-    const vetoed = edit(kept.after,'length',f)
+    const vetoed = edit(kept.after,'resize',f)
     assert.equal(vetoed.rejects.length,2)
     assert.deepEqual(gaps(vetoed),[0])
-    expectErrors(edit(vetoed,'length',filter('int',E,0)))
+    expectErrors(edit(vetoed,'resize',filter('int',E,0)))
     const overlap = edit(edit(a,'growTo',G),'splice',e,F,'X')
     assert.deepEqual(cells(repair(overlap)),['A','B','<G>'])
     expectErrors(overlap,E,F,G)

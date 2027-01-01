@@ -76,7 +76,7 @@ function beforeAndAfter(p,q) {
         assert.deepEqual(cells(spread(live.at(-1).result)),[0,1,'<E>',9,10])
     }
     const outer = view(arr(view(arr(),q),'Z'),p)
-    const changed = command(outer,[0],'assign',['length',E],{staticKey:true}).after
+    const changed = command(outer,[0],'resize',[E]).after
     const saved = call(changed,'flat',0)
     assert.equal(read(saved,0).policy,q)
     expectErrors(saved,E)

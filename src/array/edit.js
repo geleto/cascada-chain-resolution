@@ -1,7 +1,7 @@
 // Both ports of a replacement share the same two predecessor cuts.
 // A span describes a source interval and a forward destination. Rewinding
 // a range uses that very interval, including the original orientation.
-import { position, coupled } from "./coordinates.js"
+import { LIMIT, position, coupled } from "./coordinates.js"
 import * as R from "./rope.js"
 import { HOLE, dense, sources, sourceBlockers, failed, marker, LOST, flag, choice, failure, ORDINARY, options, occupied, reduceUses } from "./facts.js"
 import { union, block, unresolved } from "./evidence.js"
@@ -95,9 +95,9 @@ export function remap(tree, parts, items) {
     return builder.finish()
 }
 
-export function mapSlots(tree,read) {
+function mapSlots(tree,read) {
     return R.fold(tree,{
-        empty:R.span(0),
+        empty:R.span(0),restamp:true,
         run:(x,k) => R.span(k,read(x ?? HOLE)),
         combine:R.join
     })
@@ -114,7 +114,9 @@ export function replace(tree,i,j,items) {
 
 function indexedBounds(low,high,index,signed) {
     const size=signed && index<0 ? -index : index+1
-    return {certain:size<=low,possible:size<=high}
+    // A producer can still prove excess. That part of its upper
+    // bound supplies no address in any successful result.
+    return {certain:size<=low,possible:size<=high && size<=LIMIT}
 }
 
 function destination(n,index,signed) {
@@ -167,7 +169,7 @@ export function failedWriteSpan(tree,refs,remove=false,loss=false) {
     return mapSlots(tree,x=>{
         // The failed write changes the value at this occurrence. A
         // subsequent move can still address it by its captured key.
-        if (x.token!==undefined) return {...damaged(x,refs,loss,remove),token:x.token}
+        if (x.token!==undefined) return {...damaged(x,refs,loss,remove),token:x.token,coordinate:x.coordinate}
         if (!x.blockers && !x.choices && !x.structural && !x.ownFailure && !sources(x) &&
             (!remove || x.present)) return shared ??= damaged(x,refs,loss,remove)
         return damaged(x,refs,loss,remove)
@@ -185,7 +187,7 @@ export function assign(tree,key,value,remove,signed) {
         const packed=prior.packed && selected.present
         const unmarked=prior.unmarked && !selected.structural && !selected.marked && !selected.mayMark
         const result=R.transform(tree,(x=HOLE)=>{
-            if (remove && x.present===false && !x.ownFailure && !x.choices) return x
+            if (remove && x.present===false && !occupied(x)) return x
             const hit=choice(x,selected,key.blockers)
             if (!(options(key)&ORDINARY)) return hit
             const failed=damaged(x,undefined,false,remove)
@@ -200,20 +202,24 @@ export function assign(tree,key,value,remove,signed) {
     const i=destination(tree.length,key.value,signed)
     if (i===undefined) return {miss:true,tree}
     const active=remove ? occupied(R.at(tree,i)) : true
-    if (!active) return {tree}
+    if (!active) return {miss:true,tree}
     return {tree:replace(tree,i,i+1,R.span(1,remove ? HOLE : value)),i,possible:active!==true}
 }
 
 // A copied payload keeps its logical identity. The new destination
 // owns a distinct occurrence in a later moving selection. The provider
 // supplies the write key and the reader distinguishes its ordered uses.
+export function written(tree,token,start) {
+    return token===undefined ? tree : R.stamp(tree,(x=HOLE)=>({...x,token}),start)
+}
+
 export function publish({tree,lo,hi,spans},token) {
     if (token===undefined) return tree
     const out=new R.Builder()
     let last=0
     for (const [i,j] of spans ?? [[lo,hi]]) {
         out.append(R.restrict(tree,last,i))
-        out.append(R.stamp(R.restrict(tree,i,j),(x=HOLE)=>({...x,token}),i))
+        out.append(written(R.restrict(tree,i,j),token,i))
         last=j
     }
     out.append(R.restrict(tree,last,tree.length))
