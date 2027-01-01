@@ -1670,19 +1670,19 @@ Use the [§5.12 responsibilities](array-rewrite-plan-claude.md#component-boundar
 
 | Component | Pilot lines | Allowance | Work still to fit |
 | --- | ---: | ---: | --- |
-| Core | 3,751 | 3,000 | `describe`, `evaluate`, `transfer`, `coordinates`, `layout`, `facts`, `observe`, `evidence`, `traversal`, `capacity` and the first 64 lines of `incremental` through `live`. Extend the same transfers, release and collapse. |
-| Indexes | 1,156 | 1,400 | `width`, `width-index`, `ranks`, `overwrite`, `refine` and the 151 lines from the demand index comment through `subscriptions` in `incremental`. Generalize shared thresholds, complementary selections, reader maintenance and incremental worklists. |
+| Core | 3,806 | 3,000 | `describe`, `evaluate`, `transfer`, `coordinates`, `layout`, `facts`, `observe`, `evidence`, `traversal`, `capacity` and the first 64 lines of `incremental` through `live`. Extend the same transfers, release and collapse. |
+| Indexes | 1,164 | 1,400 | `width`, `width-index`, `ranks`, `overwrite`, `refine` and the 151 lines from the demand index comment through `subscriptions` in `incremental`. Generalize shared thresholds, complementary selections, reader maintenance and incremental worklists. |
 | Private Scatter container | 1,087 | 1,750 | `container`, `gap-runs`, `gap-points`, `gap-blocks` and `scatter` from `moving` onward. Extend guarded restrictions and seams, mixed compressed layers, release and counter hooks. |
-| Rope | 421 | 500 | Includes restricted maps, repeated runs, occurrence coordinates and ordinary repaired spans. Connect the private physical span reader. |
-| Lowering and shared recovery | 992 | 1,000 | `lower`, `edit`, `recovery` and the first 122 lines of `scatter`. Connect operand normalization and validate D17 and prescribed changes on the real paths. |
-| Flat and cycle arithmetic | 693 | 900 | Complete retained-depth indexing, production cycle selection and traversal under E10. |
+| Rope | 424 | 500 | Includes restricted maps, repeated runs, occurrence coordinates and ordinary repaired spans. Connect the private physical span reader. |
+| Lowering and shared recovery | 998 | 1,000 | `lower`, `edit`, `recovery` and the first 122 lines of `scatter`. Connect operand normalization and validate D17 and prescribed changes on the real paths. |
+| Flat and cycle arithmetic | 699 | 900 | Complete retained-depth indexing, production cycle selection and traversal under E10. |
 | Sort | 106 | 600 | Integrate selected preparation, stable ordering, validation and comparison control. |
 | Adapter and ready executor | 42 | 1,600 | Issuance, capture, execution, evidence, publication and real storage handoff. |
 | Clients | 178 | 900 | `readers` supplies scalar and text decisions. Connect public search, text, cursor, observation and export paths. Pure view projections above stay shared. |
 | Kept storage | 0 new | ~950 | Keep views, ancestry and physical helpers. Retire old carriers after their last callers. |
-| **Total** | **8,426** | **~12,600** | 10,850 + 1,750 against [13,728 incumbent lines](array-rewrite-plan-claude.md#migration-and-budgets). |
+| **Total** | **8,504** | **~12,600** | 10,850 + 1,750 against [13,728 incumbent lines](array-rewrite-plan-claude.md#migration-and-budgets). |
 
-**Integration risk.** The pilot measured 5,451 lines at `f8c1309`, 4,826 with the single terminal at `172f457`, 6,638 at `92ff691`, 7,340 at `14bf1a0` and 7,882 at `844a61a`. The [longer history and reader review](array-engine-decisions.md#longer-histories-and-reader-work) adds 544 lines net, 189 in the core and 153 in the indexes. The core exceeds its 3,000-line target by 751 lines before kernel integration. Review the representation before committing to the next route. Keep the existing budget for comparison.
+**Integration risk.** The pilot measured 5,451 lines at `f8c1309`, 4,826 with the single terminal at `172f457`, 6,638 at `92ff691`, 7,340 at `14bf1a0` and 7,882 at `844a61a`. The [longer history and reader review](array-engine-decisions.md#longer-histories-and-reader-work) adds 622 lines net, 244 in the core and 161 in the indexes. The core exceeds its 3,000-line target by 806 lines before kernel integration. Review the representation before committing to the next route. Keep the existing budget for comparison.
 
 The extra core work includes retaining accepted bindings across refinement, tracking both bounds and capacity in the evaluator, preserving support through empty or partial cuts and keeping known suppliers through width changes. For example, `a = [1,2].toSpliced(-1,J,6)` followed by `a.pop!()` excludes every possible marker from J. Complete iteration can bind the first position immediately. Reuse the same projection for reads, admission and delivery in the kernel.
 
@@ -1797,7 +1797,7 @@ On a clean operation use the ordinary cut, indexed width and member summaries. O
 
 Use [generated checkpoints](../test/array-pilot/README.md#composed-edits-and-retained-captures) to check agreement at every delivery and [retained handles](../test/array-pilot/demand.mjs) to check continuity across deliveries. [Installed readers](../test/array-pilot/supply.mjs) compare each notified field and residual to a fresh scan of the same issued graph. A generated checkpoint can expose a wrong early answer. Recomputing it cannot demonstrate release or incremental work. The original 5,542 composed observations include 5,460 reversal checks.
 
-The [longer histories](../test/array-pilot/long-histories.mjs) combine sorting, destructive edits, repair, reused captures, holes and duplicate payloads. For each schedule compare both directions through every final index and the first miss at either end. Track each accepted binding through later deliveries and check every final rank exactly once in all admitted views. Compare equivalent command spellings on the resulting Array while preserving their different direct results. Minimize failures by dropping commands, cells and held inputs. A matching finite sample supplies no new deadline.
+The [longer histories](../test/array-pilot/long-histories.mjs) combine sorting, destructive edits, repair, reused captures, holes, duplicate payloads and multiple held arguments to a single edit. For each schedule compare both directions through every final index and the first miss at either end. Track each accepted binding through later deliveries and check every final rank exactly once in all admitted views. Compare equivalent command spellings on the resulting Array while preserving their different direct results. Minimize failures by dropping commands, cells and held inputs. A matching finite sample supplies no new deadline.
 
 | Distinguishing program | What must survive |
 | --- | --- |
