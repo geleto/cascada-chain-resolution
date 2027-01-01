@@ -141,7 +141,11 @@ export function concatenate(source,inputs,operation) {
 }
 
 function layouts(parts,selector,project) {
-    const varying=parts.findIndex(options=>options.length>1)
+    // A choice solely among empty contributions cannot move an
+    // indexed supplier. Fold those duties separately when a later
+    // operand still has different indexed layouts.
+    let varying=parts.findIndex(options=>options.length>1 && options.some(p=>p.hi))
+    if (varying<0) varying=parts.findIndex(options=>options.length>1)
     if (varying<0) return [project(parts.map(x=>x[0]))]
     // Preserve one correlated edit until it has supplied its projected
     // totals. Independent unresolved widths contribute bounds as pieces.

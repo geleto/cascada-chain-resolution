@@ -12,6 +12,9 @@ export function fixed(data,gaps,rejection) {
 }
 
 export function variable(blockers,lo=0,hi=LIMIT,mayLose=true) {
+    // Width zero decides every indexed fact. The same input can
+    // still select an unplaced loss or a rejection on that empty span.
+    if (hi===0) return {...fixed(R.span(0)),blockers}
     return {lo,hi,blockers,mayLose}
 }
 
@@ -383,6 +386,7 @@ export function includeStationaryHoles(part) {
 }
 
 export function selectionBands(output,part,i,j) {
+    if (i===j) return
     output.movement=[]
     const back=part.lo-j
     for (const b of part.movement) {
@@ -495,12 +499,19 @@ export function members(part,take,possible=false) {
     }
     if (part.data) return take({data:part.data,lo:0,hi:0,rear:0,far:0})
     const total=part.terms ? totalUpper(part.terms) : part.hi
+    function emit(band) {
+        if (total<=part.hi) return take(band)
+        // The opposite end also limits this rank. A loose bound on
+        // an earlier term cannot make a guaranteed suffix optional.
+        const room=part.hi-band.data.length
+        return take({...band,hi:Math.min(band.hi,room-band.rear),far:Math.min(band.far,room-band.lo)})
+    }
     let lo=0,hi=0
     for (const piece of segments(part,false,undefined,true)) {
         const rear=part.lo-lo-piece.lo,far=total-hi-piece.hi
         if (piece.movement) {
-            if (!members(piece,b=>take(shift(b,lo,rear,hi,far)),possible)) return false
-        } else if (piece.data && take({data:piece.data,lo,hi,rear,far})===false) return false
+            if (!members(piece,b=>emit(shift(b,lo,rear,hi,far)),possible)) return false
+        } else if (piece.data && emit({data:piece.data,lo,hi,rear,far})===false) return false
         lo+=piece.lo
         hi+=piece.hi
     }

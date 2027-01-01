@@ -232,6 +232,13 @@ export function shrink(input,key) {
 // cut. Exhaust these small products, including every delivery order.
 const key=[0,1,2,"W"],insert=[0,1,2,"F"],width=[0,1,2,3,"F"]
 const examples=[
+    [[],[["concat","K","@"],["splice",0,"P",9],["concat","F","@"],["shift"]],
+        {K:["@","gap",1,"W"],P:[0,1,"G"]}],
+    // After the last slot disappears, only a surviving gap or
+    // rejection can still depend on an earlier selector.
+    [[0],[["splice","J",1],["splice","K",1],["shift"],["splice",0,0,9]],{J:insert,K:key}],
+    [[1],[["toSpliced","K",0,7],["concat","P"],["slice",-1],["trimBy",1],["concat","^"]],
+        {P:["G","gap","empty","@"],K:key}],
     // A clean hole may stay in place when a reversal makes no write.
     // Adjacent stamped holes can be one compressed run.
     ...[[],[["splice","K",0,9]],[["splice",1,0,9]],[["concat","$"]]].map(tail=>
