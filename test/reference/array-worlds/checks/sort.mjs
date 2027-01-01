@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { worlds, view, views, literal, edit, run, call, filter, failed, command, read, query, sources,
     repair, traversal, nativeExport, version, hole, ascending, descending, equal, throwing, invalidResult,
     effects, replay, UNSAFE } from '../index.mjs'
-import { arr, specimen, E, F, G, atOnce, uncertain, expectErrors, sequence, cells, gaps } from './helpers.mjs'
+import { arr, specimen, E, F, G, atOnce, uncertain, permitted, expectErrors, sequence, cells, gaps } from './helpers.mjs'
 
 const admitted = a => !traversal(view(a,'complete')).refused
 const has = a => !!query(a)
@@ -50,6 +50,15 @@ function comparisons(p,name) {
     if (!dense) {
         uncertain(blocked,r => size(r.after))
         assert.deepEqual(nativeExport(repair(blocked[1].result.after)),[2,1])
+        const restored=worlds({C:[ascending,equal,E]},({C}) => repair(run(a,name,[C]).after))
+        permitted(restored,size,'optionalSort',2)
+        uncertain(restored,r => read(r,0))
+        for (const [op,args] of [['pop',[]],['resize',[1]],['fill',[0,1]],['splice',[1,1]]])
+            uncertain(restored,r => call(edit(r,op,...args),'includes',2))
+        uncertain(restored,r => call(edit(r,'shift'),'includes',1))
+        const obstructed=worlds({C:[ascending,42,throwing]},({C}) =>
+            repair(run(view(arr(E,1),p),name,[C]).after))
+        atOnce(obstructed,cells,'sort',['<E>',1])
     } else atOnce(blocked,r => r.after === a,'identity',true)
     const same = view(arr(2,2),p)
     const tie = run(same,name,[equal])

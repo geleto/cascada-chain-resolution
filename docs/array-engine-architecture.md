@@ -327,7 +327,7 @@ While depth is held, compare zero with positive depth at one common depth across
 | `[2,1,P].sort!(42)` | Report invalid comparator without waiting for P or doing callback-only export. Retain P in the blocked repair baseline. |
 | `[E,1].sort!(cmp)`, ordinary pending comparator | Invalid selection or consumption of E blocks the same owner. Publish that status with pending cause. Exact repair can finish before the cause. A possible veto would keep the owner decision open. |
 
-The [whole-sort barrier](array-method-specification.md#whole-array-failure) protects even an established suffix. Keep action progress on the operation, separately from the permutation and from read dependencies. A second reader or a cache miss cannot repeat a comparison.
+The [whole-sort barrier](array-method-specification.md#whole-array-failure) protects even an established suffix. Keep action progress on the operation, separately from the permutation and from read dependencies. A second reader or a cache miss cannot repeat a comparison. While the sort can still succeed or fail, dependent commands including repair wait for that decision. The pilot forwards a single pending dependency along the issued chain. No success permutation or recovery alternative is constructed for a later edit. Once failure is certain, repair can consume the pre-sort baseline without the final diagnostic.
 
 ### Flat expansion and cycle counts
 

@@ -12,7 +12,7 @@ import { sort, CONDITIONAL, IGNORE } from "./sort.js"
 import { LIMIT, counted, selection } from "./coordinates.js"
 import { mayCover, overwrite, writtenSlots, occupiedSlots } from "./overwrite.js"
 import { project, resize, projection } from "./width.js"
-import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, denseCopy, compose, variable, members, fixedFront, insertBand, crop, cellAt, selectionBands, unordered, resized, keepEnds, prefixOf, packed } from "./layout.js"
+import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, denseCopy, compose, variable, members, fixedFront, insertBand, crop, cellAt, selectionBands, resized, keepEnds, prefixOf, packed } from "./layout.js"
 import { agree, failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker, placementBlockers,
     MISSING, LOST, HOLE, WAIT, OTHER, STRING, keyOf, payload, choice, reduceUses } from "./facts.js"
 import { union, block, alternative, evidence, unresolved } from "./evidence.js"
@@ -792,29 +792,29 @@ function capacity(v,ctx,producers,owed,canGrow=true,shared) {
     return v
 }
 
-// Only the successful path through a pending sort has an undecided
-// order. Once a later edit consumes that order, its own fixed additions
-// must not be shuffled with the old occupants at the next read.
-function accessibleVersion(v) {
-    const frames=v.permutation ? v.frames.map(p=>onReceiver(p,unordered(p,v.root.blockers))) : v.frames
-    return version(frames,v.selector,undefined,v.producer)
+// Once a sort is undecided, later operations have no selected input
+// order. Forward the dependency without projecting success or recovery.
+// The issued predecessor supplies the real input when it settles.
+function deferred(source,desc) {
+    const {selector,root,producer}=source
+    const key=block(root.blockers,selector)
+    const direct=version([],selector,root,producer)
+    const action=desc.kind===D.SORT ? {kind:CONDITIONAL,blockers:key} : undefined
+    if (desc.port===D.RESULT) return {direct,action}
+    const take=desc.operation===D.TAKE_FIRST || desc.operation===D.TAKE_LAST
+    return {next:direct,direct,action,item:take ? held(key) : undefined,write:pending(WAIT)}
 }
-
-function together(a,b,key) {
-    return {frames:[...a.frames,...b.frames],selector:block(key,block(a.selector,b.selector)),producer:a.producer}
-}
-
 // A producer dependency can cross an otherwise empty copy. A direct
 // result that never existed has no dependency on a hypothetical output.
 export function transfer(source,desc,inputs,ctx={},summary,shared) {
     if (source.root && !(desc.operation===D.REPAIR && source.baseline)) {
         const {root,frames,selector,producer}=source
-        if (failure(root) || !frames.length)
-            return {next:source,direct:version([],selector,root,producer),write:failure(root) ? unchanged : pending(WAIT)}
+        if (failure(root)) return {next:source,direct:version([],selector,root,producer),write:unchanged}
+        if (!frames.length || source.sorting || desc.kind===D.SORT) return deferred(source,desc)
         // The failure path does no work. On success it is the *new*
         // projection that can agree with failure on a positive Error
         // query. Never publish its actions or writes before access.
-        const success=accessibleVersion(source)
+        const success=version(frames,selector,undefined,producer)
         const step=transfer(success,desc,inputs,ctx,summary,shared)
         const key=block(root.blockers,selector)
         function guarded(v) {
@@ -835,13 +835,7 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
             {kind:CONDITIONAL,blockers:block(key,step.action.blockers)} : step.action
         if (!step.next) return {direct,action}
         const next=step.next===success ? source : guarded(step.next)
-        if (next!==source) {
-            // A failed access retains exactly the earlier repair target.
-            // A second blocking write can add another target on success.
-            if (source.baseline) next.baseline=next.baseline ?
-                together(source.baseline,next.baseline,key) : source.baseline
-            else delete next.baseline
-        }
+        if (next!==source) delete next.baseline
         return {next,direct,action,item:step.item && held(key),
             write:step.write.changed===false ? unchanged : pending(WAIT)}
     }
@@ -851,11 +845,10 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
     // or its authority to repair a failed producer.
     if (desc.operation===D.SELECT && !inputs.length && !desc.counted && !source.local &&
         !source.inputs && !source.recovery && !source.frames.some(part=>part.rejection)) return {direct:source}
-    // Repair can already see through a blocking status. If access may
-    // succeed too, include the edited successor in the same transfer.
+    // Only an established failure owns a baseline. Even a pending
+    // cause can be repaired once no successful permutation is possible.
     const repair=source.baseline
-    const base=repair && !failure(source.root) ?
-        together(repair,accessibleVersion(source),source.root.blockers) : repair ?? source
+    const base=repair ?? source
     if (desc.operation===D.JOIN) {
         const {frames,selector,producers}=concatenate(source,inputs)
         return {direct:capacity(version(frames,selector,undefined,source.producer),ctx,producers)}
@@ -865,7 +858,7 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
     const carry=desc.port!==D.RESULT && !reset
     const preserves=op===D.REPAIR || op===D.EXPAND || op===D.SELECT && !inputs.length && !desc.counted
     let cleanSelection=false
-    const rows=base.frames.map((part,index)=>{
+    const rows=base.frames.map(part=>{
         // These are single-edit proofs about the preceding destinations.
         // They cannot justify a bound after a new overwrite.
         let f=reset ? part : copied(part)
@@ -874,7 +867,7 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
             f=op===D.REFLECT ? {...current,erasure,deep} : current
         }
         const row=update(f,desc,inputs,ctx,base.frames.length>1,summary)
-        if (repair && index<repair.frames.length) row.write=writes(REPAIR)
+        if (repair) row.write=writes(REPAIR)
         if (f.prefix && !preserves) row.frames=row.frames.map(next=>{
             if (next===f || next.prefix!==f.prefix) return next
             const {prefix,...current}=next
@@ -911,21 +904,17 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
         op===D.EXPAND || op===D.GROW && desc.counted || op===D.REPLACE && inputs.length>2
     const joint=desc.port===D.BOTH && grows ? shared ?? {} : undefined
     const output=capacity(version(frames,selector,root,base.producer),ctx,producers,resultOf(rows,"owed",selector,alternative),grows,joint)
+    if (desc.kind===D.SORT && root && !failure(root)) output.sorting=true
     if (desc.port===D.RESULT) return {direct:output,action}
     let write=effect(rows)
-    if (output.root && (desc.kind===D.SORT || !root)) {
-        output.baseline=source
-        if (!root) write=writes(STATUS)
-    }
     let direct=output
-    if (output.baseline) {
-        // A missing sort result cannot grant repair authority. While sort
-        // access is conditional, its successful permutation can still prove
-        // a whole-result Error independently of the failed alternative.
+    if (output.root && (desc.kind===D.SORT || !root)) {
         const failedRoot=failure(output.root) ? output.root : returned && failure(returned) && returned
-        if (!failedRoot) output.permutation=true
-        direct=failedRoot ? inaccessible(failedRoot) :
-            version(output.frames,output.selector,output.root,output.producer)
+        if (failedRoot) {
+            output.baseline=source
+            direct=inaccessible(failedRoot)
+        }
+        if (!root) write=writes(STATUS)
     }
     else if (returned && (failure(returned) || desc.port===D.RECEIVER)) direct=inaccessible(returned)
     else if (desc.port===D.BOTH) {

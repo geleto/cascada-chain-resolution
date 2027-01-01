@@ -32,6 +32,7 @@ export const rules = Object.freeze({
     sort: 'D6/D7, comparison demand or whole-result failure',
     optionalCopy: 'declined-optimizations, copyWithin joint counting',
     optionalSearch: 'Search completion, joint comparison only',
+    optionalSort: 'D6/D7, later work behind an undecided whole sort',
     optionalDepth: 'declined-optimizations, beyond two-level flat bound',
     optionalClamps: 'declined-optimizations, multiple signed clamps',
     optionalArguments: 'declined-optimizations, independent argument positions',

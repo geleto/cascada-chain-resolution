@@ -125,7 +125,7 @@ function structural() {
     }
     const open=copy(array(1),"concat",held(k),part(array(9)))
     const repaired=edit(edit(open,"sort"),L.repair)
-    assert.equal(shape(repaired,ORDERED).length,WAIT)
+    assert.equal(shape(repaired,ORDERED).pending,k)
     assert.equal(read(repaired,0),WAIT)
     const mixed=F.choice(F.expected(bad(e),F.NUMBER),bad(e),k)
     const {write,next,direct}=apply(array(2,1),"sort",[mixed])
@@ -153,6 +153,13 @@ function positions() {
         assert.equal(slot(reversed,1).cell.present,typeof width==="number" ? width!==2 : undefined)
     }
     const empty=part(array())
+    const optional=copy(copy(array(1,2),"slice",0,held()),"with",0,0)
+    const shrunk=edit(optional,"pop")
+    const ask=(q,take)=>E.ask(shrunk,q,E.scan,undefined,take)
+    assert.equal(visible(observe(ask,ORDERED,L.lower("includes",1),[cell(1)])),false)
+    const suffix=copy(array(1),"slice",0,held(j))
+    const joined=copy(optional,"concat",part(suffix))
+    assert.equal(read(copy(joined,"toSpliced",0,0,9),1),WAIT)
     for (const key of [held(),0,3]) {
         const marked=edit(array(1),"resize",bad(e))
         const before=edit(edit(marked,"growTo",key),"splice",-2,0,9)
@@ -445,6 +452,28 @@ function growth() {
 function guarded() {
     const base=array(2,1)
     const sorted=edit(base,"sort",held())
+    for (const v of [sorted,copy(base,"toSorted",held()),edit(sorted,L.repair)]) {
+        assert.equal(shape(v).pending,k)
+        assert.equal(read(v,0),WAIT)
+        assert.equal(bound(v).has,WAIT)
+        for (const after of [edit(v,"pop"),edit(v,"shift"),edit(v,"resize",1),edit(v,"fill",0,1),
+            edit(v,L.assignment,1,0),edit(v,"splice",0,1)]) {
+            const ask=(q,take)=>E.ask(after,q,E.scan,undefined,take)
+            for (const needle of [1,2])
+                assert.equal(visible(observe(ask,ORDERED,L.lower("includes",1),[cell(needle)])),WAIT)
+        }
+    }
+    const b=copy(array(HOLE,2,1),"toSorted",held())
+    assert.equal(apply(b,L.deletion,[0]).write.changed,WAIT)
+    assert.equal(bound(edit(edit(b,"sort",bad(e)),L.repair)).has,WAIT)
+    // An unsettled order has one outstanding decision, irrespective of
+    // how many later sort/repair pairs have already been issued.
+    let chain=base
+    for (let i=0;i<10000;i++) {
+        chain=edit(edit(chain,"sort",held()),L.repair)
+        assert(chain.frames.length<=1)
+        assert.equal(shape(chain).pending,k)
+    }
     const changed=apply(sorted,"push",[3])
     assert.equal(changed.write.changed,WAIT)
     assert.equal(apply(sorted,"pop").item.blockers,k)
@@ -452,10 +481,16 @@ function guarded() {
     assert.equal(edit(changed.direct,L.repair).root,changed.direct.root)
     const recovered=edit(changed.next,L.repair)
     assert.equal(read(recovered,2),WAIT)
-    assert.equal(shape(recovered).length,WAIT)
+    assert.equal(shape(recovered).pending,k)
     assert.deepEqual(contents(edit(edit(edit(base,"sort",bad(e)),"push",3),L.repair)),[2,1])
     const success=apply(base,"sort",[],{host:{order:[1,0]}}).next
     assert.deepEqual(contents(edit(edit(success,"push",3),L.repair)),[1,2,3])
+    for (const [result,x] of [[success,1],[edit(base,"sort",bad(e)),2],
+        [apply(base,"sort",[],{host:{order:[0,1]}}).next,2]]) {
+        const repaired=edit(result,L.repair)
+        assert.deepEqual(contents(edit(repaired,"pop")),[x])
+        assert.deepEqual(contents(edit(repaired,"shift")),[3-x])
+    }
 
     // The local decision and the operand producer are selected only
     // when the earlier access succeeds. The parent cannot grant repair

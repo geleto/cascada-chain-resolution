@@ -366,6 +366,14 @@ export function insertionBands(part,out,i,items) {
     if (!k) {out.movement=part.movement;return}
     const bands=out.movement=[]
     members(part,b=>{
+        // An optional location in one term need not be occupied when
+        // the joined Array reaches that position. Another term can fill
+        // it. Carry only unconditional suppliers across that boundary.
+        if (!part.movement && b.left!==undefined) {
+            if (b.data.marked || b.data.mayMark) out.mayLose=true
+            b=guaranteed(b)
+            if (!b) return
+        }
         let start=0
         for (const limit of [i-b.hi,i-b.lo,b.data.length]) {
             const end=Math.min(b.data.length,limit)
@@ -512,28 +520,13 @@ export function movingLayout(n,selector,movement) {
     return {...fixed(data),selector,movement}
 }
 
-// A successful permutation and the repaired baseline have the same
-// members. Open widths keep their bounds. No band supplies an exact rank
-// merely because it used to be at an end of the baseline.
-export function unordered(part,selector) {
-    if (part.hi<2) return part
-    const key=block(selector,part.blockers)
-    const movement=[]
-    const add=data=>movement.push({data,lo:0,hi:part.hi-1,rear:0,far:part.hi-1,unordered:true})
-    if (part.data) add(part.data)
-    else members(part,b=>add(b.data))
-    const next=part.data ? movingLayout(part.lo,key,movement) :
-        {...variable(key,part.lo,part.hi,part.mayLose),movement}
-    return replaceIndexed(part,next)
-}
 
 function fromBands(part,i,rear,selector,answer) {
     for (const b of part.movement) {
         if (b.left!==undefined && (i<(rear ? b.right : b.left) || i>=part.hi-(rear ? b.left : b.right)))
             continue
         const cell=candidates(rear ? R.reverse(b.data) : b.data,i,
-            b.unordered ? i-b.data.length+1 : rear ? b.rear : b.lo,
-            b.unordered ? i : rear ? b.far : b.hi,selector)
+            rear ? b.rear : b.lo,rear ? b.far : b.hi,selector)
         if (cell) answer=answer ? choice(answer,cell,selector) : cell
     }
     return answer ?? ABSENT
@@ -559,7 +552,11 @@ export function cellAt(part,i,rear=false) {
         // A guaranteed fixed destination is not obscured by the
         // variable spans on either side of it.
         for (const band of part.movement) {
-            const b=guaranteed(band)
+            // A fixed hit with no exclusion at the opposite end is
+            // certain *if the slot exists*. After an append the new
+            // suffix can occupy that slot instead.
+            const b=i>=part.lo && (rear ? band.left : band.right)===0 &&
+                i>=(rear ? band.right : band.left) ? band : guaranteed(band)
             if (!b) continue
             const lo=rear ? b.rear : b.lo,hi=rear ? b.far : b.hi
             if (lo===hi && i>=lo && i<lo+b.data.length) {
@@ -711,7 +708,7 @@ export function extent(part,i,rear) {
         else if (data) step=Math.min(step,R.remaining(data,i-offset,rear))
     }
     if (part.movement) {
-        for (const b of part.movement) if (!b.unordered) {
+        for (const b of part.movement) {
             if (b.left!==undefined) {
                 boundary(undefined,rear ? b.right : b.left)
                 boundary(undefined,part.hi-(rear ? b.left : b.right))

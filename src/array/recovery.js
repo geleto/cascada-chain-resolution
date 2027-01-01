@@ -500,7 +500,7 @@ export function slice(frame,inputs,byCount) {
     else if (failure(b)) selected=Edit.lose(selected,refs)
     const output=fixed(selected,set)
     if (frame.movingControl && extent && !refs) output.movingControl=frame.movingControl
-    if (!refs && frame.movement && !frame.movement.some(b=>b.unordered))
+    if (!refs && frame.movement)
         selectionBands(output,frame,cut.i,cut.j)
     S.relocate(frame,output,cut.first,last,g=>g-cut.i)
     if (!extent && refs) S.chargeEnd(output,S.evidenceAt(output),refs)
