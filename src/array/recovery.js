@@ -470,7 +470,10 @@ export function slice(frame,inputs,byCount) {
         const {low,high}=selectionBounds(frame,a,b,byCount)
         if (!high && !S.unplaced(frame).possible) return fixed(R.span(0))
         const pending=block(a.blockers,b.blockers)
-        return region(frame,pending,pending ? 0 : low,high)
+        const out=region(frame,pending,pending ? 0 : low,high)
+        if (!byCount && ready(a) && ready(b) && a.value>0 && b.value===Infinity && low)
+            keepEnds(frame,out,0,low)
+        return out
     }
     const startUnknown=!ready(a)
     const last=byCount && startUnknown ? n : cut.last
@@ -529,15 +532,8 @@ export function repaired(frame,limit=LIMIT,gaps=S.unplaced(frame),token) {
 
 function appendReport(frame,limit,gaps,token,present) {
     const {lo,hi,blockers}=frame
-    if (frame.omission && hi<=limit) {
-        // All outcomes with a gap have space for one more cell when
-        // the maximum fits. The append preserves the indexed members.
-        const result=variable(blockers,lo+1,hi,!!frame.mayLose)
-        result.movement=[]
-        members(frame,b=>result.movement.push({...b,far:b.far+1}))
-        return result
-    }
-    if (hi>=limit) {
+    const bounded=frame.omission && hi<=limit
+    if (!bounded && hi>=limit) {
         // Only the full outcome keeps the gaps. The same causes survive
         // either way, but the width of the repaired Array can be fixed
         // before the presence of its terminal is known.
@@ -570,7 +566,17 @@ function appendReport(frame,limit,gaps,token,present) {
             pieces.push(indexed)
         }
         pieces.push(tail ? fixed(tail) : {...variable(block(blockers,frame.gapChoice),0,1,false),packed:true})
-        return compose(pieces)
+        const result=compose(pieces)
+        if (bounded) {
+            // The optional report is correlated with width. Carry the
+            // tighter bounds without dropping point suppliers at either end.
+            result.lo=lo+1
+            result.hi=hi
+            if (!frame.terms) result.terms=undefined
+            result.movement=[]
+            members(frame,b=>result.movement.push({...b,far:b.far+1}))
+        }
+        return result
     }
     const result=fixed(R.join(frame.data,tail))
     if (frame.movement) {

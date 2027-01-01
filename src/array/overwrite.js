@@ -66,15 +66,23 @@ export function copyIntersection(lo,hi,inputs,byCount) {
         return {lo:Math.max(a.lo,b.lo),hi:Math.min(a.hi,b.hi)}
 }
 
-function summaries(key) {
+function summaries(key,undecided) {
     const forward=new WeakMap(),backward=new WeakMap()
-    const measure={
-        run:(cell=HOLE)=>({cell,active:occupied(cell),all:sources(cell),
-            loss:cell.structural,marked:cell.marked,mayMark:cell.mayMark,pending:sourceBlockers(cell)}),
-        combine:(a,b)=>({cell:choice(a.cell,b.cell,key),active:either(a.active,b.active),
-            all:union(a.all,b.all),loss:union(a.loss,b.loss),marked:a.marked || b.marked,
-            mayMark:a.mayMark || b.mayMark,pending:block(a.pending,b.pending)})
+    function summary(cell,active,pending) {
+        return {cell,active,pending,all:sources(cell),
+            loss:cell.structural,marked:cell.marked,mayMark:cell.mayMark}
     }
+    function combine(a,b) {
+        const cell=choice(a.cell,b.cell,key),active=either(a.active,b.active)
+        const pending=block(a.pending,b.pending)
+        // A failed control consumes all eligible sources, but an
+        // outstanding control can still narrow that interval. Only
+        // common roles and causes survive every such selection.
+        if (undecided) return summary(cell,active,block(key,pending))
+        return {cell,active,all:union(a.all,b.all),loss:union(a.loss,b.loss),
+            marked:a.marked || b.marked,mayMark:a.mayMark || b.mayMark,pending}
+    }
+    const measure={run:(cell=HOLE)=>summary(cell,occupied(cell),sourceBlockers(cell)),combine}
     return data=>R.fold(data,measure,forward,backward)
 }
 
@@ -154,7 +162,7 @@ function interval(data,area,fill,i,rear=false) {
 }
 
 function conditional(data,area,fill,value,key,result,undecided,token) {
-    const summarize=summaries(key)
+    const summarize=summaries(key,undecided)
     const supplied=fill && summarize(R.span(1,value))
     function sweep(lo,hi,effect) {
         const out=new R.Builder()

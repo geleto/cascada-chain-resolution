@@ -50,6 +50,10 @@ function traversal(part,policy) {
         else if (policy===ORDERED && !rejection && part.omission && lo+1===hi)
             count=hi
     } else if (policy===PREFIX && !hi && rejected) count=1
+    // A possible interruption at just the final position replaces
+    // the last item. Only a report beyond it could add another.
+    else if (policy===PREFIX && lo===hi && low===lo-1 && !rejection &&
+        (!gaps.possible || !S.evidenceAt(part,lo,lo))) count=lo
     return {admission,count,first,safe:Math.min(low,safe),terminal,position,
         interrupted:policy===PREFIX && admission!==true}
 }
@@ -108,9 +112,9 @@ function leaf(x,k,observer) {
 // A bounded edit cannot erase every occurrence of a common cause.
 // When these are all the possible structural causes, the selector
 // affects positions only and is irrelevant to exact refusal.
-function retainedMarkers(before,after) {
+function retainedMarkers(before,after,known) {
     const merge=(a,b)=>!a || !b ? a ?? b : {refs:common(a.refs,b.refs)}
-    const refs=R.fold(before,{run:x=>x?.structural || x?.marked ? {refs:x.structural} : undefined,combine:merge})?.refs
+    const refs=known ?? R.fold(before,{run:x=>x?.structural || x?.marked ? {refs:x.structural} : undefined,combine:merge})?.refs
     if (!refs || refs.blockers) return
     const within=x=>!x?.mayMark && !x?.structural ||
         !!x.structural && !x.structural.blockers && common(x.structural,refs)?.size===x.structural.size
@@ -162,8 +166,14 @@ function summary(part,observer,cap,from,to,includeGaps,whole) {
         answer.lo=Math.max(answer.lo,Math.min(1,cap))
         answer.refs=combine(answer.refs,evidence(part.deep))
     }
-    if (!from && to>=part.hi && observer===STRUCTURE && part.data && part.erasure?.data.marked>part.erasure?.amount)
-        answer.refs=retainedMarkers(part.erasure.data,part.data) ?? answer.refs
+    if (!from && to>=part.hi && observer===STRUCTURE && part.data) {
+        const {erasure}=part
+        // A selector may settle with one copy of a known cause still
+        // optional. Check that every remaining candidate is covered.
+        const known=answer.refs?.blockers && answer.refs.certain
+        if (known || erasure?.data.marked>erasure?.amount)
+            answer.refs=retainedMarkers(erasure?.data,part.data,known) ?? answer.refs
+    }
     if (!from && to>=part.hi && answer.lo<cap && (part.erasure || part.survivor)) {
         const low=(data,ceiling)=>R.fold(data,{
             empty:0,run:(x,k)=>leaf(x ?? HOLE,k,observer).lo,

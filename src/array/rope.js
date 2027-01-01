@@ -396,7 +396,10 @@ export function fold(node, measure, forward = new Map(), backward = new Map()) {
             result=named(read(part.source,rear,offset),part.steps.apply)
         } else if (part.steps) {
             const value=rear ? reverse(part) : part
-            result=fold(value.source,{empty:measure.empty,combine:measure.combine,restamp:measure.restamp,names:measure.names,
+            result=fold(value.source,{empty:measure.empty,combine:measure.combine,
+                // A write around the whole subtree supplies the destination.
+                // Reattaching an older inner stamp advances it twice.
+                restamp:measure.restamp && !value.stamp,names:measure.names,
                 run:(x,k,i)=>measure.run(mappedUse(x,value,measure.restamp ? 0 : i),k,offset+i)})
             // An eager, geometry-preserving rewrite may share the same
             // rebuilt unit at several offsets. Reattach its coordinates

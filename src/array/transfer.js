@@ -264,6 +264,7 @@ function directional(frame,grow,relative,control) {
             }
         }
         if (!unknown && relative) output=crop(frame,0,control.value) ?? output
+        if (!grow && !output.data && packed(frame)) output.packed=true
     }
     const certain=relative && !unknown && (grow || n>0) || (grow ? low>hi : high<n)
     const frames=[output]

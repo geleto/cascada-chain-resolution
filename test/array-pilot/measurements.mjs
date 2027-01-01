@@ -160,12 +160,13 @@ show("\n[Checkpoint refinement](checkpoints.mjs) compared",checkpoints.programs,
     "[Credit](credit.mjs) compared",credit.residuals,
     "alternative selections and residual grants with the independent cursor.",credit.batches,"checks accepted several residual bindings per grant.",
     credit.roles,"checks distinguished the extra Error from a stored one.")
-const {reduced,pairs,sampled}=load("long-histories")
+const {reduced,pairs,sampled,joint}=load("long-histories")
 show("\n[Longer histories](long-histories.mjs) exercised",reduced.count,"variations of reduced failures,",
     pairs,"pairs of equivalent commands and",sampled.count,"seeded histories of four to seven edits.",
     "The seeded histories included",sampled.sorts,"with sorting and",sampled.aliases,"with reused captures.",
-    "Across the reduced and seeded histories,",reduced.checkpoints+sampled.checkpoints,
-    "checkpoints tracked",reduced.bindings+sampled.bindings,"accepted bindings in the three views.")
+    "A further",joint.count,"histories held multiple arguments of one command.",
+    "Across the reduced and seeded histories,",reduced.checkpoints+sampled.checkpoints+joint.checkpoints,
+    "checkpoints tracked",reduced.bindings+sampled.bindings+joint.bindings,"accepted bindings in the three views.")
 const cursor=load("cursor-refinement")
 show("\n[Cursor refinement](cursor-refinement.mjs) checked",cursor.orders,"pull orders over",cursor.variants,
     "runs. Each previously delivered field had to survive later control deliveries.")

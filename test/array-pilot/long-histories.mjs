@@ -232,6 +232,53 @@ export function shrink(input,key) {
 // cut. Exhaust these small products, including every delivery order.
 const key=[0,1,2,"W"],insert=[0,1,2,"F"],width=[0,1,2,3,"F"]
 const examples=[
+    // Once the count settles, a signed insertion retains the slots
+    // outside the affected interval on both sides of the cut.
+    ...[[1,1],["E"],[1,"_"]].flatMap(a=>[-1,-2].map(k=>
+        [a,[["concat","P","@"],["toSpliced",k,"J",9],["reverse"]],{P:[0,"empty","G"],J:insert}])),
+    [[2,1],[["slice",0,"E"],["concat","$"],["growTo","P"],["splice",-2,"J",1]],{P:[1,5,"G"],J:insert}],
+    [[1,2],[["growTo","P"],["toSpliced",-1,"J",9]],{P:[1,3,"G"],J:insert}],
+    [[1,"_"],[["sliceCount","K","F"],["slice",-2,"P"],["splice",1,1,7],["unshift",2],
+        ["trimBy",1],["trimBy",1]],{K:[-1,0,2,"W"],P:[0,1,"G"]}],
+    [[1],[["trimTo","P"],["unshift",2],["slice",1],["setAt","K",1],["with",0,1]],
+        {K:[0,3,"W"],P:[0,1,"G"]}],
+    [["E",2],[["splice","K","J",1],["resize",2],["concat",1,"@"],["flat","E"]],{K:key,J:insert}],
+    [["_","_"],[["concat","P","@"],["setAt","K",2],["pop"],["deleteAt",1],["flat","E"]],
+        {K:[-1,0,"W"],P:[0,"empty","G"]}],
+    [[1,"E",2],[["flat","P"],["sliceCount","K","J"],["concat","^"],["concat","$"]],
+        {P:[0,1,"G"],K:[-2,1,"W"],J:[1,"F"]}],
+    [["E","_"],[["toSpliced","K","J",9],["concat","@"],["repair"],["slice",1]],{K:key,J:insert}],
+    [[1],[["splice","K","J","P"],["resize",2],["concat","$"],["trimBy",1],
+        ["toSpliced","P",0,6],["trimBy",1],["concat","$"]],{K:[0,2,"W"],J:[0,"F"],P:[1,"G"]}],
+    [[],[["concat","gap"],["sliceCount","K",3],["toSpliced","P",0,6],
+        ["slice",1,-1],["splice","E",1,9]],{K:key,P:[0,1,"G"]}],
+    // Multiple held arguments on one edit. Delivering just the count,
+    // index or payload may change the representation of the next edit.
+    [[2,"_",1],[["slice","K","J"],["splice",0,0,9],["splice",3,1,9],["unshift",2],["reverse"]],
+        {K:[0,3,"W"],J:[1,2,3,"F"]}],
+    [[0],[["toSpliced","K","J",9],["delete",0],["repair"]],{K:[-1,0,1,"W"],J:insert}],
+    [[],[["resize","P"],["splice","K","J",1]],{P:[0,1,"G"],K:[-2,1,"W"],J:[0,1,"F"]}],
+    [[1,"_"],[["splice","E",1,9],["setAt","K","J"],["flat","E"]],{K:[-1,0,2,"W"],J:insert}],
+    [[1],[["concat","G",9],["copyWithin",0,"K","J"],["flat",1]],{K:[-1,0,1,2,"W"],J:insert}],
+    [["E"],[["splice","G",0,9],["repair"],["with","K","J"],["flat","E"]],{K:key,J:insert}],
+    [[2],[["toSpliced","K","J",9],["resize","P"],["resize",2],["reverse"],
+        ["toSpliced",0,0,8],["concat","$"]],{K:[0,"W"],J:[0,"F"],P:[0,2,"G"]}],
+    [["_","_","_"],[["assign",0,1],["trimTo","P"],["splice","K","J",1],["concat","^"],["repair"]],
+        {K:[0,3,"W"],J:[0,"F"],P:[0,2,"G"]}],
+    [[1,1],[["toSorted"],["resize","P"],["with","K",3],["concat",0,"^"],["trimBy",1]],
+        {K:[0,3,"W"],P:[0,2,"G"]}],
+    [["_"],[["fill","P","K","J"],["concat","gap"],["flat","P"],["reverse"]],
+        {P:[0,1,"G"],K:[0,1,"W"],J:[0,1,"F"]}],
+    [[1,"_"],[["push","G"],["copyWithin",0,"J","G"],["flat",0],["copyWithin",0,1],["flat","E"],["reverse"]],
+        {J:insert}],
+    [[1,"_",2],[["delete",0],["trimTo","P"],["unshift",2],["splice","K","F","P"],["concat","^"],["repair"]],
+        {K:[-1,0,"W"],P:[0,1,"G"]}],
+    [[1,"_"],[["toSpliced","K","J",9],["repair"],["push","P"],["slice",1]],
+        {K:[0,3,"W"],J:[1,"F"],P:[3,"G"]}],
+    [[1],[["splice","K","J","P"],["repair"],["fill",1],["growTo","P"]],
+        {K:[-2,1,"W"],J:[0,"F"],P:[1,3,"G"]}],
+    [[1,"E",2],[["unshift",2],["fill","P",0,"J"],["copyWithin",1,0],["splice","E",1,9],
+        ["toSpliced","P",0,6]],{J:[0,2,3,"F"],P:[1,3,"G"]}],
     [[],[["concat","K","@"],["splice",0,"P",9],["concat","F","@"],["shift"]],
         {K:["@","gap",1,"W"],P:[0,1,"G"]}],
     // After the last slot disappears, only a surviving gap or
@@ -370,6 +417,39 @@ export function* programs(count,seed=844) {
     }
 }
 
+// Hold at least two arguments of one command. P can occur in both
+// commands, for example as a new payload and as a later control.
+// Keep the other commands and vary their order around these two.
+export function* jointInputs(count,seed=8142) {
+    let state=1239747
+    const index=n=>{
+        state=(Math.imul(state,1664525)+1013904223)>>>0
+        return (state>>>8)%n
+    }
+    const pick=list=>list[index(list.length)]
+    const base=[[1,"_",2],[1,1,"_","_"],[1,"E",2],["_",2,"E",1],["_","_","_"],["E","_",1,"E"]]
+    const extra=[["reverse"],["trimBy",1],["growTo",3],["flat","E"],["toSorted"],["repair"],
+        ["toReversed"],["splice","E",1,9],["fill",2,1],["slice",1,-1],["concat","$"],
+        ["concat","gap"],["toSpliced",1,0,8],["concat",0,"^"]]
+    const together=[["splice","K","J",1],["toSpliced","K","J",9],["slice","K","J"],["sliceCount","K","J"],
+        ["copyWithin","K","J",3],["copyWithin",0,"K","J"],["copyWithin","K","J","P"],["fill",1,"K","J"],
+        ["fill","P","K","J"],["with","K","J"],["setAt","K","J"],["splice","K","J","P"]]
+    const separate=[["splice","P",1,9],["toSpliced","P",0,6],["copyWithin","P",0],["delete","P"],
+        ["assign","P",2],["concat","P","@"],["growTo","P"],["trimTo","P"],["resize","P"],
+        ["slice",-2,"P"],["push","P"],["fill",6,1,"P"],["flat","P"]]
+    for (const sample of programs(count,seed)) {
+        const order=pick([["K","J","P"],["J","P","K"],["P","K","J"],["P","J","K"],["J","K","P"],["K","P","J"]])
+        const a=index(2) ? pick(base) : sample.a
+        const inputs={K:pick([0,1,2,3,-1,-2,"W"]),J:pick([0,1,2,3,"F"]),P:pick([0,1,2,3,"G"])}
+        const steps=sample.steps.filter(t=>!t.some(x=>order.includes(x)))
+        const pair=[pick(together),pick(separate)]
+        while (steps.length<3) steps.push(pick(extra))
+        for (const command of pair) steps.splice(index(steps.length+1),0,command)
+        if (steps.length<7) steps.push(pick(extra))
+        yield {...sample,a,steps,order,inputs}
+    }
+}
+
 // Compare the receiving Array. The commands have different direct
 // results. A pending answer on just one side earns no deadline here.
 function spellings() {
@@ -430,5 +510,6 @@ if (import.meta.main) {
     const seed=requested ? Number(requested.slice(7)) : 844
     assert(Number.isInteger(seed) && seed>=0 && seed<2**32)
     const sampled=campaign(programs(count,seed))
-    console.log(JSON.stringify({reduced,pairs,seed,sampled}))
+    const joint=campaign(jointInputs(process.argv.includes("--sample") ? 36000 : 500,seed))
+    console.log(JSON.stringify({reduced,pairs,seed,sampled,joint}))
 }

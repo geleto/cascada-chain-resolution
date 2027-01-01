@@ -29,7 +29,7 @@ function classifiedLeaf(cell) {
     if (!scalar(cell) && !cell.structural) {
         if (failure(cell)) {
             const refs=sources(cell)
-            cell={...marker(refs,MISSING,unresolved(refs,cell.blockers)),blockers:cell.blockers}
+            cell={...marker(refs,MISSING,unresolved(cell.mayMark ? undefined : refs,cell.blockers)),blockers:cell.blockers}
         } else if (cell.blockers) return
     }
     return cell
@@ -310,7 +310,7 @@ function leafDepth(input,control) {
         if (!sensitive(x)) return x
         if (!control.blockers) return classifiedLeaf(x)
         const refs=sources(x),key=control.blockers
-        let use=choice(x,marker(refs,MISSING),key)
+        let use=choice(x,classifiedLeaf(x),key)
         if (options(control)&ORDINARY) {
             const loss=marker(refs,LOST,unresolved(undefined,key))
             loss.blockers=key
@@ -318,12 +318,18 @@ function leafDepth(input,control) {
         }
         return use
     }
+    return mappedDepth(input,classify)
+}
+
+// A change of role alone can introduce structural markers. It
+// preserves the occupancy of every supplier, including nested terms.
+function mappedDepth(input,classify) {
     const map=x=>x?.choices ? reduceUses(x,classify,choice) : classify(x)
     const transform=data=>{
         const {packed,stable}=R.uniform(data)
         return R.transform(data,map,false,{packed,stable})
     }
-    return mapLayout(copied(input),transform,map)
+    return mapLayout(copied(input),transform,map,{mayMark:true})
 }
 
 function failedDepth(x,control) {
@@ -350,7 +356,7 @@ function keepLoss(input,output) {
 
 function open(input,control,cycle,walk,skipped) {
     const out=expansion(input.selector)
-    let root
+    let root,omitted=0
     const positive=control.value>skipped || control.blockers && !failure(control)
     for (const piece of segments(input)) {
         if (piece.data) {
@@ -360,6 +366,7 @@ function open(input,control,cycle,walk,skipped) {
             const nested=flatten(indexed,control,cycle,walk,skipped)
             if (nested.root && failure(nested.root)) return nested
             root ??= nested.root
+            if (!positive) omitted+=piece.lo-Math.max(...nested.frames.map(f=>f.hi))
             out.add(nested)
         } else {
             const key=block(piece.blockers ?? input.blockers,control.blockers)
@@ -374,7 +381,8 @@ function open(input,control,cycle,walk,skipped) {
         const result=combine(group)
         // A cut can constrain the whole more tightly than the sum
         // of its terms. Neither zero nor failed depth can expand it.
-        const bounded=!positive && result.hi>input.hi ? {...result,hi:input.hi} : result
+        const limit=input.hi-omitted
+        const bounded=!positive && result.hi>limit ? {...result,hi:limit} : result
         return keepLoss(input,bounded)
     }),root}
 }
@@ -447,11 +455,7 @@ export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
     // suppliers before projecting individual positions. A variable
     // insertion can have additional, still optional occupants.
     if (failure(control) && !veto(control) && packed(input)) {
-        const map=(x)=>x && reduceUses(x,use=>failedDepth(use,control),choice)
-        const edit=data=>R.transform(data,map)
-        const output=mapLayout(copied(input),edit,map)
-        if (!data) output.mayLose=true
-        return {frames:[output]}
+        return {frames:[mappedDepth(input,x=>failedDepth(x,control))]}
     }
     if (!data) {
         if (control.value<=skipped && packed(input)) return {frames:[copied(input)]}
@@ -479,13 +483,14 @@ export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
         const root=control.blockers && options(control)&SKIP ? held(control.blockers) : undefined
         return {...flatten(leafDepth(input,control),payload(0)),root}
     }
-    if (needed===CAN_EXPAND && !failure(control) && (control.blockers || gaps) &&
-        !input.movement && !S.moving(input)) {
-        // Leave independent scalar runs between possible expansions
-        // available even when two adjacent terms have coalesced.
+    const expand=needed===CAN_EXPAND && !failure(control)
+    if (!input.movement && !S.moving(input) &&
+        (expand && (control.blockers || gaps) || gaps && data.conditional)) {
+        // Isolate both expansion and sparse compaction. A gap on
+        // the fixed side keeps its distance from that end.
         const pieces=[]
         R.visitRuns(data,(x,k,i)=>{
-            const variable=mayExpand(x)
+            const variable=!!x && (x.present===undefined || expand && mayExpand(x))
             if (pieces.length && pieces.at(-1).variable===variable) pieces.at(-1).end=i+k
             else pieces.push({variable,i,end:i+k})
         })
@@ -579,8 +584,9 @@ export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
             const key=placementBlockers(x)
             const expand=depth && mayExpand(x)
             const piece=variable(key,0,expand ? expansionCeiling(k,depth>skipped+1) : k,
-                !!(expand || x.structural || x.mayMark))
+                !!(expand || x.structural || x.mayMark || failure(control) && sensitive(x)))
             if (expand) piece.gapChoice=key
+            else piece.packed=true
             return {frames:[piece],selector:key}
         }
         if (!x?.present) return {frames:[fixed(R.span(0))]}

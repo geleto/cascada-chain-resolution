@@ -100,7 +100,8 @@ export function alternatives(parts,selector) {
     if (parts.length===1) return parts[0]
     const [first]=parts
     let lo=Infinity,hi=0,blockers=selector,structural=false
-    let same=!!first.data && !first.movement, possible=false,certain=true,allReject=true,anyReject=false
+    let same=!!first.data && !first.movement,certain=true,allReject=true,anyReject=false
+    let gap=Infinity,rear=Infinity
     for (const p of parts) {
         lo=Math.min(lo,p.lo)
         hi=Math.max(hi,p.hi)
@@ -108,7 +109,8 @@ export function alternatives(parts,selector) {
         same &&= p.data===first.data && !p.movement
         structural ||= mayMark(p)
         const loss=S.unplaced(p)
-        possible ||= loss.possible
+        gap=Math.min(gap,loss.low)
+        if (loss.possible) rear=Math.min(rear,S.moving(p) ? 0 : S.first(S.reflect(p.gaps,p.lo)))
         certain &&= loss.certain
         anyReject ||= !!p.rejection
         allReject &&= !!p.rejection?.required
@@ -129,10 +131,13 @@ export function alternatives(parts,selector) {
             tail.uniform=extra.terms[1].uniform
         part.terms=[indexedPart(front),tail]
     }
-    if (possible) {
+    if (gap!==Infinity) {
         part.blockers=blockers
-        part.gapChoice=blockers
-        if (certain) part.surviving=unresolved(undefined,blockers)
+        // All alternatives can keep the same clean prefix. A failed
+        // growth, for instance, adds its loss only at the old end.
+        const point={...S.possibleLoss(hi,blockers),lo:gap,hi:hi-rear,rear,far:hi-gap}
+        if (certain) point.choice=undefined
+        part.frontier=[point]
     }
     if (anyReject) part.rejection=report(undefined,blockers,allReject)
     return part
@@ -278,12 +283,12 @@ export function denseCopy(part) {
 // the selected spans only, including through nested joins and reversal.
 export function qualified(part,prefix) {
     const place=x=>x?.token===undefined ? x : {...x,token:prefix+typeof x.token+":"+x.token}
-    return mapLayout(part,data=>R.named(data,place),place,prefix)
+    return mapLayout(part,data=>R.named(data,place),place,{prefix})
 }
 
 // The same placement transformation applies to storage and to every
 // supplier of an indexed answer. Walk grouped issuance history iteratively.
-export function mapLayout(part,map,slot,prefix) {
+export function mapLayout(part,map,slot,{prefix,mayMark}={}) {
     const output={...part}
     const work=[output]
     while (work.length) {
@@ -295,6 +300,9 @@ export function mapLayout(part,map,slot,prefix) {
         }
         if (next.data) next.data=map(next.data)
         else if (map===densify) next.packed=true
+        // A failed expansion can mark an unknown member inside a
+        // group. A reversal can bring that group to the front.
+        else if (mayMark && next.hi && !next.clean) next.mayLose=true
         if (next.uniform) next.uniform=slot(next.uniform)
         if (next.survivor) next.survivor={...next.survivor,data:map(next.survivor.data)}
         if (next.erasure) next.erasure={...next.erasure,data:map(next.erasure.data)}
@@ -431,10 +439,10 @@ export function replacementBands(before,after,from,to) {
     retain(to,n,from+k,0)
 }
 
-// A fixed insertion moves, but never consumes, a spanning occurrence.
-// Split at the two changes in its earliest and latest possible position.
-// The indexed rope supplies the exact inserted positions between them.
-export function insertionBands(part,out,i,items) {
+// On a variable extent a fixed anchor may instead be exact from
+// the rear. Split at the first and last possible cut in either
+// direction. The inserted positions have the same two bounds.
+export function insertionBands(part,out,i,items,last=i) {
     if (part.data && !part.movement) return
     if (part.mayLose) {
         out.mayLose=true
@@ -444,6 +452,7 @@ export function insertionBands(part,out,i,items) {
     out.selector=part.selector
     if (!k) {out.movement=part.movement;return}
     const bands=out.movement=[]
+    const rear=part.lo-i,far=part.hi-last
     members(part,b=>{
         // An optional location in one term need not be occupied when
         // the joined Array reaches that position. Another term can fill
@@ -454,22 +463,24 @@ export function insertionBands(part,out,i,items) {
             if (!b) return
         }
         let start=0
-        const cuts=b.reversible ? [b.data.length] : [i-b.hi,i-b.lo,b.data.length]
+        const leftEnd=Math.max(i-b.hi,b.rear+b.data.length-far)
+        const rightStart=Math.min(last-b.lo,b.far+b.data.length-rear)
+        const cuts=b.reversible ? [b.data.length] : [leftEnd,rightStart,b.data.length]
         for (const limit of cuts) {
             const end=Math.min(b.data.length,limit)
             if (end<=start) continue
             const piece=trim(b,start,end)
-            const right=piece.lo>=i,left=piece.hi+piece.data.length<=i
+            const left=end<=leftEnd,right=start>=rightStart
             const next=shift(piece,right ? k : 0,left ? k : 0,left ? 0 : k,right ? 0 : k)
             if (b.left!==undefined) {
-                next.left=b.left+(b.left>=i ? k : 0)
-                next.right=b.right+(part.lo-b.right<=i ? k : 0)
+                next.left=b.left+(b.left>=last ? k : 0)
+                next.right=b.right+(b.right>=far ? k : 0)
             }
             bands.push(next)
             start=end
         }
     },true)
-    bands.push({data:items,lo:i,hi:i,rear:part.lo-i,far:part.hi-i})
+    bands.push({data:items,lo:i,hi:last,rear,far})
 }
 
 // Keep the portion of a moving range that survives both cuts for
@@ -557,11 +568,16 @@ export function insertAnywhere(before,items,selector) {
 // each surviving span as a range. The issuing link still owns the exact
 // uses and supports for refinement.
 export function insertBand(part,items,selector,omit,at,veto) {
+    // Join when an anchor is outside every possible tie. At exactly
+    // the maximum length a terminal gap can still follow the items.
+    if (at===0 || at < -part.hi) return compose([fixed(items),part])
+    if (at>part.hi || at===part.hi && !S.unplaced(part).possible) return compose([part,fixed(items)])
     const k=items.length
     const blockers=block(selector,block(part.selector,part.blockers))
-    // At an empty clean input the start is irrelevant. In every
-    // omission on another input, at least one existing slot remains.
-    const minimum=omit && !veto && !part.lo && k && !S.unplaced(part).possible ? 1 :
+    // At zero width an ordinary failure still inserts the items,
+    // even if a gap needs the start. An omission elsewhere leaves
+    // at least one indexed position. A veto can keep zero.
+    const minimum=omit && !veto && !part.lo && k ? 1 :
         part.lo+(omit || veto ? 0 : k)
     const next=variable(blockers,minimum,part.hi+k,!!part.mayLose)
     if (items.present===k && packed(part)) next.packed=true
@@ -572,28 +588,25 @@ export function insertBand(part,items,selector,omit,at,veto) {
     // supplies at least one cell. None introduces an indexed marker.
     if (!veto && (part.omission || omit && k && part.lo && part.lo===part.hi &&
         !S.unplaced(part).possible)) next.omission=true
-    // An unsettled suffix does not move the fixed ranks on either
-    // side of an established front insertion.
-    const lo=at===undefined ? 0 : boundary(part.lo,at)
-    const hi=at===undefined ? part.hi : boundary(part.hi,at)
-    if (!omit && !veto && lo===hi) {
-        const head=part.terms?.[0]
-        if (head?.data && !head.movement && !part.movement && lo<=head.lo) {
-            // Keep an insertion inside the settled prefix on the same
-            // terms as a pending deletion at this anchor.
-            const data=R.join(R.restrict(head.data,0,lo),R.join(items,R.restrict(head.data,lo,head.lo)))
-            next.terms=part.terms.with(0,fixed(data))
-        } else insertionBands(part,next,lo,items)
+    if (at!==undefined) {
+        const lo=boundary(part.lo,at),hi=boundary(part.hi,at)
+        const rear=at<0,edge=part.terms?.at(rear ? -1 : 0)
+        // Keep a cut within either settled end on that same term.
+        if (edge?.data && !edge.movement && !part.movement && Math.abs(at)<=edge.lo) {
+            const i=rear ? edge.lo+at : at
+            const data=R.join(R.restrict(edge.data,0,i),R.join(items,R.restrict(edge.data,i,edge.lo)))
+            next.terms=part.terms.with(rear ? -1 : 0,fixed(data))
+        } else {
+            keepEnds(part,next,lo,part.lo-lo)
+            insertionBands(part,next,lo,items,hi)
+        }
         return next
     }
     next.movement=[]
     members(part,b=>{
         next.movement.push({...b,hi:b.hi+k,far:b.far+k})
     })
-    if (!omit && !veto && k) {
-        const rear=at===undefined ? 0 : part.lo-lo,far=part.hi-(at===undefined ? 0 : hi)
-        next.movement.push({data:items,lo,hi,rear,far})
-    }
+    if (!omit && !veto && k) next.movement.push({data:items,lo:0,hi:part.hi,rear:0,far:part.hi})
     return next
 }
 
@@ -788,11 +801,12 @@ export function crop(part,left,right) {
     if (!part.terms || left+right>part.lo || part.gaps || S.moving(part) || part.movement) return
     if (left+right===part.hi) return fixed(R.span(0))
     const n=part.terms.length-1,a=part.terms[0],b=part.terms[n]
-    if (a?.gaps || b?.gaps || a?.movement || b?.movement) return
+    if (a?.gaps || b?.gaps) return
     // If the entire open end falls outside the crop, even the optional
     // survivors come from the fixed side. No marker on the dropped end
     // can still block Complete admission.
-    if (n===1 && (a.data && !b.data && right>=b.hi || b.data && !a.data && left>=a.hi)) {
+    if (n===1 && !a.movement && !b.movement &&
+        (a.data && !b.data && right>=b.hi || b.data && !a.data && left>=a.hi)) {
         const rear=!a.data,side=rear ? b : a
         const lo=part.lo-left-right,hi=successfulUpper(part.hi)-left-right
         const from=rear ? b.lo-right-hi : left
@@ -820,6 +834,9 @@ export function trimTerms(part,left,right) {
     if (!n && a?.data) return [fixed(R.restrict(a.data,left,a.lo-right))]
     if (left) terms[0]=fixed(R.restrict(a.data,left,a.lo))
     if (right) terms[n]=fixed(R.restrict(b.data,0,b.lo-right))
+    // A consumed end must not hide the new outer term from a later cut.
+    if (right && right===b.lo) terms.pop()
+    if (left && left===a.lo && terms.length>1) terms.shift()
     return terms
 }
 
@@ -931,6 +948,15 @@ export function dropFront(part,k) {
     let lo=0,hi=0,lost=false
     for (const [i,piece] of pieces.entries()) {
         const end=lo+piece.lo
+        if (lo<=k && end>k && !piece.data) {
+            // Even a cut inside an unresolved contribution leaves
+            // every following term intact, including moving evidence.
+            const rest=variable(part.blockers,end-k,hi+piece.hi-k,lost || mayMark(piece))
+            if (part.packed) rest.packed=true
+            const out=compose([rest,...pieces.slice(i+1)])
+            out.hi=Math.min(out.hi,successfulUpper(part.hi)-k)
+            return out
+        }
         if (lo<=k && end>=k && piece.data && !piece.gaps) {
             const a=k-lo,d=hi-lo
             // A shorter prefix can cut farther into this piece. Earlier
