@@ -5,7 +5,7 @@ import * as S from "./scatter.js"
 import * as Edit from "./edit.js"
 import { fixed, copied, variable, region, compose, segments, endSpan, members, insertAnywhere, coveredGaps, inside, dropFront, crop,
     selectionBands, insertionBands, replacementBands, keepEnds, prefixOf, mayMark, packed, shift } from "./layout.js"
-import { counted, selection, LIMIT } from "./coordinates.js"
+import { counted, selection, LIMIT, successfulUpper } from "./coordinates.js"
 import { project as applyWidth, resize } from "./width.js"
 import { failed,failure,marker,payload,unresolvedSlot,LOST,sources,sourceBlockers,placementBlockers,options,ORDINARY,SKIP } from "./facts.js"
 import { union, block, common, unresolved } from "./evidence.js"
@@ -32,6 +32,9 @@ function selectionBounds({lo,hi},a,b,byCount) {
         const map=prefixWidth(b,byCount)
         return {low:applyWidth(map,lo),high:applyWidth(map,hi)}
     }
+    // Keep the full predecessor bound on a possible identity above.
+    // A definite cut consumes only an accessible length.
+    hi=successfulUpper(hi)
     const end=ready(b) ? b.value : Infinity
     const cut=byCount ? counted : selection
     const size=n=>{
@@ -330,7 +333,11 @@ export function replace(frame,controls,items,summary=R.fold) {
             // positions and compare the remaining possible causes once.
             const suffix=S.evidenceAt(frame,cut.first,n)
             if (suffix) {
-                const refs=front===n ? unresolved(suffix.possible,pending) : suffix.possible
+                // Selection can forget which occurrence survived, never
+                // the unfinished causes of that occurrence. Only a closed
+                // membership residual has a complete upper set.
+                const open=suffix.residual ? undefined : suffix.blockers
+                const refs=unresolved(suffix.possible,front===n ? block(open,pending) : open)
                 rest.frontier=[S.possibleLoss(rest.hi,selection,refs)]
             } else removed.gapChoice=undefined
             const head=S.relocate(frame,fixed(stem,prefix),0,cut.first-1)
@@ -488,7 +495,7 @@ export function slice(frame,inputs,byCount) {
         }
         const result=variable(pending,0,extent)
         if (startUnknown && extent>1) result.movingControl=a.blockers
-        if (!data.deferred && data.present===n) result.packed=true
+        if (R.uniform(data).packed) result.packed=true
         if (set || S.moving(frame) && S.evidenceAt(frame,cut.first,last))
             result.gapChoice=block(pending,frame.blockers)
         if (!startUnknown && !a.value) result.prefix=prefixOf(frame)

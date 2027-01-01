@@ -213,10 +213,6 @@ export function written(tree,token,start) {
     return token===undefined ? tree : R.stamp(tree,(x=HOLE)=>({...x,token}),start)
 }
 
-export function publish(tree,{lo,hi},token) {
-    if (token===undefined) return tree
-    return replace(tree,lo,hi,written(R.restrict(tree,lo,hi),token,lo))
-}
 
 export function resize(tree,n) {
     if (n<=tree.length) return R.restrict(tree,0,n)

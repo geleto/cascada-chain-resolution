@@ -44,7 +44,9 @@ function remember(cache, result, input) {
 // it also drops the wait. Watch keys never enter the radix set.
 const OPEN = -2
 export function unresolved(known, blockers) {
-    return blockers ? {bit:OPEN,known,blockers} : known
+    if (!blockers) return known
+    if (known?.bit===OPEN) return {bit:OPEN,known:known.known,blockers:block(known.blockers,blockers)}
+    return {bit:OPEN,known,blockers}
 }
 const confirmed = group => group?.bit===OPEN ? group.known : group
 

@@ -10,7 +10,7 @@ reset()
 globalThis.memberTick=k=>work[k]++
 const tick=(site,key)=>[site,site+"\n    globalThis.memberTick('"+key+"')"]
 const receipt=instrumentRuntime([
-    ["array/layout.js",[tick("for (const p of parts.flatMap(p => p.terms ?? p)) {","pieces"),
+    ["array/layout.js",[tick("for (const p of parts.flatMap(termsOf)) {","pieces"),
         tick("const p=work.pop()","groups"),tick("function shift(b,front,back,hi=front,far=back) {","projected")]],
     ["array/rope.js",[tick("function at(node, index, rear = false) {","placements"),
         tick("function branch(left, right) {","links"),tick("function restrict(node, start, end) {","splits"),

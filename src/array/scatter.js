@@ -413,9 +413,20 @@ export function relocate(part,out,first=0,last=part.hi,map=g=>g,split) {
     if (first>last) return out
     const whole=!first && last===part.hi
     if (part.surviving || part.gapChoice) {
-        out.blockers=block(out.blockers,part.blockers)
-        if (whole) out.surviving=part.surviving
-        out.gapChoice=whole ? part.gapChoice : part.blockers
+        const blockers=block(part.blockers,part.gapChoice)
+        out.blockers=block(out.blockers,blockers)
+        const lo=Math.min(out.lo,map(first)),hi=Math.min(out.hi,map(last))
+        if (lo===0 && hi===out.hi) {
+            if (whole) out.surviving=part.surviving
+            out.gapChoice=whole ? part.gapChoice : blockers
+        } else {
+            // Even an unlocated loss cannot land inside a new block.
+            // Keep the selected side of the cut through translation.
+            const refs=unresolved(part.surviving,part.gapChoice)
+            const choice=whole && part.surviving ? undefined : blockers
+            ;(out.frontier ??= []).push({lo,hi,rear:Math.max(0,out.lo-hi),far:out.hi-lo,
+                refs,choice,blockers})
+        }
     }
     if (!part.frontier) return out
     const shrinking=whole && (out.lo<part.lo || out.hi<part.hi)
@@ -442,6 +453,9 @@ export function relocate(part,out,first=0,last=part.hi,map=g=>g,split) {
             if (left!==p.lo || right!==p.hi+p.length || !translated) {
                 const refs=selected([p],first,last)
                 if (!refs) continue
+                // Collapsing a rigid span must keep its earliest possible
+                // occupied gap. Empty leading space cannot stop a prefix.
+                if (!p.window) lo=Math.max(lo,Math.min(out.lo,map(p.lo+gaps.first(p.set))))
                 const choice=refs.certain || whole ? undefined : p.blockers
                 p={refs:choice && refs.residual ? refs.possible : unresolved(refs.certain,refs.blockers),
                     blockers:p.blockers,choice}

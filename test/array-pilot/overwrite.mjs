@@ -16,7 +16,7 @@ const receipt=instrumentRuntime([
 work={sweeps:0,spans:0,visits:0}
 const R=await import("../../src/array/rope.js")
 const U=await import("../../src/array/facts.js")
-const {mayCover}=await import("../../src/array/overwrite.js")
+const {mayCover,copyIntersection}=await import("../../src/array/overwrite.js")
 const {find}=await import("./typed.mjs")
 const {bad,held,e,k,f,g,array,apply,edit,node,shape,slot,exact,read,source,
     WAIT,HOLE,COMPLETE,cell,bound,names}=await import("./fixture.mjs")
@@ -143,6 +143,8 @@ function intervals() {
     for (const fill of [true,false]) for (const count of [true,false])
         for (const a of fill ? [0] : keys) for (const b of keys) for (const c of keys) {
             const inputs=[a,b,c].map(control)
+            const definite=!fill && ![a,b,c].includes(undefined)
+            const writes=[]
             const effects=positions.map(n=>{
                 const data=positions.slice(0,n)
                 for (const target of choices(a)) for (const start of choices(b)) for (const stop of choices(c)) {
@@ -150,6 +152,7 @@ function intervals() {
                     const after=data.slice()
                     if (fill) after.fill(-1,start,end)
                     else after.copyWithin(target,start,end)
+                    if (definite) writes.push(after.map((x,i)=>x!==i))
                     if (after.some((x,i)=>x!==i)) return true
                 }
                 return false
@@ -157,6 +160,11 @@ function intervals() {
             for (const lo of positions) for (let hi=lo;hi<=6;hi++) {
                 assert.equal(mayCover(lo,hi,inputs,fill,count),effects.slice(lo,hi+1).some(Boolean),
                     [fill,count,a,b,c,lo,hi].join("/"))
+                const range=definite && copyIntersection(lo,hi,inputs,count)
+                if (range) for (let n=lo;n<=hi;n++) {
+                    assert(effects[n])
+                    for (let i=range.lo;i<range.hi;i++) assert(writes[n][i])
+                }
                 checks++
             }
         }

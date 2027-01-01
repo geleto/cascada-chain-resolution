@@ -19,20 +19,25 @@ function expansionCeiling(n,deeper) {
     return n && (n===1 && !deeper ? LIMIT : LIMIT+1)
 }
 
-function leaf(cell) {
+function classifiedLeaf(cell) {
     if (cell.ownFailure && !cell.structural) {
         const {origins,blockers}=cell.ownFailure
         const loss=marker(origins,MISSING,unresolved(origins,blockers))
         if (blockers) loss.blockers=blockers
-        return fixed(R.span(1,loss))
+        return loss
     }
     if (!scalar(cell) && !cell.structural) {
         if (failure(cell)) {
             const refs=sources(cell)
             cell={...marker(refs,MISSING,unresolved(refs,cell.blockers)),blockers:cell.blockers}
-        } else if (cell.blockers) return unclassified(cell.blockers)
+        } else if (cell.blockers) return
     }
-    return fixed(R.span(1,cell))
+    return cell
+}
+
+function leaf(cell) {
+    const slot=classifiedLeaf(cell)
+    return slot ? fixed(R.span(1,slot)) : unclassified(cell.blockers)
 }
 
 function combine(parts) {
@@ -74,7 +79,7 @@ function spread(cell) {
     if (cell.choices) return reduceUses(cell,spread,branch)
     if (cell.array && !cell.ownFailure && !cell.structural) {
         const {frames,root,selector,producer}=cell.array
-        const parts=root ? [failure(root) ? leaf(root) : unclassified(root.blockers)] : frames.map(copied)
+        const parts=root ? [failure(root) ? leaf(root) : unclassified(root.blockers)] : frames
         return {frames:parts,selector,producers:producer && new Set([producer])}
     }
     const piece=leaf(cell)
@@ -127,11 +132,12 @@ function placed(frame,operation,argument) {
 
 export function concatenate(source,inputs,operation) {
     const out=expansion(source.selector)
-    out.add({frames:source.frames.map(copied)})
+    out.add({frames:source.frames})
     for (const input of inputs) out.add(spread(input))
-    // Compare correlated alternatives before qualifying their uses.
+    // Compare captured alternatives before removing receiver-only
+    // rejections or qualifying the occurrence keys of a repeated use.
     return out.finish(group=>combine(group.map((piece,i)=>
-        i && inputs[i-1].array ? placed(piece,operation,i) : piece)))
+        i && inputs[i-1].array ? placed(copied(piece),operation,i) : copied(piece))))
 }
 
 function layouts(parts,selector,project) {
@@ -145,19 +151,19 @@ function layouts(parts,selector,project) {
     return choice.map(part=>project(fixedParts.map(piece=>piece ?? part)))
 }
 
-function sensitive(x) {
-    if (x?.choices) return reduceUses(x,sensitive,(a,b)=>a||b)
-    return x && x.present!==false && !x.structural &&
-        (x.ownFailure || !scalar(x) && (x.array || x.blockers || failure(x)))
+// A known failure can change its role, but it cannot expand. One
+// classification measures both facts, including inside choices.
+const INERT=0, CHANGE_ROLE=1, CAN_EXPAND=2
+function kind(x) {
+    if (x?.choices) return reduceUses(x,kind,(a,b)=>Math.max(a,b))
+    if (!x || x.present===false || x.structural) return INERT
+    if (x.ownFailure) return CHANGE_ROLE
+    if (scalar(x)) return INERT
+    if (failure(x)) return CHANGE_ROLE
+    return x.array || x.blockers ? CAN_EXPAND : INERT
 }
-
-// Failure can change a payload into a marker, but never expands it.
-function mayExpand(x) {
-    if (x?.choices) return reduceUses(x,mayExpand,(a,b)=>a||b)
-    return !!x && x.present!==false && !x.structural && !x.ownFailure &&
-        !scalar(x) && !failure(x) && !!(x.array || x.blockers)
-}
-
+const sensitive=x=>kind(x)!==INERT
+const mayExpand=x=>kind(x)===CAN_EXPAND
 // A still unclassified payload may be a scalar. Its successful
 // classification can eliminate depth conversion, even after failure.
 const requiredDepth=x=>!!sensitive(x) && !x.mayMark && !!(x.array || x.ownFailure || failure(x)) && !!x.present
@@ -296,8 +302,9 @@ function finiteCycle(input,depth,skipped) {
 // expand. Preserve its indexed occurrence and the failure at every
 // depth, including when the depth control itself can fail.
 function leafDepth(input,control) {
-    const data=R.transform(input.data,x=>{
+    function classify(x) {
         if (!sensitive(x)) return x
+        if (!control.blockers) return classifiedLeaf(x)
         const refs=sources(x),key=control.blockers
         let use=choice(x,marker(refs,MISSING),key)
         if (options(control)&ORDINARY) {
@@ -306,8 +313,13 @@ function leafDepth(input,control) {
             use=choice(use,loss,key)
         }
         return use
-    },false,{packed:true,stable:true})
-    return {...copied(input),data}
+    }
+    const map=x=>x?.choices ? reduceUses(x,classify,choice) : classify(x)
+    const transform=data=>{
+        const {packed,stable}=R.uniform(data)
+        return R.transform(data,map,false,{packed,stable})
+    }
+    return mapLayout(copied(input),transform,map)
 }
 
 function failedDepth(x,control) {
@@ -357,7 +369,7 @@ function open(input,control,cycle,walk,skipped) {
     return {...out.finish(group=>keepLoss(input,combine(group))),root}
 }
 
-const classification={empty:false,run:sensitive,combine:(a,b)=>a||b}
+const classification={empty:INERT,run:kind,combine:(a,b)=>Math.max(a,b)}
 
 // Share the result of a descent, never the number of times it occurs.
 // An expansion that encountered a back edge may depend on the exact
@@ -381,6 +393,34 @@ function descend(input,control,cycle,walk,skipped) {
     const result=flatten(input,control,cycle,walk,skipped)
     if (cycles===walk.cycles) memo.set(input,result)
     return result
+}
+
+// Project a translated span through the very same presence counts as
+// its output. Clipped suppliers can begin before a cut. Count their
+// excluded occupants in their own coordinates, never on the result.
+function compactMovement(input,out) {
+    const {data,movement}=input
+    if (!movement || data.conditional || movement.some(b=>b.data.conditional)) return
+    out.selector=input.selector
+    out.movement=[]
+    for (const b of movement) {
+        if (!b.data.present) continue
+        const packed=new R.Builder()
+        R.visitRuns(b.data,(x,k,i,step)=>{
+            if (x?.present) packed.append(R.run(k,x,step))
+        })
+        const body=packed.finish()
+        const left=b.left ?? 0,right=b.right ?? 0
+        const lo=R.occupied(data,Math.max(b.lo,left))-R.occupied(b.data,left-b.lo)
+        const rear=R.occupied(R.reverse(data),Math.max(b.rear,right))-R.occupied(R.reverse(b.data),right-b.rear)
+        const rest=out.lo-body.length
+        const next={...b,data:body,lo,rear,hi:rest-rear,far:rest-lo}
+        if (b.left!==undefined) {
+            next.left=R.occupied(data,left)
+            next.right=R.occupied(R.reverse(data),right)
+        }
+        out.movement.push(next)
+    }
 }
 
 export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
@@ -423,25 +463,46 @@ export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
         // omits every hole in that case, including a conditional one.
         return {...flatten(input,payload(0)),root:held(pending)}
     }
+    if (needed===CHANGE_ROLE && !failure(control)) {
+        // No depth expands a child. Preserve the same moving occurrence
+        // before and after depth settles, even when its role changes.
+        const root=control.blockers && options(control)&SKIP ? held(control.blockers) : undefined
+        return {...flatten(leafDepth(input,control),payload(0)),root}
+    }
+    if (needed===CAN_EXPAND && !failure(control) && (control.blockers || gaps) &&
+        !input.movement && !S.moving(input)) {
+        // Leave independent scalar runs between possible expansions
+        // available even when two adjacent terms have coalesced.
+        const pieces=[]
+        R.visitRuns(data,(x,k,i)=>{
+            const variable=mayExpand(x)
+            if (pieces.length && pieces.at(-1).variable===variable) pieces.at(-1).end=i+k
+            else pieces.push({variable,i,end:i+k})
+        })
+        if (pieces.length>1) {
+            walk ??= traversal()
+            walk.active.add(input)
+            const result=expansion(control.blockers)
+            let root
+            for (const {i,end:j} of pieces) {
+                // Emit a seam once, on the piece to its right.
+                const set=S.select(gaps,{i,j,first:i,last:j-Number(j<data.length)})
+                const piece=flatten(fixed(R.restrict(data,i,j),set),control,cycle,walk,skipped)
+                root ??= piece.root
+                result.add(piece)
+            }
+            walk.active.delete(input)
+            return {...result.finish(),root}
+        }
+    }
     if (needed && control.blockers) {
         const skeleton=data.present
         const root=options(control)&SKIP ? held(control.blockers) : undefined
-        if (!data.conditional && !input.movement &&
-            R.visitRuns(data,x=>sensitive(x) && (x.array || x.blockers || x.choices) ? false : true)!==false) {
-            // All depths omit the same holes. Compact them once, with
-            // their gap mapping, before varying the roles of the leaves.
-            const base=skeleton===data.length ? input : flatten(input,payload(0)).frames[0]
-            return {frames:[leafDepth(base,control)],root}
-        }
         const positive=flatten(input,payload(1)).frames
         let lo=skeleton,hi=data.conditional ? data.length : skeleton,deeper=false
         for (const frame of positive) {
-            if (!frame.data) {
-                const piece=unclassified(block(control.blockers,frame.blockers),LIMIT+1)
-                return {frames:[keepLoss(input,piece)],root}
-            }
             let min=0,max=0
-            R.visitRuns(frame.data,(cell,k)=>{
+            members(frame,b=>R.visitRuns(b.data,(cell,k)=>{
                 if (mayExpand(cell)) {
                     deeper=true
                     max+=k*(LIMIT+1)
@@ -449,7 +510,13 @@ export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
                     if (cell?.present) min+=k
                     max+=k
                 }
-            })
+            }))
+            // Unknown children can still expand. They cannot consume
+            // the fixed non-expanding suppliers on either side of them.
+            if (!frame.data) {
+                deeper=true
+                max=LIMIT+1
+            }
             lo=Math.min(lo,min)
             hi=Math.max(hi,max)
         }
@@ -463,6 +530,7 @@ export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
                 left=Math.min(i,left)
                 right=i+k
             }
+            if (x?.present && failure(x)) output.deep=union(output.deep,x.origins)
             if (x?.members && x.array && !x.array.root) {
                 let refs=x.members
                 for (const part of x.array.frames)
@@ -539,8 +607,11 @@ export function flatten(input,control=payload(1),cycle,walk,skipped=0) {
     if (depth) walk.active.delete(input)
     return result.finish(group=>{
         const out=combine(group)
+        if (!needed && out.data) compactMovement(input,out)
         if (!gaps && !S.moving(input) || out.lo>LIMIT) return out
-        if (!out.data || S.moving(input)) return keepLoss(input,out)
+        // A variable payload can still have a fixed width. Map outer
+        // gaps through those widths even when a group has no data rope.
+        if (out.lo!==out.hi || S.moving(input)) return keepLoss(input,out)
         const mapped=group.map((piece,i)=>({length:piece.lo,width:widths[i],set:piece.gaps}))
         return {...out,gaps:S.flatten(gaps,mapped,out.lo)}
     })

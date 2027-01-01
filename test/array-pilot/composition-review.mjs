@@ -556,13 +556,26 @@ function capacity() {
     const nested=array(part(array(large,2)))
     assert.equal(shape(copy(nested,"flat",1)).length,2)
     assert.deepEqual(exact(apply(nested,"flat",[2],{capacity:e}).direct),["E"])
-    const growing=edit(array(1,2,3),"growBy",held())
+    const guard=C.producer()
+    const growing=apply(array(1,2,3),"growBy",[held()],{producer:guard,capacity:e}).next
     for (const arg of [held(j),bad(f)]) {
         // A failed control can still preserve the incoming width. A
         // subsequent removal cannot discharge the earlier producer.
-        const after=edit(edit(growing,"resize",arg),"pop")
-        assert.equal(shape(after).hi,shape(growing).hi-1)
+        const resized=edit(growing,"resize",arg)
+        assert.equal(shape(resized).hi,shape(growing).hi)
+        const after=edit(resized,"pop")
+        assert.equal(shape(after).hi,LIMIT-1)
+        assert.equal(after.producer,guard)
         assert.equal(shape(copy(growing,"slice",0,arg)).hi,shape(growing).hi)
+    }
+    // Every successful predecessor at the native ceiling is exactly M.
+    // A later contraction cannot lose the original capacity dependency.
+    const candidateFull=apply(node(R.span(LIMIT,HOLE)),"concat",[held()],{producer:guard,capacity:e}).direct
+    for (const [name,args,removed] of [["pop",[],1],["shift",[],1],["trimBy",[2],2],["slice",[0,-2],2]]) {
+        const change=apply(candidateFull,name,args)
+        const result=change.next ?? change.direct
+        assert.equal(shape(result).length,LIMIT-removed,name)
+        assert.equal(result.producer,guard,name)
     }
     // Repeated direct operands and nested expansion share the same
     // success dependency. One input can be forwarded without a new ticket.

@@ -153,8 +153,8 @@ function rankData(node) {
 
 // A displaced edit has its own run boundaries. Supply a clipped image
 // on demand, using coordinates in the original destination interval.
-export function projected(start,length,project,extent,reversed=false) {
-    return Object.assign(new Deferred(),{start,length,project,extent,height:1,reversed,displaced:true})
+export function projected(start,length,project,extent,reversed=false,known) {
+    return Object.assign(new Deferred(),{start,length,project,extent,height:1,reversed,displaced:true,known})
 }
 
 function branch(left, right) {
@@ -174,7 +174,7 @@ function branch(left, right) {
 
 export function reverse(node) {
     if (node.steps) return mapped(reverse(node.source),node.steps,origin(node,node.length-1,-1),node.known)
-    if (node.project) return projected(node.start,node.length,node.project,node.extent,!node.reversed)
+    if (node.project) return projected(node.start,node.length,node.project,node.extent,!node.reversed,node.known)
     if (!node.left) return node
     if (node.deferred) return Object.assign(new Deferred(),node,{
         left:node.right,right:node.left,reversed:!node.reversed})
@@ -242,7 +242,7 @@ export function restrict(node, start, end) {
     if (start>=end) return empty
     if (node.steps) return mapped(restrict(node.source,start,end),node.steps,origin(node,start),node.known)
     if (node.project) return projected(node.start+(node.reversed ? node.length-end : start),
-        end-start,node.project,node.extent,node.reversed)
+        end-start,node.project,node.extent,node.reversed,node.known)
     if (!node.left) return span(end-start,node.placement)
     const mid=node.left.length
     if (end<=mid) return restrict(first(node),start,end)

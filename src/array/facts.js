@@ -150,12 +150,21 @@ export function sourceBlockers(cell) {
     return pending
 }
 
+// Value agreement alone cannot establish the identity of a moving
+// occurrence. A fixed slot can still bind by position.
+export function unnamed(x) {
+    if (x?.token===undefined) return x
+    const {token,coordinate,relativeStep,...cell}=x
+    return cell
+}
+
 // One selector is retained iff the selected *use* still differs.
 // A narrower observer can obtain agreement without acquiring that duty.
 export function choice(a,b,selector) {
     if (a===b) return a
     if (a.present===b.present && a.outside===b.outside && a.ownFailure===b.ownFailure && a.members===b.members &&
-        a.role===b.role && a.structural===b.structural && a.mayMark===b.mayMark && agrees(a,b)) return a
+        a.role===b.role && a.structural===b.structural && a.mayMark===b.mayMark && agrees(a,b))
+        return a.token===b.token && a.coordinate===b.coordinate ? a : unnamed(a)
     const x=a.agreed ?? visible(a), y=b.agreed ?? visible(b)
     const markedA=a.marked ?? !!a.structural, markedB=b.marked ?? !!b.structural
     const commonUse=agrees(x,y)

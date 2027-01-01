@@ -6,7 +6,7 @@ import { alternative } from "./evidence.js"
 import { terminal } from "./scatter.js"
 import { successfulUpper } from "./coordinates.js"
 import { traversalFacts, errorBound, STRUCTURE } from "./observe.js"
-import { members, cellAt } from "./layout.js"
+import { members, cellAt, bounds } from "./layout.js"
 import { available, exclude } from "./ranks.js"
 import * as R from "./rope.js"
 
@@ -43,8 +43,9 @@ function synthetic(part,projection,rank,end,position,diagnostics) {
 // A moving source uses the provider's occurrence key, not payload equality.
 // A key is requested only for an item already within the requested band.
 function member(b,i) {
-    const lo=b.lo+i, hi=b.hi+i, offset=b.data.length-i-1
-    return {lo,hi,rear:b.rear+offset,far:b.far+offset,cell:R.at(b.data,i) ?? HOLE}
+    const result=bounds(b,i,b.data.length-i-1)
+    result.cell=R.at(b.data,i) ?? HOLE
+    return result
 }
 
 // A materialized band can answer positional questions even when it
@@ -155,6 +156,7 @@ function fields(entries) {
 // Equal payloads are immaterial and distinct copies can share a token.
 function overlaps(a,b) {
     if (a.end<b.rank || b.end<a.rank) return false
+    if (a.rank===a.end && b.rank===b.end) return true
     const x=a.source.revindex0,y=b.source.revindex0
     if (x!==WAIT && y!==WAIT && x!==y) return false
     const p=a.cell,q=b.cell
@@ -386,7 +388,8 @@ export function project(v,view,lookup=occurrence) {
             if (coordinate!==undefined) binding.coordinate=coordinate
             const hit=inspect(binding)
             if (!hit || hit.rank<from || hit.end>=end || reserved.has(hit.rank) && hit.rank===hit.end) return
-            if (kind<=MEMBER && seen.some(other=>other.binding.kind<=MEMBER && other.binding.kind!==kind &&
+            if (kind<=MEMBER && seen.some(other=>(other.binding.kind===REMAINING ||
+                other.binding.kind<=MEMBER && other.binding.kind!==kind) &&
                 other.entries.some((x,j)=>overlaps(x,hit.entries[j])))) return
             if (kind!==REPORT) offered=true
             return take(hit)!==false
@@ -406,7 +409,7 @@ export function project(v,view,lookup=occurrence) {
         // With at most one slot, no alternative can move its occupant
         // to a different rank, even if the occupant is still unknown.
         const index=frames.findIndex(f=>!f.data || f.movement && f.lo>1 && (frames.length>1 ||
-            f.movement.some(b=>b.unfixed || b.lo!==b.hi && (b.left===undefined || f.lo-b.left-b.right>1))))
+            f.movement.some(b=>b.unfixed || b.reversible || b.lo!==b.hi && (b.left===undefined || f.lo-b.left-b.right>1))))
         if (index<0) {
             if (frames.length>1 && frames.some(f=>f.data!==frames[0].data) &&
                 frames.every(f=>!f.movement))

@@ -1,3 +1,5 @@
+import { LIMIT } from "./coordinates.js"
+
 // Scalar algebra for length projections and shrinking cuts. A cut at
 // position p requires proof that p is in range before it can be the floor.
 // A projected width does not check, replace or cancel a producer.
@@ -6,6 +8,9 @@ export function projection(offset, low = 0, high = Infinity) {
 }
 
 export function resize(grow,relative,n) {
+    // A successful contraction can consume at most M positions.
+    // It cannot cancel an earlier producer's capacity obligation.
+    if (relative && !grow && n) return projection(-n,0,Math.max(0,LIMIT-n))
     if (relative) return projection(grow ? n : -n)
     return grow ? projection(0,n) : projection(0,0,n)
 }

@@ -3,7 +3,7 @@
 import * as R from "./rope.js"
 import * as S from "./scatter.js"
 import { densify, resize, written } from "./edit.js"
-import { LIMIT, boundary } from "./coordinates.js"
+import { LIMIT, boundary, successfulUpper } from "./coordinates.js"
 import { HOLE, ABSENT, choice, dense, unresolvedSlot, reduceUses } from "./facts.js"
 import { block, union, unresolved, evidence, combine } from "./evidence.js"
 
@@ -86,6 +86,7 @@ export function filled(part,cell,token) {
     if (lo===hi) return replaceIndexed(part,front)
     if (token!==undefined) cell={...cell,token}
     const rest={...variable(blockers,0,hi-lo,false),uniform:cell}
+    if (!lo) return replaceIndexed(part,rest)
     return replaceIndexed(part,{lo,hi,blockers,terms:[front,rest],uniform:cell})
 }
 
@@ -111,6 +112,20 @@ export function alternatives(parts,selector) {
     }
     const part=same ? fixed(first.data) : variable(blockers,lo,hi,structural)
     if (!same && parts.every(packed)) part.packed=true
+    // Growth and its failure keep the exact same old placements.
+    // Preserve that shared prefix independently of either gap image.
+    const head=p=>p.data ? p : p.terms?.[0]
+    const front=head(first)
+    if (!same && front?.data && front.lo && parts.every(p=>{
+        const a=head(p)
+        return a?.data===front.data && a.movement===front.movement && a.movingControl===front.movingControl
+    })) {
+        const tail=variable(blockers,lo-front.lo,hi-front.lo,structural)
+        const extra=parts.find(p=>p.hi>front.lo)
+        if (extra?.terms?.length===2 && parts.every(p=>p===extra || p.hi===front.lo))
+            tail.uniform=extra.terms[1].uniform
+        part.terms=[indexedPart(front),tail]
+    }
     if (possible) {
         part.blockers=blockers
         part.gapChoice=blockers
@@ -161,7 +176,14 @@ export function compose(parts) {
     // prefix need not be known to prove a cut inside this suffix.
     const terms=[]
     let decided=[]
-    for (const p of parts.flatMap(p => p.terms ?? p)) {
+    // A reversal can give the same slots two possible orientations
+    // for their holes. Group that occurrence projection with its terms.
+    const termsOf=p=>{
+        if (!p.terms) return p
+        if (p.movement) return {lo:p.lo,hi:p.hi,pieces:p.terms,movement:p.movement,packed:p.packed}
+        return p.packed ? p.terms.map(t=>t.data || t.packed ? t : {...t,packed:true}) : p.terms
+    }
+    for (const p of parts.flatMap(termsOf)) {
         if (p.data) decided.push(p)
         else {
             if (decided.length) terms.push(compose(decided))
@@ -183,7 +205,8 @@ export function compose(parts) {
     if (terms.length>3) {
         const a=terms[0].data ? 1 : 0,b=terms.at(-1).data ? terms.length-1 : terms.length
         const ends=(terms[0].data ? terms[0].lo : 0)+(terms.at(-1).data ? terms.at(-1).lo : 0)
-        terms.splice(a,b-a,{pieces:terms.slice(a,b),lo:lo-ends,hi:hi-ends})
+        const pieces=terms.slice(a,b)
+        terms.splice(a,b-a,{pieces,lo:lo-ends,hi:totalUpper(pieces)})
     }
     return value
 }
@@ -191,19 +214,20 @@ export function compose(parts) {
 // L1 scans the selected groups. The stack contains no array payloads
 // other than the ranges still needed for this projection. Reverse the
 // order of a group and the orientation of each child independently.
-export function *segments(part,rear=false,point) {
+export function *segments(part,rear=false,point,occurrences=false) {
     const work=[{pieces:part.terms ?? [part],hi:part.hi}]
     let near=0,far=0
     while (work.length && (point===undefined || near<=point)) {
         const p=work.pop()
-        if (!p.pieces || work.length && point!==undefined && far+p.hi<=point) {
+        if (!p.pieces || occurrences && p.movement || work.length && point!==undefined && far+p.hi<=point) {
             yield p
             near+=p.lo
             far+=p.hi
         } else {
             const {pieces,flipped}=p
             for (let i=0;i<pieces.length;i++) {
-                const child=pieces[rear!==!!flipped ? i : pieces.length-1-i]
+                let child=pieces[rear!==!!flipped ? i : pieces.length-1-i]
+                if (p.packed && !child.data && !child.packed) child={...child,packed:true}
                 const term=p.qualifier ? qualified(child,p.qualifier) : child
                 work.push(flipped ? backwards(term) : term)
             }
@@ -244,9 +268,7 @@ export function packed(part) {
 // Copying methods create an explicit undefined for a copied hole.
 // Apply that transformation to every supplier, including a moving one.
 export function denseCopy(part) {
-    const output=mapLayout(part,densify,dense)
-    if (!part.data) output.packed=true
-    return output
+    return mapLayout(part,densify,dense)
 }
 
 // A qualified join is still one shared group. Carry its prefix to
@@ -263,12 +285,13 @@ export function mapLayout(part,map,slot,prefix) {
     const work=[output]
     while (work.length) {
         const next=work.pop()
+        if (next.movement) next.movement=next.movement.map(b=>({...b,data:map(b.data)}))
         if (prefix && next.pieces) {
             next.qualifier=next.qualifier ? prefix+"string:"+next.qualifier : prefix
             continue
         }
         if (next.data) next.data=map(next.data)
-        if (next.movement) next.movement=next.movement.map(b=>({...b,data:map(b.data)}))
+        else if (map===densify) next.packed=true
         if (next.uniform) next.uniform=slot(next.uniform)
         if (next.survivor) next.survivor={...next.survivor,data:map(next.survivor.data)}
         if (next.erasure) next.erasure={...next.erasure,data:map(next.erasure.data)}
@@ -283,7 +306,8 @@ export function mapLayout(part,map,slot,prefix) {
 }
 
 export function backwards(part,alternatives=false) {
-    if (part.pieces) return {...part,flipped:!part.flipped}
+    if (part.pieces) return {...part,flipped:!part.flipped,
+        movement:part.movement?.toReversed().map(reflect)}
     part=S.relativeSupport(part)
     // A front-only presence proof cannot apply at the opposite end.
     const {prefix,...output}=part
@@ -317,10 +341,45 @@ export function shift(b,front,back,hi=front,far=back) {
 
 // Bound the surviving suppliers by both cuts. A later append must not
 // bring back an excluded destination. Retain no fully excluded input.
+// Trim a band or inspect a single member. For a run of holes the
+// sequence can still be read from either end if reflection is a no-op.
+export function bounds(b,front,back) {
+    if (b.reversible) {
+        const low=Math.min(front,back),high=Math.max(front,back)
+        return {lo:b.lo+low,hi:b.hi+high,rear:b.rear+low,far:b.far+high}
+    }
+    return {lo:b.lo+front,hi:b.hi+front,rear:b.rear+back,far:b.far+back}
+}
 function trim(b,i,end) {
-    const back=b.data.length-end
-    return {...b,data:R.restrict(b.data,i,end),lo:b.lo+i,hi:b.hi+i,
-        rear:b.rear+back,far:b.far+back}
+    return {...b,data:R.restrict(b.data,i,end),...bounds(b,i,b.data.length-end)}
+}
+
+// An open width may put the only occupant at its center. In that
+// case no write occurs. Mirror only the bounds of clean hole runs.
+// Slot values and all occupied suppliers keep their ordinary projection.
+export function includeStationaryHoles(part) {
+    let changed=false
+    const bands=[]
+    members(part,b=>{
+        if (b.data.present===b.data.length) return bands.push(b)
+        function append(x,k,i) {
+            const span=trim(b,i,i+k)
+            if (!x?.present && !x?.ownFailure && !span.unfixed) {
+                const {lo,hi,rear,far}=span
+                if (k>1 || lo!==rear || hi!==far) {
+                    changed=true
+                    span.lo=span.rear=Math.min(lo,rear)
+                    span.hi=span.far=Math.max(hi,far)
+                    if (k>1) span.reversible=true
+                }
+            }
+            bands.push(span)
+        }
+        if (!b.data.present && R.fold(b.data,{run:x=>!x || x.present===false && !x.ownFailure,
+            combine:(a,b)=>a && b})) append(HOLE,b.data.length,0)
+        else R.visitRuns(b.data,append)
+    },true)
+    if (changed) part.movement=bands
 }
 
 export function selectionBands(output,part,i,j) {
@@ -328,7 +387,11 @@ export function selectionBands(output,part,i,j) {
     const back=part.lo-j
     for (const b of part.movement) {
         const left=Math.max(i,b.left ?? 0),right=Math.max(back,b.right ?? 0)
-        const from=Math.max(0,left-b.hi),end=b.data.length-Math.max(0,right-b.far)
+        let from=Math.max(0,left-b.hi),end=b.data.length-Math.max(0,right-b.far)
+        if (b.reversible) {
+            from=Math.min(from,b.data.length-end)
+            end=b.data.length-from
+        }
         if (from>=end || left+right>=part.hi) continue
         const band=shift(trim(b,from,end),-i,-back)
         band.left=left-i
@@ -387,11 +450,12 @@ export function insertionBands(part,out,i,items) {
             if (!b) return
         }
         let start=0
-        for (const limit of [i-b.hi,i-b.lo,b.data.length]) {
+        const cuts=b.reversible ? [b.data.length] : [i-b.hi,i-b.lo,b.data.length]
+        for (const limit of cuts) {
             const end=Math.min(b.data.length,limit)
             if (end<=start) continue
             const piece=trim(b,start,end)
-            const right=piece.lo>=i,left=piece.hi<i
+            const right=piece.lo>=i,left=piece.hi+piece.data.length<=i
             const next=shift(piece,right ? k : 0,left ? k : 0,left ? 0 : k,right ? 0 : k)
             if (b.left!==undefined) {
                 next.left=b.left+(b.left>=i ? k : 0)
@@ -408,10 +472,16 @@ export function insertionBands(part,out,i,items) {
 // every position of its supplier.
 export function guaranteed(band) {
     if (band.left===undefined) return band
-    const i=Math.max(0,band.left-band.lo)
-    const end=band.data.length-Math.max(0,band.right-band.rear)
+    const first=Math.max(0,band.left-band.lo),last=Math.max(0,band.right-band.rear)
+    const i=band.reversible ? Math.max(first,last) : first
+    const end=band.data.length-(band.reversible ? i : last)
     if (i<end) return trim(band,i,end)
 }
+
+// After a contraction, the whole can have a tighter successful bound
+// than the sum of independent pieces. Subtraction for a suffix needs
+// that sum, so excess on a prefix cannot erase a known rear occurrence.
+const totalUpper=terms=>terms.reduce((n,p)=>n+p.hi,0)
 
 // Guaranteed source occurrences. Credit and comparisons consult these
 // ranges, independently of exact placement and indexed value agreement.
@@ -424,9 +494,10 @@ export function members(part,take,possible=false) {
         return true
     }
     if (part.data) return take({data:part.data,lo:0,hi:0,rear:0,far:0})
+    const total=part.terms ? totalUpper(part.terms) : part.hi
     let lo=0,hi=0
-    for (const piece of segments(part)) {
-        const rear=part.lo-lo-piece.lo,far=part.hi-hi-piece.hi
+    for (const piece of segments(part,false,undefined,true)) {
+        const rear=part.lo-lo-piece.lo,far=total-hi-piece.hi
         if (piece.movement) {
             if (!members(piece,b=>take(shift(b,lo,rear,hi,far)),possible)) return false
         } else if (piece.data && take({data:piece.data,lo,hi,rear,far})===false) return false
@@ -447,9 +518,14 @@ function insertedSupport(before,result,k,selector) {
         blockers:block(p.blockers,selector)}))
     if (before.gaps) {
         const first=S.first(before.gaps)
-        const rear=before.lo-first
-        const refs=S.summarize(before.gaps,first,first,true)
-        ;(result.frontier ??= []).push({lo:first,hi:first+k,rear,far:rear+k,refs,blockers:selector})
+        const last=before.lo-S.first(S.reflect(before.gaps,before.lo))
+        // The insertion can separate the two extremes. Keep their
+        // individual bounds for a later crop from either end.
+        for (const lo of first===last ? [first] : [first,last]) {
+            const rear=before.lo-lo
+            const refs=S.summarize(before.gaps,lo,lo,true)
+            ;(result.frontier ??= []).push({lo,hi:lo+k,rear,far:rear+k,refs,blockers:selector})
+        }
     }
 }
 
@@ -560,7 +636,7 @@ export function cellAt(part,i,rear=false) {
     function add(cell) {
         if (cell) answer=answer ? choice(answer,cell,selector) : cell
     }
-    if (part.movement) {
+    if (part.movement && !part.terms) {
         // A guaranteed fixed destination is not obscured by the
         // variable spans on either side of it.
         for (const band of part.movement) {
@@ -653,8 +729,17 @@ export function endSpan(part,k,rear) {
 // remains, a stationary first supplier cannot have changed ranks.
 export function prefixOf(part,afterDrop=0,items) {
     if (!part.data || !part.lo || part.movement || part.movingControl) return
-    const present=!part.data.deferred && R.at(part.data,0)?.present && (!items || R.at(items,0)?.present)
+    const present=(R.uniform(part.data).packed || R.at(part.data,0)?.present) && (!items || R.at(items,0)?.present)
     return {afterDrop,present}
+}
+
+// Preserve both positional and occurrence projections of a decided
+// interval. Enclosing gaps and rejections have their own transfer.
+function indexedPart(part,i=0,j=part.lo) {
+    const body=fixed(R.restrict(part.data,i,j))
+    if (part.movement) selectionBands(body,part,i,j)
+    if (part.movingControl) body.movingControl=part.movingControl
+    return body
 }
 
 // A change of width can leave fixed ends around an open interior.
@@ -667,13 +752,13 @@ export function keepEnds(frame,out,left,right=0,removedRear=0) {
     }
     if (!frame.terms || frame.movement) return
     const first=frame.terms[0],last=frame.terms.at(-1)
-    const front=first.data && !first.movement ? Math.min(first.lo,left) : 0
-    const tail=last.data && !last.movement ? Math.min(last.lo,right) : 0
+    const front=first.data ? Math.min(first.lo,left) : 0
+    const tail=last.data ? Math.min(last.lo,right) : 0
     const width=front+tail
     if (!width) return
     out.terms=[variable(out.blockers,out.lo-width,out.hi-width,out.mayLose)]
-    if (front) out.terms.unshift(fixed(R.restrict(first.data,0,front)))
-    if (tail) out.terms.push(fixed(R.restrict(last.data,last.lo-tail,last.lo)))
+    if (front) out.terms.unshift(indexedPart(first,0,front))
+    if (tail) out.terms.push(indexedPart(last,last.lo-tail))
     // A decided cut cannot move an interior tie into either clean end.
     // Even a fixed term may have acquired a tie in an earlier edit.
     if (!out.gapChoice) return
@@ -698,7 +783,7 @@ export function crop(part,left,right) {
     // can still block Complete admission.
     if (n===1 && (a.data && !b.data && right>=b.hi || b.data && !a.data && left>=a.hi)) {
         const rear=!a.data,side=rear ? b : a
-        const lo=part.lo-left-right,hi=part.hi-left-right
+        const lo=part.lo-left-right,hi=successfulUpper(part.hi)-left-right
         const from=rear ? b.lo-right-hi : left
         const kept=R.restrict(side.data,from,from+hi)
         if (lo===hi) return fixed(kept)
@@ -710,7 +795,8 @@ export function crop(part,left,right) {
         return out
     }
     const terms=trimTerms(part,left,right)
-    if (terms) return !n && a?.data ? terms[0] : {...part,terms,lo:part.lo-left-right,hi:part.hi-left-right}
+    if (terms) return !n && a?.data ? terms[0] : {...part,terms,lo:part.lo-left-right,
+        hi:left+right ? successfulUpper(part.hi)-left-right : part.hi}
 }
 
 // Only the indexed selection belongs to the terms. A shift or pop
@@ -793,7 +879,7 @@ function fixedSelection(part,out,from) {
     }
     if (part.movingControl) include(0,part.hi)
     else members(part,b=>{
-        if (b.lo!==b.hi || b.unfixed)
+        if (b.lo!==b.hi || b.unfixed || b.reversible)
             include(Math.max(b.lo,b.left ?? 0),Math.min(b.hi+b.data.length,part.hi-(b.right ?? 0)))
     },true)
     if (first>=last) return out
@@ -842,7 +928,9 @@ export function dropFront(part,k) {
             const head=d ? [variable(part.blockers,0,d,lost || !!(skipped.marked || skipped.mayMark))] : []
             const rest=fixed(R.restrict(piece.data,a,piece.lo))
             if (piece.movement) selectionBands(rest,piece,a,piece.lo)
-            return compose([...head,rest,...pieces.slice(i+1)])
+            const out=compose([...head,rest,...pieces.slice(i+1)])
+            if (k) out.hi=Math.min(out.hi,LIMIT-k)
+            return out
         }
         lost ||= mayMark(piece)
         lo=end

@@ -2,7 +2,7 @@
 // demand and applies an already supplied stable permutation.
 import * as R from "./rope.js"
 import * as S from "./scatter.js"
-import { fixed, denseCopy } from "./layout.js"
+import { fixed, denseCopy, alternatives, cellAt } from "./layout.js"
 import { HOLE, WAIT, placementBlockers, failure, veto, held, dense, visible, scalar, options, failed, SKIP, OTHER } from "./facts.js"
 import { block } from "./evidence.js"
 
@@ -28,6 +28,8 @@ export function demand(tree) {
 }
 
 export function sort(input,comparator,host,copy) {
+    if (!input.data && input.lo===1 && input.hi===1)
+        input={...input,data:R.span(1,cellAt(input,0))}
     const {data,gaps,lo:n}=input
     if (!data) {
         if (input.hi<2) return {result:copy ? denseCopy(input) : input,
@@ -37,6 +39,17 @@ export function sort(input,comparator,host,copy) {
     const action=demand(data)
     const required=action.kind===COMPARE
     if (action.kind===CONDITIONAL) return {action,root:held(action.blockers)}
+    if (n===1 && data.conditional) {
+        // No permutation can fail or move the slot. Presence only
+        // chooses whether a mutating sort spreads its existing gaps.
+        const slot=R.at(data,0)
+        if (copy) return {action,result:S.sorted(input,denseCopy(fixed(data))),writes:true}
+        if (slot?.present===false) return {action,result:input,writes:false}
+        const sorted=S.sorted(input,fixed(data))
+        const result=S.unplaced(input).possible ?
+            alternatives([input,sorted],placementBlockers(slot)) : input
+        return {action,result,writes:WAIT}
+    }
     if (data.conditional) {
         // A conditional deletion may leave one sortable occurrence. Its
         // presence still determines the write and the sparse partition.
@@ -68,7 +81,13 @@ export function sort(input,comparator,host,copy) {
         }
     }
     if (required && host?.failure) return {action,root:host.failure}
-    if (required && !host?.order) return {action,root:held(host?.blockers)}
+    if (required && !host?.order) {
+        // Resolving the comparator cannot remove an obstruction on
+        // the receiver. Its remaining conversions decide only the cause.
+        const blockers=host?.blockers
+        return {action,root:action.obstruction && blockers ?
+            {...failed(undefined,OTHER),blockers} : held(blockers)}
+    }
     const sorted=new R.Builder(),trailing=new R.Builder(),holes=new R.Builder()
     if (required) for (const i of host.order) sorted.append(R.span(1,R.at(data,i)))
     let root

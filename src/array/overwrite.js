@@ -4,7 +4,7 @@
 import * as R from "./rope.js"
 import * as Edit from "./edit.js"
 import { boundary, selection, counted } from "./coordinates.js"
-import { HOLE, OK, ORDINARY, choice, options, failures, failure, sources, sourceBlockers, occupied } from "./facts.js"
+import { HOLE, OK, ORDINARY, choice, options, failures, failure, sources, sourceBlockers, occupied, unnamed } from "./facts.js"
 import { union, block } from "./evidence.js"
 
 const open=x=>x && (x.blockers || failure(x))
@@ -53,6 +53,17 @@ export function mayCover(lo,hi,inputs,fill,byCount) {
         hi=Math.min(hi,end.value-start.value-1)
     if (hi<lo || hi<=0) return false
     return !!(coverage(hi,inputs,fill,byCount) || !fill && hi>lo && coverage(hi-1,inputs,fill,byCount))
+}
+
+// With decided controls and no holes, a nonempty copy that stays
+// on the same side of its source at both width extremes always writes.
+// Opposite anchors can cross at most once (see mayCover).
+export function copyIntersection(lo,hi,inputs,byCount) {
+    if (inputs.some(open)) return
+    const a=coverage(lo,inputs,false,byCount)
+    const b=coverage(hi,inputs,false,byCount)
+    if (a && b && (a.t.lo<a.s.lo)===(b.t.lo<b.s.lo))
+        return {lo:Math.max(a.lo,b.lo),hi:Math.min(a.hi,b.hi)}
 }
 
 function summaries(key) {
@@ -142,7 +153,7 @@ function interval(data,area,fill,i,rear=false) {
     return {size,first,last}
 }
 
-function conditional(data,area,fill,value,key,result,undecided) {
+function conditional(data,area,fill,value,key,result,undecided,token) {
     const summarize=summaries(key)
     const supplied=fill && summarize(R.span(1,value))
     function sweep(lo,hi,effect) {
@@ -169,7 +180,9 @@ function conditional(data,area,fill,value,key,result,undecided) {
                     if (lost) cell=choice(cell,lost,selector)
                 }
             }
-            out.append(R.span(size,cell))
+            if (!active) out.append(R.restrict(data,i,i+size))
+            else if (!undecided && active===true) out.append(Edit.written(R.span(size,cell),token,i))
+            else out.append(R.span(size,unnamed(cell)))
             i+=size
         }
         return out.finish()
@@ -182,6 +195,9 @@ function conditional(data,area,fill,value,key,result,undecided) {
         const {first,last}=interval(data,area,fill,lo)
         if (fill || (first!==lo || last!==lo) && occupied(R.at(data,lo))===true) {
             const part=R.projected(lo,hi-lo,sweep,(i,rear)=>interval(data,area,fill,i,rear).size)
+            // A write between two present slots, a failed write and
+            // the untouched destination all keep a packed input packed.
+            if (R.uniform(data).packed) part.known={packed:true,stable:true}
             return {tree:Edit.replace(data,lo,hi,part),lo,hi}
         }
     }
@@ -191,7 +207,7 @@ function conditional(data,area,fill,value,key,result,undecided) {
 
 // D17 precedes veto. Only a genuinely effective destination can make
 // a selector necessary, including under sparse and own-status transfer.
-export function overwrite(data,inputs,fill,byCount) {
+export function overwrite(data,inputs,fill,byCount,token) {
     const n=data.length
     const area=coverage(n,inputs,fill,byCount)
     if (!area) return
@@ -200,24 +216,32 @@ export function overwrite(data,inputs,fill,byCount) {
     if (!controls.some(open)) {
         const cut=(byCount ? counted : selection)(n,b?.value ?? 0,c?.value ?? (byCount ? 0 : n))
         const {lo,hi}=area
-        if (fill) return {tree:Edit.replace(data,lo,hi,R.span(hi-lo,a)),lo,hi}
+        if (fill) return {tree:Edit.replace(data,lo,hi,Edit.written(R.span(hi-lo,a),token,lo)),lo,hi}
         const pieces=Edit.overwrite(n,a?.value ?? 0,cut)
         const source=pieces[1].from
         const before=R.restrict(data,lo,hi),after=R.restrict(data,source,pieces[1].end)
-        // The destination is fixed even if the copy of one clean hole
-        // over another publishes no write. Keep it separate from D23.
-        const destination={lo,hi}
-        if (!occupiedSlots(before) && !occupiedSlots(after)) return {tree:data,destination}
-        const tree=Edit.remap(data,pieces)
-        if (before.present===before.length || after.present===after.length) return {tree,lo,hi}
-        const effect=written()
-        for (const [i,end,use] of destinations(before,after,occupied)) effect.add(lo+i,lo+end,use)
-        return {destination,...effect.finish(tree)}
+        if (!occupiedSlots(before) && !occupiedSlots(after)) return
+        if (before.present===before.length || after.present===after.length)
+            return {tree:Edit.replace(data,lo,hi,Edit.written(after,token,lo)),lo,hi}
+        const effect=written(),out=new R.Builder()
+        let from=0
+        for (const [i,end,use] of destinations(before,after,occupied)) {
+            effect.add(lo+i,lo+end,use)
+            // Clean holes retain the destination's original occurrence.
+            // A conditional write cannot claim either name yet.
+            out.append(R.restrict(before,from,i))
+            const piece=R.restrict(after,i,end)
+            out.append(use===true ? Edit.written(piece,token,lo+i) :
+                R.transform(piece,unnamed,true,R.uniform(piece)))
+            from=end
+        }
+        out.append(R.restrict(before,from,before.length))
+        return effect.finish(Edit.replace(data,lo,hi,out.finish()))
     }
     const {vetoed,vetoBlockers,result}=failures(controls)
     let undecided=controls.some(x=>x.blockers && !failure(x))
     let key=controls.reduce((refs,x)=>block(refs,x.blockers),vetoBlockers)
-    const mapped=conditional(data,area,fill,a,key,result,undecided)
+    const mapped=conditional(data,area,fill,a,key,result,undecided,token)
     if (!mapped) return
     if (mapped.pending) {
         key=block(key,mapped.pending)

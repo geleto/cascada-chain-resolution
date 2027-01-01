@@ -25,7 +25,7 @@ function traversal(part,policy) {
     if (!part.data) {
         safe=0
         for (const p of segments(part)) {
-            if (p.mayLose) break
+            if (p.hi && p.mayLose) break
             const loss=Math.min(S.unplaced(p).low,p.data ? R.firstMarked(p.data,false,true) : Infinity)
             safe+=Math.min(loss,p.lo)
             if (loss<=p.lo) break

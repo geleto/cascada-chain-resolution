@@ -86,8 +86,8 @@ function model(a,steps,uses) {
 }
 
 const display=x=>O.failed(x) ? "<"+O.sources(x).join("+")+">" : x
-const views=[ORDERED,PREFIX,COMPLETE]
-function observations({v,direct,write,item}) {
+const views=[ORDERED,PREFIX,COMPLETE],ends=[0,1,-1]
+export function observations({v,direct,write,item},points=ends) {
     const info=bound(v),out={has:info.has,exact:names(info.exact)}
     if (write) out.changed=write.changed
     if (item) out.item=visible(item)
@@ -95,8 +95,8 @@ function observations({v,direct,write,item}) {
     if (root && F.failure(root)) out.failed=names(root.blockers ? WAIT : root.origins)
     else if (!root) out.failed=null
     if (v.root) return {out}
-    const {lo,hi}=shape(v)
-    out.length=lo===hi ? lo : WAIT
+    const {lo,hi,length}=shape(v)
+    out.length=length
     for (const policy of views) {
         const {count,admission,first}=shape(v,policy)
         out["count"+policy]=count
@@ -105,7 +105,7 @@ function observations({v,direct,write,item}) {
     }
     const complete=project(v,COMPLETE)
     if (complete.refused) out.refusal=names(complete.evidence())
-    for (const i of [0,1,-1]) {
+    for (const i of points) {
         const {use,cell}=slot(v,i)
         out["value"+i]=visible(use)
         out["present"+i]=cell.present ?? WAIT
@@ -113,10 +113,10 @@ function observations({v,direct,write,item}) {
     return {out,lo,hi}
 }
 
-function verify({out,lo,hi},{v,last},op) {
+export function verify({out,lo,hi},{v,last},op,points=ends,final=false) {
     function test(key,want) {
         const got=out[key]
-        if (got===WAIT || Object.is(got,want) ||
+        if (got===WAIT && !final || Object.is(got,want) ||
             Array.isArray(got) && Array.isArray(want) && got.join()===want.join()) return
         throw Error(JSON.stringify({key,got,want}))
     }
@@ -130,6 +130,7 @@ function verify({out,lo,hi},{v,last},op) {
     if (lo===undefined) return
     if (O.failed(v) || v.status) throw Error("access")
     if (!(lo<=v.length && v.length<=hi)) throw Error(JSON.stringify({key:"bounds",lo,hi,n:v.length}))
+    test("length",v.length)
     const loss=O.lossEvidence(v),count=O.loopLength(v)
     test("admission",!loss)
     test("count1",count)
@@ -138,7 +139,7 @@ function verify({out,lo,hi},{v,last},op) {
     const first=v.cells.findIndex(x=>x.loss)
     test("first",Math.min(first<0 ? Infinity : first,...v.tokens.map(t=>t.gap)))
     if ("refusal" in out) test("refusal",O.sources(loss))
-    for (const i of [0,1,-1]) {
+    for (const i of points) {
         const x=v.cells.at(i)
         test("value"+i,display(O.visible(x)))
         test("present"+i,!!x?.present)
@@ -184,7 +185,7 @@ export function* histories() {
     yield* further()
 }
 
-const reportsFailure=op=>!["shift","pop","delete","assign","repair"].includes(op)
+export const reportsFailure=op=>!["shift","pop","delete","assign","repair"].includes(op)
 
 export function matrix(log,programsToCheck=histories()) {
     let programs=0,comparisons=0,refinements=0

@@ -10,10 +10,10 @@ import * as Recovery from "./recovery.js"
 import { concatenate, flatten, required, contributionWidth } from "./flat.js"
 import { sort, CONDITIONAL, IGNORE } from "./sort.js"
 import { LIMIT, counted, selection } from "./coordinates.js"
-import { mayCover, overwrite, writtenSlots, occupiedSlots } from "./overwrite.js"
+import { mayCover, copyIntersection, overwrite, writtenSlots, occupiedSlots } from "./overwrite.js"
 import { project, resize, projection } from "./width.js"
-import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, denseCopy, compose, variable, members, fixedFront, insertBand, crop, trimTerms, cellAt, selectionBands, resized, keepEnds, prefixOf, packed } from "./layout.js"
-import { agree, failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker, placementBlockers,
+import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, includeStationaryHoles, denseCopy, compose, variable, members, fixedFront, insertBand, crop, trimTerms, cellAt, selectionBands, resized, keepEnds, prefixOf, packed } from "./layout.js"
+import { agree, failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker, placementBlockers, unresolvedSlot,
     MISSING, LOST, HOLE, WAIT, OTHER, STRING, keyOf, payload, choice, reduceUses } from "./facts.js"
 import { union, block, alternative, evidence, unresolved } from "./evidence.js"
 
@@ -50,7 +50,7 @@ export function widthStep({operation:op,counted,amount},use) {
         const min=projection(low)
         return between(min,low===high ? min : projection(high),blockers,producer)
     }
-    if (amount!==undefined) return between(projection(amount))
+    if (amount!==undefined) return between(amount<0 ? resize(false,true,-amount) : projection(amount))
     if (op===D.SELECT) {
         const high=Recovery.prefixWidth(use,counted)
         return use.blockers ? between(zeroWidth,high,use.blockers) : between(high)
@@ -606,6 +606,7 @@ function update(frame,desc,inputs,ctx,split,summary) {
             const selector=R.fold(data,{run:x=>x && placementBlockers(x),combine:block})
             if (selector) return {frames:[next,stationary(frame)],selector,write}
         }
+        if (slots===WAIT && !moves && !data && !frame.packed) includeStationaryHoles(next)
         if (slots && !unresolved) write.spans=writtenSlots(data,next.data,n%2 ? (n-1)/2 : -1)
         return {frames:[next],write}
     }
@@ -629,7 +630,8 @@ function update(frame,desc,inputs,ctx,split,summary) {
         if (!data) {
             const kept=n && crop(frame,+!rear,+rear)
             if (kept) return {frames:[kept],item,write}
-            const next=frame.hi===1 ? empty() : variable(frame.blockers,Math.max(0,n-1),frame.hi-1,mayMark(frame))
+            const next=frame.hi===1 ? empty() : variable(frame.blockers,Math.max(0,n-1),
+                project(resize(false,true,1),frame.hi),mayMark(frame))
             if (!next.data && n>1) {
                 next.terms=trimTerms(frame,+!rear,+rear)
                 if (!next.terms) keepEnds(frame,next,rear ? n-1 : 0,rear ? 0 : n-1,+rear)
@@ -700,10 +702,18 @@ function update(frame,desc,inputs,ctx,split,summary) {
             const controls=fill ? inputs.slice(1) : inputs
             const {vetoed,vetoBlockers,result}=failures(controls)
             if (!fill || vetoed || vetoBlockers || controls.some(x=>failure(x) || x.blockers)) {
-                const next=hiddenCells(frame,controls.reduce((p,x)=>block(p,x.blockers),vetoBlockers))
+                let next=hiddenCells(frame,controls.reduce((p,x)=>block(p,x.blockers),vetoBlockers))
                 const key=next.blockers
                 if (vetoed || vetoBlockers) next.rejection=report(undefined,key,false)
-                return {frames:[next],direct:options(result)===OK ? undefined : held(key),write:pending(WAIT)}
+                const range=!fill && copyIntersection(n,frame.hi,inputs,desc.counted)
+                const required=range && packed(frame)
+                if (required) {
+                    next.packed=true
+                    if (range.lo<range.hi)
+                        next=fixedFront(next,range.lo,range.hi,unresolvedSlot(key,true,next.mayLose),ctx.token)
+                }
+                return {frames:[next],direct:options(result)===OK ? undefined : held(key),
+                    write:pending(required ? true : WAIT)}
             }
             const project=desc.counted ? counted : selection
             const args=[b?.value ?? 0,c?.value ?? (desc.counted ? 0 : Infinity)]
@@ -725,13 +735,11 @@ function update(frame,desc,inputs,ctx,split,summary) {
             if (high.i<low.j) next=fixedFront(next,high.i,low.j,a,ctx.token)
             return {frames:[next],write:pending(high.i<low.j ? true : WAIT)}
         }
-        const mapped=overwrite(data,inputs,fill,desc.counted)
+        const mapped=overwrite(data,inputs,fill,desc.counted,ctx.token)
         if (!mapped) return {frames:[frame],write:unchanged}
         if (mapped.veto) return skipped(frame,mapped.veto,false)
-        const named=mapped.destination ?? (!mapped.pending && mapped)
-        const current=named ? Edit.publish(mapped.tree,named,ctx.token) : mapped.tree
-        if (mapped.lo===undefined) return {frames:[replaceCells(frame,current,named.lo,named.hi)],write:unchanged}
-        const next=mapped.pending ? replaceCells(frame,current) : replaceCells(frame,current,mapped.lo,mapped.hi)
+        const next=mapped.pending ? replaceCells(frame,mapped.tree) :
+            replaceCells(frame,mapped.tree,mapped.lo,mapped.hi)
         if (mapped.alternate) return {frames:[next,reject(frame,mapped.direct)],
             selector:mapped.alternate,direct:mapped.direct,write:pending(true)}
         if (mapped.rejection) next.rejection=report(undefined,mapped.rejection,false)
@@ -760,10 +768,10 @@ function update(frame,desc,inputs,ctx,split,summary) {
         if (step.root) {
             const success=desc.dense ? copied(frame) : frame
             return {frames:[success],root:step.root,action:step.action,
-                write:failure(step.root)?writes(STATUS):pending(data?.present ? true : WAIT)}
+                write:failure(step.root)?writes(STATUS):pending(data?.present || n && frame.packed ? true : WAIT)}
         }
         const write=step.writes===WAIT ? pending(WAIT) : step.writes ? writes(0,0,n) : unchanged
-        if (!desc.dense && step.writes===true) write.spans=writtenSlots(data,step.result.data,-1,x=>x?.present)
+        if (!desc.dense && data && step.writes===true) write.spans=writtenSlots(data,step.result.data,-1,x=>x?.present)
         return {frames:[step.result],action:step.action,write}
     }
     case D.ISSUE: {
@@ -781,8 +789,13 @@ export function capacityFailure(capacity,owed) {
 
 function capacity(v,ctx,producers,owed,canGrow=true,shared) {
     if (v.root || !v.frames.length) return v
-    if (v.frames.every(x=>x.lo>LIMIT)) return inaccessible(capacityFailure(ctx.capacity,owed))
     const local=canGrow && v.frames.some(x=>x.hi>LIMIT)
+    if (v.frames.some(x=>x.lo>LIMIT)) {
+        // Keep the producer decision above. An impossible success
+        // layout cannot supply a slot or become valid after a contraction.
+        v.frames=v.frames.filter(x=>x.lo<=LIMIT)
+        if (!v.frames.length) return inaccessible(capacityFailure(ctx.capacity,owed))
+    }
     // One incoming producer is its own receipt. A local decision or
     // multiple different inputs need a ticket bound by the issuer.
     if (producers) for (const input of producers) {
@@ -930,10 +943,7 @@ export function transfer(source,desc,inputs,ctx={},summary,shared) {
             direct.inputs=output.inputs
         }
     }
-    // A copy can project new destination names while retaining the
-    // previous publication identity. Only its write decides publication.
-    const projectCopy=op===D.COPY && ctx.token!==undefined && frames.some((x,i)=>x.data!==base.frames[i]?.data)
-    const next=write.changed===false && desc.kind!==D.OPEN && !projectCopy ? source : output
+    const next=write.changed===false && desc.kind!==D.OPEN ? source : output
     const item=resultOf(rows,"item",selector)
     if (direct===output) direct=next.recovery ? version(next.frames,next.selector,next.root,next.producer) : next
     return {next,direct,write,action,plan:commonPlan(rows),item}
