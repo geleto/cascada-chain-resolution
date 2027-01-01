@@ -4,7 +4,7 @@
 import { agree, WAIT, COMPLETE, PREFIX, HOLE, choice, held, failure, failed, selected, evidenceOf } from "./facts.js"
 import { alternative } from "./evidence.js"
 import { terminal } from "./scatter.js"
-import { LIMIT } from "./coordinates.js"
+import { successfulUpper } from "./coordinates.js"
 import { traversalFacts, errorBound, STRUCTURE } from "./observe.js"
 import { members, cellAt } from "./layout.js"
 import { available, exclude } from "./ranks.js"
@@ -28,7 +28,7 @@ function indexed(part,projection,cell,lo,hi,rear,far) {
     const back=count!==WAIT && index!==WAIT ? count-index-1 :
         !projection.interrupted && rear===far && terminal!==WAIT ? rear+Number(terminal) : WAIT
     return {cell,rank:lo,end:hi,loop:{...positions(count,index,back,first,last),structuralError:false},
-        source:{...positions(exact(part.lo,part.hi),index,exact(rear,far),first,edge(rear,far)),
+        source:{...positions(exact(part.lo,successfulUpper(part.hi)),index,exact(rear,far),first,edge(rear,far)),
             present:cell.present ?? WAIT,errorPosition:undefined}}
 }
 
@@ -37,7 +37,7 @@ function indexed(part,projection,cell,lo,hi,rear,far) {
 function synthetic(part,projection,rank,end,position,diagnostics) {
     return {diagnostics,rank,end,loop:{...positions(projection.count,exact(rank,end),0,edge(rank,end),true),
         structuralError:true},
-        source:{...positions(exact(part.lo,part.hi)),present:undefined,errorPosition:position}}
+        source:{...positions(exact(part.lo,successfulUpper(part.hi))),present:undefined,errorPosition:position}}
 }
 
 // A moving source uses the provider's occurrence key, not payload equality.
@@ -123,11 +123,11 @@ function locate(part,projection,binding,lookup,view) {
         if (projection.terminal!==true) return
         // A possible overflow cannot add a successful rank beyond M.
         // Preserve the producer's unbounded width for the actual D12 proof.
-        return synthetic(part,projection,part.lo,Math.min(part.hi,LIMIT),projection.position,()=>terminal(part))
+        return synthetic(part,projection,part.lo,successfulUpper(part.hi),projection.position,()=>terminal(part))
     }
     if (kind===TERMINAL) {
         if (projection.count===WAIT || i+1!==projection.count ||
-            projection.first!==i && !(i===part.hi && projection.terminal===true)) return
+            projection.first!==i && !(i===successfulUpper(part.hi) && projection.terminal===true)) return
         return synthetic(part,projection,i,i,undefined,()=>
             errorBound({frames:[part]},{from:i,whole:true}).refs)
     }
@@ -139,7 +139,7 @@ function locate(part,projection,binding,lookup,view) {
     }
     const back=kind===REAR
     if (i>=part.lo || view===PREFIX && i>=projection.safe) return
-    const lo=part.lo-1-i,hi=part.hi-1-i
+    const lo=part.lo-1-i,hi=successfulUpper(part.hi)-1-i
     return indexed(part,projection,cellAt(part,i,back),back ? lo : i,back ? hi : i,
         back ? i : lo,back ? i : hi)
 }

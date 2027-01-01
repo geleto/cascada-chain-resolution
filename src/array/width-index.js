@@ -9,7 +9,7 @@ import { widthOperand, measureWidth } from "./evaluate.js"
 import { project, compose, through } from "./width.js"
 import { block } from "./evidence.js"
 import { WAIT } from "./facts.js"
-import { LIMIT } from "./coordinates.js"
+import { LIMIT, successfulUpper } from "./coordinates.js"
 
 function leaf(operand,provider,work,listen,schedule) {
     const part=T.input(0,0)
@@ -76,8 +76,9 @@ function answer(entry) {
         hi=project(p.high,hi)
         blockers=block(blockers,p.blockers)
     }
-    if (lo!==hi) entry.before=before
-    return {lo,hi,length:lo===hi ? lo : WAIT,blockers}
+    const length=lo===successfulUpper(hi) ? lo : WAIT
+    if (length===WAIT) entry.before=before
+    return {lo,hi,length,blockers}
 }
 
 // A parked demand proves that some integer still separates the two
@@ -114,7 +115,7 @@ function until(entry,p,read,limit) {
 // share of the slack. At a clamp, one bound can be independent of the
 // entire earlier history. Also preserve every intermediate capacity test.
 function park(entry,{lo,hi}) {
-    let split=lo+Math.floor((Math.min(LIMIT+1,hi)-lo-1)/2)
+    let split=lo+Math.floor((successfulUpper(hi)-lo-1)/2)
     let above=split+1
     const {parts,before}=entry
     entry.groups=[]
@@ -135,8 +136,8 @@ function park(entry,{lo,hi}) {
                 until(entry,p,floor,split)
                 until(entry,p,shift,split-x)
             }
-            if (p.high.low>=above) until(entry,p,upperFloor,-above)
-            else {
+            if (above && p.high.low>=above) until(entry,p,upperFloor,-above)
+            else if (above) {
                 until(entry,p,upperCeiling,-above)
                 until(entry,p,upperShift,y-above)
             }
@@ -217,24 +218,31 @@ export function widths(listen) {
         let cache=providers.get(provider)
         if (!cache) providers.set(provider,cache=new WeakMap())
         const terms=[]
-        let link=target,head,base
+        let link=target,head,base,skipped,projection
+        // Every skipped edit has exactly the same width supplier. The
+        // weak keys share its scalar capture, never the source command.
+        function remember(links,value) {
+            if (links) for (const key of links) cache.set(key,value)
+        }
         for (;;) {
             const node=provider.resolve(link)
             const prior=cache.get(link)
             if (prior && node.kind!==ROPE) {
                 if (!terms.length && prior.entry?.head) {
                     if (work) work.questions[SHAPE]++
+                    remember(skipped,prior)
                     return demand(prior.entry)
                 }
                 head=T.acquire(prior.head)
-                if (head) {
+                if (head || !prior.head) {
+                    projection=prior
                     base=prior.base
                     break
                 }
             }
             if (node.kind===ROPE) {
                 const {value:v}=node.projection ?? node
-                if (!terms.length || v.root || v.producer || v.local || v.inputs ||
+                if (v.root || v.producer || v.local || v.inputs ||
                     v.frames.length!==1 || !v.frames[0].data) return
                 base=v.frames[0].lo
                 break
@@ -242,8 +250,9 @@ export function widths(listen) {
             if (!inheritsWidth(node)) {
                 const operand=widthOperand(node,provider)
                 if (!operand) return
-                terms.push({link,operand})
-            }
+                terms.push({link,operand,aliases:skipped})
+                skipped=undefined
+            } else (skipped ??= []).push(link)
             link=node.predecessor
         }
         if (work) {
@@ -251,8 +260,9 @@ export function widths(listen) {
             work.nodes[ROPE]+=+!head
             work.widthTerms=(work.widthTerms ?? 0)+terms.length
         }
+        if (skipped) remember(skipped,projection ??= {head,base})
         while (terms.length) {
-            const {link,operand}=terms.pop()
+            const {link,operand,aliases}=terms.pop()
             const node=leaf(operand,provider,work,listen,schedule)
             const previous=head
             head=T.append(head,node)
@@ -260,12 +270,14 @@ export function widths(listen) {
             T.releaseHead(previous)
             // The weak key does not grant the prefix a use. Newest-first
             // registration can share a still-live block in either order.
-            if (link!==target) cache.set(link,{head,base})
+            cache.set(link,projection={head,base})
+            remember(aliases,projection)
         }
+        if (!head) return {result:{lo:base,hi:base,length:base}}
         const parts=[]
         for (let h=head;h;h=h.rest) parts.push(h.part)
         const entry={head,parts:parts.reverse(),base,groups:[],listeners:new Set()}
-        cache.set(target,{head,base,entry})
+        projection.entry=entry
         return demand(entry)
     }
     function flush(send) {

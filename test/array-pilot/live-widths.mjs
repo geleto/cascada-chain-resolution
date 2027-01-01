@@ -54,13 +54,13 @@ function setup(n,operation,base=1) {
         values.set(controls[i],value)
         index.wake(controls[i].blockers)
     }
-    // D12 preserves a delivered failure at its actual proof checkpoint.
+    // D12 preserves each delivered answer at its actual proof checkpoint.
     // A fresh execution with later facts can hit another producer first.
     const committed=new Map()
     function compare() {
         for (const [i,target] of targets.entries()) {
             const result=E.evaluate(target,q,{...E.scan,use})
-            if (result.invalid && !committed.has(i)) committed.set(i,show(result))
+            if (result.length!==WAIT && !committed.has(i)) committed.set(i,show(result))
             assert.deepEqual(results.get(i) ?? WAIT,committed.get(i) ?? show(result),operation+" position "+i)
         }
     }
@@ -211,6 +211,34 @@ function selected() {
     return checks
 }
 
+function preserved(n,op,pending) {
+    const index=subscriptions(),x=held(source(95,"K"))
+    let observed=x,resolutions=0,consumed=0
+    const provider=live({use:y=>y===x ? observed : y})
+    const resolve=provider.resolve
+    provider.resolve=link=>{resolutions++;return resolve(link)}
+    let h=handle(E.literal(R.span(3,cell(0))),ORDERED,provider)
+    if (pending) h=h.issue(L.lower("slice",2),[cell(0),x]).output
+    for (let i=0;i<n;i++) {
+        const args=op==="fill" ? [cell(i)] : []
+        h=h.issue(L.lower(op,args.length),args).output
+        watch(index,h,r=>{assert.equal(r.length,pending ? 1 : 3);consumed++})
+    }
+    assert.equal(consumed,pending ? 0 : n)
+    observed=cell(1)
+    index.wake(x.blockers)
+    assert.equal(consumed,n)
+    assert(resolutions<=3*n+2,op+" "+n+" traversed "+resolutions)
+    return {n,op,pending,resolutions}
+}
+
+function skips() {
+    const results=[]
+    for (const n of [500,1000,2000]) for (const op of ["reverse","fill"])
+        for (const pending of [true,false]) results.push(preserved(n,op,pending))
+    return results
+}
+
 function focused() {
     let checks=0
     const left=source(70,"left"),right=source(71,"right")
@@ -251,11 +279,46 @@ function focused() {
         assert.deepEqual(outputs,[3])
         checks++
     }
-    {
-        const {index,root,put,receive,outputs}=series(LIMIT)
-        watch(index,root.issue(push,[a],{}).output,receive)
-        put(a,cell(7))
-        assert.deepEqual(outputs,["E"])
+    // Existing successful results stand when a later delivery proves overflow.
+    for (const n of [LIMIT,LIMIT-1]) {
+        const {index,root,put,receive,outputs}=series(n)
+        const joined=root.issue(push,[a],{}).output
+        const fixed=joined.issue(L.lower("growTo",1),[cell(LIMIT)]).output
+        for (const value of [joined,fixed]) watch(index,value,receive)
+        assert.deepEqual(outputs,n===LIMIT ? [LIMIT,LIMIT] : [LIMIT])
+        assert.equal(fixed.width().length,LIMIT)
+        assert.equal(fixed.width(LIMIT+1).enough,false)
+        put(a,part(node(R.span(2,cell(7)))))
+        assert.deepEqual(outputs,n===LIMIT ? [LIMIT,LIMIT] : [LIMIT,"E"])
+        for (const value of [joined,fixed]) {
+            assert.equal(show(value.width()),"E")
+            watch(index,value,receive)
+            assert.equal(outputs.at(-1),"E")
+        }
+        checks++
+    }
+    // A listener can issue another indexed read of the same captured
+    // prefix, including after a nested wake during its own callback.
+    for (const indexFirst of [true,false]) for (const trigger of ["ordinary","nested","indexed"]) {
+        const nested=trigger!=="ordinary"
+        const {index,root,put}=series(LIMIT-1)
+        const joined=root.issue(push,[a],{}).output
+        const reset=joined.issue(L.lower("resize",1),[cell(0)]).output
+        const seen=[]
+        const deliver=()=>put(a,part(node(R.span(2,cell(9)))))
+        const startCallback=()=>index.watch((nested ? root.issue(push,[b],{}).output : joined).ask,q,{
+            ready:trigger==="indexed" ? exactWidth : r=>exactWidth(r),done:r=>{
+                if (nested) deliver()
+                else assert.equal(show(r),"E")
+                watch(index,reset,x=>seen.push(show(x)))
+                assert.equal(show(reset.width()),"E")
+            }
+        })
+        const indexed=()=>watch(index,joined,r=>seen.push(show(r)))
+        for (const start of indexFirst ? [indexed,startCallback] : [startCallback,indexed]) start()
+        if (nested) put(b,cell(0))
+        else deliver()
+        assert.deepEqual(seen,["E","E"])
         checks++
     }
     {
@@ -426,4 +489,4 @@ for (const n of [512,10000]) for (const op of ["slice","concat"])
 for (const n of [256,512,1024]) for (const op of ["slice","push","pop","trimBy","shared","distinct"])
     for (const reverse of [false,true]) combined.push(varied(n,op,reverse))
 console.log(JSON.stringify({rows,combined,release:release(),early:early(),agreement:agreement(),
-    selected:selected(),reopen:reopen(),focused:focused(),mixed:mixed()}))
+    selected:selected(),skips:skips(),reopen:reopen(),focused:focused(),mixed:mixed()}))

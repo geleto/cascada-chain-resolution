@@ -2,7 +2,7 @@
 // Deep member evidence is supplied by the owner of the captured slot.
 import * as R from "./rope.js"
 import * as S from "./scatter.js"
-import { LIMIT } from "./coordinates.js"
+import { successfulUpper } from "./coordinates.js"
 import { members, segments, guaranteed } from "./layout.js"
 import { agree, WAIT, PREFIX, ORDERED, HOLE, failure, evidenceOf, reduceUses, placementBlockers } from "./facts.js"
 import { evidence, alternative, combine, block, common } from "./evidence.js"
@@ -46,7 +46,7 @@ function traversal(part,policy) {
     let count=WAIT
     if (policy===PREFIX && first!==WAIT && first!==Infinity) count=first+1
     else if (policy===ORDERED || admission===true) {
-        if (lo===hi && terminal!==WAIT) count=lo+Number(terminal)
+        if (lo===successfulUpper(hi) && terminal!==WAIT) count=lo+Number(terminal)
         else if (policy===ORDERED && !rejection && part.omission && lo+1===hi)
             count=hi
     } else if (policy===PREFIX && !hi && rejected) count=1
@@ -66,13 +66,13 @@ export function traversalFacts(frames,policy,answer) {
 
 export function shape(v,policy,threshold) {
     const lo=Math.min(...v.frames.map(x=>x.lo)),hi=Math.max(...v.frames.map(x=>x.hi))
-    const answer={lo,hi,length:lo===hi ? lo : WAIT}
+    const answer={lo,hi,length:lo===successfulUpper(hi) ? lo : WAIT}
     // A threshold asks whether an index exists. A producer's possible
     // excess matters to its capacity check but creates no address.
     if (threshold!==undefined)
-        answer.enough=lo>=threshold ? true : Math.min(hi,LIMIT)<threshold || Number.isNaN(threshold) ? false : WAIT
+        answer.enough=lo>=threshold ? true : successfulUpper(hi)<threshold || Number.isNaN(threshold) ? false : WAIT
     if (policy) traversalFacts(v.frames,policy,answer)
-    if (lo!==hi || policy && [answer.count,answer.admission,answer.first].includes(WAIT))
+    if (answer.length===WAIT || policy && [answer.count,answer.admission,answer.first].includes(WAIT))
         answer.blockers=v.frames.reduce((a,f)=>block(a,block(block(f.blockers,f.selector),
             block(f.gapChoice,f.rejection?.blockers))),v.selector)
     // A selector can live solely on a placement after a conditional

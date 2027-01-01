@@ -2,6 +2,10 @@
 // overruns, even when no cell exists. -0 is a front coordinate.
 export const LIMIT = 2 ** 32 - 1
 
+// A producer still needs the raw upper bound to prove overflow. A
+// successful Array observation can never depend on that excess.
+export const successfulUpper = hi => Math.min(hi, LIMIT)
+
 export function position(n, index) {
     return index < 0 ? n + index : index
 }

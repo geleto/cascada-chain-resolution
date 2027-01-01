@@ -139,11 +139,7 @@ export function subscriptions() {
             changes.delete(id)
             const bucket=users.get(id)
             if (bucket) for (const part of [...bucket]) {
-                if (!bucket.has(part)) continue
-                if (part.advance) {
-                    part.advance()
-                    continue
-                }
+                if (part.advance || !bucket.has(part)) continue
                 remove(part)
                 try {evaluate(part.owner,part.ask,part.q)}
                 catch (error) {
@@ -181,11 +177,18 @@ export function subscriptions() {
         return owner
     }
     function wake({id}) {
-        if (changes) changes.add(id)
-        else {
-            changes=new Set([id])
-            try { drain() } finally { changes=undefined }
-        }
+        // Refresh shared facts before any consumer can register against
+        // this prefix, even when wake is called inside another visitor.
+        // Leave ordinary readers queued until their coverage is recorded.
+        const outer=!changes
+        changes ??= new Set()
+        try {
+            changes.add(id)
+            const bucket=users.get(id)
+            if (bucket) for (const part of [...bucket])
+                if (part.advance && bucket.has(part)) part.advance()
+            if (outer) drain()
+        } finally { if (outer) changes=undefined }
     }
     return {watch,wake,close}
 }

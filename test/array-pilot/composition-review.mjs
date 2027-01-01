@@ -571,6 +571,18 @@ function capacity() {
     assert.equal(bound(forced.next).has,true)
     assert.equal(exact(forced.next),WAIT)
     assert.deepEqual(names(forced.next.root.blockers),["K"])
+    const candidate=copy(full,"concat",part(copy(array(1),"slice",0,held(k,F.OK))))
+    for (const [result,count] of [[candidate,LIMIT],[edit(candidate,L.assignment,"push",1),LIMIT+1]]) {
+        const facts=shape(result,ORDERED)
+        assert.equal(facts.length,LIMIT)
+        assert.equal(facts.hi,LIMIT+1)
+        assert.equal(facts.count,count)
+        let first
+        project(result,ORDERED).offer(0,1,[],x=>{first=x})
+        assert.equal(first.loop.length,count)
+        assert.equal(first.source.length,LIMIT)
+        assert.equal(first.source.revindex,LIMIT)
+    }
     const dependency=C.producer()
     const pending=version(array(8).frames,j,held(j),dependency)
     const child=C.adopt(copy(array(),"concat",part(pending)))
