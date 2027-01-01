@@ -75,7 +75,7 @@ export function inverse(parts,i) {
 
 // Mapping is occurrence-sensitive. Do not let span coalescence decide gap
 // ownership or suppress descriptor work at prescribed destinations.
-export function project(parts,from,to,emit) {
+function project(parts,from,to,emit) {
     for (const p of parts) {
         const a=Math.max(from,p.to), b=Math.min(to,p.to+p.end-p.from)
         if (a>=b) continue
@@ -164,7 +164,7 @@ export function damaged(previous,refs,loss=false,remove=false,supply) {
     return cell
 }
 
-export function failedWriteSpan(tree,refs,remove=false,loss=false) {
+function failedWriteSpan(tree,refs,remove=false,loss=false) {
     let shared
     return mapSlots(tree,x=>{
         // The failed write changes the value at this occurrence. A

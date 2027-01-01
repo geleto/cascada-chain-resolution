@@ -7,7 +7,7 @@ import { members, segments, guaranteed } from "./layout.js"
 import { agree, WAIT, PREFIX, ORDERED, HOLE, failure, evidenceOf, reduceUses, placementBlockers } from "./facts.js"
 import { evidence, alternative, combine, block, common } from "./evidence.js"
 
-export const DEEP=1, STRUCTURE=2, TEXT=3, GAPS=4
+export const DEEP=1, STRUCTURE=2, GAPS=3
 
 function traversal(part,policy) {
     const {lo,hi,rejection}=part
@@ -100,8 +100,7 @@ function leaf(x,k,observer) {
         if (x.structural) return {lo:k,hi:k,refs:evidence(x.structural)}
         return x.mayMark ? {lo:0,hi:k,refs:evidence(undefined,undefined,placementBlockers(x))} : {lo:0,hi:0}
     }
-    if (observer===TEXT && typeof x.value==="symbol") return {lo:k,hi:k}
-    const refs=observer===TEXT ? evidenceOf(x.ownFailure ?? {...x,members:undefined}) : evidenceOf(x)
+    const refs=evidenceOf(x)
     const certain=!!refs?.certain || !!x.ownFailure || failure(x)
     return {lo:certain ? k : 0,hi:refs || certain ? k : 0,refs}
 }

@@ -48,7 +48,7 @@ export function dense(cell) {
     return {...cell,present:true}
 }
 
-export function domainOf(value) {
+function domainOf(value) {
     switch (typeof value) {
     case "number": return NUMBER
     case "string": return STRING
@@ -96,7 +96,7 @@ export function projectedArray(use,array) {
     return {...use,id:identity(use),array}
 }
 
-export function sameIdentity(a,b) {
+function sameIdentity(a,b) {
     if (a===b) return true
     if (a.id===WAIT || b.id===WAIT) return WAIT
     return identity(a)===identity(b)

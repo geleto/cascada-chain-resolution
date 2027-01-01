@@ -3,7 +3,6 @@
 import * as D from "./describe.js"
 import * as E from "./evaluate.js"
 import { observe } from "./readers.js"
-import { lower } from "./lower.js"
 
 function questions(link,provider,work) {
     const ask=(q,take,batch)=>E.evaluate(link,q,provider,work,take,batch)
@@ -40,8 +39,4 @@ export function handle(link,view,provider=E.scan,work) {
         }
     })
     return captured
-}
-
-export function prepare(name,arity) {
-    return lower(name,arity)
 }

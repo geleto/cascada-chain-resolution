@@ -169,7 +169,7 @@ function retainFields(result,prior) {
     return result
 }
 
-export function occurrence(part,id,ordinal=0,coordinate) {
+function occurrence(part,id,ordinal=0,coordinate) {
     let result
     survivors(part,b=>{
         const found=R.visitRuns(b.data,(x,k,j)=>{

@@ -27,7 +27,7 @@ function bounds(n,x,otherwise) {
 
 // Clipping a count first avoids adding large input magnitudes. The
 // upper source frontier advances until its end, or the count, is hit.
-export function coverage(n,inputs,fill,byCount) {
+function coverage(n,inputs,fill,byCount) {
     const [a,b,c]=inputs
     const s=bounds(n,b,0),t=fill ? s : bounds(n,a,0)
     const end=byCount ? n : bounds(n,c,n).hi

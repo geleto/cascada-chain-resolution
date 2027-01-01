@@ -611,7 +611,7 @@ function candidates(data,i,lo,hi,selector) {
 // later positional edits. There is no placeholder value to expose if
 // a later edit consumes the movement proof. Keep only the bands here,
 // never a link to the surrounding frame or its receiver obligations.
-export function movingLayout(n,selector,movement) {
+function movingLayout(n,selector,movement) {
     const geometry={lo:n,hi:n,movement}
     const data=R.projected(0,n,(from,to)=>
         materialize(geometry,from,to,i=>fromBands(geometry,i,false,selector)),

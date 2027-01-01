@@ -426,6 +426,9 @@ if (import.meta.main) {
     const count=process.argv.includes("--sample") ? 100000 : 1500
     const reduced=campaign(regressions())
     const pairs=spellings()
-    const sampled=campaign(programs(count))
-    console.log(JSON.stringify({reduced,pairs,sampled}))
+    const requested=process.argv.find(x=>x.startsWith("--seed="))
+    const seed=requested ? Number(requested.slice(7)) : 844
+    assert(Number.isInteger(seed) && seed>=0 && seed<2**32)
+    const sampled=campaign(programs(count,seed))
+    console.log(JSON.stringify({reduced,pairs,seed,sampled}))
 }

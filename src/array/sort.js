@@ -8,7 +8,7 @@ import { block } from "./evidence.js"
 
 export const IGNORE=0, COMPARE=1, CONDITIONAL=2
 
-export function demand(tree) {
+function demand(tree) {
     let low=0,high=0,blockers,obstruction
     R.visitRuns(tree,(x,k)=>{
         if (!x || x.present===false) return
