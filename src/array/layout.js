@@ -393,50 +393,56 @@ export function includeStationaryHoles(part) {
     if (changed) part.movement=bands
 }
 
-export function selectionBands(output,part,i,j) {
-    if (i===j) return
-    output.movement=[]
-    const back=part.lo-j
-    for (const b of part.movement) {
-        const left=Math.max(i,b.left ?? 0),right=Math.max(back,b.right ?? 0)
+// Clip every occurrence in its original coordinates. A cut rebases
+// the survivors, a replacement shifts just one side, and an indexed
+// write leaves the positions of every survivor unchanged.
+function retain(before,after,front,back,frontShift=0,rearShift=0) {
+    for (const b of before.movement) {
+        const left=Math.max(front,b.left ?? 0),right=Math.max(back,b.right ?? 0)
         let from=Math.max(0,left-b.hi),end=b.data.length-Math.max(0,right-b.far)
         if (b.reversible) {
             from=Math.min(from,b.data.length-end)
             end=b.data.length-from
         }
-        if (from>=end || left+right>=part.hi) continue
-        const band=shift(trim(b,from,end),-i,-back)
-        band.left=left-i
-        band.right=right-back
-        output.movement.push(band)
-        if ((band.data.marked || band.data.mayMark) && (band.left>band.lo || band.right>band.rear)) {
-            output.mayLose=true
-            output.blockers=block(part.blockers,part.selector)
+        if (from>=end || left+right>=before.hi) continue
+        const band=trim(b,from,end)
+        band.left=left
+        band.right=right
+        after.movement.push(frontShift || rearShift ? shift(band,frontShift,rearShift) : band)
+        if ((band.data.marked || band.data.mayMark) && (left>band.lo || right>band.rear)) {
+            after.mayLose=true
+            after.blockers=block(before.blockers,before.selector)
         }
     }
+}
+
+export function selectionBands(output,part,i,j) {
+    if (i===j) return
+    output.movement=[]
+    const back=part.lo-j
+    retain(part,output,i,back,-i,-back)
     if (output.movement.length) output.selector=part.selector
 }
 
-// A nonempty cut leaves independent survivors on either side. An
-// occurrence that could land in the cut has no guaranteed receipt. The
-// fixed replacement has its own occurrence keys at its new coordinates.
+// A fixed end can coexist with a moving interior. Replace that
+// end in both projections before exposing the next version.
+export function replaceEnd(part,index,term) {
+    const next={...part,uniform:undefined,terms:part.terms.with(index,term)}
+    if (!part.movement) return next
+    next.movement=[]
+    retain(part,next,index ? 0 : term.lo,index ? term.lo : 0)
+    const lo=part.lo-term.lo,hi=part.hi-term.lo
+    members(term,b=>next.movement.push(index ? shift(b,lo,0,hi,0) : shift(b,0,lo,0,hi)),true)
+    return next
+}
+
 export function replacementBands(before,after,from,to) {
     after.movement=[]
     after.selector=before.selector
-    const n=before.lo,back=n-to,k=after.lo-from-back
-    function retain(i,j,front,rear) {
-        if (j<=i) return
-        const part={}
-        selectionBands(part,before,i,j)
-        for (const b of part.movement) after.movement.push(shift(b,front,rear))
-        if (part.mayLose) {
-            after.mayLose=true
-            after.blockers=before.selector
-        }
-    }
-    retain(0,from,0,k+back)
+    const n=before.lo,back=n-to,delta=after.lo-n,k=to-from+delta
+    if (from) retain(before,after,0,n-from,0,delta)
     if (k) after.movement.push({data:R.restrict(after.data,from,from+k),lo:from,hi:from,rear:back,far:back})
-    retain(to,n,from+k,0)
+    if (back) retain(before,after,to,0,delta)
 }
 
 // On a variable extent a fixed anchor may instead be exact from
@@ -660,14 +666,15 @@ export function cellAt(part,i,rear=false) {
     function add(cell) {
         if (cell) answer=answer ? choice(answer,cell,selector) : cell
     }
-    if (part.movement && !part.terms) {
+    if (part.movement) {
         // A guaranteed fixed destination is not obscured by the
-        // variable spans on either side of it.
+        // variable spans on either side, even when a separate term
+        // describes a known prefix or suffix.
         for (const band of part.movement) {
             // A fixed hit with no exclusion at the opposite end is
             // certain *if the slot exists*. After an append the new
             // suffix can occupy that slot instead.
-            const b=i>=part.lo && (rear ? band.left : band.right)===0 &&
+            const b=!part.terms && i>=part.lo && (rear ? band.left : band.right)===0 &&
                 i>=(rear ? band.right : band.left) ? band : guaranteed(band)
             if (!b) continue
             const lo=rear ? b.rear : b.lo,hi=rear ? b.far : b.hi
@@ -676,6 +683,8 @@ export function cellAt(part,i,rear=false) {
                 return i<part.lo ? cell : choice(ABSENT,cell,selector)
             }
         }
+    }
+    if (part.movement && !part.terms) {
         add(unresolvedSlot(selector,part.packed,part.mayLose))
         const result=fromBands(part,i,rear,selector,answer)
         return part.packed && i<part.lo ? dense(result) : result

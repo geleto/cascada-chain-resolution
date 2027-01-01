@@ -12,7 +12,7 @@ import { sort, CONDITIONAL, IGNORE } from "./sort.js"
 import { LIMIT, counted, selection } from "./coordinates.js"
 import { mayCover, copyIntersection, overwrite, writtenSlots, occupiedSlots } from "./overwrite.js"
 import { project, resize, projection } from "./width.js"
-import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, includeStationaryHoles, denseCopy, compose, variable, members, fixedFront, insertBand, crop, trimTerms, cellAt, selectionBands, resized, keepEnds, prefixOf, packed } from "./layout.js"
+import { fixed, copied, onReceiver, report, replaceCells, replaceEnd, hiddenCells, mayMark, filled, alternatives, backwards, includeStationaryHoles, denseCopy, compose, variable, members, fixedFront, insertBand, crop, trimTerms, cellAt, selectionBands, resized, keepEnds, prefixOf, packed } from "./layout.js"
 import { agree, failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker, placementBlockers, unresolvedSlot,
     MISSING, LOST, HOLE, WAIT, OTHER, STRING, keyOf, payload, choice, reduceUses } from "./facts.js"
 import { union, block, alternative, evidence, unresolved } from "./evidence.js"
@@ -339,8 +339,9 @@ function positional(frame,desc,inputs,ctx,split) {
                 const change=positional(piece,desc,inputs,ctx)
                 if (piece.lo===frame.hi && change.frames[0].data)
                     return {...change,frames:[replaceCells(frame,change.frames[0].data)]}
-                return {...change,frames:[{...frame,uniform:undefined,packed:!remove && frame.packed,
-                    terms:frame.terms.with(index,change.frames[0])}]}
+                const next=replaceEnd(frame,index,change.frames[0])
+                if (remove) next.packed=false
+                return {...change,frames:[next]}
             }
             if (certain && (!rear || n===frame.hi)) {
                 const i=rear ? n+key.value : key.value
