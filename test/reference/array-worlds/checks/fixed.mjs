@@ -175,7 +175,7 @@ for (const policy of views) {
         expectErrors(result,E,F)
         expectErrors(traversal(view(result,'complete')).refused,E)
         const repaired=repair(result)
-        assert.equal(repaired===result,op!=='assign')
+        assert.equal(repaired===result,op!=='assign' && op!=='delete')
         assert.deepEqual(repaired.cells,result.cells)
         expectErrors(repaired,E,F)
         const replaced=edit(repaired,'fill',W)

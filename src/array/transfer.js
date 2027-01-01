@@ -299,18 +299,19 @@ function positional(frame,desc,inputs,ctx,split) {
             if (typeof raw==="string") key=payload(i)
         }
     }
-    const canName=path && key.blockers && !failure(key) && (keyOf(key)&STRING)
-    // A failed deletion key matters only if some destination carries
-    // a placement or own status. A pending string can also disclose a
-    // read-only name, even on a receiver without a single placement.
+    // A name can select a read-only property even without an occupied
+    // slot. Keep that duty on failure, independently of cell recovery.
+    const canName=path && (keyOf(key)&STRING)
     let optionalFailure
     if (remove && (key.blockers || failure(key))) {
         const active=frame.hi && (frame.data ? !failure(key) && frame.data.conditional || occupiedSlots(frame.data) :
             frame.lo && frame.packed ? true : frame.blockers)
-        if (!active) return canName ?
-            {frames:[{...frame,rejection:report(undefined,key.blockers,false)}],write:pending(WAIT)} :
-            {frames:[frame],write:unchanged}
-        if (active!==true && failure(key)) {
+        if (!active) {
+            if (!canName) return {frames:[frame],write:unchanged}
+            if (failure(key)) return skipped(frame,key,false)
+            return {frames:[{...frame,rejection:report(undefined,key.blockers,false)}],write:pending(WAIT)}
+        }
+        if (!canName && active!==true && failure(key)) {
             optionalFailure=held(active,OTHER,OK|options(key))
             if (veto(key)) return {frames:[{...frame,rejection:report(undefined,active,false)}],
                 direct:optionalFailure,write:pending(WAIT)}
@@ -383,9 +384,19 @@ function positional(frame,desc,inputs,ctx,split) {
             return {frames:[filled(frame,HOLE)],write:pending(WAIT)}
         // No fixed supplier can be reused across a still-possible hit.
         const uncertain=hiddenCells(frame,key.blockers)
-        if (!remove && failure(key)) uncertain.rejection=report(key.origins,key.blockers)
-        else if (!remove || canName || options(key)&SKIP) uncertain.rejection=report(undefined,uncertain.blockers,!remove && !frame.hi)
-        return {frames:[uncertain],write:pending(remove?WAIT:true),root,direct:optionalFailure ?? (failure(key)?key:result)}
+        if (failure(key)) {
+            if (remove ? canName : desc.signed || frame.hi<LIMIT)
+                uncertain.rejection=report(key.origins,key.blockers)
+            else if (!remove && n<LIMIT) {
+                // A failed canonical key hits every possible slot at
+                // full capacity. A covering fill then clears its cause.
+                uncertain.rejection=report(undefined,uncertain.blockers,false)
+                uncertain.rejection.orStored=true
+            } else if (!remove) uncertain.deep=key.origins
+        } else if (!remove || canName || options(key)&SKIP)
+            uncertain.rejection=report(undefined,uncertain.blockers,!remove && !frame.hi)
+        const changed=!remove || failure(key) && canName ? true : WAIT
+        return {frames:[uncertain],write:pending(changed),root,direct:optionalFailure ?? (failure(key)?key:result)}
     }
     const change=Edit.assign(frame.data,key,value,remove,desc.signed)
     if (remove && change.miss) return {frames:[frame],write:unchanged}
@@ -410,7 +421,7 @@ function positional(frame,desc,inputs,ctx,split) {
     let direct
     if (change.miss) direct=failed(ctx.miss)
     else if (failure(key)) direct=key
-    const rejection=!remove && (change.miss || change.all && (desc.signed || n<LIMIT))
+    const rejection=remove ? change.all && canName : change.miss || change.all && (desc.signed || n<LIMIT)
     const selected=rejection ? reject(next,direct) : next
     const from=change.i ?? 0
     const end=change.all ? n : change.i===undefined ? 0 : from+1

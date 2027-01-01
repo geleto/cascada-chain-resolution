@@ -17,6 +17,22 @@ function due(point,value) {
 }
 function waits(point) { assert.equal(point.timing,UNSAFE) }
 
+// Truncation releases the unknown payload. Keeping it still permits
+// handle and width delivery, but cannot certify a deep answer.
+for (const n of [0,1,2]) {
+    const {values,effects}=program({a:[K]},[['x','resize!','a',n],['n','read','a','length'],
+        ['h','has','a'],['e','errors','a'],['o','export','a']]).timeline[0]
+    due(values.x,{$:'managed',identity:'x.receiver'})
+    due(values.n,n)
+    due(effects.x.writes,['length'])
+    due(effects.x.identity,true)
+    if (!n) {
+        due(values.h,false)
+        due(values.e,null)
+        due(values.o,[])
+    } else for (const q of ['h','e','o']) waits(values[q])
+}
+
 // Point reads and reader bindings expose the same managed handle.
 // A descendant can still change its export or its collected diagnostics.
 for (const child of [[K],{x:K}]) {

@@ -231,8 +231,13 @@ export function certificates(input,plan,known,policy,position,choice) {
             }
         } else if (op==='resize!' && array(base) && !base.cells.some(gap)) {
             const [n]=decoded
-            if (failed(n) && complete(base)) publish(apply(base,'resize',[n]).after)
-            else if (n===opaque) publish(open(base),false)
+            // An exact cut transports retained payloads without observing
+            // them. A failed resize can consume their causes instead.
+            if (Number.isInteger(n) && n>=0 && n<=M || failed(n) && complete(base)) {
+                const r=apply(base,'resize',[n])
+                publish(r.after)
+                result=r.result
+            } else if (n===opaque) publish(open(base),false)
         } else if (op==='flag' && base instanceof Map && typeof decoded[0]==='string') {
             const [key,cause]=decoded
             if (failed(cause)) {

@@ -101,6 +101,7 @@ export const probes={
     'restored-slot':[bad => display(read(edit(arr(1),'assign',bad ? E : 0,7),0)),'<E>',7,1],
     'lost-rejection':[bad => edit(arr(1),'assign',bad ? 1 : 0,7).rejects.length,1,0,0],
     'poison-on-name':[bad => failed(read(edit(arr(1),'assign',bad ? 'push' : 0,7),0)),false,false,true],
+    'drop-failed-name':[bad => Boolean(query(edit(arr(),'delete',bad ? E : t))),true,false,false],
     'ignore-read-only-delete':[bad => Boolean(query(edit(arr(),'delete',bad ? 'push' : 'prefix'))),true,false,false],
     'insert-on-miss':[bad => edit(arr(1),'assign',bad ? 1 : 0,7).length,1,1,2],
     'assignment-gate':[bad => Boolean(edit(arr(1),'assign',bad ? 1 : 0,7).status),false,false,true],

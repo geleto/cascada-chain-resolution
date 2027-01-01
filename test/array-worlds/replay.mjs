@@ -28,7 +28,7 @@ function adjudicate(p,model,issue) {
         assert.deepEqual(actual.pair.map(w=>w.answer.kind ?? w.answer.$),['managed','InvalidArrayLength'])
         return 'resize method result'
     }
-    if (when==='issue' && ((p.id.startsWith('key-delete-') && q==='identity') ||
+    if (when==='issue' && ((p.id.startsWith('key-delete-') && p.id!=='key-delete-syncError' && q==='identity') ||
         (p.id==='failed-delete-empty' && q==='a.has'))) {
         assert.equal(actual.timing,UNSAFE)
         const same=q==='identity'
@@ -39,6 +39,19 @@ function adjudicate(p,model,issue) {
     if (/^delete-length-(empty|present)-/.test(p.id) && ['blocked','bad','same'].includes(q)) {
         assert.equal(actual.value,q==='bad')
         return 'non-blocking deletion rejection'
+    }
+    if (['key-delete-failure','key-delete-syncError','fill-after-delete'].includes(p.id)) {
+        const cause={error:'E',kind:'OperationInputFailed',source:'leaf:E'}
+        if (p.id==='fill-after-delete') {
+            assert.deepEqual([when,q,actual.value],['issue','whole',cause])
+        } else if (q==='identity') {
+            assert.equal(when,p.id==='key-delete-syncError' ? 'issue' : 'K')
+            assert.equal(actual.value,false)
+        } else {
+            assert.deepEqual([when,q],['order','r.logical'])
+            assert.deepEqual(actual.value,[cause,cause,'T',cause])
+        }
+        return 'failed deletion can address a read-only name'
     }
     if (p.id==='nested-length-literal' && when==='J' && ['n','has'].includes(q)) {
         assert.equal(actual.value,q==='n' ? 2 : true)

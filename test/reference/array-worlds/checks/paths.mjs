@@ -24,11 +24,13 @@ function arrayNames(p) {
             atOnce(rows,r => r.r.result,'assignment',undefined)
             for (const {result:{r,a},controls:{K}} of rows) {
                 assert.equal(a.length,n)
-                if (name === 'delete' && (K===E ? !n : K!=='length' && !methods.includes(K))) {
+                if (name === 'delete' && K!==E && K!=='length' && !methods.includes(K)) {
                     assert.equal(a,original)
                     assert(!r.changed)
-                } else if (K===E) expectErrors(a,E)
-                else {
+                } else if (K===E) {
+                    if (name==='delete') assert(r.changed,'failed name can address a read-only property')
+                    expectErrors(a,E)
+                } else {
                     assert(has(a),'read-only names report even on an empty Array')
                     assert.equal(a.cells,original.cells)
                     assert.deepEqual(r.writes,['rejection'])
@@ -212,8 +214,16 @@ function indexed(p) {
     const rows = worlds({K:[0,1]},({K}) => edit(broken,'delete',K))
     atOnce(rows,a => a.length,'bounds',2)
     uncertain(rows,has)
-    const clear = worlds({K:[0,1,E,'01']},({K}) => edit(extended,'delete',K))
+    const clear = worlds({K:[0,1,int(E),'01']},({K}) => edit(extended,'delete',K))
     atOnce(clear,a => a === extended,'identity',true)
+    for (const key of [E,filter('string',E)]) {
+        const failed = run(extended,'delete',[key])
+        assert(failed.changed,'failed name can address a read-only property')
+        assert.deepEqual(failed.writes,['rejection'])
+        expectErrors(failed.after,E)
+        assert.deepEqual(cells(failed.after),cells(extended))
+        assert.deepEqual(cells(repair(failed.after)),cells(extended))
+    }
     const named = worlds({K:[0,E,'length','push']},({K}) => edit(extended,'delete',K))
     uncertain(named,has)
     uncertain(named,a => a === extended)

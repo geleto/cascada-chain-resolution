@@ -153,9 +153,28 @@ function controls() {
     assert.equal(slices(repair(empty),ORDERED),0)
     assert.equal(slices(edit(empty,"push",5),ORDERED),2)
     assert.equal(read(write(array("A"),1,9).next,1),undefined)
-    const noKey=apply(sparse(2),L.deletion,[bad(e)])
-    assert.equal(noKey.write.changed,false)
-    assert.deepEqual(exact(noKey.next),[])
+    for (const base of [array(),sparse(2),array(1,HOLE)]) {
+        for (const key of [bad(e),F.expected(bad(e),F.STRING),true]) {
+            const {write,next}=apply(base,L.deletion,[key],{segment:e})
+            assert.equal(write.changed,true)
+            assert.equal(bound(next).has,true)
+            assert.equal(shape(next,COMPLETE).admission,true)
+            assert.deepEqual(exact(next),["E"])
+            assert.equal(shape(next,ORDERED).count,shape(base).length+1)
+            assert.equal(read(edit(next,"push",7),-1),7)
+            assert.deepEqual(exact(edit(next,"fill",1)),["E"])
+            assert.deepEqual(exact(repair(edit(next,"fill",1))),[])
+        }
+    }
+    for (const base of [array(),sparse(2)])
+        assert.equal(edit(base,L.deletion,F.expected(bad(e),F.NUMBER)),base)
+    for (const [partInput,remaining] of [[held(),WAIT],[part(sparse(M)),false],[part(sparse(M-1)),true]]) {
+        const base=copy(array(),"concat",partInput)
+        const damaged=write(base,bad(e)).next
+        assert.equal(bound(damaged).has,true)
+        assert.equal(bound(edit(damaged,"fill",0)).has,remaining)
+        assert.equal(bound(edit(edit(base,"setAt",bad(e),1),"fill",0)).has,true)
+    }
     const simultaneous=write(array("A",bad(f)),held(),bad(g)).next
     assert.equal(bound(simultaneous).has,true)
     assert.equal(exact(simultaneous),WAIT)

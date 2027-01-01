@@ -5,25 +5,25 @@
   "phaseVisits": 2320722,
   "checkpoints": 54024,
   "settled": 37431,
-  "writes": 28524,
+  "writes": 28632,
   "actions": 84,
-  "bodies": 95256,
+  "bodies": 95364,
   "timings": {
     "required now": 3107278,
     "incorrect now": 182642
   },
   "sampleOnly": 790129,
-  "bindings": 148680,
+  "bindings": 148808,
   "parked": 2197,
   "refused": 3940,
-  "exhausted": 13644,
+  "exhausted": 13596,
   "refinements": 90411,
   "errors": {
-    "possible": 206648,
-    "certain": 138400,
-    "confirmed": 137332,
+    "possible": 206696,
+    "certain": 138448,
+    "confirmed": 137380,
     "certainWithoutCommon": 1068,
-    "exact": 129472
+    "exact": 129520
   },
   "matrix": [
     {
@@ -2486,12 +2486,12 @@
       "veto": 15,
       "blocked": 0,
       "structural": 0,
-      "rejection": 33,
+      "rejection": 69,
       "member": 69,
       "diagnostics": {
         "PropertyValidation": 18,
-        "OperationInputFailed": 69,
-        "InvalidPathSegment": 15
+        "InvalidPathSegment": 18,
+        "OperationInputFailed": 72
       }
     },
     {
@@ -2509,12 +2509,12 @@
       "veto": 15,
       "blocked": 0,
       "structural": 0,
-      "rejection": 33,
+      "rejection": 69,
       "member": 69,
       "diagnostics": {
         "PropertyValidation": 18,
-        "OperationInputFailed": 69,
-        "InvalidPathSegment": 15
+        "InvalidPathSegment": 18,
+        "OperationInputFailed": 72
       }
     },
     {
@@ -2532,12 +2532,12 @@
       "veto": 15,
       "blocked": 0,
       "structural": 0,
-      "rejection": 33,
+      "rejection": 69,
       "member": 69,
       "diagnostics": {
         "PropertyValidation": 18,
-        "OperationInputFailed": 69,
-        "InvalidPathSegment": 15
+        "InvalidPathSegment": 18,
+        "OperationInputFailed": 72
       }
     }
   ]

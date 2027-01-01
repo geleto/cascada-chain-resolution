@@ -9,9 +9,9 @@
     "subscriptionProposals": 27,
     "membershipProposals": 2766,
     "openDeadlines": 31599,
-    "paths": 29892,
-    "deliveriesCompared": 53175,
-    "newFieldChecks": 87987,
+    "paths": 30000,
+    "deliveriesCompared": 53391,
+    "newFieldChecks": 88149,
     "feedback": {
       "answer": 48,
       "manual rescue": 150,
@@ -40,25 +40,25 @@
       "incorrect now": 14328
     },
     "comparisons": {
-      "same": 355257,
+      "same": 355311,
       "late": 43965,
-      "changed": 28713,
+      "changed": 28659,
       "wait": 96951,
       "early": 5307,
       "old only": 1296,
       "unobserved": 4452,
-      "unissued": 10635,
+      "unissued": 10743,
       "retired skip": 264,
       "allowed delay": 7455
     },
     "runtime": {
-      "same": 355245,
+      "same": 355299,
       "late": 43869,
-      "changed": 28713,
+      "changed": 28659,
       "wait": 96951,
       "early": 5307,
       "unobserved": 4452,
-      "unissued": 10521,
+      "unissued": 10629,
       "ungraded delay": 210,
       "allowed delay": 7455,
       "ungraded agreement": 12
@@ -76,13 +76,13 @@
       "routeGroups": 1602,
       "checkpoints": 3564,
       "reception": 12957,
-      "readerPaths": 9964,
+      "readerPaths": 10000,
       "partial": 9
     },
-    "declarationRevisions": 738,
+    "declarationRevisions": 810,
     "unrun": 0
   },
-  "comparisonsDigest": "f35e5f4cedadf977185a5b6a91f58d11fe661ce13ee51a8fb7ca70cacf2b3102",
+  "comparisonsDigest": "eec6073aa21c3e041c3f3bed3301b4b81356aa2221f1983fcd2dde95eea1c304",
   "overrides": [
     [
       "moving-set-0-0-J",
@@ -2968,9 +2968,49 @@
       "key-delete-failure",
       "Scatter",
       "direct",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "direct",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "direct",
       "issue",
       "identity",
       "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "direct",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "move",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "move",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
     ],
     [
       "key-delete-failure",
@@ -2983,10 +3023,58 @@
     [
       "key-delete-failure",
       "Scatter",
+      "move",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "select",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "select",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
       "select",
       "issue",
       "identity",
       "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Scatter",
+      "select",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "direct",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "direct",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
     ],
     [
       "key-delete-failure",
@@ -2999,6 +3087,30 @@
     [
       "key-delete-failure",
       "Stream",
+      "direct",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "move",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "move",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
       "move",
       "issue",
       "identity",
@@ -3007,10 +3119,58 @@
     [
       "key-delete-failure",
       "Stream",
+      "move",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "select",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "select",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
       "select",
       "issue",
       "identity",
       "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Stream",
+      "select",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "direct",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "direct",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
     ],
     [
       "key-delete-failure",
@@ -3023,6 +3183,30 @@
     [
       "key-delete-failure",
       "Complete",
+      "direct",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "move",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "move",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
       "move",
       "issue",
       "identity",
@@ -3031,10 +3215,330 @@
     [
       "key-delete-failure",
       "Complete",
+      "move",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "select",
+      "K",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "select",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
       "select",
       "issue",
       "identity",
       "pending read-only name"
+    ],
+    [
+      "key-delete-failure",
+      "Complete",
+      "select",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "direct",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "direct",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "direct",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "direct",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "move",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "move",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "move",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "move",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "select",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "select",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "select",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Scatter",
+      "select",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "direct",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "direct",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "direct",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "direct",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "move",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "move",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "move",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "move",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "select",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "select",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "select",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Stream",
+      "select",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "direct",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "direct",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "direct",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "direct",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "move",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "move",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "move",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "move",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "select",
+      "issue",
+      "identity",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "select",
+      "order",
+      "r.logical",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "select",
+      "drained",
+      "r.0",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "key-delete-syncError",
+      "Complete",
+      "select",
+      "order",
+      "r.0",
+      "failed deletion can address a read-only name"
     ],
     [
       "failed-delete-empty",
@@ -5939,6 +6443,78 @@
       "issue",
       "right",
       "appended repair"
+    ],
+    [
+      "fill-after-delete",
+      "Scatter",
+      "direct",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Scatter",
+      "move",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Scatter",
+      "select",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Stream",
+      "direct",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Stream",
+      "move",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Stream",
+      "select",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Complete",
+      "direct",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Complete",
+      "move",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
+    ],
+    [
+      "fill-after-delete",
+      "Complete",
+      "select",
+      "issue",
+      "whole",
+      "failed deletion can address a read-only name"
     ],
     [
       "singleton-backedge",
@@ -6289,7 +6865,7 @@
       "counts": {
         "early": 516,
         "late": 5787,
-        "changed": 3825
+        "changed": 3780
       },
       "examples": {
         "early": {
@@ -7088,7 +7664,7 @@
         "surround-2-reject"
       ],
       "counts": {
-        "unissued": 4029,
+        "unissued": 4137,
         "changed": 921,
         "retired skip": 108,
         "early": 66,
@@ -7473,7 +8049,6 @@
         "delete-length-empty-literal",
         "delete-length-present-key",
         "delete-length-present-literal",
-        "failed-delete-empty",
         "key-delete-failure",
         "key-delete-invalid",
         "key-delete-syncError",
@@ -7481,7 +8056,7 @@
         "nested-length-literal"
       ],
       "counts": {
-        "changed": 315
+        "changed": 306
       },
       "examples": {
         "changed": {

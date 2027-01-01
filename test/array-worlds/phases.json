@@ -1,6 +1,6 @@
 {
   "revision": "4699554a4582add923812ea3fd562e1e221cd980",
-  "digest": "8e3f42b4de1cfe3e4bfd616a23bb11a42efea4b1cff266cdce06f6f075762c46",
+  "digest": "925414d8c2fa7b5bdf580df7f1d9c9dbc6d8d94b4b4ffa0c31283a6ae841aedd",
   "all": {
     "ids": 1853,
     "byKind": {
@@ -115,8 +115,8 @@
       "rel-with-exclusion"
     ],
     "modeled": 16173,
-    "questionVisits": 8778485,
-    "distinctQuestions": 732743,
+    "questionVisits": 8786783,
+    "distinctQuestions": 733013,
     "effects": 49023,
     "comparisons": 213441,
     "openDeadlines": 31599,
@@ -134,9 +134,9 @@
     "isolated": 1182,
     "classified": {
       "ordinary": {
-        "contrast": 3047,
+        "contrast": 3045,
         "matching overlap": 302,
-        "invariant": 662,
+        "invariant": 664,
         "no common question": 57
       },
       "isolated": {
@@ -276,8 +276,8 @@
       "shared-gc"
     ],
     "modeled": 1546,
-    "questionVisits": 7873268,
-    "distinctQuestions": 219905,
+    "questionVisits": 7881566,
+    "distinctQuestions": 220175,
     "effects": 11439,
     "comparisons": 30462,
     "openDeadlines": 3843,
@@ -607,8 +607,8 @@
           "typed-delete"
         ],
         "modeled": 837,
-        "questionVisits": 237328,
-        "distinctQuestions": 133702,
+        "questionVisits": 245626,
+        "distinctQuestions": 133972,
         "effects": 6561,
         "comparisons": 19455,
         "openDeadlines": 2259,

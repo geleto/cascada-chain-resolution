@@ -1,4 +1,4 @@
-import { BOOLEAN, asUse, failed, report } from './uses.mjs'
+import { ANY, STRING, BOOLEAN, asUse, failed, report } from './uses.mjs'
 import { cell, copy, damage, dense, hole, numeric, occupied, read, visible } from './data.mjs'
 import { contract, end, front, integer, occurrence, partition, resizeTokens } from './tokens.mjs'
 
@@ -28,11 +28,13 @@ export function point(ctx,methods) {
     const path = name === 'assign' || name === 'delete'
     const copying = name === 'with'
     const reserved = name === 'delete' && (args[0] === 'length' || methods.includes(args[0]))
-    if (remove && !reserved && !a.cells.some(occupied)) return ctx.publish({}, [])
     if (name === 'hasOwnAt' && a.cells.every(c => !c.present)) return ctx.answer(false)
     if (name === 'at' && a.cells.every(c => visible(c) === undefined)) return ctx.answer(undefined)
 
     const { key, index, hit, nonIndex } = target(n,args[0],path,limit,site)
+    const failedName = name === 'delete' && failed(key) && !nonIndex &&
+        (key.domain === ANY || key.domain === STRING)
+    if (remove && !reserved && !failedName && !a.cells.some(occupied)) return ctx.publish({}, [])
     if (nonIndex) return remove && !reserved ? ctx.publish({}, []) :
         ctx.publish({ rejects:[...a.rejects,report([key])] }, ['rejection'], ctx.failure([key]))
     if (name === 'hasOwnAt') return ctx.answer(failed(key) ? asUse(key, BOOLEAN) : hit && a.cells[index].present)
@@ -40,7 +42,7 @@ export function point(ctx,methods) {
     if (failed(key) && key.skip) return ctx.veto([key])
     const writes = [], errors = [], rejects = copying ? [] : a.rejects.slice()
     if (failed(key)) errors.push(key)
-    if (!remove && (failed(key) ? !path || n < limit : !hit)) {
+    if (failedName || !remove && (failed(key) ? !path || n < limit : !hit)) {
         if (!failed(key)) errors.push(site.failure('PropertyValidation', 'bounds:' + key))
         rejects.push(report(errors))
         writes.push('rejection')

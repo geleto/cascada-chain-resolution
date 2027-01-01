@@ -50,6 +50,12 @@ function check(plan,state) {
 // candidates from the original inputs, independently of the L0 receipts.
 function revisedGrant(id,plan) {
     const {at}=plan
+    if (at==='order' && id==='key-delete-failure' ||
+        id==='key-delete-syncError' && (at==='drained' || at==='order')) {
+        plan.minimum=4
+        plan.candidates=[...plan.candidates,{occurrence:3,label:'rejection',value:{error:'E'},ranks:[3]}]
+        return 'failed deletion can address a read-only name'
+    }
     if (at==='order' && (id==='key-set-invalid' || id==='key-delete-invalid')) {
         const cells=id==='key-set-invalid' ? [7,'B','T',{kind:'PropertyValidation',source:'edit'}] : ['A','B','T']
         plan.candidates=cells.map((value,i)=>({occurrence:i,label:value,value,ranks:[i]}))

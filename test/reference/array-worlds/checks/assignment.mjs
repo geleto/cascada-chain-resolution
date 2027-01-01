@@ -25,7 +25,7 @@ function throughAppend(policy) {
             return { op, old, a, both, pushed, restored }
         })
         const assign = command === 'assign'
-        const rejectable = assign || mapping === 'int'
+        const rejectable = assign || mapping !== 'default'
         const projections = {
             ack: [r => r.op.result,'assignment'],
             width: [r => r.old.length,'bounds'], oldEnd:[r => read(r.old,2),'bounds'],
@@ -48,7 +48,7 @@ function throughAppend(policy) {
                 for (const k of ['second','all']) assert.equal(v[k].timing,UNSAFE)
                 assert.equal(v.identity.timing,assign ? REQUIRED : UNSAFE)
                 assert.equal(v.report.timing,rejectable ? UNSAFE : REQUIRED, 'report depends on a possible miss')
-                const risk = rejectable || mapping === 'bare'
+                const risk = rejectable
                 assert.equal(v.error.timing,risk ? UNSAFE : REQUIRED)
                 assert.equal(v.exact.timing,risk ? UNSAFE : REQUIRED)
             }
@@ -63,7 +63,7 @@ function throughAppend(policy) {
             const replacement = assign ? 9 : hole
             const rejected = K === E && mapping !== 'default'
             const lost = rejected && mapping === 'bare'
-            const attempt = rejected && (assign || mapping === 'int') ? ['<E>']
+            const attempt = rejected ? ['<E>']
                 : assign && (K === 2 || K === 100) ? ['<R>'] : []
             const before = lost ? ['<E>','<E>'] : [
                 K === 0 || K === E && mapping === 'default' ? replacement : 'A',
@@ -198,7 +198,7 @@ function history(policy) {
     const sparse = edit(literal([1,,3]),'delete',E)
     assert.deepEqual(cells(sparse),['<E>',hole,'<E>'])
     for (const [op,args,rejection] of [['assign',[E,9],true],['setAt',[E,9],true],
-        ['delete',[E],false],['deleteAt',[E],false],['fillCount',[9,E,1],false]]) {
+        ['delete',[E],true],['deleteAt',[E],false],['fillCount',[9,E,1],false]]) {
         const damaged = edit(a,op,...args)
         assert.deepEqual(cells(repair(damaged)),['<E>','<E>'])
         const clean = edit(damaged,'fill','X')

@@ -285,7 +285,7 @@
     "regression": {
       "suite": "credit",
       "checkpoint": "wider credit excludes issued positions",
-      "hits": 106
+      "hits": 119
     }
   },
   {
@@ -459,6 +459,18 @@
     "regression": {
       "suite": "typing",
       "checkpoint": "a disclosed non-index preserves every cell",
+      "hits": 2
+    }
+  },
+  {
+    "id": "drop-failed-name",
+    "expected": true,
+    "altered": false,
+    "opposite": false,
+    "hits": 1,
+    "regression": {
+      "suite": "paths",
+      "checkpoint": "failed name can address a read-only property",
       "hits": 2
     }
   },

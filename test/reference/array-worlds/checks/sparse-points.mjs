@@ -42,7 +42,8 @@ function issue(input, command, key, value, source) {
     const output = { data, attempts, writes:0, direct:null, veto:false }
     const selected = []
     const skip = key === skipped
-    if (remove && key!=='length' && !Object.keys(data).length) return output
+    const nameFailure = command==='delete' && (key===keyFailure || !skip && typeof key==='object')
+    if (remove && !nameFailure && key!=='length' && !Object.keys(data).length) return output
     if (skip) {
         output.direct = key
         output.veto = true
@@ -66,7 +67,7 @@ function issue(input, command, key, value, source) {
         for (let i = 0; i < n; i++) {
             if (!remove || Object.hasOwn(data,i)) selected.push(i)
         }
-        if (!remove && (!path || n < max)) {
+        if (nameFailure || !remove && (!path || n < max)) {
             attempts.push(error)
             output.writes++
         }
@@ -157,7 +158,7 @@ function roles() {
             assert.equal(a.tokens[0].id,token.id)
             assert.equal(a.tokens[0].gap,2)
             assert.deepEqual(a.tokens[0].causes,[H])
-            assert.equal(a.rejects.length,Number(veto || !remove && (key===2 || key===E)))
+            assert.equal(a.rejects.length,Number(veto || op==='delete' && key===E || !remove && (key===2 || key===E)))
             assert.equal(a.cells[0].present,copy || !remove && (key===0 || key===E))
             assert.equal(a.cells[0].loss,null)
             if (key===0) {
