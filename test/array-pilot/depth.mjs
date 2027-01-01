@@ -226,6 +226,20 @@ async function release(n) {
     return {sampled:n/50,live,spent}
 }
 
+// An append between maps must not turn balanced storage into nested
+// deferred calls. The oldest slot sees every map, the newest just one.
+function mappedHistory(n) {
+    const added=R.span(1,cell(0)),increment=x=>cell(x.value+1)
+    let data=added
+    for (let i=0;i<n;i++) data=R.transform(R.join(data,added),increment,true)
+    const cut=R.join(R.restrict(data,1,3),R.restrict(data,n,n+1))
+    const seen=[]
+    R.visitRuns(cut,(x,k)=>seen.push(...Array(k).fill(x.value)))
+    assert.deepEqual(seen,[n,n-1,1])
+    assert.equal(R.fold(cut,{run:(x,k)=>x.value*k,combine:(a,b)=>a+b}),2*n)
+    return n
+}
+
 const n=Number(process.argv[2] ?? 5000)
 const selectors=[]
 for (const method of ["fill","copyWithin"]) for (const irregular of [false,true]) {
@@ -239,4 +253,4 @@ for (const method of ["fill","copyWithin"]) for (const irregular of [false,true]
 const histories=[]
 for (const op of ["fill","copyWithin","rear","prefix","trim"])
     for (const mode of ["forward","reverse","shuffled","interleaved"]) histories.push(history(n,op,mode))
-console.log(JSON.stringify({n,selectors,histories,release:await release(n)}))
+console.log(JSON.stringify({n,selectors,histories,maps:mappedHistory(2*n),release:await release(n)}))
