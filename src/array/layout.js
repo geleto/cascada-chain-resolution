@@ -273,7 +273,8 @@ export function mapLayout(part,map,slot) {
 export function backwards(part,alternatives=false) {
     if (part.pieces) return {...part,flipped:!part.flipped}
     part=S.relativeSupport(part)
-    const output={...part}
+    // A front-only presence proof cannot apply at the opposite end.
+    const {prefix,...output}=part
     if (part.data) output.data=R.reverse(part.data)
     if (part.erasure) {
         if (part.erasure.compressed) delete output.erasure
@@ -293,7 +294,7 @@ function reflect(b) {
         left:b.right,right:b.left,fromRear:b.fromRear===undefined ? undefined : !b.fromRear}
 }
 
-function shift(b,front,back,hi=front,far=back) {
+export function shift(b,front,back,hi=front,far=back) {
     const band={...b,lo:b.lo+front,hi:b.hi+hi,rear:b.rear+back,far:b.far+far}
     if (b.left!==undefined) {
         band.left+=front
@@ -557,7 +558,9 @@ export function cellAt(part,i,rear=false) {
     if (part.movement) {
         // A guaranteed fixed destination is not obscured by the
         // variable spans on either side of it.
-        for (const b of part.movement) {
+        for (const band of part.movement) {
+            const b=guaranteed(band)
+            if (!b) continue
             const lo=rear ? b.rear : b.lo,hi=rear ? b.far : b.hi
             if (lo===hi && i>=lo && i<lo+b.data.length) {
                 const cell=R.at(b.data,i-lo,rear) ?? HOLE
@@ -575,7 +578,7 @@ export function cellAt(part,i,rear=false) {
             else if (t.uniform && i<hi+t.hi) add(t.uniform)
             else if (t.hi && i<hi+t.hi) {
                 add(unresolvedSlot(t.blockers,t.packed || !rear && i===lo && lo===hi && t.prefix?.present,
-                    t.mayLose))
+                    t.mayLose || t.movement && mayMark(t)))
             }
             lo+=t.lo
             hi+=t.hi
@@ -805,15 +808,20 @@ export function inside(part,from,to) {
 export function dropFront(part,k) {
     if (!part.terms || k>part.lo || S.moving(part) || part.gaps) return
     const pieces=[...segments(part)]
-    let lo=0,hi=0
+    let lo=0,hi=0,lost=false
     for (const [i,piece] of pieces.entries()) {
         const end=lo+piece.lo
         if (lo<=k && end>=k && piece.data && !piece.gaps) {
-            const a=k-lo
-            const d=hi-lo
-            const head=d ? [variable(part.blockers,0,d,part.mayLose)] : []
-            return compose([...head,fixed(R.restrict(piece.data,a,piece.lo)),...pieces.slice(i+1)])
+            const a=k-lo,d=hi-lo
+            // A shorter prefix can cut farther into this piece. Earlier
+            // uncertain suppliers and the skipped span can both survive.
+            const skipped=d && R.restrict(piece.data,0,a)
+            const head=d ? [variable(part.blockers,0,d,lost || !!(skipped.marked || skipped.mayMark))] : []
+            const rest=fixed(R.restrict(piece.data,a,piece.lo))
+            if (piece.movement) selectionBands(rest,piece,a,piece.lo)
+            return compose([...head,rest,...pieces.slice(i+1)])
         }
+        lost ||= mayMark(piece)
         lo=end
         hi+=piece.hi
     }

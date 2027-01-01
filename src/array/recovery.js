@@ -4,7 +4,7 @@ import * as R from "./rope.js"
 import * as S from "./scatter.js"
 import * as Edit from "./edit.js"
 import { fixed, copied, variable, region, compose, segments, endSpan, members, insertAnywhere, coveredGaps, inside, dropFront, crop,
-    selectionBands, insertionBands, replacementBands, keepEnds, prefixOf, mayMark, packed } from "./layout.js"
+    selectionBands, insertionBands, replacementBands, keepEnds, prefixOf, mayMark, packed, shift } from "./layout.js"
 import { counted, selection, LIMIT } from "./coordinates.js"
 import { project as applyWidth, resize } from "./width.js"
 import { failed,failure,marker,payload,unresolvedSlot,LOST,sources,sourceBlockers,placementBlockers,options,ORDINARY,SKIP } from "./facts.js"
@@ -568,7 +568,7 @@ function appendReport(frame,limit,gaps,token,present) {
     const result=fixed(R.join(frame.data,tail))
     if (frame.movement) {
         result.selector=frame.selector
-        result.movement=frame.movement.map(b=>({...b,rear:b.rear+1,far:b.far+1}))
+        result.movement=frame.movement.map(b=>shift(b,0,1))
         result.movement.push({data:tail,lo,hi,rear:0,far:0})
     }
     result.mayLose=frame.mayLose

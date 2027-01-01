@@ -8,11 +8,12 @@ import * as L from "../../src/array/lower.js"
 import * as S from "../../src/array/scatter.js"
 import * as R from "../../src/array/rope.js"
 import {project} from "../../src/array/traversal.js"
+import {observe} from "../../src/array/readers.js"
 import {CONDITIONAL} from "../../src/array/sort.js"
 import {LIMIT} from "../../src/array/coordinates.js"
 import {version} from "../../src/array/transfer.js"
 import {array,node,edit,apply,copy,part,cell,held,bad,HOLE,WAIT,ORDERED,COMPLETE,PREFIX,pull,
-    e,f,g,k,j,shape,slot,read,contents,exact,bound,names} from "./fixture.mjs"
+    e,f,g,k,j,shape,slot,read,contents,exact,bound,names,visible} from "./fixture.mjs"
 
 function overwrite() {
     for (const start of [held(),held(k,F.OK),0,1,bad(e)]) {
@@ -136,6 +137,52 @@ function structural() {
     assert.equal(reset.write.changed,true)
     assert.deepEqual(contents(reset.next),[2,1])
     assert.equal(read(edit(array(2),"sort",mixed),0),2)
+}
+
+function positions() {
+    // Inserting before an optional hit must not turn it into a sure hit.
+    for (const width of [held(),0,1,2]) {
+        const a=copy(array(1,2),"slice",0,width)
+        const b=edit(edit(a,L.assignment,0,7),"push",8)
+        const expected=width===0 ? 8 : typeof width==="number" ? 7 : WAIT
+        for (const result of [edit(b,"splice",0,0,9),edit(b,"unshift",9),copy(b,"toSpliced",0,0,9)])
+            assert.equal(read(result,1),expected)
+
+        const clipped=edit(array(1,HOLE),"trimTo",width)
+        const reversed=edit(edit(edit(clipped,"push",6),"reverse"),"push",7)
+        assert.equal(slot(reversed,1).cell.present,typeof width==="number" ? width!==2 : undefined)
+    }
+    const empty=part(array())
+    for (const key of [held(),0,3]) {
+        const marked=edit(array(1),"resize",bad(e))
+        const before=edit(edit(marked,"growTo",key),"splice",-2,0,9)
+        const failed=edit(array(1,2),"splice",bad(e),key,9)
+        for (const project of [a=>a,a=>copy(a,"concat",empty)]) {
+            const first=copy(project(before),"slice",0,1)
+            assert.equal(shape(first,COMPLETE).admission,key===0 ? true : key===3 ? false : WAIT)
+            const tail=copy(project(failed),"slice",-2)
+            assert.equal(shape(tail,PREFIX).count,key===0 ? 2 : key===3 ? 1 : WAIT)
+        }
+        const loss=copy(array(1),"slice",0,bad(e))
+        const tail=copy(edit(edit(loss,"growTo",key),"reverse"),"slice",1)
+        assert.equal(shape(tail,COMPLETE).admission,key===3 ? false : key===0 ? true : WAIT)
+    }
+    const open=copy(array(1),"concat",held())
+    const grown=edit(edit(open,"splice",bad(e),1,8),"growTo",3)
+    const result=edit(edit(grown,"push",9),"reverse")
+    assert.equal(shape(result,PREFIX).count,WAIT)
+    // The repair append shifts both rear ranks and exclusion limits.
+    const damaged=edit(array(1,2),"splice",bad(e),0,7)
+    for (const [key,expected] of [[held(),WAIT],[0,"<E>"],[2,true]]) {
+        const inserted=copy(damaged,"toSpliced",key,0,0)
+        const repaired=edit(edit(inserted,"deleteAt",1),L.repair)
+        const ask=(q,take)=>E.ask(repaired,q,E.scan,undefined,take)
+        assert.equal(visible(observe(ask,ORDERED,L.lower("includes",1),[cell(1)])),expected)
+    }
+
+    const trimmed=edit(copy(array(2,1),"concat",held()),"trimTo",2)
+    const sorted=apply(trimmed,"toSorted",[],{host:{order:[1,0]}}).direct
+    assert.equal(bound(copy(sorted,"slice",0,1)).has,WAIT)
 }
 
 function expanded() {
@@ -500,6 +547,7 @@ overwrite()
 moving()
 sparse()
 structural()
+positions()
 expanded()
 repeated()
 choices()
@@ -510,4 +558,4 @@ growth()
 guarded()
 capacity()
 console.log(JSON.stringify({signedCuts:signedCuts(),tested:["overwrite","moving","sparse","structural",
-    "expanded","repeated","choices","controls","openWidth","dependencies","growth","guarded","capacity"]}))
+    "positions","expanded","repeated","choices","controls","openWidth","dependencies","growth","guarded","capacity"]}))

@@ -113,7 +113,10 @@ export function sorted(input,out) {
     if (!loss.possible) return out
     const refs=evidenceAt(input)
     if (loss.certain) out.gaps=gaps.add(undefined,out.lo,unresolved(refs.certain,refs.blockers))
-    else out.gapChoice=refs.blockers ?? input.blockers
+    else {
+        out.gapChoice=refs.blockers ?? input.blockers
+        out.blockers=block(out.blockers,out.gapChoice)
+    }
     return out
 }
 
@@ -548,9 +551,11 @@ export function seam(parts,value,terms) {
             if (first<piece.lo && gaps.summarize(piece.gaps,first+1,piece.lo)) {
                 entry.set=piece.gaps
                 entry.length=piece.lo
+                entry.far=piece.hi-piece.lo
             } else {
                 entry.lo=entry.hi=first
-                entry.rear=entry.far=piece.lo-first
+                entry.rear=piece.lo-first
+                entry.far=piece.hi-first
                 entry.refs=gaps.summarize(piece.gaps,first,first,true)
             }
             append([entry])
