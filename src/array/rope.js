@@ -1,3 +1,5 @@
+import { choice, reduceUses } from "./facts.js"
+
 // Balanced indexed spans. Only the immutable placement identity and the
 // stable structural fields enter the tree. Settlement belongs to the version.
 // A caller checks produced width *before* handing an output to storage.
@@ -66,16 +68,52 @@ export function transform(node,apply,lazy=false,known) {
 // that coordinate through cuts and reflection without splitting a run.
 // Other maps preserve it. A new publication replaces it at the same layer.
 export function stamp(node,apply,start,step=1) {
-    const write={apply}
+    const write={apply(x,coordinate) {
+        const y=apply(x)
+        if (y.relativeStep===undefined) return {...y,coordinate}
+        const {relativeStep,...slot}=y
+        return {...slot,coordinate}
+    }}
     return mapped(node,write,{write,start,step},uniform(node))
 }
 
-// Rebuild a run obtained from visitRuns without repeating the first
-// destination. A clipped or reflected run still has its original stride.
-const same=x=>x
+// A publishing write sets one destination. Rebuilding a clipped run
+// instead advances the destinations already on its suppliers. A later
+// assignment can have put them *inside* a choice.
+function move(x,d) {
+    if (!d || !x) return x
+    if (x.coordinate!==undefined) return {...x,coordinate:x.coordinate+d*(x.relativeStep ?? 1)}
+    return x.choices ? reduceUses(x,y=>move(y,d),choice) : x
+}
+
+function shifted(data,step) {
+    const write={apply:move}
+    return mapped(data,write,{write,start:0,step},uniform(data))
+}
+
 export function run(length,x,step) {
     const data=span(length,x)
-    return step && length>1 && x?.coordinate!==undefined ? stamp(data,same,x.coordinate,step) : data
+    return step && length>1 && (x?.coordinate!==undefined || x?.choices) ? shifted(data,step) : data
+}
+
+// Extent stops at the next change of supplier. Adjacent points
+// determine the stride within it. Different alternatives can reflect
+// different writes, so a choice need not have one common direction.
+export function sampled(length,first,next) {
+    if (length<2) return span(length,first)
+    if (first.coordinate!==undefined)
+        return run(length,first,(next().coordinate-first.coordinate)/(first.relativeStep || 1))
+    if (!first.choices || !reduceUses(first,x=>x.coordinate!==undefined,(a,b)=>a||b))
+        return span(length,first)
+    const pairs=new Map([[first,next()]])
+    for (const [x,y] of pairs) if (x.choices)
+        x.choices.forEach((v,i)=>pairs.set(v,y?.choices?.[i]))
+    return shifted(span(length,reduceUses(first,x=>{
+        if (x.coordinate===undefined) return x
+        const y=pairs.get(x)
+        const relativeStep=x.token===y?.token && y.coordinate!==undefined ? y.coordinate-x.coordinate : 0
+        return relativeStep===(x.relativeStep ?? 1) ? x : {...x,relativeStep}
+    },choice)),1)
 }
 
 function origin(node,offset,step=1) {
@@ -89,23 +127,21 @@ function mappedUse(x,node,index) {
     const todo=[steps]
     while (todo.length) {
         const s=todo.pop()
-        if (s.apply) {
-            x=s.apply(x)
-            // Attach the destination to the written placement before
-            // a subsequent edit can hide it inside a choice.
-            if (s===stamp?.write) x={...x,coordinate:stamp.start+index*stamp.step}
-        }
+        if (s.apply) x=s.apply(x,s===stamp?.write ? stamp.start+index*stamp.step : undefined)
         else todo.push(s.after,s.before)
     }
     return x
 }
 
-function materialize(node) {
-    if (node.steps) return fold(node.source,{
-        empty,combine:join,run:(x,k,i)=>span(k,mappedUse(x,node,i))
-    })
-    const image=node.project(node.start,node.start+node.length)
-    return node.reversed ? reverse(image) : image
+function image(node) {
+    const data=node.project(node.start,node.start+node.length)
+    return node.reversed ? reverse(data) : data
+}
+
+// Only the rank search uses this projection. Fetch the actual placement
+// by its resolved offset in the original span, including its coordinates.
+function rankData(node) {
+    return node.steps ? fold(node,{empty,combine:join,run:(x,k)=>span(k,x)}) : image(node)
 }
 
 // A displaced edit has its own run boundaries. Supply a clipped image
@@ -248,7 +284,7 @@ export function firstMarked(node,rear=false,possible=false,skip=0) {
         if (a.marked>skip || possible && a.mayMark) node=a
         else {offset+=a.length;skip-=a.marked;node=b}
     }
-    if (node.deferred) return offset+firstMarked(materialize(node),rear,possible,skip)
+    if (node.deferred) return offset+firstMarked(rankData(node),rear,possible,skip)
     return offset+skip
 }
 
@@ -294,7 +330,7 @@ function atRank(node,index,count) {
     }
     if (node.deferred) {
         const data=rear ? reverse(node) : node
-        const i=count(node)===node.length ? index : atRank(materialize(data),index,count).offset
+        const i=count(node)===node.length ? index : atRank(rankData(data),index,count).offset
         return {offset:offset+i,placement:at(data,i)}
     }
     return {offset:offset+index, placement:node.placement}
@@ -309,7 +345,7 @@ export function visitRuns(node,take,offset=0,rear=false) {
         for (let i=0;i<node.length;) {
             const k=remaining(node,i,rear)
             const start=rear ? node.length-i-k : i
-            if (!visitRuns(materialize(restrict(node,start,start+k)),take,offset+i,rear)) return false
+            if (!visitRuns(image(restrict(node,start,start+k)),take,offset+i,rear)) return false
             i+=k
         }
         return true
@@ -338,13 +374,13 @@ export function fold(node, measure, forward = new Map(), backward = new Map()) {
         } else if (part.steps) {
             const value=rear ? reverse(part) : part
             result=fold(value.source,{empty:measure.empty,combine:measure.combine,restamp:measure.restamp,
-                run:(x,k,i)=>measure.run(mappedUse(x,value,i),k,offset+i)})
+                run:(x,k,i)=>measure.run(mappedUse(x,value,measure.restamp ? 0 : i),k,offset+i)})
             // An eager, geometry-preserving rewrite may share the same
             // rebuilt unit at several offsets. Reattach its coordinates
             // outside that unit, just as on the original DAG.
             if (value.stamp && measure.restamp)
-                result=stamp(result,same,value.stamp.start,value.stamp.step)
-        } else if (part.project) result=read(materialize(part),rear,offset)
+                result=shifted(result,value.stamp.step)
+        } else if (part.project) result=read(image(part),rear,offset)
         else result = measure.run(part.placement, part.length,offset)
         memo.set(part,result)
         return result

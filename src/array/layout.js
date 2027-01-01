@@ -743,9 +743,7 @@ function materialize(part,from,to,read=i=>cellAt(part,i)) {
     const out=new R.Builder()
     for (let i=from;i<to;) {
         const n=Math.min(to-i,extent(part,i,false))
-        const first=read(i)
-        const step=n>1 && first.coordinate!==undefined && read(i+1).coordinate-first.coordinate
-        out.append(R.run(n,first,step))
+        out.append(R.sampled(n,read(i),()=>read(i+1)))
         i+=n
     }
     return out.finish()

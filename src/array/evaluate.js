@@ -311,8 +311,7 @@ function range(v,q,work,take) {
         const x=at(v,i,rear,work)
         // Extent ends at every change of supplier. Recover the direction
         // in this layout even when the fixed end is behind an open part.
-        const step=n>1 && x.coordinate!==undefined && at(v,i+1,rear,work).coordinate-x.coordinate
-        if (!send(i,n,x,step ? R.run(n,x,step) : undefined)) break
+        if (!send(i,n,x,R.sampled(n,x,()=>at(v,i+1,rear,work)))) break
         i+=n
     }
     return stopped ? {stopped} : {blockers,stopped,residual}

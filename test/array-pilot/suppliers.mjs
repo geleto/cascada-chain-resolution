@@ -62,7 +62,37 @@ function destinations() {
         })
         assert.deepEqual(got,expected)
     }
-    return 12
+    const pending=edit(three,L.assignment,held(),9)
+    const open=copy(pending,"flat",0),cut=copy(open,"slice",0,3)
+    const coordinates=x=>F.reduceUses(x,y=>y.token===44 ? [y.coordinate] : [],(a,b)=>a.concat(b))
+    for (const v of [pending,open,cut,copy(cut,"flat",0)]) {
+        const got=[]
+        E.ask(v,{kind:D.RANGE,to:3,placements:true},E.scan,null,(i,span)=>{
+            for (let j=0;j<span.length;j++) {
+                const expected=[i+j]
+                assert.deepEqual(coordinates(slot(v,i+j).cell),expected)
+                assert.deepEqual(coordinates(span.at(j)),expected)
+                got.push(...expected)
+            }
+        })
+        assert.deepEqual(got,[0,1,2])
+    }
+    const reflected=R.reverse(cut.frames[0].data)
+    assert.deepEqual(coordinates(R.presentAt(reflected,1).placement),[1])
+    const rebased=R.fold(reflected,{restamp:true,empty:R.span(0),combine:R.join,run:(x,k)=>R.span(k,x)})
+    assert.deepEqual([0,1,2].map(i=>coordinates(R.at(rebased,i))),[[2],[1],[0]])
+    const second=edit(apply(array(1,2,3),"fill",[8],{token:45}).next,"reverse")
+    const mixed={selector:k,frames:[copy(three,"slice",0,3).frames[0],second.frames[0]]}
+    let seen=0
+    E.ask(mixed,{kind:D.RANGE,to:3,placements:true},E.scan,null,(i,span)=>{
+        for (let j=0;j<span.length;j++) {
+            const both=F.reduceUses(span.at(j),x=>[x.coordinate],(a,b)=>a.concat(b))
+            assert.deepEqual(both,[i+j,2-i-j])
+            seen++
+        }
+    })
+    assert.equal(seen,3)
+    return 19
 }
 
 function counts(n) {
