@@ -237,6 +237,10 @@ const examples=[
     ...[[],[["splice","K",0,9]],[["splice",1,0,9]],[["concat","$"]]].map(tail=>
         [[],[["resize",6],["fill",1,0,2],["copyWithin",0,3],["growTo","J"],["reverse"],...tail],
             tail[0]?.includes("K") ? {J:[5,6,7,"F"],K:key} : {J:[5,6,7,"F"]}]),
+    ...[0,"E"].map(depth=>[[1],[["resize","K"],["push",1],["push",1],["slice",1],
+        ["slice","P"],["flat",depth]],{K:key,P:[0,1,"G"]}]),
+    [[1],[["splice","J",1],["growTo","K"],["concat","@"],["slice",1,-1],["flat","E"]],
+        {J:insert,K:key}],
     // A contraction tightens the successful upper bound while the
     // original producer keeps its overflow decision.
     [[2,1],[["concat","K","@"],["splice","J",0,9],["pop"]],

@@ -366,7 +366,13 @@ function open(input,control,cycle,walk,skipped) {
             out.add({frames:[unknown]})
         }
     }
-    return {...out.finish(group=>keepLoss(input,combine(group))),root}
+    return {...out.finish(group=>{
+        const result=combine(group)
+        // A cut can constrain the whole more tightly than the sum
+        // of its terms. Neither zero nor failed depth can expand it.
+        const bounded=!positive && result.hi>input.hi ? {...result,hi:input.hi} : result
+        return keepLoss(input,bounded)
+    }),root}
 }
 
 const classification={empty:INERT,run:kind,combine:(a,b)=>Math.max(a,b)}
