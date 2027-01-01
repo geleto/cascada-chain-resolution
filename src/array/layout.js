@@ -4,7 +4,7 @@ import * as R from "./rope.js"
 import * as S from "./scatter.js"
 import { densify, resize, written } from "./edit.js"
 import { LIMIT, boundary, successfulUpper } from "./coordinates.js"
-import { HOLE, ABSENT, choice, dense, unresolvedSlot, reduceUses } from "./facts.js"
+import { HOLE, ABSENT, choice, dense, unresolvedSlot, reduceUses, unnamed } from "./facts.js"
 import { block, union, unresolved, evidence, combine } from "./evidence.js"
 
 export function fixed(data,gaps,rejection) {
@@ -390,7 +390,13 @@ export function includeStationaryHoles(part) {
             combine:(a,b)=>a && b})) append(HOLE,b.data.length,0)
         else R.visitRuns(b.data,append)
     },true)
-    if (changed) part.movement=bands
+    if (changed) {
+        // A fixed end can still prove the presence of a hole, but
+        // only the movement carries its possible occurrence names.
+        const place=x=>x?.present===false && !x.ownFailure ? unnamed(x) : x
+        if (part.terms) part.terms=part.terms.map(t=>mapLayout(t,d=>R.named(d,place),place))
+        part.movement=bands
+    }
 }
 
 // Clip every occurrence in its original coordinates. A cut rebases
@@ -783,7 +789,9 @@ export function keepEnds(frame,out,left,right=0,removedRear=0) {
         out.terms=[fixed(R.span(1,first)),variable(out.blockers,out.lo-1,out.hi-1,out.mayLose)]
         return
     }
-    if (!frame.terms || frame.movement) return
+    // A mobile occurrence can still be confined to the interior.
+    // Keep the fixed end terms independently of its rank.
+    if (!frame.terms) return
     const first=frame.terms[0],last=frame.terms.at(-1)
     const front=first.data ? Math.min(first.lo,left) : 0
     const tail=last.data ? Math.min(last.lo,right) : 0

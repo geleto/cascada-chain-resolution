@@ -273,6 +273,18 @@ const examples=[
         {P:[-1,0,"G"],K:key}],
     [[1],[["concat","J"],["splice",2,0,9],["delete",0]],{J:["empty",1,"gap","F"]}],
     [[],[["concat","J",2],["splice",-2,0,9],["setAt",-1,1]],{J:["empty",1,"gap","F"]}],
+    // A pop or trim can shorten the moving part while leaving a prefix
+    // binding clear on either outcome of the previous key.
+    [[1,2],[["splice",0,"J",9],["splice",2,0,9],["assign","K",1],["with",0,1],["pop"]],
+        {J:[-1,1,2,"F"],K:["length",0,"W"]}],
+    [[1,2],[["splice",0,"J",9],["splice",2,0,9],["assign","K",1],["with",0,1],["trimBy",1]],
+        {J:[-1,1,2,"F"],K:["length",0,"W"]}],
+    // An empty extension can keep the reversal from writing. A
+    // sliced hole can then have a different name at the same rank.
+    [["_","_"],[["concat","J"],["reverse"],["slice",1],["concat",0,"$",0]],
+        {J:["empty",1,"F","gap"]}],
+    [["_","_","_"],[["concat","J"],["reverse"],["splice",-2,1,7],["concat","K","$"],["toReversed"]],
+        {J:["empty",1,"F","gap"],K:[0,1,"W"]}],
     [["E"],[["splice","G",0,9],["repair"],["with","K","J"],["flat","E"]],{K:key,J:insert}],
     [[2],[["toSpliced","K","J",9],["resize","P"],["resize",2],["reverse"],
         ["toSpliced",0,0,8],["concat","$"]],{K:[0,"W"],J:[0,"F"],P:[0,2,"G"]}],
@@ -362,6 +374,8 @@ const examples=[
         {K:key,J:[-1,0,"F"]}],
     [[1,2],[["copyWithin",0,"P"],["concat","gap"],["push","J"],["unshift",2],["flat","K"]],
         {P:[1,"G"],J:[1,"F"],K:key}],
+    [[1,2],[["splice","E",1,9],["splice","K","J",1],["toSpliced",3,0,6],["repair"]],
+        {K:key,J:insert}],
     [[1,2],[["fill",1,"J"],["fill",1,"P"],["slice",0,"K"],["concat","^"],["shift"]],
         {J:[0,2],P:[0,2,"G"],K:key}]
 ]

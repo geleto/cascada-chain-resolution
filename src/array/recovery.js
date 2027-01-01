@@ -559,31 +559,31 @@ function appendReport(frame,limit,gaps,token,present) {
         const {certain,blockers:pending}=S.evidenceAt(frame)
         tail=R.span(1,{...failed(certain),blockers:pending,token})
     }
-    if (!frame.data || !tail) {
+    let result
+    if (frame.data && tail) result=fixed(R.join(frame.data,tail))
+    else {
         const pieces=[]
         for (const piece of segments(frame)) {
             const {gaps,frontier,surviving,gapChoice,...indexed}=piece
             pieces.push(indexed)
         }
         pieces.push(tail ? fixed(tail) : {...variable(block(blockers,frame.gapChoice),0,1,false),packed:true})
-        const result=compose(pieces)
+        result=compose(pieces)
         if (bounded) {
-            // The optional report is correlated with width. Carry the
-            // tighter bounds without dropping point suppliers at either end.
+            // Omission and the optional report have correlated widths.
             result.lo=lo+1
             result.hi=hi
             if (!frame.terms) result.terms=undefined
-            result.movement=[]
-            members(frame,b=>result.movement.push({...b,far:b.far+1}))
         }
-        return result
     }
-    const result=fixed(R.join(frame.data,tail))
-    if (frame.movement) {
+    // The indexed terms can omit moving occurrences already offered
+    // to a loop. Preserve them as a group across either kind of append.
+    if (frame.movement || bounded) {
         result.selector=frame.selector
-        result.movement=frame.movement.map(b=>shift(b,0,1))
-        result.movement.push({data:tail,lo,hi,rear:0,far:0})
+        result.movement=[]
+        members(frame,b=>result.movement.push(shift(b,0,tail ? 1 : 0,0,1)),!!tail)
+        if (tail) result.movement.push({data:tail,lo,hi,rear:0,far:0})
     }
-    result.mayLose=frame.mayLose
+    if (frame.mayLose) result.mayLose=true
     return result
 }
