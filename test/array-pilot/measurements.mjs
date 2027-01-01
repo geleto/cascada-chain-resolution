@@ -200,7 +200,13 @@ show("\nAfter one cancellation and a zero-width proof, all other wakes left the 
     widthsLive.selected,"further checks distinguished a selected producer from a received failure.",
     "Closing and reopening readers exercised",widthsLive.reopen,"more prefix checks.",
     widthsLive.mixed,"mixed-history checkpoints used the issued evaluator as the independent scan.",
-    widthsLive.focused,"focused checks covered supplied operands, reader conditions and failure.")
+    widthsLive.focused,"focused checks covered supplied operands, reader conditions and failure.",
+    widthsLive.wrapped,"comparisons crossed nested links and",widthsLive.proofs,"checked direct proof delivery and cancellation.")
+show("\n[Preserved widths](live-widths.mjs) count actual provider resolutions with one installed reader after every edit. Linked operands use a chain of N held concatenations. The second use of a shared operand contributes its full width. Delivery adds no further link resolutions.")
+head("History","N","Initial state","Resolutions","Operand reads")
+for (const x of widthsLive.skips) row(x.op,x.n,x.pending ? "held slice" : "fixed",x.resolutions,"–")
+for (const x of widthsLive.linked) row(x.repeated ? "shared child" : "child",x.n,
+    x.late ? "held link" : "known link",x.visits,x.inputs)
 show("\nEach run below retained every prefix. Slice endpoints decrease in issuance order. Push and pop insert one edit into a concat history. Shared and distinct producers stay open on supplied empty Arrays. Proof steps count descents to locate a failure.")
 head("History","N","Deliver","Input reads","Registrations","Updates","Checks","Proof steps","Deliveries")
 for (const x of widthsLive.combined)

@@ -20,18 +20,22 @@ export function status(ticket) {
 // An outward use belongs to a holder, a reader or a publication. The
 // caller checks the proof before waking affected observations, even when
 // the producer itself no longer has an owner.
-export function retain(ticket) {
-    status(ticket).uses++
+export function retain(ticket,signal) {
+    const current=status(ticket)
+    current.uses++
+    if (signal && current.state===OPEN) (current.signals ??= new Set()).add(signal)
     return function release() {
         if (!ticket) return
         const group=status(ticket)
         ticket=undefined
+        if (signal) group.signals?.delete(signal)
         if (!--group.uses && !group.users.size) settle(group,RELEASED)
     }
 }
 
 function settle(start,state,reason,origin) {
     const pending=[[start,state]]
+    let signals
     while (pending.length) {
         const [g,outcome]=pending.pop()
         if (g.state!==OPEN) continue
@@ -39,7 +43,11 @@ function settle(start,state,reason,origin) {
         if (outcome===FAILED) {
             g.reason=reason
             g.origin=origin
+            // Return bare keys to the owner after every affected group
+            // has settled. No users, closures or data on the reverse edge.
+            if (g.signals) for (const key of g.signals) (signals ??= []).push(key)
         }
+        g.signals=undefined
         for (const source of g.needs) {
             source.users.delete(g)
             if (!source.users.size && !source.uses) pending.push([source,RELEASED])
@@ -51,6 +59,7 @@ function settle(start,state,reason,origin) {
         g.users.clear()
         g.needs.clear()
     }
+    if (signals) return {signals}
 }
 
 export function prove(ticket,reason) {
@@ -58,8 +67,8 @@ export function prove(ticket,reason) {
     if (g.state!==OPEN || !ticket.local) return
     ticket.local=false
     g.local--
-    if (reason) settle(g,FAILED,reason,ticket)
-    else if (!g.local && !g.needs.size) settle(g,FIT)
+    if (reason) return settle(g,FAILED,reason,ticket)
+    if (!g.local && !g.needs.size) settle(g,FIT)
 }
 
 function connect(g,source) {
@@ -82,6 +91,8 @@ function combine(g,b) {
         user.needs.delete(b)
         connect(user,g)
     }
+    if (b.signals) for (const key of b.signals) (g.signals ??= new Set()).add(key)
+    b.signals=undefined
     b.needs.clear()
     b.users.clear()
     return g

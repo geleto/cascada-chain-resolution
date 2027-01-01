@@ -4,7 +4,7 @@
 import { ROPE, RESULT, BOTH } from "./describe.js"
 import { cutSource } from "./transfer.js"
 import { scan } from "./evaluate.js"
-import { current,receiver } from "./capacity.js"
+import { current,receiver,retain as hold } from "./capacity.js"
 import { visitEvidence } from "./evidence.js"
 import { widths } from "./width-index.js"
 import { WAIT } from "./facts.js"
@@ -90,10 +90,17 @@ export function subscriptions() {
             users.get(id).add(part)
         })
     }
-    function listen(blockers,advance) {
+    function listen(blockers,advance,ticket) {
         const part={advance,keys:new Set()}
-        register(part,blockers)
-        return ()=>remove(part)
+        if (!ticket) {
+            register(part,blockers)
+            return ()=>remove(part)
+        }
+        const key={}
+        const drop=hold(ticket,key)
+        part.keys.add(key)
+        users.set(key,new Set([part]))
+        return ()=>{remove(part);drop()}
     }
     function retain(owner,ask,q,blockers) {
         const part={owner,ask:ask.retain ? ask.retain(q) : ask,q,keys:new Set()}
@@ -176,17 +183,22 @@ export function subscriptions() {
         if (failure) throw failure.error
         return owner
     }
-    function wake({id}) {
+    function advance(id) {
+        changes.add(id)
+        const bucket=users.get(id)
+        if (bucket) for (const part of [...bucket])
+            if (part.advance && bucket.has(part)) part.advance()
+    }
+    function wake(event) {
+        if (!event) return
         // Refresh shared facts before any consumer can register against
         // this prefix, even when wake is called inside another visitor.
         // Leave ordinary readers queued until their coverage is recorded.
         const outer=!changes
         changes ??= new Set()
         try {
-            changes.add(id)
-            const bucket=users.get(id)
-            if (bucket) for (const part of [...bucket])
-                if (part.advance && bucket.has(part)) part.advance()
+            if (event.signals) for (const key of event.signals) advance(key)
+            else advance(event.id)
             if (outer) drain()
         } finally { if (outer) changes=undefined }
     }

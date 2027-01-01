@@ -67,16 +67,17 @@ export function widthOperand({description,inputs,port,context},provider) {
         return {operation,counted,role:D.CONTROL,input:a,context}
 }
 
-// Like read(), classify the delivered input, including a link revealed
-// by settlement. Leave no child frame in the scalar result.
-export function measureWidth(operand,provider,work) {
-    let use
-    if (operand.input) {
-        if (work) work.inputs++
-        use=provider.use(operand.input,operand.role)
-        if (use.link) use={...use,array:read(use.link,provider,work).value}
-        else if (use.array && provider.slot!==scan.slot) use=nested(use,substitutions(provider))
-    }
+// Resolve the delivered operand before deciding whether its effective
+// input is a shared scalar projection or still needs a full classification.
+export function widthInput(operand,provider,work) {
+    if (!operand.input) return
+    if (work) work.inputs++
+    return provider.use(operand.input,operand.role)
+}
+
+export function measureWidth(operand,use,provider,work) {
+    if (use?.link) use={...use,array:read(use.link,provider,work).value}
+    else if (use?.array && provider.slot!==scan.slot) use=nested(use,substitutions(provider))
     const result=widthStep(operand,use)
     result.room=Math.min(LIMIT,through(result.low,LIMIT))
     if (result.room<LIMIT) result.capacity=provider.context(operand.context)?.capacity

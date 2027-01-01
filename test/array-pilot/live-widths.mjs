@@ -211,6 +211,109 @@ function selected() {
     return checks
 }
 
+function linked(n,late,repeated) {
+    const index=subscriptions(),A=held(source(n+3,"A")),values=new Map()
+    const counter=E.counters(),seen=[]
+    const add=L.lower("concat",1),empty=E.literal(R.span(0))
+    let visits=0
+    const provider=live({use:x=>values.get(x) ?? x})
+    const resolve=provider.resolve
+    provider.resolve=x=>{visits++;return resolve(x)}
+    const controls=Array.from({length:n},(_,i)=>held(source(i,"X"+i)))
+    let link=E.literal(R.span(1,cell(0)))
+    for (const x of controls) link=E.issue(add,link,[x],{},provider.link).output
+    const child={present:true,link}
+    let h=handle(empty,ORDERED,provider,counter).issue(add,[late ? A : child]).output
+    if (repeated) h=h.issue(add,[child]).output
+    watch(index,h,x=>seen.push(show(x)))
+    if (late) {
+        values.set(A,child)
+        index.wake(A.blockers)
+    }
+    const before=visits
+    for (const x of controls) {
+        values.set(x,cell(1))
+        index.wake(x.blockers)
+    }
+    assert.deepEqual(seen,[(1+n)*(repeated ? 2 : 1)])
+    assert.equal(counter.nodes[D.EDIT],0)
+    assert.equal(visits,before)
+    assert(visits<=n+6 && counter.inputs<=2*n+3)
+    return {n,late,repeated,visits,inputs:counter.inputs}
+}
+
+function selectedLink() {
+    // When a link is first disclosed by delivery, its own control is
+    // sufficient to refresh the projection, even with no outer wake.
+    for (const late of [false,true]) {
+        const index=subscriptions(),A=held(source(0,"A")),B=held(source(1,"B")),x=held(source(2,"X"))
+        const values=new Map(),provider=live({use:x=>values.get(x) ?? x})
+        const add=L.lower("concat",1),empty=E.literal(R.span(0)),seen=[]
+        const child={present:true,link:E.issue(add,empty,[A],{},provider.link).output}
+        const h=handle(empty,ORDERED,provider).issue(add,[late ? x : child]).output.issue(add,[B]).output
+        watch(index,h,r=>seen.push(show(r)))
+        if (late) {
+            values.set(x,child)
+            index.wake(x.blockers)
+        }
+        const ticket=C.producer(),release=C.retain(ticket)
+        values.set(A,part({...node(R.span(1,cell(1))),producer:ticket}))
+        index.wake(A.blockers)
+        assert.deepEqual(seen,[])
+        C.prove(ticket,bad(e))
+        index.wake(A.blockers)
+        assert.deepEqual(seen,["E"])
+        assert.equal(show(h.width()),"E")
+        release()
+    }
+    const rows=[]
+    for (const n of [256,1024,4096]) for (const late of [false,true])
+        for (const shared of [false,true]) rows.push(linked(n,late,shared))
+    return rows
+}
+
+function proofs() {
+    let count=0
+    // A literal producer has no operand wake. Deliver the proof itself,
+    // with an unrelated second operand still outstanding.
+    for (const kind of ["literal","link","selected","shared","distinct","feedback","base"]) {
+        for (const close of [false,true]) {
+            const ticket=C.producer(),upstream=C.producer(),other=C.producer()
+            const drops=[ticket,upstream,other].map(t=>C.retain(t))
+            const A=held(source(0,"A")),B=held(source(1,"B")),values=new Map()
+            const provider=live({use:x=>values.get(x) ?? x}),index=subscriptions()
+            const add=L.lower("concat",1),empty=E.literal(R.span(0))
+            const v=part({...node(R.span(2,cell(7))),producer:ticket})
+            const wrap=x=>({present:true,link:E.issue(add,empty,[x],{},provider.link).output})
+            const operand=kind==="literal" ? v : kind==="selected" ? A : wrap(A)
+            let h=kind==="base" ? handle(E.snapshot(v.array),ORDERED,provider) :
+                handle(empty,ORDERED,provider).issue(add,[operand]).output
+            if (kind==="distinct" || kind==="shared") h=h.issue(add,[
+                part({...node(R.span(1,cell(1))),producer:kind==="shared" ? ticket : other})]).output
+            h=h.issue(add,[B]).output
+            const sent=[]
+            const owner=watch(index,h,x=>sent.push(show(x)))
+            values.set(A,v)
+            index.wake(A.blockers)
+            if (kind==="feedback") {
+                C.depend(ticket,upstream)
+                C.depend(upstream,ticket,true)
+            }
+            assert.deepEqual(sent,[])
+            if (close) index.close(owner)
+            const receipt=C.prove(kind==="feedback" ? upstream : ticket,bad(e))
+            assert.equal(!!receipt,!close)
+            index.wake(receipt)
+            assert.deepEqual(sent,close ? [] : ["E"])
+            assert.equal(show(h.width()),"E")
+            assert(!owner.reader)
+            for (const drop of drops) drop()
+            count++
+        }
+    }
+    return count
+}
+
 function preserved(n,op,pending) {
     const index=subscriptions(),x=held(source(95,"K"))
     let observed=x,resolutions=0,consumed=0
@@ -382,7 +485,7 @@ function focused() {
 
 // Interleave capacity-changing edits with arbitrary contractions.
 // The reference here is the full issued evaluator at every checkpoint.
-function mixed() {
+function mixed(linked=false,rounds=240) {
     const fixed=[["push",[7]],["pop",[]],["shift",[]],["unshift",[1,2]]]
     const varying=["resize","concat","slice","sliceCount","growTo","trimBy","growBy","trimTo"]
     let seed=1907,checks=0
@@ -390,7 +493,7 @@ function mixed() {
         seed=(Math.imul(seed,1664525)+1013904223)>>>0
         return xs[Math.floor(seed*xs.length/2**32)]
     }
-    for (let sample=0;sample<240;sample++) {
+    for (let sample=0;sample<rounds;sample++) {
         const values=new Map(),index=subscriptions(),results=new Map(),inputs=[],targets=[]
         const use=x=>values.get(x) ?? x
         const provider=live({use})
@@ -409,6 +512,15 @@ function mixed() {
                 inputs.push([x,cell(pick(answers))])
             }
             link=E.issue(L.lower(op,args.length),link,args,{capacity:source(32+i,"over"+i)}).output
+            if (linked && i%3===2) {
+                const child={present:true,link}
+                const choice=held(source(50+i,"part"+i))
+                const base=E.literal(R.span(pick([0,2,LIMIT-1]),cell(2)))
+                const heldLink=pick([false,true])
+                if (heldLink) inputs.push([choice,child])
+                link=E.issue(L.lower("concat",1),base,[heldLink ? choice : child],
+                    {capacity:source(70+i,"wrap"+i)}).output
+            }
             targets.push(link)
             watch(index,handle(link,ORDERED,provider),answer=>{
                 assert(!results.has(i))
@@ -489,4 +601,4 @@ for (const n of [512,10000]) for (const op of ["slice","concat"])
 for (const n of [256,512,1024]) for (const op of ["slice","push","pop","trimBy","shared","distinct"])
     for (const reverse of [false,true]) combined.push(varied(n,op,reverse))
 console.log(JSON.stringify({rows,combined,release:release(),early:early(),agreement:agreement(),
-    selected:selected(),skips:skips(),reopen:reopen(),focused:focused(),mixed:mixed()}))
+    selected:selected(),skips:skips(),proofs:proofs(),linked:selectedLink(),reopen:reopen(),focused:focused(),mixed:mixed(),wrapped:mixed(true)}))

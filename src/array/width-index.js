@@ -5,29 +5,52 @@ import * as T from "./refine.js"
 import * as C from "./capacity.js"
 import { ROPE, SHAPE } from "./describe.js"
 import { inheritsWidth, capacityFailure } from "./transfer.js"
-import { widthOperand, measureWidth } from "./evaluate.js"
-import { project, compose, through } from "./width.js"
+import { widthOperand, widthInput, measureWidth } from "./evaluate.js"
+import { project, projection as projectionMap, compose, through } from "./width.js"
 import { block } from "./evidence.js"
 import { WAIT } from "./facts.js"
 import { LIMIT, successfulUpper } from "./coordinates.js"
 
-function leaf(operand,provider,work,listen,schedule) {
-    const part=T.input(0,0)
-    function update(first) {
-        const {low,high,room,blockers,producer,capacity}=measureWidth(operand,provider,work)
-        const active=producer && C.status(producer).state!==C.FIT ? producer : undefined
-        // Equal widths do not settle a selector's producer. A selected
-        // producer can also acquire a failure on the original input signal.
-        const signals=active ? block(blockers,operand.input?.blockers) : blockers
-        const next={low,high,room,blockers,producer:active,capacity,combine:combineWidths,
-            guarded:!!(active || signals)}
-        part.cancel?.()
-        part.cancel=signals ? listen(signals,()=>update(false)) : undefined
-        if (first) Object.assign(part,next)
-        else T.refine(part,next,schedule,p=>changed(p,schedule))
+// This spread consumes the child's output, not its sequence of edits.
+// A result already received as Error contributes a marker. A producer
+// selected from a live capture still governs the dependent reader.
+function spread(base,capacity) {
+    return p=>{
+        const failed=p && base>p.room
+        const n=!p ? base : failed ? 1 : project(p.low,base)
+        const m=!p || failed ? n : project(p.high,base)
+        const low=projectionMap(n)
+        return {low,high:n===m ? low : projectionMap(m),room:through(low,LIMIT),
+            producer:failed ? undefined : p?.producer,capacity,blockers:p?.blockers,
+            guarded:!!p?.guarded,combine:combineWidths}
     }
-    update(true)
-    return part
+}
+
+function leaf(operand,provider,work,listen,schedule,compile,input,child) {
+    const part=T.input(0,0)
+    function measure(use,link) {
+        if (link) {
+            const derive=spread(link.base,provider.context(operand.context)?.capacity)
+            if (!link.head) return derive()
+            const value=T.projectHead(part,link.head,derive)
+            T.releaseHead(link.head)
+            return value
+        }
+        const {low,high,room,blockers,producer,capacity}=measureWidth(operand,use,provider,work)
+        const active=producer && C.status(producer).state!==C.FIT ? producer : undefined
+        const signals=active ? block(blockers,operand.input?.blockers) : blockers
+        if (signals) part.cancel=listen(signals,update)
+        return {low,high,room,blockers,producer:active,capacity,combine:combineWidths,
+            guarded:!!(active || signals)}
+    }
+    function update() {
+        part.cancel()
+        part.cancel=undefined
+        const use=widthInput(operand,provider,work)
+        const next=measure(use,use?.link && compile(use.link,provider,work,true))
+        T.refine(part,next,schedule,p=>changed(p,schedule))
+    }
+    return Object.assign(part,measure(input,child))
 }
 
 // A sole guard is forwarded. For distinct inputs use the same failure
@@ -111,6 +134,15 @@ function until(entry,p,read,limit) {
     entry.groups.push(group)
 }
 
+// Track one failure signal per observed block. A refinement can
+// change the required producer without changing either numeric bound.
+function track(p) {
+    const producer=p.readers?.size ? p.producer : undefined
+    if (p.monitor?.producer===producer) return
+    p.monitor?.cancel()
+    p.monitor=producer && {producer,cancel:p.readers.values().next().value.monitor(p)}
+}
+
 // Work backwards from lo <= split < hi. Give each remaining block a
 // share of the slack. At a clamp, one bound can be independent of the
 // entire earlier history. Also preserve every intermediate capacity test.
@@ -130,6 +162,7 @@ function park(entry,{lo,hi}) {
         const y=min && min+Math.floor(available/(i+1))
         if (p.guarded || p.low!==p.high) {
             T.park(p,entry)
+            track(p)
             until(entry,p,excess,-x)
             if (p.low.high<=split) until(entry,p,ceiling,split)
             else {
@@ -154,11 +187,15 @@ function detach(entry) {
         if (users.delete(entry) && !users.size && points.get(at)===group) points.delete(at)
     }
     entry.groups=[]
-    for (const p of entry.parts) T.drop(p,entry)
+    for (const p of entry.parts) {
+        T.drop(p,entry)
+        track(p)
+    }
 }
 
 function changed(p,schedule) {
     if (!p.readers) return
+    track(p)
     if (denied(p)) for (const entry of p.readers) schedule(entry)
     if (p.thresholds) for (const [read,points] of p.thresholds) {
         const now=read(p)
@@ -214,7 +251,25 @@ function subscription(entry) {
 export function widths(listen) {
     const providers=new WeakMap(),dirty=new Set()
     const schedule=entry=>dirty.add(entry)
-    function capture(target,provider,work) {
+    const monitor=p=>listen(undefined,()=>{for (const entry of p.readers) schedule(entry)},p.producer)
+    // A held operand can itself reveal a long issued history. Process
+    // both initial and newly linked chains with the same explicit stack.
+    function capture(target,provider,work,child=false) {
+        const jobs=[build(target,provider,work,child)]
+        let result
+        while (jobs.length) {
+            const step=jobs.at(-1).next(result)
+            if (step.done) {
+                jobs.pop()
+                result=step.value
+            } else {
+                jobs.push(build(step.value,provider,work,true))
+                result=undefined
+            }
+        }
+        return result
+    }
+    function* build(target,provider,work,child) {
         let cache=providers.get(provider)
         if (!cache) providers.set(provider,cache=new WeakMap())
         const terms=[]
@@ -228,7 +283,7 @@ export function widths(listen) {
             const node=provider.resolve(link)
             const prior=cache.get(link)
             if (prior && node.kind!==ROPE) {
-                if (!terms.length && prior.entry?.head) {
+                if (!child && !terms.length && prior.entry?.head) {
                     if (work) work.questions[SHAPE]++
                     remember(skipped,prior)
                     return demand(prior.entry)
@@ -242,9 +297,16 @@ export function widths(listen) {
             }
             if (node.kind===ROPE) {
                 const {value:v}=node.projection ?? node
-                if (v.root || v.producer || v.local || v.inputs ||
+                if (v.root || v.local || v.inputs ||
                     v.frames.length!==1 || !v.frames[0].data) return
                 base=v.frames[0].lo
+                if (v.producer) {
+                    const identity=projectionMap(0)
+                    const start=Object.assign(T.input(identity,identity),{room:LIMIT,
+                        producer:v.producer,guarded:true,combine:combineWidths})
+                    head=T.append(undefined,start)
+                    T.release(start)
+                }
                 break
             }
             if (!inheritsWidth(node)) {
@@ -263,7 +325,9 @@ export function widths(listen) {
         if (skipped) remember(skipped,projection ??= {head,base})
         while (terms.length) {
             const {link,operand,aliases}=terms.pop()
-            const node=leaf(operand,provider,work,listen,schedule)
+            const use=widthInput(operand,provider,work)
+            const selected=use?.link ? yield use.link : undefined
+            const node=leaf(operand,provider,work,listen,schedule,capture,use,selected)
             const previous=head
             head=T.append(head,node)
             T.release(node)
@@ -273,11 +337,12 @@ export function widths(listen) {
             cache.set(link,projection={head,base})
             remember(aliases,projection)
         }
+        if (child) return {head,base}
         if (!head) return {result:{lo:base,hi:base,length:base}}
         const parts=[]
         for (let h=head;h;h=h.rest) parts.push(h.part)
-        const entry={head,parts:parts.reverse(),base,groups:[],listeners:new Set()}
-        projection.entry=entry
+        const entry={head,parts:parts.reverse(),base,groups:[],listeners:new Set(),monitor}
+        if (projection) projection.entry=entry
         return demand(entry)
     }
     function flush(send) {

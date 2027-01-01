@@ -456,12 +456,34 @@ function scalarOwner(operation,reading) {
     return {settle,ref:new WeakRef(payload),inserted:new WeakRef(inserted)}
 }
 
+function linkedOwner(depth) {
+    const index=subscriptions(),heldControl=held(k,F.OK)
+    let control=heldControl,answer
+    const provider=live({use:x=>x===heldControl ? control : x})
+    const payload={},inserted={}
+    const cut=E.issue(L.lower("slice",2),E.literal(tree([payload])),[cell(0),control],{},provider.link)
+    let link=E.issue(L.lower("fill",1),cut.output,[cell(inserted)],{},provider.link).output
+    for (let i=0;i<depth;i++) link=E.issue(L.lower("concat",1),E.literal(tree([])),[
+        {present:true,link}],{},provider.link).output
+    const h=handle(link,ORDERED,provider)
+    const owner=index.watch(h.ask,{kind:D.SHAPE},{ready:exactWidth,done:x=>{answer=x.length}})
+    assert(owner.reader)
+    return {refs:[payload,inserted,link].map(x=>new WeakRef(x)),settle(){
+        control=cell(1)
+        index.wake(k)
+        assert(!owner.reader)
+        return answer
+    }}
+}
+
 async function restrictions() {
     const slice=scalarOwner("slice"),splice=scalarOwner("splice"),read=scalarOwner("slice",true)
-    const chain=scalarOwner("chain")
+    const chain=scalarOwner("chain"),one=linkedOwner(1),nested=linkedOwner(32)
     const kept=await survivors({slice:slice.ref,splice:splice.ref,inserted:splice.inserted,read:read.ref,
-        chain:chain.ref,tail:chain.inserted})
-    assert.deepEqual(kept,{slice:0,splice:0,inserted:0,read:1,chain:0,tail:0})
+        chain:chain.ref,tail:chain.inserted,one:one.refs,nested:nested.refs})
+    assert.deepEqual(kept,{slice:0,splice:0,inserted:0,read:1,chain:0,tail:0,one:0,nested:0})
+    assert.equal(one.settle(),1)
+    assert.equal(nested.settle(),1)
     assert.equal(chain.settle(),0)
     assert.equal(slice.settle(),1)
     assert.equal(splice.settle(),1)

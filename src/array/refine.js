@@ -58,6 +58,25 @@ function sum(left,right) {
     return result
 }
 
+// Fold only the disjoint blocks of a linked operand. Its consumer
+// owns one scalar edge and never a pointer back to the issued history.
+export function projectHead(part,head,derive) {
+    let source=retain(head.part)
+    while ((head=head.rest)) {
+        const previous=source
+        source=sum(head.part,previous)
+        release(previous)
+    }
+    const value=derive(source)
+    if (open(value)) {
+        part.source=source
+        part.rule=derive
+        ;(source.users ??= new Set()).add(part)
+    }
+    release(source)
+    return value
+}
+
 // A capture holds the head. Blocks under that head are disjoint. A fork
 // retains the suffix of the list, never a copied set of old sums.
 export function append(head,width) {
@@ -165,7 +184,8 @@ export function refine(root,bounds,deliver,changed) {
                 const release=user.cancel
                 Object.assign(user,(user.combine ?? plus)(user.source,user.other))
                 release?.()
-            } else {
+            } else if (user.combine) Object.assign(user,user.rule(node))
+            else {
                 user.low=projectScalar(user.rule,node.low)
                 user.high=node.low===node.high ? user.low : projectScalar(user.rule,node.high)
             }
