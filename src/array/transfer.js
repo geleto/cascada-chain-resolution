@@ -12,7 +12,7 @@ import { sort, CONDITIONAL, IGNORE } from "./sort.js"
 import { LIMIT, counted, selection } from "./coordinates.js"
 import { mayCover, overwrite, writtenSlots, occupiedSlots } from "./overwrite.js"
 import { project, resize, projection } from "./width.js"
-import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, denseCopy, compose, variable, members, fixedFront, insertBand, crop, cellAt, selectionBands, resized, keepEnds, prefixOf, packed } from "./layout.js"
+import { fixed, copied, onReceiver, report, replaceCells, hiddenCells, mayMark, filled, alternatives, backwards, denseCopy, compose, variable, members, fixedFront, insertBand, crop, trimTerms, cellAt, selectionBands, resized, keepEnds, prefixOf, packed } from "./layout.js"
 import { agree, failure, veto, failures, OK, SKIP, ORDINARY, options, held, failed, marker, placementBlockers,
     MISSING, LOST, HOLE, WAIT, OTHER, STRING, keyOf, payload, choice, reduceUses } from "./facts.js"
 import { union, block, alternative, evidence, unresolved } from "./evidence.js"
@@ -630,7 +630,10 @@ function update(frame,desc,inputs,ctx,split,summary) {
             const kept=n && crop(frame,+!rear,+rear)
             if (kept) return {frames:[kept],item,write}
             const next=frame.hi===1 ? empty() : variable(frame.blockers,Math.max(0,n-1),frame.hi-1,mayMark(frame))
-            if (!next.data && n>1) keepEnds(frame,next,rear ? n-1 : 0,rear ? 0 : n-1,+rear)
+            if (!next.data && n>1) {
+                next.terms=trimTerms(frame,+!rear,+rear)
+                if (!next.terms) keepEnds(frame,next,rear ? n-1 : 0,rear ? 0 : n-1,+rear)
+            }
             if (!next.data && frame.movement) selectionBands(next,frame,+!rear,n-(+rear))
             if (!next.data && frame.packed) next.packed=true
             if (n && frame.omission) next.omission=true

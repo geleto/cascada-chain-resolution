@@ -232,6 +232,29 @@ function expanded() {
     assert.equal(shape(C.current(conditional)).length,2)
 }
 
+function selectedEnds() {
+    const original=array(1,2),loss=edit(array(3),"splice",bad(e),0,8)
+    const result=(x,y)=>{
+        const b=copy(original,"concat",x,part(original))
+        const t=edit(b,"trimTo",y)
+        return copy(copy(t,"concat",0,part(b)),"slice",-2)
+    }
+    const reader=project(result(held(),held(j)),PREFIX),sent=[]
+    const first=pull(reader,sent,2),second=pull(reader,sent,2)
+    assert.deepEqual([first.value().value,second.value().value],[1,2])
+    for (const width of [held(j),0,1,5,bad(f)]) {
+        const last=result(part(loss),width)
+        assert.deepEqual(contents(last),[1,2])
+        assert.equal(shape(last,PREFIX).count,2)
+        const cursor=project(last,PREFIX)
+        assert.deepEqual(sent.map(b=>cursor.inspect(b).value().value),[1,2])
+        assert.equal(pull(cursor,sent,2),null)
+    }
+    // A moving loss can still reach a wider selection.
+    const waiting=copy(edit(loss,"trimTo",held()),"concat",part(loss),1,2)
+    assert.notEqual(shape(copy(waiting,"slice",-3),COMPLETE).admission,true)
+}
+
 function repeated() {
     const filled=apply(array(0,0,0,0),"fill",[7],{token:1}).next
     const middle=copy(edit(filled,"reverse"),"slice",1,3)
@@ -596,6 +619,7 @@ sparse()
 structural()
 positions()
 expanded()
+selectedEnds()
 repeated()
 choices()
 controls()
@@ -605,4 +629,4 @@ growth()
 guarded()
 capacity()
 console.log(JSON.stringify({signedCuts:signedCuts(),tested:["overwrite","moving","sparse","structural",
-    "positions","expanded","repeated","choices","controls","openWidth","dependencies","growth","guarded","capacity"]}))
+    "positions","expanded","selectedEnds","repeated","choices","controls","openWidth","dependencies","growth","guarded","capacity"]}))

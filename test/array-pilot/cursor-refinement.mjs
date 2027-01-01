@@ -29,6 +29,9 @@ export function program(a,steps,values,order) {
 }
 
 function* basic() {
+    // At J=0 shift removes the inserted item. The original 2 remains
+    // locatable while K and its possible structural contribution are held.
+    yield program([B,2],[["concat",K],["splice!",J,0,9],["shift!"]],[1,0],"JK")
     for (const a of [[1],[1,2]]) for (const order of ["KJ","JK"])
         for (const [k,j] of [[0,0],[1,2],[B,0],[0,B],[B,B]]) {
             for (const x of joint) for (const y of after) yield program(a,[x,y],[k,j],order)

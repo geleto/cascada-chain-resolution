@@ -615,7 +615,14 @@ export function fixedFront(part,lo,hi,cell,token) {
 export function endSpan(part,k,rear) {
     if (k<0) return
     if (part.surviving || part.gapChoice || !part.data && part.gaps) return
-    if (part.frontier) for (const p of part.frontier) if ((rear ? p.rear : p.lo)<k) return
+    if (part.frontier) for (const p of part.frontier) {
+        const extent=k-(rear ? p.rear : p.lo)
+        if (extent<=0) continue
+        // A shared set starts at the edge of its containing piece.
+        // Only its occupied ties can interrupt a proved end selection.
+        if (!p.set || p.window || (rear ? S.summarize(p.set,Math.max(0,p.length-extent+1),p.length) :
+            S.summarize(p.set,0,Math.min(p.length,extent-1)))) return
+    }
     if (part.data) {
         const i=rear ? part.lo-k : 0,j=i+k
         const gaps=S.select(part.gaps,{i,j,first:i+Number(rear),last:j-Number(!rear)})
@@ -672,8 +679,7 @@ export function keepEnds(frame,out,left,right=0,removedRear=0) {
 export function crop(part,left,right) {
     if (!part.terms || left+right>part.lo || part.gaps || S.moving(part) || part.movement) return
     if (left+right===part.hi) return fixed(R.span(0))
-    const terms=part.terms.slice()
-    const n=terms.length-1,a=terms[0],b=terms[n]
+    const n=part.terms.length-1,a=part.terms[0],b=part.terms[n]
     if (a?.gaps || b?.gaps || a?.movement || b?.movement) return
     // If the entire open end falls outside the crop, even the optional
     // survivors come from the fixed side. No marker on the dropped end
@@ -691,11 +697,21 @@ export function crop(part,left,right) {
         if (part.packed) out.packed=true
         return out
     }
-    if (left && (!a?.data || left>a.lo) || right && (!b?.data || right>b.lo)) return
-    if (!n && a?.data) return fixed(R.restrict(a.data,left,a.lo-right))
+    const terms=trimTerms(part,left,right)
+    if (terms) return !n && a?.data ? terms[0] : {...part,terms,lo:part.lo-left-right,hi:part.hi-left-right}
+}
+
+// Only the indexed selection belongs to the terms. A shift or pop
+// contracts the enclosing support separately, even across a moving tie.
+export function trimTerms(part,left,right) {
+    if (!part.terms || part.movement) return
+    const terms=part.terms.slice()
+    const n=terms.length-1,a=terms[0],b=terms[n]
+    if (left && (!a?.data || a.movement || left>a.lo) || right && (!b?.data || b.movement || right>b.lo)) return
+    if (!n && a?.data) return [fixed(R.restrict(a.data,left,a.lo-right))]
     if (left) terms[0]=fixed(R.restrict(a.data,left,a.lo))
     if (right) terms[n]=fixed(R.restrict(b.data,0,b.lo-right))
-    return {...part,terms,lo:part.lo-left-right,hi:part.hi-left-right}
+    return terms
 }
 
 // A supplier run can enter at its earliest destination and leave after
