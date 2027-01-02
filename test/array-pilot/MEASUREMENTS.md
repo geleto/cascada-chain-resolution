@@ -6,59 +6,59 @@ Generated from the isolated [pilot trials](README.md) on 11th Gen Intel(R) Core(
 
 Each cell gives microseconds / sampled bytes per execution. The last columns list all five elapsed samples and all three allocation samples for the standalone pilot. The pilot constructs the pure input and evaluates held cases at both checkpoints. The public pair includes execution, reception, ownership and publication. See the [method and limits](../../docs/array-engine-architecture.md#healthy-path-budget).
 
-Median slowest / fastest spread in time and allocation respectively was 1.221 and 1.066 for the calibration, 1.473 and 1.068 for the repeat and 1.742 and 1.227 for the pilot.
+Median slowest / fastest spread in time and allocation respectively was 1.221 and 1.066 for the calibration, 1.53 and 1.07 for the repeat and 1.632 and 1.127 for the pilot.
 
 | Case | N | Calibration | Public repeat | Ceiling | Pilot | Time samples | Byte samples |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| point ready | 4 | 48.8 / 30213 | 67.3 / 30586 | 61 / 34744.95 | 5.3 / 3225 | 4.5 5.3 6.9 4.6 9.9 | 3225 2779 4742 |
-| point ready | 8 | 45.9 / 37052 | 66.5 / 39332 | 57.375 / 42609.8 | 5.3 / 4629 | 5 5.3 5.5 6.2 5.1 | 4629 3343 5017 |
-| point ready | 16 | 58.1 / 55600 | 84.2 / 56627 | 72.625 / 63940 | 6.7 / 5668 | 6.7 6.6 6.9 6.6 6.8 | 5668 4765 6308 |
-| point payload | 4 | 62.9 / 43489 | 102.7 / 40899 | 78.625 / 50012.35 | 6.1 / 6047 | 7.5 6.1 4.6 5.6 6.4 | 6047 5919 7846 |
-| point payload | 8 | 73.7 / 51017 | 95.9 / 54180 | 92.125 / 58669.55 | 6.8 / 6951 | 5.5 5.5 8.9 6.8 8.8 | 6951 5400 6951 |
-| point payload | 16 | 84.4 / 71842 | 114.6 / 70400 | 105.5 / 82618.3 | 6.5 / 9008 | 13.4 13.6 6.5 5.2 5 | 8628 9008 9262 |
-| point producer | 4 | 303.9 / 140618 | 384.8 / 135635 | 379.875 / 161710.7 | 23.5 / 13491 | 28.6 31.4 23.5 15.7 15.2 | 10690 13491 13751 |
-| point producer | 8 | 298.9 / 149655 | 377.7 / 145057 | 373.625 / 172103.25 | 17.5 / 11823 | 14.6 17.5 23.6 18.5 13.9 | 11441 14785 11823 |
-| point producer | 16 | 294 / 171633 | 430.8 / 174330 | 367.5 / 197377.95 | 28.5 / 16581 | 28.5 31.8 28.5 22 20.8 | 13242 16581 17634 |
-| slice ready | 4 | 118 / 79242 | 176.3 / 80030 | 147.5 / 91128.3 | 10.2 / 7073 | 11.2 8.3 8.4 10.2 11.8 | 8482 7073 5913 |
-| slice ready | 8 | 115.8 / 86716 | 160.8 / 87587 | 144.75 / 99723.4 | 12.6 / 8736 | 10.9 12.7 13.1 6.8 12.6 | 8736 10140 6689 |
-| slice ready | 16 | 136.1 / 107086 | 210.7 / 107497 | 170.125 / 123148.9 | 5.9 / 9267 | 5.9 5.8 5.9 7.8 12 | 9267 12087 9133 |
-| slice payload | 4 | 157.5 / 100653 | 227.2 / 102998 | 196.875 / 115750.95 | 14.5 / 11827 | 11.8 14.5 13.1 17.3 20.6 | 13115 10796 11827 |
-| slice payload | 8 | 175.4 / 109834 | 222.9 / 108007 | 219.25 / 126309.1 | 30 / 12602 | 26.6 32.1 29.4 30 33.8 | 12604 11827 12602 |
-| slice payload | 16 | 171.9 / 127059 | 271.7 / 129798 | 214.875 / 146117.85 | 16.9 / 13763 | 16.9 28.5 19.3 16.7 15.6 | 13632 17618 13763 |
-| slice producer | 4 | 453 / 235769 | 536 / 237037 | 566.25 / 271134.35 | 39.3 / 18114 | 39.3 40 29.1 45.1 22.9 | 19531 18114 17348 |
-| slice producer | 8 | 465.3 / 254207 | 654.8 / 241412 | 581.625 / 292338.05 | 27.7 / 20713 | 28.8 23.7 20.9 27.7 48.2 | 19022 23281 20713 |
-| slice producer | 16 | 444.2 / 268830 | 567.3 / 263799 | 555.25 / 309154.5 | 20.5 / 25326 | 19.8 23.8 20 20.5 22.7 | 21584 25831 25326 |
-| overwrite ready | 4 | 86.6 / 59838 | 132.2 / 58480 | 108.25 / 68813.7 | 15 / 7328 | 13.4 12.6 15 17.5 21.3 | 8227 7201 7328 |
-| overwrite ready | 8 | 95.3 / 67831 | 129 / 69249 | 119.125 / 78005.65 | 18.7 / 9139 | 16.9 21 26.6 13.9 18.7 | 8624 9139 9913 |
-| overwrite ready | 16 | 106.9 / 81981 | 151.6 / 85854 | 133.625 / 94278.15 | 12.3 / 10951 | 12.3 18.8 11.9 9.3 13.2 | 9912 11070 10951 |
-| overwrite payload | 4 | 88.4 / 60586 | 125.4 / 62487 | 110.5 / 69673.9 | 34.1 / 14023 | 22.7 45.5 34.1 49.7 23.5 | 13246 14023 14043 |
-| overwrite payload | 8 | 100.5 / 70262 | 161.5 / 69098 | 125.625 / 80801.3 | 17.7 / 16591 | 26.2 20 16.8 15.6 17.7 | 16591 18662 12611 |
-| overwrite payload | 16 | 109 / 88127 | 161.2 / 86991 | 136.25 / 101346.05 | 32.3 / 18145 | 28.6 32.3 27.5 34.6 45.5 | 16609 20086 18145 |
-| overwrite producer | 4 | 394.2 / 151537 | 441.5 / 148757 | 492.75 / 174267.55 | 26 / 20695 | 54.8 25.5 25.9 40.9 26 | 20702 20695 19151 |
-| overwrite producer | 8 | 326.8 / 166217 | 500.2 / 168799 | 408.5 / 191149.55 | 38.3 / 21983 | 38.3 49.4 41.5 28.5 29.6 | 21863 23132 21983 |
-| overwrite producer | 16 | 412 / 186708 | 499 / 189054 | 515 / 214714.2 | 53.7 / 23690 | 54.6 40.8 56.1 45.9 53.7 | 23402 24592 23690 |
-| append ready | 4 | 145.1 / 77354 | 170.9 / 78685 | 181.375 / 88957.1 | 9.4 / 8882 | 9 8.3 9.4 10.1 19.4 | 8882 7713 10819 |
-| append ready | 8 | 135.1 / 85655 | 186 / 85998 | 168.875 / 98503.25 | 11.8 / 9002 | 14.7 14.6 11.8 7.1 6.6 | 8493 9002 10418 |
-| append ready | 16 | 147.5 / 102929 | 199.5 / 105071 | 184.375 / 118368.35 | 14.8 / 10681 | 14.8 14.4 17.9 10.4 20 | 12100 9141 10681 |
-| append payload | 4 | 156.2 / 94300 | 240.6 / 95550 | 195.25 / 108445 | 20.8 / 14292 | 20.8 18.8 18.4 22 27.3 | 15595 14292 12346 |
-| append payload | 8 | 152.4 / 104112 | 212.9 / 102460 | 190.5 / 119728.8 | 25.5 / 16720 | 25.5 26.3 17.3 19.4 32.9 | 16720 16207 16721 |
-| append payload | 16 | 172.6 / 120961 | 229.1 / 120373 | 215.75 / 139105.15 | 43.2 / 18273 | 42.3 43.2 52 46.9 31.9 | 18273 17640 19572 |
-| append producer | 4 | 408.5 / 207988 | 537.7 / 209831 | 510.625 / 239186.2 | 52.1 / 21468 | 52.1 52.8 52.5 35 49.7 | 20436 21468 24551 |
-| append producer | 8 | 426.7 / 225183 | 579.9 / 226015 | 533.375 / 258960.45 | 44.8 / 21752 | 42.3 41.8 57.7 44.8 63.3 | 22776 21746 21752 |
-| append producer | 16 | 455.7 / 240376 | 651.1 / 243805 | 569.625 / 276432.4 | 46.1 / 27532 | 41 49.1 39.8 46.1 81.7 | 28685 21872 27532 |
-| dense ready | 4 | 110.7 / 63863 | 131.2 / 66852 | 138.375 / 73442.45 | 9.4 / 7080 | 9.4 9.3 10 9.2 14 | 7721 7080 5532 |
-| dense ready | 8 | 116.2 / 73430 | 144.8 / 78286 | 145.25 / 84444.5 | 7.6 / 7460 | 8.4 11.1 7.6 7 6.9 | 5792 7460 7594 |
-| dense ready | 16 | 119.3 / 97697 | 166.5 / 94459 | 149.125 / 112351.55 | 12.9 / 8486 | 17.2 12.3 8.3 18.4 12.9 | 8102 8486 11837 |
-| dense payload | 4 | 159.8 / 93041 | 229.1 / 91174 | 199.75 / 106997.15 | 18.3 / 11847 | 12 11 18.3 18.6 20.4 | 11317 11847 12603 |
-| dense payload | 8 | 174.3 / 104209 | 227.7 / 107146 | 217.875 / 119840.35 | 17 / 14024 | 16.5 16.9 17 31.9 29.9 | 14413 14024 11961 |
-| dense payload | 16 | 186.5 / 128991 | 288 / 128888 | 233.125 / 148339.65 | 20.8 / 14272 | 20.8 23.3 16.4 16.3 28.4 | 12864 14272 16329 |
-| dense producer | 4 | 384.8 / 206627 | 571.2 / 209001 | 481 / 237621.05 | 26.6 / 18138 | 31.4 26.6 26.3 26.9 26.4 | 19684 15811 18138 |
-| dense producer | 8 | 411.1 / 218767 | 519.4 / 214660 | 513.875 / 251582.05 | 24.2 / 19796 | 36 24.2 23.6 38.5 20.6 | 20707 19796 17615 |
-| dense producer | 16 | 423.4 / 243337 | 595.7 / 242296 | 529.25 / 279837.55 | 39.2 / 23657 | 39.2 38.1 39.2 42.8 29.7 | 22921 23657 24949 |
+| point ready | 4 | 48.8 / 30213 | 57.2 / 29067 | 61 / 34744.95 | 5.4 / 3609 | 5.4 5.3 5.8 5 12.5 | 3728 3609 3476 |
+| point ready | 8 | 45.9 / 37052 | 65.5 / 38961 | 57.375 / 42609.8 | 3.4 / 5274 | 3.3 4.4 3.4 5.3 2.9 | 5015 5274 5277 |
+| point ready | 16 | 58.1 / 55600 | 77.9 / 55297 | 72.625 / 63940 | 5.1 / 6571 | 9.5 5.8 5.1 4.5 3.4 | 5146 8239 6571 |
+| point payload | 4 | 62.9 / 43489 | 85.8 / 43080 | 78.625 / 50012.35 | 6.7 / 6434 | 6.6 9.8 6.7 6.2 9.3 | 6432 6689 6434 |
+| point payload | 8 | 73.7 / 51017 | 92.4 / 50948 | 92.125 / 58669.55 | 5.1 / 7849 | 5 5.1 6.9 7.3 4.7 | 9395 7849 7466 |
+| point payload | 16 | 84.4 / 71842 | 124.4 / 68194 | 105.5 / 82618.3 | 6.9 / 7595 | 10.9 9.2 5.5 5.1 6.9 | 7469 7595 7596 |
+| point producer | 4 | 303.9 / 140618 | 373.9 / 139671 | 379.875 / 161710.7 | 28.5 / 14808 | 28.5 35.5 34.3 24.1 25.8 | 14808 14912 14523 |
+| point producer | 8 | 298.9 / 149655 | 447.3 / 145814 | 373.625 / 172103.25 | 24.6 / 14398 | 32.7 16 24.6 16.4 27.7 | 14398 14527 14397 |
+| point producer | 16 | 294 / 171633 | 416.8 / 169729 | 367.5 / 197377.95 | 20.3 / 17086 | 18.5 15 22.9 29.5 20.3 | 16072 19268 17086 |
+| slice ready | 4 | 118 / 79242 | 157 / 79162 | 147.5 / 91128.3 | 11.9 / 7849 | 11.9 12.2 12.2 10.3 8.1 | 6303 7849 8233 |
+| slice ready | 8 | 115.8 / 86716 | 199.6 / 88691 | 144.75 / 99723.4 | 10.6 / 8354 | 10.6 11.1 13.1 5.8 8.4 | 7590 8363 8354 |
+| slice ready | 16 | 136.1 / 107086 | 222.7 / 103472 | 170.125 / 123148.9 | 7.6 / 11965 | 16.1 13.6 7.6 7.5 7.6 | 11965 12477 11184 |
+| slice payload | 4 | 157.5 / 100653 | 230.4 / 101438 | 196.875 / 115750.95 | 15.9 / 11959 | 13.4 16.8 13.1 17.2 15.9 | 13111 11959 11952 |
+| slice payload | 8 | 175.4 / 109834 | 231 / 108013 | 219.25 / 126309.1 | 16.7 / 12984 | 12.8 15.8 16.7 23.8 40.9 | 12860 12984 14535 |
+| slice payload | 16 | 171.9 / 127059 | 265.3 / 129020 | 214.875 / 146117.85 | 14.2 / 15081 | 16.9 24.7 13.7 14.2 10.8 | 13765 15304 15081 |
+| slice producer | 4 | 453 / 235769 | 646.9 / 237359 | 566.25 / 271134.35 | 24.9 / 19934 | 27 24.6 24.5 25.1 24.9 | 17487 20306 19934 |
+| slice producer | 8 | 465.3 / 254207 | 684.1 / 250661 | 581.625 / 292338.05 | 30.6 / 20449 | 30.5 27.5 30.6 32.8 38.7 | 20696 19669 20449 |
+| slice producer | 16 | 444.2 / 268830 | 621.5 / 269163 | 555.25 / 309154.5 | 31.7 / 21349 | 31.7 33.4 31.4 26.5 32.3 | 22103 21207 21349 |
+| overwrite ready | 4 | 86.6 / 59838 | 114 / 54814 | 108.25 / 68813.7 | 17 / 7084 | 16.3 16.3 17 17.7 17.3 | 7084 7713 6304 |
+| overwrite ready | 8 | 95.3 / 67831 | 110.7 / 64741 | 119.125 / 78005.65 | 10.8 / 9261 | 19.2 13.3 7 9.8 10.8 | 9261 9909 8753 |
+| overwrite ready | 16 | 106.9 / 81981 | 179.7 / 82252 | 133.625 / 94278.15 | 9.6 / 10036 | 10.2 9.6 13 8.3 8.2 | 9653 10682 10036 |
+| overwrite payload | 4 | 88.4 / 60586 | 118.5 / 62664 | 110.5 / 69673.9 | 12 / 13765 | 20.5 20.2 11.7 11.8 12 | 14784 13120 13765 |
+| overwrite payload | 8 | 100.5 / 70262 | 129.2 / 69721 | 125.625 / 80801.3 | 35.6 / 16474 | 32.8 28 35.6 39.2 45.7 | 14533 16474 17374 |
+| overwrite payload | 16 | 109 / 88127 | 163.2 / 87330 | 136.25 / 101346.05 | 30.3 / 21111 | 42.6 30.2 30.3 37.6 27 | 21731 21111 18149 |
+| overwrite producer | 4 | 394.2 / 151537 | 484.2 / 155439 | 492.75 / 174267.55 | 47 / 21342 | 75 47 47 46.2 68.3 | 21342 22235 19795 |
+| overwrite producer | 8 | 326.8 / 166217 | 439.3 / 164994 | 408.5 / 191149.55 | 43.8 / 20461 | 43.8 37.8 50.5 35.7 52.7 | 20182 20461 23538 |
+| overwrite producer | 16 | 412 / 186708 | 442.5 / 183436 | 515 / 214714.2 | 49.5 / 25083 | 64.4 49.5 49.5 48.1 36.8 | 25581 24832 25083 |
+| append ready | 4 | 145.1 / 77354 | 182 / 79540 | 181.375 / 88957.1 | 17.9 / 7342 | 22.6 16.7 25.2 17.9 16.3 | 7211 7342 8883 |
+| append ready | 8 | 135.1 / 85655 | 171.5 / 84956 | 168.875 / 98503.25 | 11.3 / 7850 | 10.7 13.5 12.5 9.9 11.3 | 8236 7850 7072 |
+| append ready | 16 | 147.5 / 102929 | 184.1 / 103867 | 184.375 / 118368.35 | 9.6 / 9948 | 9.6 9.7 7.9 8.4 10.8 | 9948 9914 11974 |
+| append payload | 4 | 156.2 / 94300 | 244.4 / 96278 | 195.25 / 108445 | 16.9 / 15308 | 16.3 20.3 16.9 25.5 15.7 | 12984 15308 16706 |
+| append payload | 8 | 152.4 / 104112 | 191.6 / 100507 | 190.5 / 119728.8 | 29.1 / 17645 | 29.1 22.4 40 23.6 29.3 | 18524 15584 17645 |
+| append payload | 16 | 172.6 / 120961 | 240.8 / 120017 | 215.75 / 139105.15 | 29.7 / 18412 | 22.6 35.3 57 29.7 25.2 | 17247 19315 18412 |
+| append producer | 4 | 408.5 / 207988 | 589.8 / 211048 | 510.625 / 239186.2 | 32.3 / 22365 | 32.3 33.3 37.7 28.5 27.6 | 20826 22365 24948 |
+| append producer | 8 | 426.7 / 225183 | 500 / 223274 | 533.375 / 258960.45 | 40.6 / 24699 | 43.1 39.6 37.2 40.6 67.3 | 25327 24699 23441 |
+| append producer | 16 | 455.7 / 240376 | 634 / 242262 | 569.625 / 276432.4 | 48.4 / 24288 | 54 52.3 25.6 48.4 38.5 | 23654 24288 26359 |
+| dense ready | 4 | 110.7 / 63863 | 146.3 / 66625 | 138.375 / 73442.45 | 15.8 / 6436 | 9.7 15.8 16.8 15.4 18.5 | 3992 9259 6436 |
+| dense ready | 8 | 116.2 / 73430 | 181.3 / 76866 | 145.25 / 84444.5 | 8.8 / 7210 | 14.8 15.3 8.7 8.8 7.6 | 6306 8998 7210 |
+| dense ready | 16 | 119.3 / 97697 | 169.2 / 97237 | 149.125 / 112351.55 | 11.8 / 10049 | 12 6.8 11.8 14.1 11.7 | 12482 10040 10049 |
+| dense payload | 4 | 159.8 / 93041 | 273.3 / 93082 | 199.75 / 106997.15 | 17.9 / 14295 | 20 17.9 15.8 17.2 20 | 14295 14540 13273 |
+| dense payload | 8 | 174.3 / 104209 | 272.1 / 102682 | 217.875 / 119840.35 | 24.9 / 13512 | 18.6 24.9 17.7 31.2 30.2 | 10706 13512 14698 |
+| dense payload | 16 | 186.5 / 128991 | 264.6 / 123020 | 233.125 / 148339.65 | 24.2 / 17870 | 32 24.2 16.2 16.2 24.5 | 14156 17870 20189 |
+| dense producer | 4 | 384.8 / 206627 | 563.9 / 206120 | 481 / 237621.05 | 29.9 / 18934 | 41.5 26.6 29.4 29.9 30 | 21225 18902 18934 |
+| dense producer | 8 | 411.1 / 218767 | 498.9 / 212919 | 513.875 / 251582.05 | 39.7 / 21599 | 39.1 40.5 46.7 39.7 34.2 | 19935 21986 21599 |
+| dense producer | 16 | 423.4 / 243337 | 511.9 / 239614 | 529.25 / 279837.55 | 26.9 / 21216 | 26.9 34.6 29.8 26.1 26.2 | 21216 20589 21524 |
 
-Of 45 matched rows, 0 exceeded a fixed limit in the standalone pilot. For the unchanged public repeat, 39 exceeded a time limit and 0 exceeded an allocation limit.
+Of 45 matched rows, 0 exceeded a fixed limit in the standalone pilot. For the unchanged public repeat, 36 exceeded a time limit and 0 exceeded an allocation limit.
 
-Median ratios across matched rows for elapsed time / sampled allocation were 1.396 / 1.009 for the public repeat relative to calibration and 0.073 / 0.111 for the standalone pilot relative to the public repeat. These are separate processes in one run. Applying the same multipliers to the public repeat for comparison gives 0 pilot time excesses and 0 allocation excesses. The fixed limits still govern. The public repeat measures session drift. The standalone pilot omits kernel work. An alternating comparison of both complete public routes remains due at integration.
+Median ratios across matched rows for elapsed time / sampled allocation were 1.391 / 0.993 for the public repeat relative to calibration and 0.07 / 0.117 for the standalone pilot relative to the public repeat. These are separate processes in one run. Applying the same multipliers to the public repeat for comparison gives 0 pilot time excesses and 0 allocation excesses. The fixed limits still govern. The public repeat measures session drift. The standalone pilot omits kernel work. An alternating comparison of both complete public routes remains due at integration.
 
 ### Work and growth
 
@@ -66,21 +66,21 @@ Growth is pilot time / bytes at 16 cells relative to 4. The remaining columns gi
 
 | Case | Growth | Spans / branches | Transfers / links | Point / Shape | Blockers / choices | Ready at issue | Tail at issue |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| point ready | 1.264 / 1.758 | 8 / 7 | 0 / 1 | 1 / 0 | 0 / 0 | yes | 7 |
-| point payload | 1.066 / 1.49 | 8 / 7 | 0 / 1 | 2 / 0 | 1 / 0 | waiting on value | 7 |
-| point producer | 1.213 / 1.229 | 8 / 7 | 2 / 2 | 2 / 0 | 2 / 1 | waiting on value | pending |
-| slice ready | 0.578 / 1.31 | 8 / 7 | 1 / 2 | 1 / 1 | 0 / 0 | yes | 7 |
-| slice payload | 1.166 / 1.164 | 8 / 7 | 2 / 2 | 2 / 2 | 1 / 0 | waiting on value | 7 |
-| slice producer | 0.522 / 1.398 | 8 / 7 | 4 / 3 | 2 / 2 | 2 / 1 | waiting on value, length | pending |
-| overwrite ready | 0.82 / 1.494 | 9 / 12 | 1 / 3 | 1 / 1 | 0 / 0 | yes | 7 |
-| overwrite payload | 0.947 / 1.294 | 10 / 17 | 2 / 3 | 2 / 2 | 1 / 0 | yes | 7 |
-| overwrite producer | 2.065 / 1.145 | 10 / 12 | 4 / 4 | 2 / 2 | 2 / 1 | waiting on value, length | pending |
-| append ready | 1.574 / 1.203 | 9 / 10 | 1 / 3 | 1 / 1 | 0 / 0 | yes | 9 |
-| append payload | 2.077 / 1.279 | 10 / 13 | 2 / 3 | 2 / 2 | 1 / 0 | yes | 9 |
-| append producer | 0.885 / 1.282 | 10 / 10 | 4 / 4 | 2 / 2 | 1 / 1 | waiting on value, length, ack | 9 |
-| dense ready | 1.372 / 1.199 | 8 / 7 | 1 / 2 | 1 / 1 | 0 / 0 | yes | 7 |
-| dense payload | 1.137 / 1.205 | 8 / 7 | 2 / 2 | 2 / 2 | 1 / 0 | yes | 7 |
-| dense producer | 1.474 / 1.304 | 8 / 7 | 4 / 3 | 2 / 2 | 2 / 1 | waiting on value, length | pending |
+| point ready | 0.944 / 1.821 | 8 / 7 | 0 / 1 | 1 / 0 | 0 / 0 | yes | 7 |
+| point payload | 1.03 / 1.18 | 8 / 7 | 0 / 1 | 2 / 0 | 1 / 0 | waiting on value | 7 |
+| point producer | 0.712 / 1.154 | 8 / 7 | 2 / 2 | 2 / 0 | 2 / 1 | waiting on value | pending |
+| slice ready | 0.639 / 1.524 | 8 / 7 | 1 / 2 | 1 / 1 | 0 / 0 | yes | 7 |
+| slice payload | 0.893 / 1.261 | 8 / 7 | 2 / 2 | 2 / 2 | 1 / 0 | waiting on value | 7 |
+| slice producer | 1.273 / 1.071 | 8 / 7 | 4 / 3 | 2 / 2 | 2 / 1 | waiting on value, length | pending |
+| overwrite ready | 0.565 / 1.417 | 9 / 12 | 1 / 3 | 1 / 1 | 0 / 0 | yes | 7 |
+| overwrite payload | 2.525 / 1.534 | 10 / 17 | 2 / 3 | 2 / 2 | 1 / 0 | yes | 7 |
+| overwrite producer | 1.053 / 1.175 | 10 / 12 | 4 / 4 | 2 / 2 | 2 / 1 | waiting on value, length | pending |
+| append ready | 0.536 / 1.355 | 9 / 10 | 1 / 3 | 1 / 1 | 0 / 0 | yes | 9 |
+| append payload | 1.757 / 1.203 | 10 / 13 | 2 / 3 | 2 / 2 | 1 / 0 | yes | 9 |
+| append producer | 1.498 / 1.086 | 10 / 10 | 4 / 4 | 2 / 2 | 1 / 1 | waiting on value, length, ack | 9 |
+| dense ready | 0.747 / 1.561 | 8 / 7 | 1 / 2 | 1 / 1 | 0 / 0 | yes | 7 |
+| dense payload | 1.352 / 1.25 | 8 / 7 | 2 / 2 | 2 / 2 | 1 / 0 | yes | 7 |
+| dense producer | 0.9 / 1.121 | 8 / 7 | 4 / 3 | 2 / 2 | 2 / 1 | waiting on value, length | pending |
 
 ## Rope, builder and rejoin
 
@@ -88,17 +88,17 @@ Times are median milliseconds per construction including the two restrictions an
 
 | Data | N | Old ms | Pilot ms | Ratio | Old counts | Pilot counts |
 | --- | --- | --- | --- | --- | --- | --- |
-| dense | 10000 | 2.40612 | 1.95332 | 0.812 | 10021 10001 10020 34 | 10021 10000 10020 34 |
-| dense | 30000 | 8.8206 | 8.301333 | 0.941 | 30017 30001 30016 37 | 30017 30000 30016 37 |
-| dense | 100000 | 29.0059 | 23.49 | 0.81 | 100023 100001 100022 40 | 100023 100000 100022 40 |
-| repeated | 1000 | 0.000649 | 0.000382 | 0.589 | 2 5 1 2 | 2 4 1 2 |
-| repeated | 1000000 | 0.000688 | 0.000513 | 0.746 | 2 5 1 2 | 2 4 1 2 |
-| repeated | 1000000000 | 0.000512 | 0.000415 | 0.811 | 2 5 1 2 | 2 4 1 2 |
+| dense | 10000 | 2.75449 | 2.15626 | 0.783 | 10021 10001 10020 34 | 10021 10000 10020 34 |
+| dense | 30000 | 9.1884 | 8.105167 | 0.882 | 30017 30001 30016 37 | 30017 30000 30016 37 |
+| dense | 100000 | 20.0795 | 24.5237 | 1.221 | 100023 100001 100022 40 | 100023 100000 100022 40 |
+| repeated | 1000 | 0.000599 | 0.000425 | 0.71 | 2 5 1 2 | 2 4 1 2 |
+| repeated | 1000000 | 0.000641 | 0.000518 | 0.808 | 2 5 1 2 | 2 4 1 2 |
+| repeated | 1000000000 | 0.000675 | 0.000446 | 0.661 | 2 5 1 2 | 2 4 1 2 |
 
 | Data | Elapsed old / new | Visits old / new |
 | --- | --- | --- |
-| dense | 1.08 / 1.077 | 0.999 / 0.999 |
-| repeated | -0.017 / 0.006 | 0 / 0 |
+| dense | 0.859 / 1.054 | 0.999 / 0.999 |
+| repeated | 0.009 / 0.003 | 0 / 0 |
 
 ## Shrinking widths
 
@@ -106,11 +106,11 @@ First compare with the incumbent numeric provider alone. It rejoins a projected 
 
 | N | Numeric incumbent | Standalone median | Standalone mean | Public | Substitution | Public visits | Pure visits | Public / pure peaks | Pure notifications / batches |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 120 | 1.085 / 5.169 | 0.009 / 0.021 | 0.01 / 0.023 | 69.304 / 57.43 | 70.999 / 62.233 | 36320 / 26888 | 481 / 2371 | 1009 / 239 | 239 / 40 |
-| 240 | 2.129 / 10.044 | 0.018 / 0.042 | 0.023 / 0.054 | 126.187 / 125.712 | 131.242 / 126.634 | 72800 / 55834 | 961 / 4765 | 2010 / 479 | 479 / 80 |
-| 480 | 4.495 / 30.318 | 0.036 / 0.083 | 0.046 / 0.109 | 222.688 / 275.063 | 242.354 / 280.116 | 145760 / 115775 | 1921 / 9565 | 4011 / 959 | 959 / 160 |
+| 120 | 1.247 / 4.309 | 0.009 / 0.021 | 0.012 / 0.029 | 75.169 / 70.363 | 87.943 / 78.621 | 36320 / 26888 | 481 / 2371 | 1009 / 239 | 239 / 40 |
+| 240 | 2.351 / 9.941 | 0.018 / 0.041 | 0.022 / 0.052 | 132.021 / 125.336 | 167.918 / 158.453 | 72800 / 55834 | 961 / 4765 | 2010 / 479 | 479 / 80 |
+| 480 | 4.849 / 22.757 | 0.035 / 0.082 | 0.046 / 0.11 | 234.071 / 281.528 | 298.506 / 359.725 | 145760 / 115775 | 1921 / 9565 | 4011 / 959 | 959 / 160 |
 
-Fitted issuance / settlement exponents for elapsed time were 1.025 / 1.276 for the numeric incumbent, 0.993 / 0.996 for standalone medians, 1.065 / 1.117 for standalone means, 0.842 / 1.13 for the public incumbent and 0.886 / 1.085 with arithmetic substituted. The visit exponents were 1.002 / 1.053 for both public variants and 0.999 / 1.006 for the standalone projection.
+Fitted issuance / settlement exponents for elapsed time were 0.98 / 1.2 for the numeric incumbent, 0.963 / 0.982 for standalone medians, 0.949 / 0.969 for standalone means, 0.819 / 1 for the public incumbent and 0.882 / 1.097 with arithmetic substituted. The visit exponents were 1.002 / 1.053 for both public variants and 0.999 / 1.006 for the standalone projection.
 
 ### Historical one-slot Range
 
@@ -137,7 +137,7 @@ The growing control has one deletion per push pair. The mixed control also prepe
 | growing | yes | 5000 | 10000 | 134992 | 47076 | 495194 | 14999 | 14999 | 1 |
 | mixed | no | 5000 | 10000 | 124992 | 54879 | 902013 | 9999 | 9999 | 1 |
 | mixed | yes | 5000 | 10000 | 134992 | 54879 | 907013 | 14999 | 14999 | 1 |
-| shrinking | yes | 5000 | 10000 | 129948 | 9 | 65340 | 14999 | 14999 | 1667 |
+| shrinking | yes | 5000 | 10000 | 129948 | 9 | 65348 | 14999 | 14999 | 1667 |
 
 ## Dense physical capture
 
@@ -145,18 +145,18 @@ The 100,000-cell public harness uses an untimed route check followed by 16 measu
 
 | Job | Mode | Incumbent | Mapping | Elapsed ratio | CPU ratio |
 | --- | --- | --- | --- | --- | --- |
-| splice | Complete | 61.686 / 78 | 63.433 / 63 | 1.028 | 0.808 |
-| splice | Stream | 63.008 / 78 | 58.852 / 70.5 | 0.934 | 0.904 |
-| splice | Scatter | 55.192 / 63 | 57.653 / 62.5 | 1.045 | 0.992 |
-| with | Complete | 54.378 / 70.5 | 54.991 / 63 | 1.011 | 0.894 |
-| with | Stream | 52.838 / 63 | 54.878 / 63 | 1.039 | 1 |
-| with | Scatter | 54.453 / 62.5 | 54.833 / 70 | 1.007 | 1.12 |
-| toReversed | Complete | 53.653 / 70.5 | 54.759 / 63 | 1.021 | 0.894 |
-| toReversed | Stream | 54.085 / 78 | 58.829 / 70 | 1.088 | 0.897 |
-| toReversed | Scatter | 53.668 / 78 | 56.378 / 78 | 1.051 | 1 |
-| with after concat | Complete | 72.878 / 101.5 | 55.345 / 78 | 0.759 | 0.768 |
-| with after concat | Stream | 57.544 / 78 | 55.43 / 78 | 0.963 | 1 |
-| with after concat | Scatter | 60.257 / 85.5 | 58.536 / 78 | 0.971 | 0.912 |
+| splice | Complete | 66.512 / 94 | 64.104 / 78 | 0.964 | 0.83 |
+| splice | Stream | 67.398 / 78 | 67.34 / 85.5 | 0.999 | 1.096 |
+| splice | Scatter | 58.162 / 63 | 55.245 / 63 | 0.95 | 1 |
+| with | Complete | 62.98 / 78 | 60.223 / 78 | 0.956 | 1 |
+| with | Stream | 60.454 / 70 | 65.963 / 78 | 1.091 | 1.114 |
+| with | Scatter | 55.603 / 63 | 57.893 / 63 | 1.041 | 1 |
+| toReversed | Complete | 63.104 / 78 | 58.736 / 70.5 | 0.931 | 0.904 |
+| toReversed | Stream | 61.038 / 70.5 | 59.281 / 77.5 | 0.971 | 1.099 |
+| toReversed | Scatter | 61.776 / 86.5 | 63.433 / 70 | 1.027 | 0.809 |
+| with after concat | Complete | 63.793 / 94 | 60.553 / 93.5 | 0.949 | 0.995 |
+| with after concat | Stream | 64.071 / 79 | 63.251 / 94 | 0.987 | 1.19 |
+| with after concat | Scatter | 63.039 / 94 | 59.944 / 94 | 0.951 | 1 |
 
 ## Composed edits and retained captures
 
@@ -167,11 +167,13 @@ Refinement counts each follow-up as a separate program and each policy as a run.
 | Controls | Program IDs | Runs | Reader orders | Effects | Exact questions | Required waits | Sample matches | Sample waits |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [refinement](refinement.mjs) | 10476 | 15714 | 55679 | 61284 | 6039960 | 272920 | 1086950 | 228 |
-| [interleavings](interleavings.mjs) | 2574 | 2730 | 7134 | 19596 | 874559 | 157257 | 141674 | 25 |
+| [interleavings](interleavings.mjs) | 2574 | 2730 | 7134 | 19596 | 877295 | 157257 | 139361 | 22 |
 
 [Checkpoint refinement](checkpoints.mjs) compared 101212 composed histories against independent completions at 5585269 checkpoints. In 753028 single deliveries, no previously decided answer became pending. The samples can disprove early answers. Separate tests establish deadlines. [Selection bounds](composition-review.mjs) covered 21504 width intervals and signed cuts. [Credit](credit.mjs) compared 174 alternative selections and residual grants with the independent cursor. 10 checks accepted several residual bindings per grant. 3 checks distinguished the extra Error from a stored one.
 
-[Cursor refinement](cursor-refinement.mjs) checked 27534 pull orders over 16398 runs. Each previously delivered field had to survive later control deliveries.
+[Longer histories](long-histories.mjs) exercised 6804 variations of reduced failures, 324 pairs of equivalent commands and 1500 seeded histories of four to seven edits. The seeded histories included 653 with sorting and 676 with reused captures. A further 500 histories held multiple arguments of one command. Across the reduced and seeded histories, 30952 checkpoints tracked 55484 accepted bindings in the three views.
+
+[Cursor refinement](cursor-refinement.mjs) checked 38296 pull orders over 16491 runs. Each previously delivered field had to survive later control deliveries.
 
 [Supplier checks](suppliers.mjs) visited 1 placement on a dense 100,000-cell pending write including one point read. A graph with 64 shared forks required 256 edit evaluations. Eleven reads before and after placement certification evaluated 2 edits. In 4 range cases, the pending reader released all unrequested and delivered slots before the next wake. In 4 length cases, the reader released the original Array and spent inputs while another input stayed pending. Both completion and cancellation released the final input.
 
@@ -182,6 +184,35 @@ The scalar and view driver made 19332 all-ready comparisons plus 3 alias checks.
 [Moving gaps](reports.mjs) checked 5811 edit and cut combinations with distinct leaves and 5811 with one repeated leaf. Each comparison uses all possible prefix widths and the failed endpoint. The compact contraction and insertion control used 536870912 source cells.
 
 [Parked readers](supply.mjs) followed 3647 schedules through 11816 port checkpoints. They compared 165424 scalar fields and 47264 ranges against the issued scan. The live evaluator collapsed 3943 ports. These checks cover delivery given a changed input. The public kernel must still supply those notifications.
+
+[Scalar reader work](observer-work.mjs) starts at [1] and inserts 7 at each held start. One reader observes each prefix. All starts settle at zero. Issue and wake counts measure actual edit evaluations. Questions include initial reads. Bands count ErrorBound visits. Attachments include every registration of a blocker on a reader. All active attachments return to zero. Consecutive readers can share one projection within a delivery. With forward delivery, installing newest first still gives cubic wake-time edit counts. Repeated blocker registrations grow cubically in either order.
+
+| Reader | N | Install | Deliver | Issue edits | Wake edits | Questions | Bands | Attachments | Peak active |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| hasError | 16 | oldest | forward | 136 | 136 | 152 | 424 | 816 | 136 |
+| hasError | 16 | newest | forward | 136 | 696 | 152 | 424 | 816 | 136 |
+| hasError | 16 | oldest | reverse | 136 | 256 | 152 | 754 | 816 | 136 |
+| hasError | 16 | newest | reverse | 136 | 256 | 152 | 754 | 816 | 136 |
+| loopLength | 16 | oldest | forward | 136 | 149 | 136 | 0 | 800 | 135 |
+| loopLength | 16 | newest | forward | 136 | 695 | 136 | 0 | 800 | 135 |
+| loopLength | 16 | oldest | reverse | 136 | 359 | 136 | 0 | 800 | 135 |
+| loopLength | 16 | newest | reverse | 136 | 359 | 136 | 0 | 800 | 135 |
+| hasError | 32 | oldest | forward | 528 | 528 | 560 | 1616 | 5984 | 528 |
+| hasError | 32 | newest | forward | 528 | 5488 | 560 | 1616 | 5984 | 528 |
+| hasError | 32 | oldest | reverse | 528 | 1024 | 560 | 3042 | 5984 | 528 |
+| hasError | 32 | newest | reverse | 528 | 1024 | 560 | 3042 | 5984 | 528 |
+| loopLength | 32 | oldest | forward | 528 | 557 | 528 | 0 | 5952 | 527 |
+| loopLength | 32 | newest | forward | 528 | 5487 | 528 | 0 | 5952 | 527 |
+| loopLength | 32 | oldest | reverse | 528 | 1487 | 528 | 0 | 5952 | 527 |
+| loopLength | 32 | newest | reverse | 528 | 1487 | 528 | 0 | 5952 | 527 |
+| hasError | 64 | oldest | forward | 2080 | 2080 | 2144 | 6304 | 45760 | 2080 |
+| hasError | 64 | newest | forward | 2080 | 43744 | 2144 | 6304 | 45760 | 2080 |
+| hasError | 64 | oldest | reverse | 2080 | 4096 | 2144 | 12226 | 45760 | 2080 |
+| hasError | 64 | newest | reverse | 2080 | 4096 | 2144 | 12226 | 45760 | 2080 |
+| loopLength | 64 | oldest | forward | 2080 | 2141 | 2080 | 0 | 45696 | 2079 |
+| loopLength | 64 | newest | forward | 2080 | 43743 | 2080 | 0 | 45696 | 2079 |
+| loopLength | 64 | oldest | reverse | 2080 | 6047 | 2080 | 0 | 45696 | 2079 |
+| loopLength | 64 | newest | reverse | 2080 | 6047 | 2080 | 0 | 45696 | 2079 |
 
 [Installed length readers](live-widths.mjs) use one chain of prefix cuts shared by 32 readers or one reader per retained prefix. Install the readers in the stated order before delivering any inputs. Input reads include installation. Updates count shared block edges. Checks count reconsidered groups of readers.
 
@@ -204,7 +235,36 @@ The scalar and view driver made 19332 all-ready comparisons plus 3 alias checks.
 | concat | 10000 | oldest | reverse | 10000 | 10000 | 20000 | 9995 | 123456 | 124226 | 10000 |
 | concat | 10000 | newest | reverse | 10000 | 10000 | 20000 | 9995 | 123456 | 124226 | 10000 |
 
-After one cancellation and a zero-width proof, all other wakes left the input read count at 1025. 392 checkpoint comparisons included negative ends, failure, zero-width parts and overflow. 56 further checks distinguished a selected producer from a received failure. Closing and reopening readers exercised 2178 more prefix checks. 18380 mixed-history checkpoints used the issued evaluator as the independent scan. 8 focused checks covered supplied operands, reader conditions and failure.
+After one cancellation and a zero-width proof, all other wakes left the input read count at 1025. 392 checkpoint comparisons included negative ends, failure, zero-width parts and overflow. 56 further checks distinguished a selected producer from a received failure. Closing and reopening readers exercised 2178 more prefix checks. 18380 mixed-history checkpoints used the issued evaluator as the independent scan. 15 focused checks covered supplied operands, reader conditions and failure. 21940 comparisons crossed nested links and 14 checked direct proof delivery and cancellation.
+
+[Preserved widths](live-widths.mjs) count actual provider resolutions with one installed reader after every edit. Linked operands use a chain of N held concatenations. The second use of a shared operand contributes its full width. Delivery adds no further link resolutions.
+
+| History | N | Initial state | Resolutions | Operand reads |
+| --- | --- | --- | --- | --- |
+| reverse | 500 | held slice | 1001 | – |
+| reverse | 500 | fixed | 1000 | – |
+| fill | 500 | held slice | 1001 | – |
+| fill | 500 | fixed | 1000 | – |
+| reverse | 1000 | held slice | 2001 | – |
+| reverse | 1000 | fixed | 2000 | – |
+| fill | 1000 | held slice | 2001 | – |
+| fill | 1000 | fixed | 2000 | – |
+| reverse | 2000 | held slice | 4001 | – |
+| reverse | 2000 | fixed | 4000 | – |
+| fill | 2000 | held slice | 4001 | – |
+| fill | 2000 | fixed | 4000 | – |
+| child | 256 | known link | 259 | 513 |
+| shared child | 256 | known link | 261 | 514 |
+| child | 256 | held link | 259 | 514 |
+| shared child | 256 | held link | 261 | 515 |
+| child | 1024 | known link | 1027 | 2049 |
+| shared child | 1024 | known link | 1029 | 2050 |
+| child | 1024 | held link | 1027 | 2050 |
+| shared child | 1024 | held link | 1029 | 2051 |
+| child | 4096 | known link | 4099 | 8193 |
+| shared child | 4096 | known link | 4101 | 8194 |
+| child | 4096 | held link | 4099 | 8194 |
+| shared child | 4096 | held link | 4101 | 8195 |
 
 Each run below retained every prefix. Slice endpoints decrease in issuance order. Push and pop insert one edit into a concat history. Shared and distinct producers stay open on supplied empty Arrays. Proof steps count descents to locate a failure.
 

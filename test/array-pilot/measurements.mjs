@@ -198,7 +198,7 @@ show("\n[Scalar reader work](observer-work.mjs) starts at [1] and inserts 7 at e
     "One reader observes each prefix. All starts settle at zero. Issue and wake counts measure actual edit evaluations.",
     "Questions include initial reads. Bands count ErrorBound visits. Attachments include every registration of a blocker on a reader.",
     "All active attachments return to zero. Consecutive readers can share one projection within a delivery.",
-    "Reversed registration can lose that saving. Repeated blocker attachment and some observation scans still grow cubically.")
+    "With forward delivery, installing newest first still gives cubic wake-time edit counts. Repeated blocker registrations grow cubically in either order.")
 head("Reader","N","Install","Deliver","Issue edits","Wake edits","Questions","Bands","Attachments","Peak active")
 for (const x of load("observer-work").rows)
     row(x.field==="has" ? "hasError" : "loopLength",x.n,x.late ? "newest" : "oldest",

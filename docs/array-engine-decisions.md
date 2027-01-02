@@ -638,7 +638,7 @@ Three reviews of `844a61a` and the follow-up tests below concern the executable 
 
 ### Decisions and regressions
 
-K, J and P stand for held operands, E and F for failed operands, and M for the native Array length limit. The following cases are checks of shared rules. They also show where earlier [composition](#composition-and-evaluator-review), [reader](#reader-and-composition-review) and [cursor](#mixed-lengths-and-cursor-review) fixes were insufficient.
+K, J and P stand for held operands, E, F and G for failed operands, and M for the native Array length limit. The following cases are checks of shared rules. They also show where earlier [composition](#composition-and-evaluator-review), [reader](#reader-and-composition-review) and [cursor](#mixed-lengths-and-cursor-review) fixes were insufficient.
 
 | Witness | What went wrong | Rule and check |
 | --- | --- | --- |
@@ -661,6 +661,8 @@ The [rope](../src/array/rope.js) still walks balanced branches recursively. Appe
 
 The added tests exposed more than the review reproductions. A singleton sort could withdraw a known write. A cut through two failed insertions could report G while another cause F was still possible. Delivering F then changed the reported Error. A no-write reversal could return a different first position for a stamped run of holes. Settling a slice could widen a later failed-depth flatten. Even after the entire indexed span disappeared, stale movement or marker uncertainty could hide a guaranteed member. Exercise the resulting operation, the next observation and the representation after the next delivery. A field that reverts to pending can strand the input that would otherwise finish the command.
 
+An indexed identity can still change a loop. Start with `[]`, fail `resize!(G)`, push 1, trim to K, insert 9 with `splice!(J,0,9)` and take `slice(-2)`. With J = 3 and K = 0 the selection overruns the front of `[9]` and keeps G at gap zero. With K = 1 it starts exactly at the front of `[1,9]` and excludes G. The old proof used the shortest width for both distances to the rear. It could report G before either input arrived. Bound the gap from both ends and apply the same endpoint test even when the exact position is unknown. A cut that keeps all indexed positions preserves their occupancy. A cut that removes the only uncertain suffix can leave the entire result inside a known clean prefix.
+
 The next generator holds two or three arguments to a **single** command. It also reuses a payload as a later control. This exposed defects even after three 100,000-history samples with separate arguments passed. For example, issue `b = [0].toSpliced(K,J,9)`, delete slot 0 and repair b. When J fails, a prefix reader must still find the hole it has accepted. When K becomes −1, the ordered result has that hole and an indexed loss. The prefix offers the hole and an interruption. Complete refuses. A payload appended by repair for an unplaced loss would instead be an ordinary slot.
 
 Other cases needed a common rule across representations. A write over a copied run replaces the previous destination coordinates. Reapplying the old stride during recovery advanced some destinations twice. A splice at −1 can keep a fixed prefix when the count becomes zero, even if the exact insertion position still depends on length. A failed depth can change roles without changing occupancy. Propagate possible markers through each affected term, including a term brought to the front by reversal. A count of one can be certain before deciding between a real last slot and a prefix interruption in its place.
@@ -676,6 +678,35 @@ Repair must preserve a member even if an edit now proves a longer prefix. Start 
 The [new work measurements](../test/array-pilot/observer-work.mjs) separate issued edits, re-evaluations, observer visits, reader checks and dependency registrations. Start with `[1]`, issue N insertions `splice!(K_i,0,7)` and install one `hasError` or ordered `loopLength` reader per version. Deliver all starts as zero. With 64 Error readers in issuance order, sharing one preceding projection reduced wake-time edit evaluations from 43,744 to 2,080 in forward delivery and from 87,424 to 4,096 in reverse delivery. Installing newest first can lose the saving. A reader still applies its own predicate, and a nested wake invalidates the projection before the next reader. The same 64 readers built 45,760 dependency attachments including repeats, peaking at 2,080 live attachments. None remained after completion. Repeated attachment grows cubically. With forward delivery, installing the newest reader first also produces cubic edit work. These costs remain a design problem. The [exact width index](array-engine-architecture.md#retaining-the-same-question) does not establish the work bound for other questions.
 
 Keep the [size estimate](array-engine-architecture.md#component-budgets) and the original verification thresholds. Before integration, use the [design investigation](prompts/array-engine-architecture-simplification.md) to compare proposals against the same obligations. No design choice or test result here authorizes the kernel cutover.
+
+### Verification of longer histories and reader work
+
+The last pilot source change was `0c2fc17`. The [depth trial](../test/array-pilot/depth.mjs) includes the additional traversal check in `d66bbbe`. All runs below used Node 24.14.1. No incumbent source, frozen input or calibration changed.
+
+| [Longer history driver](../test/array-pilot/long-histories.mjs) | Histories | Checkpoints | Accepted bindings |
+| --- | ---: | ---: | ---: |
+| Seeds 844, 1083 and 1831, each with 100,000 separate and 36,000 joint argument histories | 408,000 | 1,481,207 | 2,457,305 |
+| Joint arguments, seed 8142 | 36,000 | 144,000 | 265,250 |
+| [Reused input](../test/array-pilot/reused-inputs.mjs), seed 39201 | 24,000 | 84,208 | 159,928 |
+| **Total** | **468,000** | **1,709,415** | **2,882,483** |
+
+The extended runs used `campaign(programs(n,seed))` and `campaign(jointInputs(n,seed))` with failure collection. The reused input run took one input from each generated history, used it in another compatible command and varied the starting Array. All three groups finished with zero failures. These counts exclude the default trial, which overlaps the seeded samples. The [reduced failures](../test/array-pilot/README.md#composed-edits-and-retained-captures) include joint case 25,248 from seed 8142, the repair example above.
+
+All 57 [pilot trials](../test/array-pilot/README.md#running) completed in a serial run. The gate checked 250 programs in 25,101 reader orders. A separate recount of the 27,441 ledger rows matched all 7,916,115 verdicts and 3,843 open deadlines. There were no unsound or late answers. The 252 sample matches and 1,044 sample waits do not establish additional deadlines. The ordinary checkpoint run made 5,585,269 comparisons over 101,212 programs and checked 753,028 refinements. The longer history trial included 6,804 variations of reduced failures and 324 pairs of equivalent spellings.
+
+The extended [checkpoint sample](../test/array-pilot/checkpoints.mjs) with seed 37 passed 2,887,933 comparisons and 352,091 refinements over 110,000 histories. It exposed the occupancy and prefix count failures above before the fixes. The [cursor sample](../test/array-pilot/cursor-refinement.mjs) checked 192,533 pull orders over 69,000 variants. The [delivery run](../test/array-pilot/refinement.mjs) checked 120,204 orders over 27,900 variants. The [architecture checks](../test/array-worlds/architecture.mjs) passed, including retention at stack limits 10 and 1,000.
+
+The [model and incumbent verification](../test/array-worlds/README.md#reproduce-the-checks) completed 64 jobs. The exhaustive run matched 143,964 programs across 2,591,352 worlds. All 77 injected faults reached their witnesses, 25 with independent regression checks. At `4699554`, the catalogue and boundary, physical and release records still matched. The ready comparison ran 10,000 programs with seed 1919246692.
+
+`npm test -- --reporter dot` passed 7,782 tests with two known [incumbent fill cases](../test/boundary-lifetimes.test.js) pending. At both stack limits all 34 controls released their inputs. Direct Complete conversion retained its payload for ready and synchronous delivery. The earlier unconfirmed [pilot retention failure](../test/array-pilot/stored.mjs) did not recur in the instrumented run or six more direct runs, three at each stack limit.
+
+The [width-preserving history](../test/array-pilot/live-widths.mjs) installs an exact length reader after each fill or reversal following a held slice. A focused comparison counted calls to `provider.resolve` on both revisions. With either one or three starting slots, 500, 1,000 and 2,000 edits took 125,252, 500,502 and 2,001,002 calls at `844a61a`. They took 1,001, 2,001 and 4,001 at `0c2fc17`. All readers received the expected length once.
+
+With 200 insertions, the [scaled reader trial](../test/array-pilot/observer-work.mjs) recorded 1,353,400 registrations for `hasError` and 1,353,200 for ordered `loopLength` in each schedule. Peak live counts were 20,100 and 20,099. Each returned to zero. With inputs delivered in order, waking the Error readers required 20,100 edit evaluations when installed oldest first and 1,333,500 when installed newest first. Both orders visited 60,500 member ranges. Reversing delivery gave 40,000 edit evaluations and 119,802 member visits in either order. Count the repeated registrations even when the adjacent readers share evaluation.
+
+In the serial run and an [isolated repeat](../test/array-pilot/MEASUREMENTS.md#healthy-calls), the standalone pilot met all 45 fixed time and allocation limits. The unchanged public runtime missed 38 and 36 time limits respectively. Its median time ratios to calibration were 1.427× and 1.391×. It met every allocation limit. The pilot omits kernel work, so these timings cannot predict the cost of the new public route. Keep the original calibration.
+
+The [width and healthy tables](../test/array-pilot/MEASUREMENTS.md#shrinking-widths) use the isolated repeat from `npm run test:array-pilot -- width width-kernel public-healthy healthy`. The fitted settlement time exponent for the numeric incumbent changed from 1.401 to 1.200 between runs. In both runs, visit exponents for issuance and settlement were 1.002 and 1.053 for both public variants, 0.999 and 1.006 for the standalone projection.
 
 ## Incumbent freeze candidate
 

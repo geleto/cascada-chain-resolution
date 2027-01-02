@@ -42,7 +42,7 @@ The [coordinated change](../../docs/array-engine-architecture.md#cursor-and-view
 | [test/array-pilot/ownership.mjs](../../test/array-pilot/ownership.mjs) | 70, 154, 193, 222 | — | — | — | — |
 | [test/array-pilot/status.mjs](../../test/array-pilot/status.mjs) | 15 | — | — | 16 | — |
 | [test/array-pilot/trip.mjs](../../test/array-pilot/trip.mjs) | 10 | — | — | — | — |
-| [test/array-pilot/width.mjs](../../test/array-pilot/width.mjs) | 297 | — | — | — | — |
+| [test/array-pilot/width.mjs](../../test/array-pilot/width.mjs) | 298 | — | — | — | — |
 | [test/array-placement-remaps.test.js](../../test/array-placement-remaps.test.js) | 47, 50, 69, 88, 91, 106, 110, 113, 135, 137, 138, 153, 155, 156, 174, 175 | — | — | — | — |
 | [test/array-preparation.test.js](../../test/array-preparation.test.js) | 37, 62, 93, 110, 302, 324, 345, 360, 378, 401, 430, 490 | — | — | — | — |
 | [test/array-range-identity.test.js](../../test/array-range-identity.test.js) | 15, 21, 37, 54, 55 | — | — | — | — |

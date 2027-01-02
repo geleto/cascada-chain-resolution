@@ -23,6 +23,7 @@ Read the [composition review](../array-engine-decisions.md#composition-and-evalu
 | Example | What a design must explain |
 | --- | --- |
 | Trim `[1]` to K, assign 6 at 0, append 7, prepend 9. Try a front splice instead. | Index 1 may be 7 or 6. A conditional supplier, a stored Error and a rejection have different consequences for the next edit. |
+| On `[]`, fail `resize!(E)`, push 1, trim to K, insert 9 with `splice!(J,0,9)` and take `slice(-2)`. | For J = 3 the cut keeps every slot. K = 0 keeps E at gap zero. K = 1 excludes E. Show where the information about both ends lives before either input arrives. |
 | Fail a resize of `[1]`, grow to K, insert 9 at −2, join with `[]` and take the first slot. | K = 3 can force Complete refusal. A change in grouping cannot erase marker or gap evidence. Explain what survives at width zero. |
 | `b = [1,2].concat(K)`, iterate `b.slice(1).concat(b)`. Separately, delete at K on `[,2]`, copy 0 over 1, insert 9 at J, deliver K = 0 then J = 1. | Distinguish repeated uses and actual destinations. A known field cannot be withdrawn. A receipt cannot establish that a missing occurrence still exists. Deliver 9 exactly once. |
 | `b = [0].toSpliced(K,J,9)`, delete slot 0 and repair b. Deliver J = E, then K = −1. | Until both controls arrive, keep the hole already accepted by the prefix reader. Distinguish the final indexed loss from a loop interruption. Explain how this survives when one input supplies two arguments. |
