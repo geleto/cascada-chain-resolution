@@ -10,7 +10,8 @@ globalThis.rankTouch=k=>{work[k]++}
 const tick=(s,k,n=1)=>[s,s+"\n    globalThis.rankTouch('"+k+"')",n]
 const receipt=instrumentRuntime([
     ["array/rope.js",[tick("function branch(left, right) {","branches"),
-        tick("function join(a, b) {","joins"),tick("while (node.left) {","descents",3),
+        tick("function join(a, b) {","joins"),
+        tick("while (node.left) {","descents",2),tick("while (node.deferred || node.left) {","descents"),
         tick("function span(length, placement) {","allocations")]],
     ["array/ranks.js",[tick("function predecessor({early,late},{lo,hi,width}) {","projections")]]
 ])

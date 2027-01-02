@@ -33,7 +33,8 @@ const receipt = measured && instrumentRuntime([
         count("const item = this.front.pop()", "moved"),
     ]],
     ["array-layout.js", probes(true)],
-    ["array/rope.js", [...probes(false), count("while (node.left) {", "seeks",3)]]
+    ["array/rope.js", [...probes(false), count("while (node.left) {", "seeks", 2),
+        count("while (node.deferred || node.left) {", "seeks")]]
 ])
 const counters = () => ({ bounds: 0, combinations: 0, rejoins: 0, inserts: 0, probes: 0, moved: 0,
     joins: 0, spans: 0, branches: 0, cuts: 0, seeks: 0, notifications: 0, dispatches: 0, visits: 0 })
