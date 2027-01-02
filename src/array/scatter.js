@@ -618,8 +618,12 @@ export function restrictSeam(part,start,end,cut) {
             else take(edge)
         }
     }
-    return {...part,gaps:select(part.gaps,cut),frontier:kept.length ? kept : undefined,surviving:undefined,
-        gapChoice:part.surviving ? block(part.blockers,part.gapChoice) : part.gapChoice}
+    // A loss without a known position cannot survive at a clipped
+    // endpoint. Keep the same bounds as for a moving occurrence.
+    if (part.surviving || part.gapChoice)
+        take(possibleLoss(part.hi,part.gapChoice,unresolved(part.surviving,part.gapChoice)))
+    return {...part,gaps:select(part.gaps,cut),frontier:kept.length ? kept : undefined,
+        surviving:undefined,gapChoice:undefined}
 }
 
 // Only a tie at an outside gap can change an indexed identity cut.

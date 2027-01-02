@@ -232,6 +232,18 @@ export function shrink(input,key) {
 // cut. Exhaust these small products, including every delivery order.
 const key=[0,1,2,"W"],insert=[0,1,2,"F"],width=[0,1,2,3,"F"]
 const examples=[
+    // A cut can keep every indexed position while excluding a tie
+    // only at the largest width. A gap at zero alone can disappear.
+    [[1],[["splice","G",0,9],["splice",0,"K"],["splice","J",0,9],["slice",-2]],
+        {K:key,J:[-2,0,1,3,"F"]}],
+    [[1],[["splice","G",0,9],["trimTo","K"],["splice","J",0,9],["slice",-2]],
+        {K:key,J:[-2,0,1,3,"F"]}],
+    [[],[["resize","G"],["push",1],["trimTo","K"],["splice","J",0,9],["slice",-2]],
+        {K:key,J:[-2,0,1,3,"F"]}],
+    [[1],[["splice",0,"K"],["splice","J",0,9],["slice",0,1]],{K:key,J:insert}],
+    // Once the uncertain suffix disappears, the known prefix can
+    // cover the entire result, even if the old suffix could be lost.
+    [[1],[["slice",-1,"K"],["toSpliced",0,"J",9],["splice",1,1]],{K:key,J:insert}],
     // Once the count settles, a signed insertion retains the slots
     // outside the affected interval on both sides of the cut.
     ...[[1,1],["E"],[1,"_"]].flatMap(a=>[-1,-2].map(k=>

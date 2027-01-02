@@ -433,7 +433,7 @@ export function slice(frame,inputs,byCount) {
     if (byCount && ready(b) && b.value<=0) return fixed(R.span(0))
     if (!byCount && ready(b) && b.value===0 && ready(a) && a.value===0) return fixed(R.span(0))
     const cut=project(n,ready(a)?a.value:0,ready(b)?b.value:Infinity)
-    if (!data && (frame.frontier || gaps) && !byCount && ready(a) && ready(b) &&
+    if (!data && !byCount && ready(a) && ready(b) &&
         (!a.value || a.value<=-frame.hi) && b.value>=frame.hi)
         return S.restrictSeam(frame,a.value,b.value,cut)
     if (!data) {

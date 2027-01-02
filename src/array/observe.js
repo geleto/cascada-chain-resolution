@@ -37,7 +37,9 @@ function traversal(part,policy) {
         const {data,amount,shift=0}=part.erasure
         high=Math.min(high,R.firstMarked(data,false,false,amount)+shift)
     }
-    if (hi && part.mayLose || high!==Infinity && low>high) low=Math.min(low,safe)
+    // A cut can leave the entire result inside a known clean prefix.
+    // Only an indexed position beyond that prefix can still be lost.
+    if (safe<hi && part.mayLose || high!==Infinity && low>high) low=Math.min(low,safe)
     const admission=high!==Infinity ? false : low!==Infinity ? WAIT : true
     const first=low===high ? low : WAIT
     const rejected=rejection?.required

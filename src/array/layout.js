@@ -556,9 +556,11 @@ function insertedSupport(before,result,k,selector) {
         // The insertion can separate the two extremes. Keep their
         // individual bounds for a later crop from either end.
         for (const lo of first===last ? [first] : [first,last]) {
-            const rear=before.lo-lo
+            // A fixed front gap can be farther from the rear on a
+            // wider input, even before any items are inserted.
+            const rear=before.lo-lo,far=before.hi-lo+k
             const refs=S.summarize(before.gaps,lo,lo,true)
-            ;(result.frontier ??= []).push({lo,hi:lo+k,rear,far:rear+k,refs,blockers:selector})
+            ;(result.frontier ??= []).push({lo,hi:lo+k,rear,far,refs,blockers:selector})
         }
     }
 }
